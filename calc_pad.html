@@ -1183,34 +1183,6 @@ select {
   box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
 }
 
-/* The check summary: one of the theme's status badges (ok, warn or fail), made clickable */
-.chk-status {
-  margin-left: 0;
-  cursor: pointer;
-}
-.chk-status:hover {
-  filter: brightness(0.97);
-}
-.chk-status:disabled {
-  cursor: default;
-  filter: none;
-}
-.chk-status .ok,
-.chk-status .bad {
-  color: inherit;
-}
-
-/* No checks yet: a grey plate with an unlit lamp */
-.chk-status.none {
-  color: var(--sp-text-muted);
-  border-color: var(--sp-line);
-  background: linear-gradient(#fbfcfd, #eef1f4);
-}
-.chk-status.none .lamp {
-  background: radial-gradient(circle at 35% 35%, #ffffff, #b4bcc6 65%);
-  box-shadow: none;
-}
-
 /* Source / Calc switch on phones: a segmented control, the chosen side held down */
 .pane-tabs {
   display: none;
@@ -3094,7 +3066,7 @@ sup {
 <style id="pageStyle"></style>
 </head>
 <body>
-<!-- Toolbar: sidebar toggle, title, pane tabs (phones), check summary, actions, open-calcs menu -->
+<!-- Toolbar: sidebar toggle, title, pane tabs (phones), then on the right the working selector, actions and open-calcs menu -->
 <header class="toolbar titlebar">
   <button class="btn side-toggle" id="btnSide" aria-expanded="true" aria-controls="side" aria-label="Show or hide the sidebar" title="Sidebar">
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
@@ -3104,13 +3076,12 @@ sup {
     <button role="tab" data-pane="src" aria-selected="true">Source</button>
     <button role="tab" data-pane="view" aria-selected="false">Calc</button>
   </div>
-  <button class="chk-status badge none" id="status" title="Go to the line"></button>
+  <div class="spacer"></div>
   <select id="subMode" aria-label="Working shown in the calc">
     <option value="units">Working with units</option>
     <option value="numbers">Working as numbers</option>
     <option value="off">Hide working</option>
   </select>
-  <div class="spacer"></div>
   <button class="btn sm" id="btnOpen">Open</button>
   <!-- Save: the button saves the HTML sheet; the arrow offers the sheet or the source only -->
   <span class="split" id="saveSplit">
@@ -3293,7 +3264,7 @@ let liveIssued = ''; // the source as issued, to show what has been changed and 
      3. renderPaper()       Builds the calc sheet HTML, sizes graphs to the
                             column and splits tables too wide for the page.
      4. renderHL(doc)       Syntax-colours the source and marks bad lines.
-     5. renderStatus(doc)   The "n checks pass" summary in the toolbar.
+     5. renderStatus(doc)   Counts checks for the sidebar summary.
 
    KEY DATA SHAPES
      Quantity   {v, d, h}   v = value in SI base units (m, kg, s, K)
@@ -3315,7 +3286,7 @@ let liveIssued = ''; // the source as issued, to show what has been changed and 
      Formatting and rendering   numbers, names and maths as HTML
      View rendering             the calc sheet, tables and graphs
      Source highlighting        colouring the left-hand editor
-     Status summary             toolbar check summary
+     Status summary             check counts for the sidebar
      App wiring                 editor events, files, print
      FHSidebar                  projects, calcs, open-calcs menu, storage,
                                 multi-window edit locks
@@ -7472,10 +7443,7 @@ function renderHL(doc) {
    Status summary
    ===================================================================== */
 
-// The line the status button jumps to: the first failing check or error, else the highest utilisation.
-let statusTarget = null;
-
-// The toolbar summary, e.g. '17 checks pass, highest utilisation 0.87'. Table rows count too.
+// Counts the checks for the sidebar's one-line summary of each calc. Table rows count too.
 function renderStatus(doc) {
   const checks = [];
   for (const s of doc.stmts) {
@@ -7489,33 +7457,7 @@ function renderStatus(doc) {
   }
   const fails = checks.filter(s => !s.pass);
   const errLines = doc.badLines || errorLines(doc);
-  const parts = [];
-  statusTarget = null;
-  if (fails.length) {
-    parts.push(
-      `<span class="bad">${fails.length} of ${checks.length} check${checks.length > 1 ? 's' : ''} ${fails.length > 1 ? 'fail' : 'fails'}</span>`
-    );
-    statusTarget = fails[0].line;
-  } else if (checks.length) {
-    const worst = checks.reduce((a, b) => ((b.util ?? 0) > (a.util ?? 0) ? b : a));
-    parts.push(
-      `<span class="ok">${checks.length} check${checks.length > 1 ? 's' : ''} pass</span>, highest utilisation ${fmtUtil(worst.util)}`
-    );
-    statusTarget = worst.line;
-  }
-  if (errLines.size) {
-    parts.push(
-      `<span class="bad">${errLines.size} line${errLines.size > 1 ? 's' : ''} need${errLines.size > 1 ? '' : 's'} attention</span>`
-    );
-    statusTarget = Math.min(...errLines);
-  }
   lastSummary = { checks: checks.length, fails: fails.length, errors: errLines.size };
-  // The badge: red if a check fails, amber if only lines need attention, green if all pass
-  const state = fails.length ? 'fail' : errLines.size ? 'warn' : checks.length ? 'ok' : 'none';
-  statusEl.className = 'chk-status badge ' + state;
-  // One span for the words: the badge is a flex box, so loose text would be spaced like separate items
-  statusEl.innerHTML = '<span class="lamp"></span><span>' + (parts.join('. ') || 'No checks yet') + '</span>';
-  statusEl.disabled = statusTarget == null;
 }
 let lastSummary = { checks: 0, fails: 0, errors: 0 };
 
@@ -7529,8 +7471,7 @@ const ta = $('#ta'),
   paper = $('#paper'),
   view = $('#view'),
   main = $('#main');
-const statusEl = $('#status'),
-  docTitle = $('#docTitle'),
+const docTitle = $('#docTitle'),
   subSel = $('#subMode'),
   help = $('#help');
 
@@ -7572,8 +7513,6 @@ function update() {
     console.error('Calc pad could not render this calc', e);
     if (!updateFailed) toast('Calc pad hit a bug rendering this calc. Your text is still being saved.');
     updateFailed = true;
-    statusEl.className = 'chk-status badge fail';
-    statusEl.innerHTML = '<span class="lamp"></span><span>Rendering failed on this text</span>';
   }
   fitHL();
   syncCursor(true);
@@ -7805,9 +7744,6 @@ paper.addEventListener('click', e => {
   if (tr) return gotoLine(+tr.dataset.l);
   const r = e.target.closest('.row[data-s]');
   if (r) gotoLine(+r.dataset.s);
-});
-statusEl.addEventListener('click', () => {
-  if (statusTarget != null) gotoLine(statusTarget);
 });
 document
   .querySelectorAll('.pane-tabs button')
@@ -9673,7 +9609,7 @@ const REF_SECTIONS = [
       TBL(
         ['Area', 'What it does'],
         [
-          ['Toolbar', 'Sidebar toggle, calc title, check summary, working selector, Open, Save, Print, Syntax, Outline, Reference and the open-calcs menu.'],
+          ['Toolbar', 'Sidebar toggle, calc title, working selector, Open, Save, Print, Syntax, Outline, Reference and the open-calcs menu.'],
           ['Sidebar', 'Projects and calcs, with Back up and Restore at the foot. Drag its edge to resize (180 to 480 px); double-click the edge to reset to 260 px.'],
           ['Source pane (left)', 'Plain-text editor with syntax colouring and line numbers. Problem lines are tinted red.'],
           ['Calc sheet (right)', 'The A4 sheet: title block, then one row per statement in three columns: Ref, Calculations, Output.'],
@@ -9686,7 +9622,6 @@ const REF_SECTIONS = [
       TBL(
         ['Control', 'Behaviour'],
         [
-          ['Check summary', 'For example 17 checks pass, highest utilisation 0.87, or N of M checks fail, plus N lines need attention. Click it to jump to the first failing check or error, or else the most highly utilised check.'],
           ['Working selector', 'Working with units (default), Working as numbers, or Hide working. Controls how much of each calculation is shown on the sheet. Remembered in this browser.'],
           ['Open', 'Opens an HTML calc sheet or a text file as a new calc in the current project (Ctrl+O).'],
           ['Save', 'Saves the calc as an HTML sheet (Ctrl+S). The arrow beside it offers the file types: the calc sheet (.calc.html), the source only (.calc.txt, also Ctrl+Shift+S) and a live sheet (.live.html). Disabled when no calc is open.'],
@@ -10489,7 +10424,7 @@ const REF_SECTIONS = [
         'If printing is blocked, a message suggests using the browser’s own print command.'
       ]),
       H('Appearance'),
-      P('The look is the Soft Platinum theme shared by the Work Tools: GitHub light colours, with raised buttons, sunken wells and a status lamp on the check summary. There is no dark mode. The sheet itself stays flat white. The working display choice is remembered in this browser.')
+      P('The look is the Soft Platinum theme shared by the Work Tools: GitHub light colours, with raised buttons and sunken wells. There is no dark mode. The sheet itself stays flat white. The working display choice is remembered in this browser.')
     ]
   },
 
