@@ -8,10 +8,1085 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;500;600;700&display=swap">
 <style>
+/* ==========================================================================
+
+   SOFT PLATINUM THEME — v2  (Nov 2026)
+
+   Shared look for the Work Tools suite. GitHub light colours and type,
+   with a gently physical finish borrowed from Mac OS 9 "Platinum":
+   raised buttons and panels, sunken wells and fields, a ring round the
+   default button, a plain left-aligned title bar, striped meters.
+
+   v2: title bar is left-aligned with no grooves or logo; sidebar toggle
+   (.side-toggle) stays held down while the sidebar is showing.
+
+   --------------------------------------------------------------------------
+   HOW TO USE
+   --------------------------------------------------------------------------
+
+   The tools are single files with no build step, so this whole file is
+   pasted into the tool's <style> block, at the top, before the tool's own
+   rules. Keep the version line above so it is clear which theme a tool is
+   on. When the theme changes, bump the version and re-paste.
+
+   Everything is driven by the --sp-* variables in section 1. Change a
+   colour there, not in the component rules.
+
+   Class names are plain and readable (.btn, .card, .well ...). When
+   converting an older tool, remove its own rules for those classes so
+   the two sets do not fight.
+
+   Light source: from above. Two recipes are used throughout:
+
+     raised  = white top highlight + soft shadow underneath
+     sunken  = soft inner shadow at the top
+
+   Keep FLAT (do not theme): 3D viewports, canvases, very dense data
+   tables, and printed output (section 16 strips the finish for print).
+
+   --------------------------------------------------------------------------
+   MARKUP CHEAT SHEET
+   --------------------------------------------------------------------------
+
+   App shell
+
+     <div class="app">
+       <header class="titlebar">
+         <button class="btn side-toggle" aria-expanded="true" aria-controls="side"
+                 aria-label="Show or hide the sidebar" title="Sidebar"> svg </button>
+         <div class="brand">Tool name<span class="ver">v12</span></div>
+         ... tool controls ...
+         <div class="spacer"></div>
+         <button class="btn">Export</button>
+       </header>
+       <div class="body">
+         <nav class="side"> ... </nav>
+         <main class="main"> ... </main>
+       </div>
+       <footer class="status"><span>Saved</span><span>Code ref</span></footer>
+     </div>
+
+     The title bar reads left to right: sidebar toggle (only if the tool
+     has a sidebar), name and version, then the tool's controls. No logo,
+     no grooves. Every tool has a status bar.
+
+   Sidebar toggle (the panel icon; keep aria-expanded in step with the sidebar)
+
+     <button class="btn side-toggle" aria-expanded="true" aria-controls="side"
+             aria-label="Show or hide the sidebar" title="Sidebar">
+       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
+            aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+     </button>
+
+   Buttons
+
+     <button class="btn">Reset</button>
+     <button class="btn primary">Calculate</button>
+     <button class="btn danger">Delete</button>
+     <button class="btn sm">New</button>
+     <span class="ring"><button class="btn primary">Calculate</button></span>
+                                            ^ default button (what Enter does)
+
+   Switches (segmented control)
+
+     <div class="seg" role="group" aria-label="Member type">
+       <button class="on" aria-pressed="true">Beam</button>
+       <button aria-pressed="false">Slab</button>
+     </div>
+
+   Sidebar list
+
+     <nav class="side">
+       <div class="side-head"><span>Projects</span><button class="btn sm">New</button></div>
+       <div class="well">
+         <div class="proj">Project name</div>
+         <a class="doc active" href="#">Document</a>
+       </div>
+     </nav>
+
+   Card with fields
+
+     <section class="card">
+       <h3>Section</h3>
+       <div class="card-body">
+         <div class="fields">
+           <div class="field">
+             <label for="b">Width b</label>
+             <div class="inp"><input id="b" value="300"><span class="unit">mm</span></div>
+           </div>
+         </div>
+       </div>
+     </section>
+
+   Results table in a well, with a meter and status badge
+
+     <h3>Results<span class="badge ok"><span class="lamp"></span>All checks pass</span></h3>
+     <div class="well">
+       <table class="table">
+         <tr><td>Bending</td><td class="num">0.79<div class="meter"><span style="width: 79%"></span></div></td></tr>
+       </table>
+     </div>
+
+     Badge / meter states:  ok (green, default) · warn (amber) · fail (red)
+       <span class="badge warn"> ... </span>      <div class="meter fail"> ... </div>
+
+   Tabs
+
+     <div class="tabs" role="tablist">
+       <button class="tab on" role="tab" aria-selected="true">Inputs</button>
+       <button class="tab" role="tab" aria-selected="false">Results</button>
+     </div>
+     <div class="tab-panel"> ... </div>
+
+   Menu (dropdown / popover)
+
+     <div class="menu" role="menu">
+       <button role="menuitem">Open…</button>
+       <div class="menu-sep"></div>
+       <button role="menuitem">Export DXF</button>
+     </div>
+
+   Dialog
+
+     <div class="backdrop">
+       <div class="dialog" role="dialog" aria-labelledby="dlg-title">
+         <div class="dialog-head"><h2 id="dlg-title">Save as</h2></div>
+         <div class="dialog-body"> ... </div>
+         <div class="dialog-foot">
+           <button class="btn">Cancel</button>
+           <span class="ring"><button class="btn primary">Save</button></span>
+         </div>
+       </div>
+     </div>
+
+   ========================================================================== */
+
+
+
+
+/* ==========================================================================
+   1. VARIABLES
+   ========================================================================== */
+
+:root {
+
+  /* ----- Type ----- */
+
+  --sp-font:       -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  --sp-font-mono:  ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sp-size:       14px;
+  --sp-size-small: 13px;
+  --sp-size-tiny:  12px;
+
+
+  /* ----- Surfaces (back to front) ----- */
+
+  --sp-ground:     #e4e8ec;   /* behind everything                        */
+  --sp-chrome:     #eceff2;   /* sidebars, title / status bars            */
+  --sp-panel:      #f7f8fa;   /* cards, dialogs                           */
+  --sp-well:       #ffffff;   /* sunken lists, tables, fields             */
+  --sp-pressed:    #dfe4e9;   /* a button or switch that is held down     */
+
+
+  /* ----- Outlines ----- */
+
+  --sp-line:        #c3cad2;  /* panels, wells, bars                      */
+  --sp-line-card:   #c8ced5;  /* cards                                    */
+  --sp-line-ctrl:   #aab2bb;  /* buttons, switches                        */
+  --sp-line-field:  #b4bcc6;  /* text fields                              */
+  --sp-line-soft:   #d5dbe1;  /* etched divider under card headings       */
+  --sp-line-row:    #eef1f4;  /* table rows                               */
+  --sp-ring:        #8f99a4;  /* default-button ring                      */
+
+
+  /* ----- Text ----- */
+
+  --sp-text:        #1f2328;
+  --sp-text-label:  #3d4650;  /* headings in chrome, table headers        */
+  --sp-text-muted:  #59636e;
+
+
+  /* ----- Accents (GitHub) ----- */
+
+  --sp-accent:        #0969da;   /* links, focus, checkboxes              */
+  --sp-accent-text:   #0550ae;   /* the chosen switch, link hover         */
+  --sp-selection:     #d6e7fb;   /* selected list row                     */
+  --sp-selection-hov: #f0f4f8;   /* hovered list row                      */
+
+  --sp-green:         #1f883d;   /* primary action                        */
+  --sp-green-top:     #2c974b;
+  --sp-green-line:    #1a7536;
+  --sp-green-text:    #116329;
+
+  --sp-amber:         #bf8700;
+  --sp-amber-text:    #7d4e00;
+
+  --sp-red:           #cf222e;
+  --sp-red-text:      #a40e26;
+
+
+  /* ----- Depth ----- */
+
+  --sp-highlight:     inset 0 1px 0 #ffffff;
+
+  --sp-raised:        inset 0 1px 0 #ffffff,
+                      0 1px 2px rgba(20, 30, 40, 0.12);
+
+  --sp-sunken:        inset 0 1px 2px rgba(20, 30, 40, 0.10);
+
+  --sp-held:          inset 0 1px 3px rgba(20, 30, 40, 0.16);
+
+  --sp-card-shadow:   inset 0 1px 0 #ffffff,
+                      0 1px 2px rgba(20, 30, 40, 0.06),
+                      0 3px 8px rgba(20, 30, 40, 0.06);
+
+  --sp-float-shadow:  inset 0 1px 0 #ffffff,
+                      0 6px 16px rgba(20, 30, 40, 0.18);
+
+  --sp-dialog-shadow: inset 0 1px 0 #ffffff,
+                      0 12px 32px rgba(20, 30, 40, 0.25);
+
+  --sp-focus:         0 0 0 3px rgba(9, 105, 218, 0.2);
+
+  --sp-face:          linear-gradient(#ffffff, #eef1f4);   /* button face */
+  --sp-face-hover:    linear-gradient(#ffffff, #f4f6f8);
+
+
+  /* ----- Corners ----- */
+
+  --sp-r-ctrl:   5px;   /* buttons, switches, wells */
+  --sp-r-card:   6px;   /* cards, menus             */
+  --sp-r-field:  4px;   /* text fields              */
+  --sp-r-dialog: 8px;
+}
+
+
+
+
+/* ==========================================================================
+   2. BASE
+   ========================================================================== */
+
+body {
+  margin: 0;
+  font-family: var(--sp-font);
+  font-size: var(--sp-size);
+  line-height: 1.45;
+  color: var(--sp-text);
+  background: var(--sp-ground);
+}
+
+a       { color: var(--sp-accent); }
+a:hover { color: var(--sp-accent-text); }
+
+:focus-visible {
+  outline: 2px solid var(--sp-accent);
+  outline-offset: 1px;
+}
+
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+  accent-color: var(--sp-accent);
+}
+
+code, kbd, .mono {
+  font-family: var(--sp-font-mono);
+  font-size: 0.92em;
+}
+
+kbd {
+  padding: 0 5px;
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: 4px;
+  background: var(--sp-face);
+  box-shadow: var(--sp-raised);
+}
+
+
+
+
+/* ==========================================================================
+   3. APP SHELL
+   ========================================================================== */
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--sp-ground);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.main {
+  flex: 999 1 560px;
+  min-width: 0;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.spacer { flex: 1; }
+
+
+
+
+/* ==========================================================================
+   4. TITLE BAR
+   ========================================================================== */
+
+.titlebar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 7px 12px;
+  background: linear-gradient(#f9fafb, var(--sp-chrome));
+  border-bottom: 1px solid var(--sp-line);
+  box-shadow: var(--sp-highlight), 0 1px 3px rgba(20, 30, 40, 0.06);
+}
+
+/* Name and version sit at the left, straight after the sidebar toggle */
+.brand {
+  flex: none;
+  margin-right: 6px;
+  font-weight: 600;
+  font-size: var(--sp-size);
+  padding: 0 2px;
+  white-space: nowrap;
+}
+
+.ver {
+  margin-left: 6px;
+  font-weight: 500;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+
+
+
+/* ==========================================================================
+   5. BUTTONS
+   ========================================================================== */
+
+.btn,
+.icon-btn {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  font-weight: 500;
+  color: var(--sp-text);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-ctrl);
+  padding: 4px 14px;
+  min-height: 30px;
+  box-shadow: var(--sp-raised);
+  cursor: pointer;
+}
+
+.btn:hover,
+.icon-btn:hover {
+  background: var(--sp-face-hover);
+}
+
+/* Pressed: darkens and drops 1 px */
+.btn:active,
+.icon-btn:active {
+  transform: translateY(1px);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+.btn:disabled,
+.icon-btn:disabled {
+  color: var(--sp-text-muted);
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
+  background: var(--sp-face);
+  box-shadow: var(--sp-highlight);
+}
+
+.icon-btn {
+  width: 30px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+}
+
+.btn.sm {
+  min-height: 24px;
+  padding: 1px 8px;
+  font-size: var(--sp-size-tiny);
+}
+
+
+/* ----- Sidebar toggle: held down while the sidebar is showing ----- */
+
+.btn.side-toggle,
+.icon-btn.side-toggle {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+
+.side-toggle svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.btn.side-toggle[aria-expanded="true"],
+.icon-btn.side-toggle[aria-expanded="true"] {
+  color: var(--sp-accent-text);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+
+/* ----- Primary (green) ----- */
+
+.btn.primary {
+  color: #ffffff;
+  font-weight: 600;
+  background: linear-gradient(var(--sp-green-top), var(--sp-green));
+  border-color: var(--sp-green-line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2),
+              0 1px 2px rgba(20, 30, 40, 0.18);
+}
+
+.btn.primary:hover {
+  background: linear-gradient(#30a050, #22903f);
+}
+
+.btn.primary:active {
+  background: #1c7c38;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+
+/* ----- Danger (red text, red when pressed) ----- */
+
+.btn.danger {
+  color: var(--sp-red-text);
+}
+
+.btn.danger:active {
+  color: #ffffff;
+  background: var(--sp-red);
+  border-color: #a40e26;
+}
+
+
+/* ----- Default-button ring: wrap the button that Enter triggers ----- */
+
+.ring {
+  display: inline-flex;
+  padding: 2px;
+  border: 1.5px solid var(--sp-ring);
+  border-radius: 8px;
+  box-shadow: inset 0 1px 1px rgba(20, 30, 40, 0.08), 0 1px 0 #ffffff;
+}
+
+
+
+
+/* ==========================================================================
+   6. SWITCHES (segmented control) and TOOLBAR
+   ========================================================================== */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.seg {
+  display: inline-flex;
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: 0 1px 2px rgba(20, 30, 40, 0.12);
+}
+
+.seg button {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 4px 14px;
+  min-height: 30px;
+  margin-left: -1px;
+  border: 1px solid var(--sp-line-ctrl);
+  background: var(--sp-face);
+  color: var(--sp-text);
+  box-shadow: var(--sp-highlight);
+  cursor: pointer;
+}
+
+.seg button:first-child { margin-left: 0; border-radius: var(--sp-r-ctrl) 0 0 var(--sp-r-ctrl); }
+.seg button:last-child  { border-radius: 0 var(--sp-r-ctrl) var(--sp-r-ctrl) 0; }
+
+.seg button:hover { background: var(--sp-face-hover); }
+
+/* The chosen option stays held down */
+.seg button.on {
+  color: var(--sp-accent-text);
+  font-weight: 600;
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--sp-size-small);
+}
+
+.check input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+
+
+
+
+/* ==========================================================================
+   7. SIDEBAR and LISTS
+   ========================================================================== */
+
+.side {
+  flex: 1 1 240px;
+  background: var(--sp-chrome);
+  border-right: 1px solid var(--sp-line);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.7);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-label);
+}
+
+.side .well {
+  flex: 1;
+  padding: 4px;
+}
+
+.proj {
+  padding: 8px 8px 2px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-muted);
+}
+
+.doc {
+  display: block;
+  padding: 4px 8px 4px 16px;
+  border-radius: 3px;
+  color: var(--sp-text);
+  text-decoration: none;
+}
+
+.doc:hover  { background: var(--sp-selection-hov); color: var(--sp-text); }
+.doc.active { background: var(--sp-selection); font-weight: 600; }
+
+
+
+
+/* ==========================================================================
+   8. WELLS (sunken white areas for lists and tables)
+   ========================================================================== */
+
+.well {
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line);
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+  overflow: auto;
+}
+
+
+
+
+/* ==========================================================================
+   9. CARDS
+   ========================================================================== */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.card {
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-card);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-card-shadow);
+}
+
+/* Heading with an etched line beneath (dark line + white line) */
+.card h3 {
+  margin: 0 12px;
+  padding: 9px 2px 7px;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+.card-body { padding: 14px; }
+
+
+
+
+/* ==========================================================================
+   10. FIELDS
+   ========================================================================== */
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.field label {
+  display: block;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+/* The box. Holds an <input> or <select>, plus an optional .unit */
+.inp {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 8px;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-field);
+  border-radius: var(--sp-r-field);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+}
+
+.inp:focus-within {
+  border-color: var(--sp-accent);
+  box-shadow: var(--sp-sunken), var(--sp-focus);
+}
+
+.inp input,
+.inp select,
+.inp textarea {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  padding: 4px 0;
+}
+
+.inp textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+
+.unit {
+  margin-left: 6px;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+/* A field that is calculated, not typed */
+.inp.readonly {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+
+
+
+/* ==========================================================================
+   11. TABLES
+   ========================================================================== */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--sp-size-small);
+}
+
+.table th {
+  text-align: left;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-label);
+  padding: 5px 12px;
+  background: linear-gradient(#fbfcfd, #eef1f4);
+  border-bottom: 1px solid #d0d6dc;
+  border-right: 1px solid #e1e5ea;
+  box-shadow: var(--sp-highlight);
+}
+
+.table th:last-child { border-right: 0; }
+
+.table td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--sp-line-row);
+}
+
+.table tr:last-child td { border-bottom: 0; }
+
+.table tbody tr:hover td { background: #f8fafc; }
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dense tables: drop the header bevel so the data stays quiet */
+.table.flat th {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+
+
+
+/* ==========================================================================
+   12. METERS and STATUS BADGES
+   ========================================================================== */
+
+/* Utilisation / progress: a groove with a striped bar in it.
+   Set the bar's width inline:  <span style="width: 79%"></span> */
+
+.meter {
+  height: 9px;
+  margin-top: 3px;
+  padding: 1px;
+  box-sizing: border-box;
+  background: #eef1f4;
+  border: 1px solid var(--sp-line);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 1px rgba(20, 30, 40, 0.08);
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  max-width: 100%;
+  border-radius: 2px;
+  background: repeating-linear-gradient(-45deg, #2ea043 0, #2ea043 5px, #3fb153 5px, #3fb153 10px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.meter.warn span {
+  background: repeating-linear-gradient(-45deg, #bf8700 0, #bf8700 5px, #d4a72c 5px, #d4a72c 10px);
+}
+
+.meter.fail span {
+  background: repeating-linear-gradient(-45deg, #cf222e 0, #cf222e 5px, #e5534b 5px, #e5534b 10px);
+}
+
+
+/* Badge: a status lamp on a small raised plate */
+
+.badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  line-height: 18px;
+  padding: 1px 8px 1px 6px;
+  border: 1px solid #c3d9c8;
+  border-radius: 4px;
+  color: var(--sp-green-text);
+  background: linear-gradient(#f8fbf9, #edf5ef);
+  box-shadow: var(--sp-highlight), 0 1px 1px rgba(20, 30, 40, 0.06);
+  white-space: nowrap;
+}
+
+.lamp {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #c3f7c8, #2ea043 65%);
+  box-shadow: 0 0 3px rgba(46, 160, 67, 0.5);
+}
+
+.badge.warn {
+  color: var(--sp-amber-text);
+  border-color: #e6d29a;
+  background: linear-gradient(#fffcf0, #fbf3d6);
+}
+
+.badge.warn .lamp {
+  background: radial-gradient(circle at 35% 35%, #fff1b3, #d4a72c 65%);
+  box-shadow: 0 0 3px rgba(191, 135, 0, 0.5);
+}
+
+.badge.fail {
+  color: var(--sp-red-text);
+  border-color: #f1b5b9;
+  background: linear-gradient(#fff8f8, #ffebe9);
+}
+
+.badge.fail .lamp {
+  background: radial-gradient(circle at 35% 35%, #ffc1c0, #cf222e 65%);
+  box-shadow: 0 0 3px rgba(207, 34, 46, 0.5);
+}
+
+
+
+
+/* ==========================================================================
+   13. TABS
+   ========================================================================== */
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--sp-line-card);
+}
+
+.tab {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 5px 14px;
+  margin-bottom: -1px;
+  color: var(--sp-text-muted);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-bottom-color: var(--sp-line-card);
+  border-radius: var(--sp-r-ctrl) var(--sp-r-ctrl) 0 0;
+  box-shadow: var(--sp-highlight);
+  cursor: pointer;
+}
+
+.tab:hover { color: var(--sp-text); }
+
+/* The open tab joins the panel beneath it */
+.tab.on {
+  position: relative;
+  z-index: 1;
+  color: var(--sp-text);
+  font-weight: 600;
+  background: var(--sp-panel);
+  border-color: var(--sp-line-card);
+  border-bottom-color: var(--sp-panel);
+}
+
+.tab-panel {
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-card);
+  border-top: 0;
+  border-radius: 0 0 var(--sp-r-card) var(--sp-r-card);
+  padding: 14px;
+}
+
+
+
+
+/* ==========================================================================
+   14. MENUS and DIALOGS (the only things with a real drop shadow)
+   ========================================================================== */
+
+.menu {
+  min-width: 180px;
+  padding: 4px;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-float-shadow);
+}
+
+.menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--sp-text);
+  cursor: pointer;
+}
+
+/* Platinum nod: menu items highlight in solid blue */
+.menu button:hover,
+.menu button:focus-visible {
+  color: #ffffff;
+  background: var(--sp-accent);
+  outline: none;
+}
+
+.menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(20, 30, 40, 0.25);
+}
+
+.dialog {
+  width: min(480px, 100%);
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-dialog);
+  box-shadow: var(--sp-dialog-shadow);
+  overflow: hidden;
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  background: linear-gradient(#f9fafb, var(--sp-chrome));
+  border-bottom: 1px solid var(--sp-line);
+}
+
+.dialog-head h2 {
+  margin: 0;
+  font-size: var(--sp-size);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dialog-body { padding: 16px; }
+
+.dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px 14px;
+}
+
+
+
+
+/* ==========================================================================
+   15. STATUS BAR
+   ========================================================================== */
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 12px;
+  font-size: var(--sp-size-tiny);
+  color: #4f5964;
+  background: linear-gradient(#eef1f4, var(--sp-ground));
+  border-top: 1px solid var(--sp-line);
+  box-shadow: var(--sp-highlight);
+}
+
+
+
+
+/* ==========================================================================
+   16. PRINT — strip the finish so calc sheets print clean
+   ========================================================================== */
+
+@media print {
+
+  body,
+  .app {
+    background: #ffffff;
+  }
+
+  .titlebar,
+  .side,
+  .status,
+  .toolbar,
+  .ring,
+  .menu,
+  .backdrop {
+    display: none !important;
+  }
+
+  .card,
+  .well,
+  .inp,
+  .btn,
+  .badge,
+  .meter,
+  .table th,
+  .tab-panel {
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  .card {
+    border-color: #999999;
+    break-inside: avoid;
+  }
+
+  .meter span {
+    background: #555555 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
+
+
+
+/* ==========================================================================
+   BOX CULVERT DRAFTER — the tool's own rules (on top of Soft Platinum v2)
+   ========================================================================== */
+
 html,body{margin:0}
 
 /* Layout: toolbar on top; projects sidebar left; then the parameter rail and the model / drawing stage.
-   Theme: Soft Platinum v1 (GitHub light palette with a raised/sunken finish), set out at the end of this block. The drawing sheet keeps its own lettering. */
+   Theme: Soft Platinum v2, pasted above. The finish for the tool's own classes is near the end of this block.
+   The drawing sheet keeps its own lettering; the 3D view and the sheet stay flat. */
 :root{
   --bg:#f6f8fa; --surface:#ffffff; --sunk:#f6f8fa; --fg:#1f2328; --muted:#59636e; --line:#d1d9e0;
   --accent:#0969da; --accent-weak:#ddf4ff; --btn:#f6f8fa; --btn-hover:#eff2f5; --btn-line:rgba(31,35,40,.15);
@@ -30,21 +1105,11 @@ body{background:var(--bg);color:var(--fg);font:13px/1.4 var(--f-ui)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 button,input,select{font:inherit;color:inherit}
-:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 
 .app{height:100%;display:flex;flex-direction:column}
 
-/* header */
-.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:10px;min-width:0}
-.brand svg{flex:none}
-.brand h1{margin:0;font:600 16px/1.25 var(--f-ui);text-wrap:balance}
-.brand p{margin:2px 0 0;color:var(--muted);font:400 12px var(--f-ui)}
-.btn{padding:5px 12px;border:1px solid var(--btn-line);border-radius:6px;background:var(--btn);cursor:pointer;font-weight:500;white-space:nowrap;line-height:20px}
-.btn:hover{background:var(--btn-hover)}
-.btn:disabled{opacity:.5;cursor:default}
-.btn.primary{background:var(--primary);border-color:var(--btn-line);color:#fff}
-.btn.primary:hover{background:var(--primary-hover)}
+/* buttons: the theme's .btn, kept on one line */
+.btn{white-space:nowrap}
 
 /* workbench */
 .work{flex:1;display:grid;grid-template-columns:290px minmax(0,1fr);gap:12px;min-height:0;padding:12px 16px 16px}
@@ -79,11 +1144,6 @@ button,input,select{font:inherit;color:inherit}
 .tabs button{border:0;background:none;padding:6px 12px;border-radius:5px;cursor:pointer;font-weight:600;color:var(--muted)}
 .tabs button[aria-selected="true"]{background:none;color:var(--fg);box-shadow:inset 0 -2px 0 #fd8c73;border-radius:0}
 .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
-.seg button{border:0;background:var(--btn);padding:5px 10px;cursor:pointer;font-size:12px;border-right:1px solid var(--line)}
-.seg button:hover{background:var(--btn-hover)}
-.seg button:last-child{border-right:0}
-.seg button[aria-pressed="true"]{background:var(--surface);color:var(--fg);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
 .pane{position:relative;min-height:0;min-width:0}
 #view3d{position:absolute;inset:0;background:var(--model-bg);touch-action:none}
 #view3d canvas{display:block;width:100%;height:100%;cursor:grab}
@@ -110,40 +1170,6 @@ button,input,select{font:inherit;color:inherit}
 }
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
 
-/* ---------- toolbar ---------- */
-
-.top {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  background: var(--sunk);
-  border-bottom: 1px solid var(--line);
-}
-
-.top .brand {
-  margin-right: auto;
-}
-
-.tbtn {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 30px;
-  padding: 0;
-}
-
-.tbtn svg {
-  width: 16px;
-  height: 16px;
-}
-
-.btn.sm {
-  padding: 2px 9px;
-  font-size: 12.5px;
-  line-height: 20px;
-}
 
 
 /* ---------- shell: sidebar | resizer | work column ---------- */
@@ -163,6 +1189,8 @@ button,input,select{font:inherit;color:inherit}
   min-height: 0;
   background: var(--sunk);
   border-right: 1px solid var(--line);
+  padding: 0;
+  gap: 0;
 }
 
 .shell.collapsed .side,
@@ -189,9 +1217,13 @@ button,input,select{font:inherit;color:inherit}
   display: flex;
   align-items: center;
   gap: 6px;
+  justify-content: flex-start;
   padding: 10px 10px 8px 12px;
   border-bottom: 1px solid var(--line);
   min-height: 46px;
+  font-size: inherit;
+  font-weight: inherit;
+  color: inherit;
 }
 
 .side-head h2 {
@@ -208,12 +1240,26 @@ button,input,select{font:inherit;color:inherit}
 .side-head .back {
   background: none;
   border: 0;
-  padding: 4px 6px;
+  padding: 4px 5px;
   border-radius: 6px;
   cursor: pointer;
   color: var(--muted);
   font-size: 13px;
   white-space: nowrap;
+}
+
+.side-head .back svg {
+  width: 10px;
+  height: 10px;
+  margin: 0 2px 0 -2px;
+  vertical-align: -1px;
+}
+
+.side-head .chev {
+  width: 10px;
+  height: 10px;
+  margin-left: 3px;
+  vertical-align: 0;
 }
 
 .side-head .back:hover {
@@ -671,16 +1717,6 @@ dialog p {
   gap: 8px;
 }
 
-.btn.danger {
-  background: var(--err);
-  border-color: var(--err);
-  color: #fff;
-}
-
-.btn.danger:hover {
-  filter: brightness(0.92);
-  background: var(--err);
-}
 
 
 /* ---------- narrow screens: the sidebar slides over the work ---------- */
@@ -700,70 +1736,13 @@ dialog p {
   .resizer {
     display: none;
   }
-
-  .top .brand p {
-    display: none;
-  }
 }
 /* ==========================================================================
-   SOFT PLATINUM THEME — v1  (Nov 2026)
-   GitHub light colours with a gently physical finish: raised buttons and
-   panels, sunken wells and fields. Drives everything from the --sp-* variables.
-   This app restyles its own classes in place instead of using the theme's
-   class names, so the sidebar and scripts keep working.
+   PLATINUM FINISH for this tool's own classes (Soft Platinum v2, above).
    Kept flat: the 3D viewport, the drawing sheet and print output.
    ========================================================================== */
 
 :root {
-
-  /* ----- Surfaces (back to front) ----- */
-  --sp-ground:     #e4e8ec;
-  --sp-chrome:     #eceff2;
-  --sp-panel:      #f7f8fa;
-  --sp-well:       #ffffff;
-  --sp-pressed:    #dfe4e9;
-
-  /* ----- Outlines ----- */
-  --sp-line:        #c3cad2;
-  --sp-line-card:   #c8ced5;
-  --sp-line-ctrl:   #aab2bb;
-  --sp-line-field:  #b4bcc6;
-  --sp-line-soft:   #d5dbe1;
-  --sp-line-row:    #eef1f4;
-
-  /* ----- Text ----- */
-  --sp-text:        #1f2328;
-  --sp-text-label:  #3d4650;
-  --sp-text-muted:  #59636e;
-
-  /* ----- Accents (GitHub) ----- */
-  --sp-accent:        #0969da;
-  --sp-accent-text:   #0550ae;
-  --sp-selection:     #d6e7fb;
-  --sp-selection-hov: #f0f4f8;
-
-  --sp-green:         #1f883d;
-  --sp-green-top:     #2c974b;
-  --sp-green-line:    #1a7536;
-
-  /* ----- Depth ----- */
-  --sp-highlight:     inset 0 1px 0 #ffffff;
-  --sp-raised:        inset 0 1px 0 #ffffff, 0 1px 2px rgba(20, 30, 40, 0.12);
-  --sp-sunken:        inset 0 1px 2px rgba(20, 30, 40, 0.10);
-  --sp-held:          inset 0 1px 3px rgba(20, 30, 40, 0.16);
-  --sp-card-shadow:   inset 0 1px 0 #ffffff, 0 1px 2px rgba(20, 30, 40, 0.06), 0 3px 8px rgba(20, 30, 40, 0.06);
-  --sp-float-shadow:  inset 0 1px 0 #ffffff, 0 6px 16px rgba(20, 30, 40, 0.18);
-  --sp-dialog-shadow: inset 0 1px 0 #ffffff, 0 12px 32px rgba(20, 30, 40, 0.25);
-  --sp-focus:         0 0 0 3px rgba(9, 105, 218, 0.2);
-  --sp-face:          linear-gradient(#ffffff, #eef1f4);
-  --sp-face-hover:    linear-gradient(#ffffff, #f4f6f8);
-
-  /* ----- Corners ----- */
-  --sp-r-ctrl:   5px;
-  --sp-r-card:   6px;
-  --sp-r-field:  4px;
-  --sp-r-dialog: 8px;
-
   /* ----- The app's own variables, pointed at the theme ----- */
   --bg:        var(--sp-ground);
   --surface:   var(--sp-panel);
@@ -776,98 +1755,9 @@ dialog p {
   --btn-line:  var(--sp-line-ctrl);
 }
 
-body { background: var(--sp-ground); }
 
 
-/* ---------- title bar ---------- */
 
-.top {
-  background: linear-gradient(#f9fafb, var(--sp-chrome));
-  border-bottom: 1px solid var(--sp-line);
-  box-shadow: var(--sp-highlight), 0 1px 3px rgba(20, 30, 40, 0.06);
-}
-
-
-/* ---------- buttons ---------- */
-
-.btn {
-  background: var(--sp-face);
-  border: 1px solid var(--sp-line-ctrl);
-  box-shadow: var(--sp-raised);
-}
-
-.btn:hover {
-  background: var(--sp-face-hover);
-}
-
-.btn:active:not(:disabled) {
-  transform: translateY(1px);
-  background: var(--sp-pressed);
-  box-shadow: var(--sp-held);
-}
-
-.btn:disabled {
-  background: var(--sp-face);
-  box-shadow: var(--sp-highlight);
-}
-
-.btn.primary {
-  background: linear-gradient(var(--sp-green-top), var(--sp-green));
-  border-color: var(--sp-green-line);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 1px 2px rgba(20, 30, 40, 0.18);
-}
-
-.btn.primary:hover {
-  background: linear-gradient(#30a050, #22903f);
-}
-
-.btn.primary:active:not(:disabled) {
-  background: #1c7c38;
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25);
-}
-
-.btn.danger {
-  background: linear-gradient(#d93844, var(--err));
-  border-color: #a40e26;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 1px 2px rgba(20, 30, 40, 0.18);
-  filter: none;
-}
-
-.btn.danger:hover {
-  background: linear-gradient(#cf222e, #b91d28);
-  filter: none;
-}
-
-
-/* ---------- switches: the chosen option stays held down ---------- */
-
-.seg {
-  border: 0;
-  overflow: visible;
-  box-shadow: 0 1px 2px rgba(20, 30, 40, 0.12);
-  border-radius: var(--sp-r-ctrl);
-}
-
-.seg button {
-  margin-left: -1px;
-  border: 1px solid var(--sp-line-ctrl);
-  background: var(--sp-face);
-  box-shadow: var(--sp-highlight);
-}
-
-.seg button:first-child { margin-left: 0; border-radius: var(--sp-r-ctrl) 0 0 var(--sp-r-ctrl); }
-.seg button:last-child  { margin-left: -1px; border-right: 1px solid var(--sp-line-ctrl); border-radius: 0 var(--sp-r-ctrl) var(--sp-r-ctrl) 0; }
-.seg button:only-child  { border-radius: var(--sp-r-ctrl); }
-
-.seg button:hover {
-  background: var(--sp-face-hover);
-}
-
-.seg button[aria-pressed="true"] {
-  color: var(--sp-accent-text);
-  background: var(--sp-pressed);
-  box-shadow: var(--sp-held);
-}
 
 
 /* ---------- panels: raised cards ---------- */
@@ -897,10 +1787,30 @@ body { background: var(--sp-ground); }
 
 /* ---------- tabs: the open tab joins the panel ---------- */
 
+/* ---------- switches: this tool marks the chosen option with aria-pressed; same look as the theme's .seg button.on ---------- */
+
+.seg button:only-child { border-radius: var(--sp-r-ctrl); }
+
+/* the model and drawing toolbars carry several switches: keep them compact so they fit on one line */
+.stagebar .seg button {
+  padding: 4px 10px;
+  font-size: var(--sp-size-tiny);
+}
+
+.seg button[aria-pressed="true"] {
+  color: var(--sp-accent-text);
+  font-weight: 600;
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+
 .tabs {
   gap: 2px;
   align-self: flex-end;
   margin-bottom: -9px;
+  padding: 0;
+  border-bottom: 0;
 }
 
 .tabs button {
@@ -1073,6 +1983,10 @@ dialog::backdrop {
   background: #f1f3f5;
 }
 
+/* ---------- status bar ---------- */
+
+.status { flex: none; }
+
 @media print {
   body { background: #ffffff; }
   .btn, .rail, .stage, .qty, .f input, .f select { box-shadow: none !important; background: #ffffff !important; }
@@ -1082,17 +1996,17 @@ dialog::backdrop {
 </head>
 <body>
 <div class="app">
-  <!-- Toolbar: sidebar toggle, name, open drawings menu -->
-  <header class="top">
+  <!-- Title bar: sidebar toggle, name and version, open drawings menu at the right -->
+  <header class="titlebar">
 
-    <button class="btn tbtn" id="btnSide" type="button" aria-label="Show or hide projects" aria-expanded="true" aria-controls="side" title="Projects and drawings">
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+    <button class="btn side-toggle" id="btnSide" type="button" aria-expanded="true"
+            aria-controls="side" aria-label="Show or hide the sidebar" title="Sidebar">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
     </button>
 
-    <div class="brand">
-      <svg width="34" height="28" viewBox="0 0 34 28" aria-hidden="true"><path d="M1 1h32v26H1zM6 7l3-3h16l3 3v12l-3 3H9l-3-3z" fill="var(--accent)" fill-rule="evenodd"/></svg>
-      <div><h1>Box Culvert Drafter</h1><p>Parametric precast unit · <span id="appVer"></span></p></div>
-    </div>
+    <div class="brand">Box Culvert Drafter<span class="ver" id="appVer"></span></div>
+
+    <div class="spacer"></div>
 
     <div class="dm" id="dm">
       <button class="btn dm-btn empty" id="dmBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="dmMenu" title="Open drawings">
@@ -1247,6 +2161,8 @@ dialog::backdrop {
 
     </div>
   </div>
+
+  <footer class="status"><span id="statusLeft">No drawing open</span><span>Saved in this browser</span></footer>
 </div>
 
 <!-- Confirm dialog (delete, restore) and toast messages -->
@@ -5720,9 +6636,9 @@ const FHSidebar = ( () => {
     } else {
 
       headEl.innerHTML =
-        `<button class="back" type="button" data-act="back" aria-label="All projects">‹ Projects</button>` +
+        `<button class="back" type="button" data-act="back" aria-label="All projects"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg>Projects</button>` +
         `<h2 title="${ esc( p.name ) }">${ esc( p.name ) }</h2>` +
-        `<button class="btn sm" type="button" data-act="newDoc" aria-haspopup="menu">New ▾</button>`;
+        `<button class="btn sm" type="button" data-act="newDoc" aria-haspopup="menu">New<svg class="chev" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg></button>`;
 
       const ds = docsIn( p.id );
       listEl.innerHTML = ds.length
@@ -5780,6 +6696,9 @@ const FHSidebar = ( () => {
   function updateTitle() {
     const d = docOf( state.doc );
     document.title = d ? `${ d.name } – ${ APP_NAME }` : APP_NAME;
+    // Status bar: the open drawing and its summary (mass, run length ...)
+    const sum = d && d.info && d.info.summary;
+    $( '#statusLeft' ).textContent = d ? ( sum ? `${ d.name } · ${ sum }` : d.name ) : 'No drawing open';
   }
 
 
@@ -6242,7 +7161,7 @@ const FHSidebar = ( () => {
     if ( a === 'newDoc' ) showNewMenu( e.target.closest( '[data-act]' ) );
   } );
 
-  // 'New ▾': a unit drawing or a general arrangement, in the open project
+  // 'New' menu: a unit drawing or a general arrangement, in the open project
   const newMenu = $( '#newMenu' );
 
   function showNewMenu( btn ) {

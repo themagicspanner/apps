@@ -8694,6 +8694,8 @@ document.addEventListener('keydown', (e) => {
 function updateStatusBar() {
   const a = analysis.get(activeId) || (mode === 'drawing' ? {} : null); if (!a) return;
   const chip = $('defChip'), prof = $('profChip'); chip.style.color = '';
+  /* Outside sketch mode the kernel lamp on the left already says this, so the chip only shows while sketching */
+  chip.style.display = mode === 'sketch' ? '' : 'none';
   if (mode === 'drawing') { chip.className = 'chip def'; chip.textContent = 'Drawing'; prof.textContent = 'Drag a view to move it; drag the sheet to pan, scroll to zoom. Views update with the model.'; if (dwTool !== 'select') updateDwHint(); return; }
   if (mode !== 'sketch') {
     const k = kernelStatus.get(activeId);
