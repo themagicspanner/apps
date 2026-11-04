@@ -8,12 +8,15 @@
 
 /* ==========================================================================
 
-   SOFT PLATINUM THEME — v1  (Nov 2026)
+   SOFT PLATINUM THEME — v2  (Nov 2026)
 
    Shared look for the Work Tools suite. GitHub light colours and type,
    with a gently physical finish borrowed from Mac OS 9 "Platinum":
    raised buttons and panels, sunken wells and fields, a ring round the
-   default button, centred title between faint grooves, striped meters.
+   default button, a plain left-aligned title bar, striped meters.
+
+   v2: title bar is left-aligned with no grooves or logo; sidebar toggle
+   (.side-toggle) stays held down while the sidebar is showing.
 
    --------------------------------------------------------------------------
    HOW TO USE
@@ -47,11 +50,10 @@
 
      <div class="app">
        <header class="titlebar">
-         <button class="icon-btn" aria-label="Toggle sidebar"> svg </button>
-         <div class="spacer"></div>
-         <div class="grooves" aria-hidden="true"></div>
+         <button class="btn side-toggle" aria-expanded="true" aria-controls="side"
+                 aria-label="Show or hide the sidebar" title="Sidebar"> svg </button>
          <div class="brand">Tool name<span class="ver">v12</span></div>
-         <div class="grooves" aria-hidden="true"></div>
+         ... tool controls ...
          <div class="spacer"></div>
          <button class="btn">Export</button>
        </header>
@@ -61,6 +63,18 @@
        </div>
        <footer class="status"><span>Saved</span><span>Code ref</span></footer>
      </div>
+
+     The title bar reads left to right: sidebar toggle (only if the tool
+     has a sidebar), name and version, then the tool's controls. No logo,
+     no grooves. Every tool has a status bar.
+
+   Sidebar toggle (the panel icon; keep aria-expanded in step with the sidebar)
+
+     <button class="btn side-toggle" aria-expanded="true" aria-controls="side"
+             aria-label="Show or hide the sidebar" title="Sidebar">
+       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
+            aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+     </button>
 
    Buttons
 
@@ -134,7 +148,7 @@
 
      <div class="backdrop">
        <div class="dialog" role="dialog" aria-labelledby="dlg-title">
-         <div class="dialog-head"><div class="grooves"></div><h2 id="dlg-title">Save as</h2><div class="grooves"></div></div>
+         <div class="dialog-head"><h2 id="dlg-title">Save as</h2></div>
          <div class="dialog-body"> ... </div>
          <div class="dialog-foot">
            <button class="btn">Cancel</button>
@@ -333,26 +347,18 @@ kbd {
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
+  min-height: 44px;
+  box-sizing: border-box;
   padding: 7px 12px;
   background: linear-gradient(#f9fafb, var(--sp-chrome));
   border-bottom: 1px solid var(--sp-line);
   box-shadow: var(--sp-highlight), 0 1px 3px rgba(20, 30, 40, 0.06);
 }
 
-/* Faint pinstripe grooves either side of the name */
-.grooves {
-  flex: 0 1 140px;
-  min-width: 16px;
-  height: 9px;
-  background: repeating-linear-gradient(
-    to bottom,
-    #cdd3da 0,       #cdd3da 1px,
-    #ffffff 1px,     #ffffff 2px,
-    transparent 2px, transparent 4px
-  );
-}
-
+/* Name and version sit at the left, straight after the sidebar toggle */
 .brand {
+  flex: none;
+  margin-right: 6px;
   font-weight: 600;
   font-size: var(--sp-size);
   padding: 0 2px;
@@ -422,6 +428,33 @@ kbd {
   min-height: 24px;
   padding: 1px 8px;
   font-size: var(--sp-size-tiny);
+}
+
+
+/* ----- Sidebar toggle: held down while the sidebar is showing ----- */
+
+.btn.side-toggle,
+.icon-btn.side-toggle {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+
+.side-toggle svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.btn.side-toggle[aria-expanded="true"],
+.icon-btn.side-toggle[aria-expanded="true"] {
+  color: var(--sp-accent-text);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
 }
 
 
@@ -955,8 +988,6 @@ kbd {
   border-bottom: 1px solid var(--sp-line);
 }
 
-.dialog-head .grooves { flex: 1; }
-
 .dialog-head h2 {
   margin: 0;
   font-size: var(--sp-size);
@@ -1101,7 +1132,63 @@ kbd {
 
   .titlebar {
     flex-shrink: 0;
-    min-height: 40px;
+  }
+
+  .app-shell > .status {
+    flex-shrink: 0;
+  }
+
+
+
+
+  /* ── Inline SVG button icons ───────────────────────────────────────────── */
+
+  .ic {
+    display: inline-block;
+    flex: none;
+    width: 14px;
+    height: 14px;
+    vertical-align: -2px;
+  }
+
+  .btn .ic {
+    margin-right: 5px;
+  }
+
+  .btn .ic:only-child {
+    margin-right: 0;
+  }
+
+  .btn.icon-sm {
+    padding: 1px 6px;
+  }
+
+  /* Tasks card chevron points down while the editor is folded away */
+  #tasks-collapse-btn[aria-expanded="false"] .chev {
+    transform: rotate(180deg);
+  }
+
+  .del-btn .ic,
+  .indent-btn .ic,
+  .psb-item-actions .ic,
+  .group-hdr-inner > button .ic,
+  .gantt-collapse .ic {
+    display: block;
+    width: 12px;
+    height: 12px;
+  }
+
+  .group-hdr-row td:first-child button .ic {
+    display: block;
+    width: 10px;
+    height: 10px;
+  }
+
+  .group-picker-btn .ic.caret {
+    display: block;
+    width: 10px;
+    height: 10px;
+    margin: auto;
   }
 
 
@@ -1195,6 +1282,7 @@ kbd {
 
   .sec-toolbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
@@ -1529,24 +1617,34 @@ kbd {
     min-width: 600px;
   }
 
+  /* Header rows: chrome-coloured, etched, to sit with the platinum surround.
+     The chart body below stays flat. */
   .gantt-month-header {
-    background: #f6f8fa;
-    border-bottom: 1px solid #d0d7de;
-    border-right: 1px solid #d8dee4;
+    background: var(--sp-chrome);
+    border-bottom: 1px solid var(--sp-line);
+    border-right: 1px solid var(--sp-line-soft);
+    box-shadow: inset 1px 0 0 #ffffff;
     padding: 4px 2px;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 600;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: #57606a;
+    color: var(--sp-text-label);
     text-align: center;
     overflow: hidden;
     white-space: nowrap;
   }
 
   .gantt-month-header.today-month {
-    background: #ddf4ff;
-    color: #0969da;
+    background: var(--sp-selection);
+    color: var(--sp-accent-text);
+  }
+
+  .gantt-header-cell.task-col {
+    position: sticky;
+    left: 0;
+    z-index: 3;
+    background: var(--sp-chrome);
+    border-right: 2px solid var(--sp-line);
+    border-bottom: 1px solid var(--sp-line);
   }
 
   .gantt-task-label {
@@ -1597,7 +1695,6 @@ kbd {
     background: #f6f8fa;
     font-size: 11px;
     font-weight: 700;
-    letter-spacing: 0.02em;
     color: #57606a;
     white-space: nowrap;
     overflow: hidden;
@@ -1628,23 +1725,22 @@ kbd {
     position: sticky;
     left: 0;
     z-index: 3;
-    background: #1f2328;
-    border-right: 2px solid #d0d7de;
+    background: linear-gradient(#f9fafb, var(--sp-chrome));
+    border-right: 2px solid var(--sp-line);
+    border-bottom: 1px solid var(--sp-line-soft);
   }
 
   .gantt-month-bar-cell {
-    background: #1f2328;
-    color: #f0f0eb;
-    font-family: var(--sp-font-mono);
-    font-size: 10px;
+    background: linear-gradient(#f9fafb, var(--sp-chrome));
+    color: var(--sp-text-label);
+    font-size: 11px;
     font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
     padding: 0 8px;
     display: flex;
     align-items: center;
-    border-right: 2px solid #57606a;
-    border-bottom: 1px solid #57606a;
+    border-right: 1px solid var(--sp-line);
+    border-bottom: 1px solid var(--sp-line-soft);
+    box-shadow: inset 1px 0 0 #ffffff, inset 0 1px 0 #ffffff;
     overflow: hidden;
     white-space: nowrap;
   }
@@ -1920,10 +2016,11 @@ kbd {
   <!-- ── Title bar (full width) ── -->
 
   <header class="titlebar">
-    <div class="spacer"></div>
-    <div class="grooves" aria-hidden="true"></div>
+    <button class="btn side-toggle" id="sidebar-toggle" onclick="toggleSidebar()" aria-expanded="true"
+            aria-controls="proj-sidebar" aria-label="Show or hide the sidebar" title="Sidebar">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+    </button>
     <div class="brand">Gantt Chart<span class="ver" id="app-version"></span></div>
-    <div class="grooves" aria-hidden="true"></div>
     <div class="spacer"></div>
   </header>
 
@@ -1939,14 +2036,13 @@ kbd {
 
       <div class="side-head">
         <span>Projects</span>
-        <button class="btn sm" id="psb-collapse-btn" onclick="toggleSidebar()" title="Collapse">◀</button>
       </div>
 
       <div class="well psb-list" id="psb-list"></div>
 
       <div class="psb-footer">
-        <button class="btn sm" onclick="newProject()">+ New</button>
-        <button class="btn sm" onclick="document.getElementById('import-file').click()">⬆ Import</button>
+        <button class="btn sm" onclick="newProject()"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>New</button>
+        <button class="btn sm" onclick="document.getElementById('import-file').click()"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 11V3M4.5 6.5L8 3l3.5 3.5M3 13h10"/></svg>Import</button>
         <input type="file" id="import-file" accept=".json" style="display:none" onchange="importProject(event)">
       </div>
 
@@ -1963,26 +2059,24 @@ kbd {
       <div class="sec-toolbar">
 
         <div class="sec-toolbar-left">
-          <button class="btn sm mono-btn" id="top-bar-toggle" onclick="toggleSidebar()" title="Toggle sidebar">◀▶</button>
-          <div class="sec-toolbar-divider"></div>
           <span id="proj-name-display" class="sec-toolbar-proj-name">Untitled</span>
           <span class="badge saved-badge" id="saved-badge"><span class="lamp"></span>Saved</span>
         </div>
 
         <div class="sec-toolbar-right">
-          <button class="btn sm" onclick="addTask()">+ Task</button>
-          <button class="btn sm" onclick="addMilestone()">◆ Milestone</button>
-          <button class="btn sm" onclick="addGroup()">+ Group</button>
-          <button class="btn sm" onclick="compactSchedule()" title="Move all tasks to earliest possible dates">↤ Compact</button>
+          <button class="btn sm" onclick="addTask()"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Task</button>
+          <button class="btn sm" onclick="addMilestone()"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5L13.5 8 8 13.5 2.5 8z"/></svg>Milestone</button>
+          <button class="btn sm" onclick="addGroup()"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Group</button>
+          <button class="btn sm" onclick="compactSchedule()" title="Move all tasks to earliest possible dates"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3v10M13.5 8H5M8 5L5 8l3 3"/></svg>Compact</button>
 
           <div class="sec-toolbar-divider"></div>
 
-          <button class="btn sm mono-btn" id="btn-undo" onclick="undo()" disabled title="Undo (Ctrl+Z)">↩ 0</button>
-          <button class="btn sm mono-btn" id="btn-redo" onclick="redo()" disabled title="Redo (Ctrl+Y)">↪ 0</button>
+          <button class="btn sm mono-btn" id="btn-undo" onclick="undo()" disabled title="Undo (Ctrl+Z)" aria-label="Undo"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3.5L2.5 6.5l3 3"/><path d="M2.5 6.5H10a3.5 3.5 0 0 1 0 7H7"/></svg><span class="n">0</span></button>
+          <button class="btn sm mono-btn" id="btn-redo" onclick="redo()" disabled title="Redo (Ctrl+Y)" aria-label="Redo"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 3.5l3 3-3 3"/><path d="M13.5 6.5H6a3.5 3.5 0 0 0 0 7h3"/></svg><span class="n">0</span></button>
 
           <div class="sec-toolbar-divider"></div>
 
-          <button class="btn sm" onclick="saveProjectAs()">Save As…</button>
+          <button class="btn sm" onclick="saveProjectAs()">Save as…</button>
         </div>
 
       </div>
@@ -1998,7 +2092,7 @@ kbd {
           <h3>
             <span class="card-title" onclick="toggleTasksCard()" title="Click to collapse">Tasks</span>
             <div class="card-tools">
-              <button class="btn sm" id="tasks-collapse-btn" onclick="toggleTasksCard()" title="Collapse task editor">▲</button>
+              <button class="btn sm icon-sm" id="tasks-collapse-btn" onclick="toggleTasksCard()" title="Collapse task editor" aria-label="Show or hide the task editor" aria-expanded="true" aria-controls="tasks-body"><svg class="ic chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg></button>
             </div>
           </h3>
 
@@ -2009,7 +2103,7 @@ kbd {
                   <tr>
                     <th style="width:28px"></th>
                     <th style="width:30px">#</th>
-                    <th>Task Name</th>
+                    <th>Task name</th>
                     <th style="width:120px">Start</th>
                     <th style="width:80px">Days</th>
                     <th style="width:110px">End (calc.)</th>
@@ -2033,7 +2127,7 @@ kbd {
         <section class="card">
 
           <h3>
-            <span>Gantt Chart</span>
+            <span>Gantt chart</span>
             <div class="card-tools">
               <button class="btn sm on" id="dep-toggle" onclick="toggleDeps()" title="Toggle dependency arrows">Deps</button>
               <button class="btn sm" id="compact-toggle" onclick="toggleCompact()" title="Slim row height">Slim</button>
@@ -2047,7 +2141,7 @@ kbd {
           </h3>
 
           <div class="card-body">
-            <div class="empty-state" id="gantt-empty">Use + Task in the toolbar to add tasks</div>
+            <div class="empty-state" id="gantt-empty">Add a task with the Task button in the toolbar</div>
             <div class="well gantt-wrap" id="gantt-wrap"></div>
           </div>
 
@@ -2057,6 +2151,11 @@ kbd {
       </div><!-- .page -->
     </div><!-- .app-main -->
   </div><!-- .app-body -->
+
+  <footer class="status">
+    <span id="status-left">Untitled</span>
+    <span>Saved in this browser</span>
+  </footer>
 </div><!-- .app-shell -->
 
 <script>
@@ -2067,7 +2166,7 @@ function toggleTasksCard() {
   if (!body) return;
   const collapsed = body.style.display === 'none';
   body.style.display = collapsed ? '' : 'none';
-  if (btn) btn.textContent = collapsed ? '▲' : '▼';
+  if (btn) btn.setAttribute('aria-expanded', String(collapsed));
   try { localStorage.setItem('gantt_tasks_collapsed', collapsed ? '0' : '1'); } catch(e) {}
 }
 
@@ -2078,10 +2177,25 @@ function restoreTasksCard() {
       const body = document.getElementById('tasks-body');
       const btn  = document.getElementById('tasks-collapse-btn');
       if (body) body.style.display = 'none';
-      if (btn)  btn.textContent = '▼';
+      if (btn)  btn.setAttribute('aria-expanded', 'false');
     }
   } catch(e) {}
 }
+
+// ── Small inline SVG icons for buttons (16px box, stroked) ────────────────
+const _svg = d =>
+  `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  close:    _svg('<path d="M4 4l8 8M12 4l-8 8"/>'),
+  pencil:   _svg('<path d="M10.5 2.5l3 3L6 13H3v-3z"/>'),
+  download: _svg('<path d="M8 2.5v8M4.5 7L8 10.5 11.5 7M3 13.5h10"/>'),
+  up:       _svg('<path d="M4 10l4-4 4 4"/>'),
+  down:     _svg('<path d="M4 6l4 4 4-4"/>'),
+  right:    _svg('<path d="M6 4l4 4-4 4"/>'),
+  outdent:  _svg('<path d="M3 3v10M13 8H6M9 5L6 8l3 3"/>'),
+  indent:   _svg('<path d="M13 3v10M3 8h7M7 5l3 3-3 3"/>'),
+  caret:    '<svg class="ic caret" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg>',
+};
 
 // ── Project sidebar ────────────────────────────────────────────────────────
 let _sidebarCollapsed = localStorage.getItem('gantt_sidebar_collapsed') === '1';
@@ -2094,9 +2208,9 @@ function toggleSidebar() {
 
 function applySidebarState() {
   const sb  = document.getElementById('proj-sidebar');
-  const btn = document.getElementById('psb-collapse-btn');
+  const btn = document.getElementById('sidebar-toggle');
   if (sb)  sb.classList.toggle('collapsed', _sidebarCollapsed);
-  if (btn) btn.textContent = _sidebarCollapsed ? '▶' : '◀';
+  if (btn) btn.setAttribute('aria-expanded', String(!_sidebarCollapsed));
 }
 
 function refreshProjectList() {
@@ -2148,17 +2262,20 @@ function refreshProjectList() {
 
     const renameBtn = document.createElement('button');
     renameBtn.title = 'Rename';
-    renameBtn.textContent = '✎';
+    renameBtn.innerHTML = ICON.pencil;
+    renameBtn.setAttribute('aria-label', 'Rename');
     renameBtn.addEventListener('click', (e) => { e.stopPropagation(); renameProject(name); });
 
     const exportBtn = document.createElement('button');
     exportBtn.title = 'Export';
-    exportBtn.textContent = '⎙';
+    exportBtn.innerHTML = ICON.download;
+    exportBtn.setAttribute('aria-label', 'Export');
     exportBtn.addEventListener('click', (e) => { e.stopPropagation(); exportNamedProject(name); });
 
     const deleteBtn = document.createElement('button');
     deleteBtn.title = 'Delete';
-    deleteBtn.textContent = '×';
+    deleteBtn.innerHTML = ICON.close;
+    deleteBtn.setAttribute('aria-label', 'Delete');
     deleteBtn.addEventListener('click', (e) => { e.stopPropagation(); deleteNamedProject(name); });
 
     const actions = document.createElement('div');
@@ -2280,8 +2397,8 @@ function clearUndo() {
 function updateUndoUI() {
   const u = document.getElementById('btn-undo');
   const r = document.getElementById('btn-redo');
-  if (u) { u.textContent = `↩ ${undoStack.length}`; u.disabled = !undoStack.length; }
-  if (r) { r.textContent = `↪ ${redoStack.length}`; r.disabled = !redoStack.length; }
+  if (u) { u.querySelector('.n').textContent = undoStack.length; u.disabled = !undoStack.length; }
+  if (r) { r.querySelector('.n').textContent = redoStack.length; r.disabled = !redoStack.length; }
 }
 
 // Keyboard shortcuts
@@ -3520,6 +3637,7 @@ function updateProjectUI() {
     ? escHtml(currentProjectName)
     : 'Untitled <span style="font-size:10px;color:#8c959f;font-weight:400">— unsaved</span>';
   refreshProjectList();
+  updateStats();
 }
 
 function flashSaved() {
@@ -3540,6 +3658,7 @@ function renderTable(immediate) {
   _tableTimer = setTimeout(() => { _tableTimer = null; _doRenderTable(); }, 80);
 }
 function _doRenderTable() {
+  updateStats();
   const tbody = document.getElementById('task-body');
   tbody.innerHTML = '';
 
@@ -3580,10 +3699,10 @@ function _doRenderTable() {
         <button class="group-picker-btn${group ? ' assigned' : ''}"
           ${group ? `style="color:${group.color}"` : ''}
           title="${group ? escHtml(`G${groupNumber(group)} ${group.name}`) : 'Assign group'}"
-          onclick="openGroupPicker(event,${t.id})">▾</button>
+          onclick="openGroupPicker(event,${t.id})">${ICON.caret}</button>
       </div></td>`;
 
-    const deleteCell = `<td><button class="del-btn" onclick="confirmRemoveTask(${t.id})">✕</button></td>`;
+    const deleteCell = `<td><button class="del-btn" title="Delete task" aria-label="Delete task" onclick="confirmRemoveTask(${t.id})">${ICON.close}</button></td>`;
 
     if (isMilestone) {
       tr.style.background = '#fafaff';
@@ -3664,15 +3783,15 @@ function _doRenderTable() {
     tr.innerHTML = `
       <td style="padding:2px 4px;white-space:nowrap">
         <div style="display:flex;flex-direction:column;gap:1px">
-          <button onclick="moveGroup(${g.id},-1)" ${isFirst ? 'disabled' : ''} style="${smallBtn(isFirst)}" title="Move up">▲</button>
-          <button onclick="moveGroup(${g.id},1)"  ${isLast  ? 'disabled' : ''} style="${smallBtn(isLast)}"  title="Move down">▼</button>
+          <button onclick="moveGroup(${g.id},-1)" ${isFirst ? 'disabled' : ''} style="${smallBtn(isFirst)}" title="Move up" aria-label="Move up">${ICON.up}</button>
+          <button onclick="moveGroup(${g.id},1)"  ${isLast  ? 'disabled' : ''} style="${smallBtn(isLast)}"  title="Move down" aria-label="Move down">${ICON.down}</button>
         </div>
       </td>
       <td style="${MONO};font-size:10px;color:#8c959f;text-align:right;padding-right:4px">G${groupNumber(g)}</td>
       <td>
         <div class="group-hdr-inner" style="padding-left:${depth * INDENT}px">
           ${hasKids
-            ? `<button onclick="toggleGroupCollapse(${g.id})" title="${collapsed ? 'Expand' : 'Collapse'}" style="background:none;border:none;color:#6e7781;cursor:pointer;font-size:9px;padding:0 4px 0 0;line-height:1;flex-shrink:0;width:14px">${collapsed ? '▶' : '▼'}</button>`
+            ? `<button onclick="toggleGroupCollapse(${g.id})" title="${collapsed ? 'Expand' : 'Collapse'}" style="background:none;border:none;color:#6e7781;cursor:pointer;font-size:9px;padding:0 4px 0 0;line-height:1;flex-shrink:0;width:14px">${collapsed ? ICON.right : ICON.down}</button>`
             : '<span style="display:inline-block;width:14px;flex-shrink:0"></span>'}
           <input type="text" value="${escHtml(g.name)}" class="group-hdr-name"
             style="border:1px solid transparent;border-radius:2px;padding:2px 4px;flex:1"
@@ -3698,14 +3817,14 @@ function _doRenderTable() {
         onchange="setDeps('group',${g.id},this.value)"></td>
       <td style="padding:0">
         <div style="display:flex;justify-content:center;align-items:center;gap:2px;height:100%">
-          <button class="indent-btn" onclick="outdentGroup(${g.id})" ${canOut ? '' : 'disabled'} title="Outdent — move up a level">⇤</button>
-          <button class="indent-btn" onclick="indentGroup(${g.id})"  ${canIndent ? '' : 'disabled'} title="Indent — put inside the group above">⇥</button>
+          <button class="indent-btn" onclick="outdentGroup(${g.id})" ${canOut ? '' : 'disabled'} title="Outdent — move up a level" aria-label="Outdent">${ICON.outdent}</button>
+          <button class="indent-btn" onclick="indentGroup(${g.id})"  ${canIndent ? '' : 'disabled'} title="Indent — put inside the group above" aria-label="Indent">${ICON.indent}</button>
         </div>
       </td>
       <td style="text-align:center;padding:0"><div style="display:flex;justify-content:center;align-items:center;height:100%">
         <button class="col-btn" style="background:${g.color}" onclick="openColourPicker(event,${g.id},'group')"></button>
       </div></td>
-      <td><button class="del-btn" title="Delete group" onclick="confirmRemoveGroup(${g.id})">✕</button></td>
+      <td><button class="del-btn" title="Delete group" aria-label="Delete group" onclick="confirmRemoveGroup(${g.id})">${ICON.close}</button></td>
     `;
 
     tbody.appendChild(tr);
@@ -3740,7 +3859,20 @@ function _doRenderTable() {
 }
 
 // ── Stats ──────────────────────────────────────────────────────────────────
-function updateStats() { /* stats bar removed — no-op */ }
+// Status bar: project name and what it holds
+function updateStats() {
+  const el = document.getElementById('status-left');
+  if (!el) return;
+  const nMile  = tasks.filter(t => t.type === 'milestone').length;
+  const nTask  = tasks.length - nMile;
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  el.textContent = [
+    currentProjectName || 'Unsaved draft',
+    plural(nTask, 'task'),
+    plural(nMile, 'milestone'),
+    plural(groups.length, 'group'),
+  ].join(' · ');
+}
 
 // ── Gantt rendering ────────────────────────────────────────────────────────
 function setView(mode) {
@@ -3877,8 +4009,8 @@ function _renderGantt() {
       cell.style.justifyContent = 'center';
       cell.style.gap = compactMode ? '0' : '1px';
       cell.innerHTML =
-        `<span style="font-size:9px;color:${isToday?'#0969da':'#8c959f'};line-height:1;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:0.05em">${dayLetter}</span>` +
-        `<span style="font-size:10px;font-weight:${isToday?'700':'400'};color:${isToday?'#0969da':'#1f2328'};line-height:1;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">${dateNum}</span>`;
+        `<span style="font-size:9px;font-weight:400;color:${isToday?'var(--sp-accent-text)':'var(--sp-text-muted)'};line-height:1">${dayLetter}</span>` +
+        `<span style="font-size:10px;font-weight:${isToday?'700':'500'};color:${isToday?'var(--sp-accent-text)':'var(--sp-text-label)'};line-height:1;font-family:var(--sp-font-mono)">${dateNum}</span>`;
     } else {
       cell.textContent = col.label;
     }
@@ -3912,9 +4044,9 @@ function _renderGantt() {
       label.style.userSelect = 'none';
       label.style.cursor     = 'pointer';
 
-      const arrow = hasChildren ? (collapsed ? '▶' : '▼') : '';
+      const arrow = hasChildren ? (collapsed ? ICON.right : ICON.down) : '';
       label.innerHTML =
-        `<span class="gantt-collapse" style="font-size:9px;color:#6e7781;margin-right:5px;flex-shrink:0;width:10px;cursor:pointer">${arrow}</span>` +
+        `<span class="gantt-collapse" style="color:#6e7781;margin-right:5px;flex-shrink:0;width:12px;display:inline-flex;cursor:pointer">${arrow}</span>` +
         `<span class="task-num" style="min-width:22px">G${groupNumber(g)}</span>` +
         `<span style="width:8px;height:8px;border-radius:2px;background:${g.color};margin-right:7px;flex-shrink:0;display:inline-block"></span>` +
         `<span style="overflow:hidden;text-overflow:ellipsis">${escHtml(g.name)}</span>`;
@@ -5077,7 +5209,7 @@ const DIALOG_TITLES = { alert: 'Notice', confirm: 'Confirm', prompt: 'Name' };
 //
 //    .backdrop
 //      .dialog
-//        .dialog-head   grooves · title · grooves
+//        .dialog-head   title (left-aligned)
 //        .dialog-body   message (+ text field for prompts)
 //        .dialog-foot   [Cancel]  (( OK ))   ← ring marks the Enter button
 //
@@ -5089,9 +5221,7 @@ function _fxDialog({ msg, type, onOk, defaultVal, okLabel = 'OK', danger = false
   backdrop.innerHTML = `
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="fx-dlg-title">
       <div class="dialog-head">
-        <div class="grooves" aria-hidden="true"></div>
         <h2 id="fx-dlg-title">${DIALOG_TITLES[type]}</h2>
-        <div class="grooves" aria-hidden="true"></div>
       </div>
       <div class="dialog-body">
         <p class="dialog-msg"></p>

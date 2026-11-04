@@ -18,251 +18,1302 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.2/proj4.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4leaflet/1.0.2/proj4leaflet.min.js"></script>
 <style>
-  :root {
-    --bg: #ffffff;
-    --bg-subtle: #f6f8fa;
-    --border: #d0d7de;
-    --text: #1f2328;
-    --muted: #656d76;
-    --accent: #0969da;
-    --accent-fg: #ffffff;
-    --danger: #cf222e;
-    --shadow: 0 1px 0 rgba(31,35,40,.04), 0 8px 24px rgba(66,74,83,.12);
-    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
-    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+/* ==========================================================================
+
+   SOFT PLATINUM THEME — v2  (Nov 2026)
+
+   Shared look for the Work Tools suite. GitHub light colours and type,
+   with a gently physical finish borrowed from Mac OS 9 "Platinum":
+   raised buttons and panels, sunken wells and fields, a ring round the
+   default button, a plain left-aligned title bar, striped meters.
+
+   v2: title bar is left-aligned with no grooves or logo; sidebar toggle
+   (.side-toggle) stays held down while the sidebar is showing.
+
+   --------------------------------------------------------------------------
+   HOW TO USE
+   --------------------------------------------------------------------------
+
+   The tools are single files with no build step, so this whole file is
+   pasted into the tool's <style> block, at the top, before the tool's own
+   rules. Keep the version line above so it is clear which theme a tool is
+   on. When the theme changes, bump the version and re-paste.
+
+   Everything is driven by the --sp-* variables in section 1. Change a
+   colour there, not in the component rules.
+
+   Class names are plain and readable (.btn, .card, .well ...). When
+   converting an older tool, remove its own rules for those classes so
+   the two sets do not fight.
+
+   Light source: from above. Two recipes are used throughout:
+
+     raised  = white top highlight + soft shadow underneath
+     sunken  = soft inner shadow at the top
+
+   Keep FLAT (do not theme): 3D viewports, canvases, very dense data
+   tables, and printed output (section 16 strips the finish for print).
+
+   --------------------------------------------------------------------------
+   MARKUP CHEAT SHEET
+   --------------------------------------------------------------------------
+
+   App shell
+
+     <div class="app">
+       <header class="titlebar">
+         <button class="btn side-toggle" aria-expanded="true" aria-controls="side"
+                 aria-label="Show or hide the sidebar" title="Sidebar"> svg </button>
+         <div class="brand">Tool name<span class="ver">v12</span></div>
+         ... tool controls ...
+         <div class="spacer"></div>
+         <button class="btn">Export</button>
+       </header>
+       <div class="body">
+         <nav class="side"> ... </nav>
+         <main class="main"> ... </main>
+       </div>
+       <footer class="status"><span>Saved</span><span>Code ref</span></footer>
+     </div>
+
+     The title bar reads left to right: sidebar toggle (only if the tool
+     has a sidebar), name and version, then the tool's controls. No logo,
+     no grooves. Every tool has a status bar.
+
+   Sidebar toggle (the panel icon; keep aria-expanded in step with the sidebar)
+
+     <button class="btn side-toggle" aria-expanded="true" aria-controls="side"
+             aria-label="Show or hide the sidebar" title="Sidebar">
+       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
+            aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+     </button>
+
+   Buttons
+
+     <button class="btn">Reset</button>
+     <button class="btn primary">Calculate</button>
+     <button class="btn danger">Delete</button>
+     <button class="btn sm">New</button>
+     <span class="ring"><button class="btn primary">Calculate</button></span>
+                                            ^ default button (what Enter does)
+
+   Switches (segmented control)
+
+     <div class="seg" role="group" aria-label="Member type">
+       <button class="on" aria-pressed="true">Beam</button>
+       <button aria-pressed="false">Slab</button>
+     </div>
+
+   Sidebar list
+
+     <nav class="side">
+       <div class="side-head"><span>Projects</span><button class="btn sm">New</button></div>
+       <div class="well">
+         <div class="proj">Project name</div>
+         <a class="doc active" href="#">Document</a>
+       </div>
+     </nav>
+
+   Card with fields
+
+     <section class="card">
+       <h3>Section</h3>
+       <div class="card-body">
+         <div class="fields">
+           <div class="field">
+             <label for="b">Width b</label>
+             <div class="inp"><input id="b" value="300"><span class="unit">mm</span></div>
+           </div>
+         </div>
+       </div>
+     </section>
+
+   Results table in a well, with a meter and status badge
+
+     <h3>Results<span class="badge ok"><span class="lamp"></span>All checks pass</span></h3>
+     <div class="well">
+       <table class="table">
+         <tr><td>Bending</td><td class="num">0.79<div class="meter"><span style="width: 79%"></span></div></td></tr>
+       </table>
+     </div>
+
+     Badge / meter states:  ok (green, default) · warn (amber) · fail (red)
+       <span class="badge warn"> ... </span>      <div class="meter fail"> ... </div>
+
+   Tabs
+
+     <div class="tabs" role="tablist">
+       <button class="tab on" role="tab" aria-selected="true">Inputs</button>
+       <button class="tab" role="tab" aria-selected="false">Results</button>
+     </div>
+     <div class="tab-panel"> ... </div>
+
+   Menu (dropdown / popover)
+
+     <div class="menu" role="menu">
+       <button role="menuitem">Open…</button>
+       <div class="menu-sep"></div>
+       <button role="menuitem">Export DXF</button>
+     </div>
+
+   Dialog
+
+     <div class="backdrop">
+       <div class="dialog" role="dialog" aria-labelledby="dlg-title">
+         <div class="dialog-head"><h2 id="dlg-title">Save as</h2></div>
+         <div class="dialog-body"> ... </div>
+         <div class="dialog-foot">
+           <button class="btn">Cancel</button>
+           <span class="ring"><button class="btn primary">Save</button></span>
+         </div>
+       </div>
+     </div>
+
+   ========================================================================== */
+
+
+
+
+/* ==========================================================================
+   1. VARIABLES
+   ========================================================================== */
+
+:root {
+
+  /* ----- Type ----- */
+
+  --sp-font:       -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  --sp-font-mono:  ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sp-size:       14px;
+  --sp-size-small: 13px;
+  --sp-size-tiny:  12px;
+
+
+  /* ----- Surfaces (back to front) ----- */
+
+  --sp-ground:     #e4e8ec;   /* behind everything                        */
+  --sp-chrome:     #eceff2;   /* sidebars, title / status bars            */
+  --sp-panel:      #f7f8fa;   /* cards, dialogs                           */
+  --sp-well:       #ffffff;   /* sunken lists, tables, fields             */
+  --sp-pressed:    #dfe4e9;   /* a button or switch that is held down     */
+
+
+  /* ----- Outlines ----- */
+
+  --sp-line:        #c3cad2;  /* panels, wells, bars                      */
+  --sp-line-card:   #c8ced5;  /* cards                                    */
+  --sp-line-ctrl:   #aab2bb;  /* buttons, switches                        */
+  --sp-line-field:  #b4bcc6;  /* text fields                              */
+  --sp-line-soft:   #d5dbe1;  /* etched divider under card headings       */
+  --sp-line-row:    #eef1f4;  /* table rows                               */
+  --sp-ring:        #8f99a4;  /* default-button ring                      */
+
+
+  /* ----- Text ----- */
+
+  --sp-text:        #1f2328;
+  --sp-text-label:  #3d4650;  /* headings in chrome, table headers        */
+  --sp-text-muted:  #59636e;
+
+
+  /* ----- Accents (GitHub) ----- */
+
+  --sp-accent:        #0969da;   /* links, focus, checkboxes              */
+  --sp-accent-text:   #0550ae;   /* the chosen switch, link hover         */
+  --sp-selection:     #d6e7fb;   /* selected list row                     */
+  --sp-selection-hov: #f0f4f8;   /* hovered list row                      */
+
+  --sp-green:         #1f883d;   /* primary action                        */
+  --sp-green-top:     #2c974b;
+  --sp-green-line:    #1a7536;
+  --sp-green-text:    #116329;
+
+  --sp-amber:         #bf8700;
+  --sp-amber-text:    #7d4e00;
+
+  --sp-red:           #cf222e;
+  --sp-red-text:      #a40e26;
+
+
+  /* ----- Depth ----- */
+
+  --sp-highlight:     inset 0 1px 0 #ffffff;
+
+  --sp-raised:        inset 0 1px 0 #ffffff,
+                      0 1px 2px rgba(20, 30, 40, 0.12);
+
+  --sp-sunken:        inset 0 1px 2px rgba(20, 30, 40, 0.10);
+
+  --sp-held:          inset 0 1px 3px rgba(20, 30, 40, 0.16);
+
+  --sp-card-shadow:   inset 0 1px 0 #ffffff,
+                      0 1px 2px rgba(20, 30, 40, 0.06),
+                      0 3px 8px rgba(20, 30, 40, 0.06);
+
+  --sp-float-shadow:  inset 0 1px 0 #ffffff,
+                      0 6px 16px rgba(20, 30, 40, 0.18);
+
+  --sp-dialog-shadow: inset 0 1px 0 #ffffff,
+                      0 12px 32px rgba(20, 30, 40, 0.25);
+
+  --sp-focus:         0 0 0 3px rgba(9, 105, 218, 0.2);
+
+  --sp-face:          linear-gradient(#ffffff, #eef1f4);   /* button face */
+  --sp-face-hover:    linear-gradient(#ffffff, #f4f6f8);
+
+
+  /* ----- Corners ----- */
+
+  --sp-r-ctrl:   5px;   /* buttons, switches, wells */
+  --sp-r-card:   6px;   /* cards, menus             */
+  --sp-r-field:  4px;   /* text fields              */
+  --sp-r-dialog: 8px;
+}
+
+
+
+
+/* ==========================================================================
+   2. BASE
+   ========================================================================== */
+
+body {
+  margin: 0;
+  font-family: var(--sp-font);
+  font-size: var(--sp-size);
+  line-height: 1.45;
+  color: var(--sp-text);
+  background: var(--sp-ground);
+}
+
+a       { color: var(--sp-accent); }
+a:hover { color: var(--sp-accent-text); }
+
+:focus-visible {
+  outline: 2px solid var(--sp-accent);
+  outline-offset: 1px;
+}
+
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+  accent-color: var(--sp-accent);
+}
+
+code, kbd, .mono {
+  font-family: var(--sp-font-mono);
+  font-size: 0.92em;
+}
+
+kbd {
+  padding: 0 5px;
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: 4px;
+  background: var(--sp-face);
+  box-shadow: var(--sp-raised);
+}
+
+
+
+
+/* ==========================================================================
+   3. APP SHELL
+   ========================================================================== */
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--sp-ground);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.main {
+  flex: 999 1 560px;
+  min-width: 0;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.spacer { flex: 1; }
+
+
+
+
+/* ==========================================================================
+   4. TITLE BAR
+   ========================================================================== */
+
+.titlebar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 7px 12px;
+  background: linear-gradient(#f9fafb, var(--sp-chrome));
+  border-bottom: 1px solid var(--sp-line);
+  box-shadow: var(--sp-highlight), 0 1px 3px rgba(20, 30, 40, 0.06);
+}
+
+/* Name and version sit at the left, straight after the sidebar toggle */
+.brand {
+  flex: none;
+  margin-right: 6px;
+  font-weight: 600;
+  font-size: var(--sp-size);
+  padding: 0 2px;
+  white-space: nowrap;
+}
+
+.ver {
+  margin-left: 6px;
+  font-weight: 500;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+
+
+
+/* ==========================================================================
+   5. BUTTONS
+   ========================================================================== */
+
+.btn,
+.icon-btn {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  font-weight: 500;
+  color: var(--sp-text);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-ctrl);
+  padding: 4px 14px;
+  min-height: 30px;
+  box-shadow: var(--sp-raised);
+  cursor: pointer;
+}
+
+.btn:hover,
+.icon-btn:hover {
+  background: var(--sp-face-hover);
+}
+
+/* Pressed: darkens and drops 1 px */
+.btn:active,
+.icon-btn:active {
+  transform: translateY(1px);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+.btn:disabled,
+.icon-btn:disabled {
+  color: var(--sp-text-muted);
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
+  background: var(--sp-face);
+  box-shadow: var(--sp-highlight);
+}
+
+.icon-btn {
+  width: 30px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+}
+
+.btn.sm {
+  min-height: 24px;
+  padding: 1px 8px;
+  font-size: var(--sp-size-tiny);
+}
+
+
+/* ----- Sidebar toggle: held down while the sidebar is showing ----- */
+
+.btn.side-toggle,
+.icon-btn.side-toggle {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+
+.side-toggle svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.btn.side-toggle[aria-expanded="true"],
+.icon-btn.side-toggle[aria-expanded="true"] {
+  color: var(--sp-accent-text);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+
+/* ----- Primary (green) ----- */
+
+.btn.primary {
+  color: #ffffff;
+  font-weight: 600;
+  background: linear-gradient(var(--sp-green-top), var(--sp-green));
+  border-color: var(--sp-green-line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2),
+              0 1px 2px rgba(20, 30, 40, 0.18);
+}
+
+.btn.primary:hover {
+  background: linear-gradient(#30a050, #22903f);
+}
+
+.btn.primary:active {
+  background: #1c7c38;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+
+/* ----- Danger (red text, red when pressed) ----- */
+
+.btn.danger {
+  color: var(--sp-red-text);
+}
+
+.btn.danger:active {
+  color: #ffffff;
+  background: var(--sp-red);
+  border-color: #a40e26;
+}
+
+
+/* ----- Default-button ring: wrap the button that Enter triggers ----- */
+
+.ring {
+  display: inline-flex;
+  padding: 2px;
+  border: 1.5px solid var(--sp-ring);
+  border-radius: 8px;
+  box-shadow: inset 0 1px 1px rgba(20, 30, 40, 0.08), 0 1px 0 #ffffff;
+}
+
+
+
+
+/* ==========================================================================
+   6. SWITCHES (segmented control) and TOOLBAR
+   ========================================================================== */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.seg {
+  display: inline-flex;
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: 0 1px 2px rgba(20, 30, 40, 0.12);
+}
+
+.seg button {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 4px 14px;
+  min-height: 30px;
+  margin-left: -1px;
+  border: 1px solid var(--sp-line-ctrl);
+  background: var(--sp-face);
+  color: var(--sp-text);
+  box-shadow: var(--sp-highlight);
+  cursor: pointer;
+}
+
+.seg button:first-child { margin-left: 0; border-radius: var(--sp-r-ctrl) 0 0 var(--sp-r-ctrl); }
+.seg button:last-child  { border-radius: 0 var(--sp-r-ctrl) var(--sp-r-ctrl) 0; }
+
+.seg button:hover { background: var(--sp-face-hover); }
+
+/* The chosen option stays held down */
+.seg button.on {
+  color: var(--sp-accent-text);
+  font-weight: 600;
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--sp-size-small);
+}
+
+.check input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+
+
+
+
+/* ==========================================================================
+   7. SIDEBAR and LISTS
+   ========================================================================== */
+
+.side {
+  flex: 1 1 240px;
+  background: var(--sp-chrome);
+  border-right: 1px solid var(--sp-line);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.7);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-label);
+}
+
+.side .well {
+  flex: 1;
+  padding: 4px;
+}
+
+.proj {
+  padding: 8px 8px 2px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-muted);
+}
+
+.doc {
+  display: block;
+  padding: 4px 8px 4px 16px;
+  border-radius: 3px;
+  color: var(--sp-text);
+  text-decoration: none;
+}
+
+.doc:hover  { background: var(--sp-selection-hov); color: var(--sp-text); }
+.doc.active { background: var(--sp-selection); font-weight: 600; }
+
+
+
+
+/* ==========================================================================
+   8. WELLS (sunken white areas for lists and tables)
+   ========================================================================== */
+
+.well {
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line);
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+  overflow: auto;
+}
+
+
+
+
+/* ==========================================================================
+   9. CARDS
+   ========================================================================== */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.card {
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-card);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-card-shadow);
+}
+
+/* Heading with an etched line beneath (dark line + white line) */
+.card h3 {
+  margin: 0 12px;
+  padding: 9px 2px 7px;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+.card-body { padding: 14px; }
+
+
+
+
+/* ==========================================================================
+   10. FIELDS
+   ========================================================================== */
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.field label {
+  display: block;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+/* The box. Holds an <input> or <select>, plus an optional .unit */
+.inp {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 8px;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-field);
+  border-radius: var(--sp-r-field);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+}
+
+.inp:focus-within {
+  border-color: var(--sp-accent);
+  box-shadow: var(--sp-sunken), var(--sp-focus);
+}
+
+.inp input,
+.inp select,
+.inp textarea {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  padding: 4px 0;
+}
+
+.inp textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+
+.unit {
+  margin-left: 6px;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+/* A field that is calculated, not typed */
+.inp.readonly {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+
+
+
+/* ==========================================================================
+   11. TABLES
+   ========================================================================== */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--sp-size-small);
+}
+
+.table th {
+  text-align: left;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-label);
+  padding: 5px 12px;
+  background: linear-gradient(#fbfcfd, #eef1f4);
+  border-bottom: 1px solid #d0d6dc;
+  border-right: 1px solid #e1e5ea;
+  box-shadow: var(--sp-highlight);
+}
+
+.table th:last-child { border-right: 0; }
+
+.table td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--sp-line-row);
+}
+
+.table tr:last-child td { border-bottom: 0; }
+
+.table tbody tr:hover td { background: #f8fafc; }
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dense tables: drop the header bevel so the data stays quiet */
+.table.flat th {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+
+
+
+/* ==========================================================================
+   12. METERS and STATUS BADGES
+   ========================================================================== */
+
+/* Utilisation / progress: a groove with a striped bar in it.
+   Set the bar's width inline:  <span style="width: 79%"></span> */
+
+.meter {
+  height: 9px;
+  margin-top: 3px;
+  padding: 1px;
+  box-sizing: border-box;
+  background: #eef1f4;
+  border: 1px solid var(--sp-line);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 1px rgba(20, 30, 40, 0.08);
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  max-width: 100%;
+  border-radius: 2px;
+  background: repeating-linear-gradient(-45deg, #2ea043 0, #2ea043 5px, #3fb153 5px, #3fb153 10px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.meter.warn span {
+  background: repeating-linear-gradient(-45deg, #bf8700 0, #bf8700 5px, #d4a72c 5px, #d4a72c 10px);
+}
+
+.meter.fail span {
+  background: repeating-linear-gradient(-45deg, #cf222e 0, #cf222e 5px, #e5534b 5px, #e5534b 10px);
+}
+
+
+/* Badge: a status lamp on a small raised plate */
+
+.badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  line-height: 18px;
+  padding: 1px 8px 1px 6px;
+  border: 1px solid #c3d9c8;
+  border-radius: 4px;
+  color: var(--sp-green-text);
+  background: linear-gradient(#f8fbf9, #edf5ef);
+  box-shadow: var(--sp-highlight), 0 1px 1px rgba(20, 30, 40, 0.06);
+  white-space: nowrap;
+}
+
+.lamp {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #c3f7c8, #2ea043 65%);
+  box-shadow: 0 0 3px rgba(46, 160, 67, 0.5);
+}
+
+.badge.warn {
+  color: var(--sp-amber-text);
+  border-color: #e6d29a;
+  background: linear-gradient(#fffcf0, #fbf3d6);
+}
+
+.badge.warn .lamp {
+  background: radial-gradient(circle at 35% 35%, #fff1b3, #d4a72c 65%);
+  box-shadow: 0 0 3px rgba(191, 135, 0, 0.5);
+}
+
+.badge.fail {
+  color: var(--sp-red-text);
+  border-color: #f1b5b9;
+  background: linear-gradient(#fff8f8, #ffebe9);
+}
+
+.badge.fail .lamp {
+  background: radial-gradient(circle at 35% 35%, #ffc1c0, #cf222e 65%);
+  box-shadow: 0 0 3px rgba(207, 34, 46, 0.5);
+}
+
+
+
+
+/* ==========================================================================
+   13. TABS
+   ========================================================================== */
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--sp-line-card);
+}
+
+.tab {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 5px 14px;
+  margin-bottom: -1px;
+  color: var(--sp-text-muted);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-bottom-color: var(--sp-line-card);
+  border-radius: var(--sp-r-ctrl) var(--sp-r-ctrl) 0 0;
+  box-shadow: var(--sp-highlight);
+  cursor: pointer;
+}
+
+.tab:hover { color: var(--sp-text); }
+
+/* The open tab joins the panel beneath it */
+.tab.on {
+  position: relative;
+  z-index: 1;
+  color: var(--sp-text);
+  font-weight: 600;
+  background: var(--sp-panel);
+  border-color: var(--sp-line-card);
+  border-bottom-color: var(--sp-panel);
+}
+
+.tab-panel {
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-card);
+  border-top: 0;
+  border-radius: 0 0 var(--sp-r-card) var(--sp-r-card);
+  padding: 14px;
+}
+
+
+
+
+/* ==========================================================================
+   14. MENUS and DIALOGS (the only things with a real drop shadow)
+   ========================================================================== */
+
+.menu {
+  min-width: 180px;
+  padding: 4px;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-float-shadow);
+}
+
+.menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--sp-text);
+  cursor: pointer;
+}
+
+/* Platinum nod: menu items highlight in solid blue */
+.menu button:hover,
+.menu button:focus-visible {
+  color: #ffffff;
+  background: var(--sp-accent);
+  outline: none;
+}
+
+.menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(20, 30, 40, 0.25);
+}
+
+.dialog {
+  width: min(480px, 100%);
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-dialog);
+  box-shadow: var(--sp-dialog-shadow);
+  overflow: hidden;
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  background: linear-gradient(#f9fafb, var(--sp-chrome));
+  border-bottom: 1px solid var(--sp-line);
+}
+
+.dialog-head h2 {
+  margin: 0;
+  font-size: var(--sp-size);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dialog-body { padding: 16px; }
+
+.dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px 14px;
+}
+
+
+
+
+/* ==========================================================================
+   15. STATUS BAR
+   ========================================================================== */
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 12px;
+  font-size: var(--sp-size-tiny);
+  color: #4f5964;
+  background: linear-gradient(#eef1f4, var(--sp-ground));
+  border-top: 1px solid var(--sp-line);
+  box-shadow: var(--sp-highlight);
+}
+
+
+
+
+/* ==========================================================================
+   16. PRINT — strip the finish so calc sheets print clean
+   ========================================================================== */
+
+@media print {
+
+  body,
+  .app {
+    background: #ffffff;
   }
+
+  .titlebar,
+  .side,
+  .status,
+  .toolbar,
+  .ring,
+  .menu,
+  .backdrop {
+    display: none !important;
+  }
+
+  .card,
+  .well,
+  .inp,
+  .btn,
+  .badge,
+  .meter,
+  .table th,
+  .tab-panel {
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  .card {
+    border-color: #999999;
+    break-inside: avoid;
+  }
+
+  .meter span {
+    background: #555555 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
+
+/* ==========================================================================
+   OS MAP VIEWER — tool rules
+   ========================================================================== */
+
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; font-family: var(--font); font-size: 14px; color: var(--text); background: #e8ecef; }
-  #map { position: fixed; inset: 0; background: #e8ecef; }
+  html, body { height: 100%; }
+  body { overflow: hidden; }
 
+  /* App shell: title bar, map, status bar. The map itself stays flat. */
+  .app { height: 100vh; height: 100dvh; min-height: 0; }
+  #mapWrap { position: relative; z-index: 0; flex: 1; min-height: 0; }   /* own stacking context, so Leaflet panes stay under the title bar drop-downs */
+  #map { position: absolute; inset: 0; background: #e8ecef; }
+  .app > .status { flex: none; }
+  .status .st-right { white-space: nowrap; }
+
+  /* Floating things over the map */
   .panel {
-    position: fixed; z-index: 1000;
-    background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
-    box-shadow: var(--shadow);
+    position: absolute; z-index: 1000;
+    background: var(--sp-panel); border: 1px solid var(--sp-line-ctrl); border-radius: var(--sp-r-card);
+    box-shadow: var(--sp-float-shadow);
   }
 
-  /* Top-right toolbar */
-  #toolbar { top: 12px; right: 12px; display: flex; align-items: center; gap: 6px; padding: 4px; }
-  .seg { display: flex; }
-  .seg button {
-    font: inherit; font-weight: 500; color: var(--text);
-    background: var(--bg-subtle); border: 1px solid var(--border);
-    padding: 5px 12px; cursor: pointer; margin-left: -1px;
-  }
-  .seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
-  .seg button:last-child { border-radius: 0 6px 6px 0; }
-  .seg button:hover { background: #eef1f4; }
-  .seg button[aria-pressed="true"] {
-    background: var(--accent); border-color: var(--accent); color: var(--accent-fg);
-    position: relative; z-index: 1;
-  }
-  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  /* Title bar: place search, then map style and tools on the right */
+  #toolbar { display: flex; align-items: center; gap: 8px; }
+  .seg button[aria-pressed="true"] { position: relative; z-index: 1; }
+  .btn.link { border: none; background: none; box-shadow: none; color: var(--sp-red-text); padding: 5px 0; min-height: 0; }
+  .btn.link:hover { text-decoration: underline; background: none; }
+  .btn.link:active { transform: none; background: none; box-shadow: none; }
 
-  .btn {
-    font: inherit; font-weight: 500; padding: 5px 12px; border-radius: 6px; cursor: pointer;
-    border: 1px solid var(--border); background: var(--bg-subtle); color: var(--text);
-  }
-  .btn:disabled { opacity: .5; cursor: not-allowed; }
-  .btn.link { border: none; background: none; color: var(--danger); padding: 5px 0; }
-  .btn.link:hover { text-decoration: underline; }
-
-  /* Status + readout */
+  /* Pop-up message over the map */
   #status {
-    bottom: 52px; left: 50%; transform: translateX(-50%);
-    padding: 6px 6px 6px 12px; font-size: 13px; color: var(--danger); display: none;
-    align-items: center; gap: 8px; max-width: calc(100vw - 24px);
+    bottom: 40px; left: 50%; transform: translateX(-50%);
+    padding: 6px 6px 6px 12px; font-size: var(--sp-size-small); color: var(--sp-red-text); display: none;
+    align-items: center; gap: 8px; max-width: calc(100% - 24px);
   }
   #status.show { display: flex; }
-  #status .close {
-    width: 22px; height: 22px; border: none; background: none; border-radius: 4px; flex: none;
-    color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1;
+  #status .close, #routeChip .close {
+    display: inline-grid; place-items: center;
+    width: 24px; height: 24px; padding: 0; border: none; background: none; border-radius: 4px; flex: none;
+    color: var(--sp-text-muted); cursor: pointer;
   }
-  #status .close:hover { background: var(--bg-subtle); color: var(--text); }
-  #readout {
-    bottom: 12px; left: 12px; padding: 4px 8px;
-    font-family: var(--mono); font-size: 12px; color: var(--text);
-  }
-  #readout span { color: var(--muted); }
-  #readout .dist { margin-left: 10px; padding-left: 10px; border-left: 1px solid var(--border); color: var(--accent); }
+  #status .close:hover, #routeChip .close:hover { background: var(--sp-selection-hov); color: var(--sp-text); }
+  #status .close svg, #routeChip .close svg { display: block; pointer-events: none; }
+
+  /* Grid reference readout, in the status bar */
+  #readout { font-family: var(--sp-font-mono); font-size: var(--sp-size-tiny); color: var(--sp-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  #readout span { color: var(--sp-text-muted); }
+  #readout .hint { font-family: var(--sp-font); }
+  #readout .dist { margin-left: 10px; padding-left: 10px; border-left: 1px solid var(--sp-line); color: var(--sp-accent-text); }
 
   /* GPX route chip + drop hint */
   #routeChip {
     bottom: 12px; left: 50%; transform: translateX(-50%);
-    display: none; align-items: center; gap: 10px; padding: 4px 6px 4px 12px; font-size: 13px;
-    max-width: min(70vw, 480px);
+    display: none; align-items: center; gap: 10px; padding: 4px 6px 4px 12px; font-size: var(--sp-size-small);
+    max-width: min(70%, 480px);
   }
   #routeChip.show { display: flex; }
-  #routeChip .swatch { width: 14px; height: 4px; border-radius: 2px; background: var(--accent); flex: none; }
+  #routeChip .swatch { width: 14px; height: 4px; border-radius: 2px; background: var(--sp-accent); flex: none; }
   #routeChip .rname { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #routeChip .rdist { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
-  #routeChip .close {
-    width: 24px; height: 24px; border: none; background: none; border-radius: 4px;
-    color: var(--muted); cursor: pointer; font-size: 16px; line-height: 1; flex: none;
-  }
-  #routeChip .close:hover { background: var(--bg-subtle); color: var(--text); }
+  #routeChip .rdist { font-family: var(--sp-font-mono); font-size: var(--sp-size-tiny); color: var(--sp-text-muted); white-space: nowrap; }
   #dropHint {
     position: fixed; inset: 10px; z-index: 2000; display: none; pointer-events: none;
-    border: 3px dashed var(--accent); border-radius: 12px; background: rgba(9,105,218,.08);
-    align-items: center; justify-content: center; font-size: 18px; font-weight: 600; color: var(--accent);
+    border: 3px dashed var(--sp-accent); border-radius: 12px; background: rgba(9,105,218,.08);
+    align-items: center; justify-content: center; font-size: 18px; font-weight: 600; color: var(--sp-accent);
   }
   body.dragging #dropHint { display: flex; }
   #gpxFile { display: none; }
 
-  /* Hills menu */
-  #hillsBtn .cnt { color: var(--muted); font-size: 11px; margin-left: 4px; }
-  #hillsBtn[aria-expanded="true"] { background: #eef1f4; }
-  #hillsMenu, #offlineMenu { top: 56px; right: 12px; padding: 6px; display: none; min-width: 200px; }
+  /* Hills and Offline drop-downs (from the title bar) */
+  #hillsBtn .cnt { color: var(--sp-text-muted); font-size: 11px; margin-left: 4px; }
+  #hillsBtn[aria-expanded="true"], #offlineBtn[aria-expanded="true"] {
+    color: var(--sp-accent-text); background: var(--sp-pressed); box-shadow: var(--sp-held);
+  }
+  #hillsMenu, #offlineMenu { top: 6px; right: 12px; padding: 6px; display: none; min-width: 200px; background: var(--sp-well); }
   #hillsMenu.open, #offlineMenu.open { display: block; }
-  #offlineBtn[aria-expanded="true"] { background: #eef1f4; }
   #offlineMenu { width: 260px; }
   #offlineMenu .row { padding: 4px 8px; }
-  #offlineMenu .row .btn { width: 100%; padding: 7px 12px; }
-  #offlineMenu .stat { padding: 6px 8px 2px; font-size: 12px; color: var(--muted); }
-  #offlineMenu .stat b { color: var(--text); font-weight: 600; }
-  #offlineMenu .note { padding: 6px 8px 2px; font-size: 11px; color: var(--muted); border-top: 1px solid var(--border); margin-top: 4px; }
-  #offlineMenu .clear { font-size: 12px; padding: 2px 0; margin: 2px 8px 4px; }
-  #status.info { color: var(--text); }
-  #status .cancel {
-    font: inherit; font-size: 12px; padding: 2px 9px; border-radius: 6px; cursor: pointer; flex: none;
-    border: 1px solid var(--border); background: var(--bg-subtle); color: var(--text);
-  }
-  #status .bar { width: 120px; height: 4px; border-radius: 2px; background: var(--bg-subtle); border: 1px solid var(--border); overflow: hidden; flex: none; }
-  #status .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  #offlineMenu .row .btn { width: 100%; }
+  #offlineMenu .stat { padding: 6px 8px 2px; font-size: var(--sp-size-tiny); color: var(--sp-text-muted); }
+  #offlineMenu .stat b { color: var(--sp-text); font-weight: 600; }
+  #offlineMenu .note { padding: 6px 8px 2px; font-size: 11px; color: var(--sp-text-muted); border-top: 1px solid var(--sp-line-soft); margin-top: 4px; }
+  #offlineMenu .clear { font-size: var(--sp-size-tiny); padding: 2px 0; margin: 2px 8px 4px; }
+  #status.info { color: var(--sp-text); }
+  #status .cancel { flex: none; }
+  #status .bar { width: 120px; height: 6px; border-radius: 3px; background: var(--sp-line-row); border: 1px solid var(--sp-line); box-shadow: var(--sp-sunken); overflow: hidden; flex: none; }
+  #status .bar i { display: block; height: 100%; background: var(--sp-green); width: 0; transition: width .2s; }
   #hillsMenu label {
-    display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; user-select: none;
+    display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 3px; cursor: pointer; user-select: none;
   }
-  #hillsMenu label:hover { background: var(--bg-subtle); }
-  #hillsMenu input { margin: 0; accent-color: var(--accent); }
+  #hillsMenu label:hover { background: var(--sp-selection-hov); }
+  #hillsMenu input { margin: 0; }
   #hillsMenu .sw { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #fff; box-shadow: 0 0 0 1px rgba(31,35,40,.25); flex: none; }
-  #hillsMenu .n { margin-left: auto; color: var(--muted); font-family: var(--mono); font-size: 11px; }
-  #hillsMenu .note { padding: 6px 8px 2px; font-size: 11px; color: var(--muted); border-top: 1px solid var(--border); margin-top: 4px; }
-  .hill-tip { font-family: var(--font); font-size: 12px; border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow); padding: 4px 8px; }
+  #hillsMenu .n { margin-left: auto; color: var(--sp-text-muted); font-family: var(--sp-font-mono); font-size: 11px; }
+  #hillsMenu .note { padding: 6px 8px 2px; font-size: 11px; color: var(--sp-text-muted); border-top: 1px solid var(--sp-line-soft); margin-top: 4px; }
+  .hill-tip { font-family: var(--sp-font); font-size: var(--sp-size-tiny); border: 1px solid var(--sp-line-ctrl); border-radius: var(--sp-r-ctrl); box-shadow: var(--sp-float-shadow); padding: 4px 8px; }
   .hill-tip b { display: block; }
-  .hill-tip span { color: var(--muted); }
+  .hill-tip span { color: var(--sp-text-muted); }
   .pin-pop .pin-title { font-weight: 600; font-size: 14px; margin-bottom: 6px; }
-  .pin-pop .pin-title span { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 6px; }
+  .pin-pop .pin-title span { font-weight: 400; color: var(--sp-text-muted); font-size: 12px; margin-left: 6px; }
   .r-type.hM { border-color: #8250df; color: #8250df; }
   .r-type.hC { border-color: #bc4c00; color: #bc4c00; }
   .r-type.hG { border-color: #1a7f37; color: #1a7f37; }
 
-  /* Leaflet tweaks */
-  .leaflet-top.leaflet-left { top: 62px !important; left: 12px; }   /* below the search box */
+  /* Leaflet: zoom +/- as theme buttons floating on the flat map */
+  .leaflet-top.leaflet-left { top: 12px; left: 12px; }
   .leaflet-top.leaflet-left .leaflet-control { margin: 0; }
+  .leaflet-container { font-family: var(--sp-font); }
   .leaflet-container .leaflet-bar.leaflet-control-zoom {
-    border: 1px solid var(--border); border-radius: 6px;
-    box-shadow: 0 1px 2px rgba(31,35,40,.12), 0 3px 8px rgba(31,35,40,.14);
-    overflow: hidden;
+    border: 0; border-radius: var(--sp-r-ctrl); box-shadow: 0 1px 3px rgba(20, 30, 40, 0.18);
+    display: flex; flex-direction: column;
   }
   .leaflet-bar.leaflet-control-zoom a {
-    width: 36px; height: 36px; line-height: 34px;
-    font: 400 20px/34px var(--font);
-    color: var(--text); background: var(--bg);
-    border-bottom: 1px solid var(--border);
+    display: grid; place-items: center;
+    width: 32px; height: 32px; line-height: 1;
+    color: var(--sp-text); background: var(--sp-face);
+    border: 1px solid var(--sp-line-ctrl); box-shadow: var(--sp-highlight);
   }
-  .leaflet-bar.leaflet-control-zoom a:last-child { border-bottom: none; }
-  .leaflet-bar.leaflet-control-zoom a:hover { background: var(--bg-subtle); color: var(--text); }
-  .leaflet-bar.leaflet-control-zoom a.leaflet-disabled { color: #afb8c1; background: var(--bg); cursor: default; }
-  .leaflet-bar.leaflet-control-zoom a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .leaflet-bar.leaflet-control-zoom a + a { margin-top: -1px; }
+  .leaflet-bar.leaflet-control-zoom a:first-child { border-radius: var(--sp-r-ctrl) var(--sp-r-ctrl) 0 0; }
+  .leaflet-bar.leaflet-control-zoom a:last-child { border-radius: 0 0 var(--sp-r-ctrl) var(--sp-r-ctrl); border-bottom: 1px solid var(--sp-line-ctrl); }
+  .leaflet-bar.leaflet-control-zoom a:hover { background: var(--sp-face-hover); color: var(--sp-text); }
+  .leaflet-bar.leaflet-control-zoom a:active { background: var(--sp-pressed); box-shadow: var(--sp-held); }
+  .leaflet-bar.leaflet-control-zoom a svg { display: block; }
+  .leaflet-bar.leaflet-control-zoom a.leaflet-disabled { color: #afb8c1; background: var(--sp-face); box-shadow: var(--sp-highlight); cursor: default; }
+  .leaflet-bar.leaflet-control-zoom a:focus-visible { outline: 2px solid var(--sp-accent); outline-offset: -2px; }
   .leaflet-control-attribution { font-size: 11px; }
 
   /* Temporary pin */
   .pin-icon { background: none; border: none; }
   .pin-icon svg { display: block; filter: drop-shadow(0 2px 3px rgba(31,35,40,.35)); }
   .leaflet-popup-content-wrapper {
-    border-radius: 6px; border: 1px solid var(--border);
-    box-shadow: 0 1px 2px rgba(31,35,40,.12), 0 6px 16px rgba(31,35,40,.16);
+    border-radius: var(--sp-r-card); border: 1px solid var(--sp-line-ctrl);
+    background: var(--sp-panel); box-shadow: var(--sp-float-shadow);
   }
-  .leaflet-popup-content { margin: 10px 12px; font-family: var(--font); font-size: 13px; }
-  .leaflet-popup-tip { box-shadow: none; border: 1px solid var(--border); }
+  .leaflet-popup-content { margin: 10px 12px; font-family: var(--sp-font); font-size: var(--sp-size-small); }
+  .leaflet-popup-tip { box-shadow: none; border: 1px solid var(--sp-line-ctrl); background: var(--sp-panel); }
   .pin-pop { max-width: 100%; }
   .pin-pop table { border-collapse: collapse; width: 100%; }
   .pin-pop th {
-    text-align: left; font-weight: 500; color: var(--muted);
+    text-align: left; font-weight: 500; color: var(--sp-text-muted);
     padding: 3px 10px 3px 0; white-space: nowrap;
   }
-  .pin-pop td { font-family: var(--mono); font-size: 12px; padding: 3px 6px 3px 0; white-space: normal; word-break: break-word; }
+  .pin-pop td { font-family: var(--sp-font-mono); font-size: 12px; padding: 3px 6px 3px 0; white-space: normal; word-break: break-word; }
   .pin-pop td.copy { width: 1%; text-align: right; padding-right: 0; white-space: nowrap; }
   .pin-pop .gr td { font-size: 14px; font-weight: 600; }
   .copy-btn {
-    font: inherit; font-size: 11px; padding: 1px 7px; border-radius: 6px; cursor: pointer;
-    border: 1px solid var(--border); background: var(--bg-subtle); color: var(--text);
+    font: inherit; font-family: var(--sp-font); font-size: 11px; padding: 1px 7px; border-radius: 4px; cursor: pointer;
+    border: 1px solid var(--sp-line-ctrl); background: var(--sp-face); box-shadow: var(--sp-raised); color: var(--sp-text);
   }
-  .copy-btn:hover { background: #eef1f4; }
-  .copy-btn.done { color: #1f883d; border-color: #1f883d; }
-  .pin-pop .elev-src { display: block; color: var(--muted); font-size: 11px; font-family: var(--font); }
-  .pin-pop .pending { color: var(--muted); }
-  .pin-pop .failed { color: var(--danger); white-space: normal; }
+  .copy-btn:hover { background: var(--sp-face-hover); }
+  .copy-btn:active { background: var(--sp-pressed); box-shadow: var(--sp-held); }
+  .copy-btn.done { color: var(--sp-green-text); border-color: var(--sp-green); }
+  .pin-pop .elev-src { display: block; color: var(--sp-text-muted); font-size: 11px; font-family: var(--sp-font); }
+  .pin-pop .pending { color: var(--sp-text-muted); }
+  .pin-pop .failed { color: var(--sp-red-text); white-space: normal; }
   .pin-foot {
     display: flex; justify-content: space-between; align-items: center; gap: 12px;
-    margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border);
+    margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--sp-line-soft);
   }
-  .pin-foot small { color: var(--muted); font-size: 11px; }
+  .pin-foot small { color: var(--sp-text-muted); font-size: 11px; }
 
-  /* Place search */
-  #search { top: 12px; left: 12px; width: 320px; padding: 4px; }
-  .search-row { position: relative; }
-  .search-row svg { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
-  #searchInput {
-    width: 100%; font: inherit; padding: 6px 30px 6px 30px;
-    border: 1px solid var(--border); border-radius: 6px; background: var(--bg-subtle); color: var(--text);
-  }
-  #searchInput:focus { background: var(--bg); border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px rgba(9,105,218,.15); }
+  /* Place search, in the title bar; results drop down beneath it */
+  #search { position: relative; flex: 0 1 320px; min-width: 160px; }
+  #search .inp { padding: 0; position: relative; }
+  .search-row svg.lens { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--sp-text-muted); pointer-events: none; }
+  #searchInput { padding: 4px 30px; }
   #searchInput::-webkit-search-cancel-button { display: none; }
   #searchClear {
-    position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
-    width: 24px; height: 24px; border: none; background: none; border-radius: 4px;
-    color: var(--muted); cursor: pointer; font-size: 16px; line-height: 1; display: none;
+    position: absolute; right: 3px; top: 50%; transform: translateY(-50%);
+    width: 24px; height: 24px; padding: 0; border: none; background: none; border-radius: 4px;
+    color: var(--sp-text-muted); cursor: pointer; display: none; place-items: center;
   }
-  #searchClear:hover { background: var(--bg-subtle); color: var(--text); }
-  #searchClear.show { display: block; }
-  #results { list-style: none; margin: 4px 0 0; padding: 0; max-height: min(60vh, 420px); overflow-y: auto; display: none; }
-  #results.show { display: block; border-top: 1px solid var(--border); padding-top: 4px; }
-  #results li { padding: 6px 8px; border-radius: 6px; cursor: pointer; }
-  #results li[aria-selected="true"] { background: #ddf4ff; }
-  #results li.msg { cursor: default; color: var(--muted); font-size: 13px; }
-  #results li.msg.err { color: var(--danger); }
+  #searchClear:hover { background: var(--sp-selection-hov); color: var(--sp-text); }
+  #searchClear svg { display: block; }
+  #searchClear.show { display: grid; }
+  #results {
+    position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 1100;
+    list-style: none; margin: 0; padding: 4px; max-height: min(60vh, 420px); overflow-y: auto; display: none;
+    background: var(--sp-well); border: 1px solid var(--sp-line-ctrl); border-radius: var(--sp-r-card); box-shadow: var(--sp-float-shadow);
+  }
+  #results.show { display: block; }
+  #results li { padding: 6px 8px; border-radius: 3px; cursor: pointer; }
+  #results li[aria-selected="true"] { background: var(--sp-selection); }
+  #results li.msg { cursor: default; color: var(--sp-text-muted); font-size: var(--sp-size-small); }
+  #results li.msg.err { color: var(--sp-red-text); }
   .r-name { font-weight: 600; }
   .r-type {
-    font-size: 11px; color: var(--muted); border: 1px solid var(--border);
+    font-size: 11px; color: var(--sp-text-muted); border: 1px solid var(--sp-line);
     border-radius: 999px; padding: 0 6px; margin-left: 6px; white-space: nowrap;
   }
-  .r-ctx { font-size: 12px; color: var(--muted); margin-top: 1px; }
+  .r-ctx { font-size: var(--sp-size-tiny); color: var(--sp-text-muted); margin-top: 1px; }
 
-  /* Mobile: one menu button, everything inside a sheet, no zoom buttons */
-  #menuBtn {
-    display: none; top: 12px; right: 12px; width: 40px; height: 40px;
-    align-items: center; justify-content: center; cursor: pointer; color: var(--text); background: var(--bg);
-  }
+  /* Narrow screens: one menu button in the title bar, everything inside a sheet */
+  #menuBtn { display: none; position: relative; }
   #menuBtn svg { display: block; }
   #menuBtn .cnt {
     position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px;
-    border-radius: 8px; background: var(--accent); color: #fff; font-size: 10px; font-weight: 600;
+    border-radius: 8px; background: var(--sp-accent); color: #fff; font-size: 10px; font-weight: 600;
     line-height: 16px; text-align: center; display: none;
   }
   #menuBtn .cnt.show { display: block; }
-  #menuBtn[aria-expanded="true"] { background: var(--bg-subtle); }
+  #menuBtn[aria-expanded="true"] { color: var(--sp-accent-text); background: var(--sp-pressed); box-shadow: var(--sp-held); }
   #mobileMenu {
-    top: 62px; left: 12px; right: 12px; padding: 6px; display: none;
-    max-height: calc(100vh - 80px); overflow-y: auto;
+    top: 6px; left: 12px; right: 12px; padding: 6px; display: none;
+    max-height: calc(100% - 12px); overflow-y: auto;
   }
   #mobileMenu.open { display: block; }
   #mobileMenu h3 {
-    margin: 4px 8px 6px; font-size: 11px; font-weight: 600; color: var(--muted);
-    text-transform: uppercase; letter-spacing: .03em;
+    margin: 4px 8px 6px; font-size: var(--sp-size-tiny); font-weight: 600; color: var(--sp-text-label);
   }
-  #mobileMenu h3 + h3, #mobileMenu section + h3 { border-top: 1px solid var(--border); margin-top: 8px; padding-top: 10px; }
-  #mobileMenu .seg { display: flex; padding: 0 8px 4px; }
-  #mobileMenu .seg button { flex: 1; padding: 7px 4px; }
+  #mobileMenu h3 + h3, #mobileMenu section + h3 { border-top: 1px solid var(--sp-line-soft); margin-top: 8px; padding-top: 10px; }
+  #mobileMenu .seg { display: flex; padding: 0 8px 4px; box-shadow: none; }
+  #mobileMenu .seg button { flex: 1; padding: 4px; }
   #mobileMenu .gpx-row { padding: 0 8px 6px; }
-  #mobileMenu .gpx-row .btn { width: 100%; padding: 7px 12px; }
-  #hillsMenu.inline, #offlineMenu.inline { position: static; display: block; border: none; box-shadow: none; border-radius: 0; padding: 0; min-width: 0; width: auto; }
+  #mobileMenu .gpx-row .btn { width: 100%; }
+  #hillsMenu.inline, #offlineMenu.inline { position: static; display: block; border: none; box-shadow: none; border-radius: 0; padding: 0; min-width: 0; width: auto; background: none; }
 
+  /* one line when there is room; below that the tools wrap onto a second row */
+  @media (min-width: 760px) { .titlebar { flex-wrap: nowrap; } }
   @media (max-width: 560px) {
     #toolbar { display: none; }
-    #menuBtn { display: flex; }
-    #search { top: 12px; left: 12px; right: 64px; width: auto; }
-    #routeChip { bottom: 44px; max-width: calc(100vw - 24px); }
+    #menuBtn { display: inline-grid; }
+    #search { flex: 1 1 auto; }
+    .titlebar { flex-wrap: nowrap; }
+    .titlebar > .spacer { display: none; }
+    #routeChip { bottom: 32px; max-width: calc(100% - 24px); }
     .leaflet-top.leaflet-left { display: none; }
+    .status .st-right { display: none; }
   }
   @media (hover: none) and (pointer: coarse) {
     #readout { display: none; }   /* no pointer to track on a touch screen */
@@ -270,26 +1321,39 @@
 </style>
 </head>
 <body>
-<div id="map"></div>
+<div class="app">
+<header class="titlebar">
+  <div class="brand">OS Map Viewer<span class="ver">v1</span></div>
 
-<div id="search" class="panel" role="search">
-  <div class="search-row">
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M10.68 11.74a6 6 0 1 1 1.06-1.06l3.04 3.04a.75.75 0 1 1-1.06 1.06zM11.25 7a4.25 4.25 0 1 0-8.5 0 4.25 4.25 0 0 0 8.5 0"/></svg>
-    <input id="searchInput" type="search" autocomplete="off" spellcheck="false"
-      placeholder="Place, postcode or grid ref"
-      role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list">
-    <button id="searchClear" type="button" aria-label="Clear search">&times;</button>
+  <div id="search" role="search">
+    <div class="inp search-row">
+      <svg class="lens" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M10.68 11.74a6 6 0 1 1 1.06-1.06l3.04 3.04a.75.75 0 1 1-1.06 1.06zM11.25 7a4.25 4.25 0 1 0-8.5 0 4.25 4.25 0 0 0 8.5 0"/></svg>
+      <input id="searchInput" type="search" autocomplete="off" spellcheck="false"
+        placeholder="Place, postcode or grid ref"
+        role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list">
+      <button id="searchClear" type="button" aria-label="Clear search"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+    </div>
+    <ul id="results" role="listbox"></ul>
   </div>
-  <ul id="results" role="listbox"></ul>
-</div>
 
-<div id="toolbar" class="panel">
-  <div class="seg" role="group" aria-label="Map style" id="styleSeg"></div>
-  <button id="hillsBtn" class="btn" type="button" aria-expanded="false" aria-controls="hillsMenu">Hills<span class="cnt"></span></button>
-  <button id="gpxBtn" class="btn" type="button" title="Open a GPX file (or drop one on the map)">GPX</button>
-  <button id="offlineBtn" class="btn" type="button" aria-expanded="false" aria-controls="offlineMenu">Offline</button>
-  <input id="gpxFile" type="file" accept=".gpx,application/gpx+xml">
-</div>
+  <div class="spacer"></div>
+
+  <div id="toolbar">
+    <div class="seg" role="group" aria-label="Map style" id="styleSeg"></div>
+    <button id="hillsBtn" class="btn" type="button" aria-expanded="false" aria-controls="hillsMenu">Hills<span class="cnt"></span></button>
+    <button id="offlineBtn" class="btn" type="button" aria-expanded="false" aria-controls="offlineMenu">Offline</button>
+    <button id="gpxBtn" class="btn" type="button" title="Open a GPX file (or drop one on the map)">GPX</button>
+    <input id="gpxFile" type="file" accept=".gpx,application/gpx+xml">
+  </div>
+
+  <button id="menuBtn" class="btn icon-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mobileMenu">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg>
+    <span class="cnt"></span>
+  </button>
+</header>
+
+<div id="mapWrap">
+<div id="map"></div>
 
 <div id="hillsMenu" class="panel" role="group" aria-label="Hill lists"></div>
 <div id="offlineMenu" class="panel" role="group" aria-label="Offline tiles">
@@ -299,10 +1363,6 @@
   <div class="note">Tiles you view are kept automatically (up to about 4000, 90 days). Saving an area fetches the view at this zoom and the next three.</div>
 </div>
 
-<button id="menuBtn" class="panel" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mobileMenu">
-  <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1 2.75A.75.75 0 0 1 1.75 2h12.5a.75.75 0 0 1 0 1.5H1.75A.75.75 0 0 1 1 2.75m0 5A.75.75 0 0 1 1.75 7h12.5a.75.75 0 0 1 0 1.5H1.75A.75.75 0 0 1 1 7.75M1.75 12h12.5a.75.75 0 0 1 0 1.5H1.75a.75.75 0 0 1 0-1.5"/></svg>
-  <span class="cnt"></span>
-</button>
 <div id="mobileMenu" class="panel" role="dialog" aria-label="Map menu">
   <h3>Map style</h3>
   <section id="mobStyle"></section>
@@ -318,10 +1378,16 @@
   <span class="swatch"></span>
   <span class="rname"></span>
   <span class="rdist"></span>
-  <button class="close" type="button" aria-label="Remove route">&times;</button>
+  <button class="close" type="button" aria-label="Remove route"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+</div>
+</div>
+
+<footer class="status">
+  <span id="readout"><span class="hint">Move the pointer over the map</span></span>
+  <span class="st-right">Viewed tiles are kept in this browser for offline use</span>
+</footer>
 </div>
 <div id="dropHint">Drop GPX to show the route</div>
-<div id="readout" class="panel"><span>Move the pointer over the map</span></div>
 
 <script>
 (() => {
@@ -433,12 +1499,15 @@
       attributionControl: true,
       zoomControl: false
     });
-    L.control.zoom({ position: 'topleft', zoomInTitle: 'Zoom in', zoomOutTitle: 'Zoom out' }).addTo(map);
+    L.control.zoom({ position: 'topleft', zoomInTitle: 'Zoom in', zoomOutTitle: 'Zoom out',
+      zoomInText: '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>',
+      zoomOutText: '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M3 8h10"/></svg>' }).addTo(map);
     L.control.scale({ position: 'bottomright', imperial: false }).addTo(map);
     map.setView(center, zoom);
     mapHandlers.forEach(h => h(map));
     if (pin) pin.addTo(map);
     if (route) route.addTo(map);
+    map.invalidateSize();
   }
 
   // Initial view: hash, then last view (stored as a BNG-equivalent zoom), then all of GB
@@ -458,7 +1527,7 @@
     statusEl.innerHTML = '';
     if (msg) {
       const t = document.createElement('span'); t.textContent = msg;
-      const x = document.createElement('button'); x.type = 'button'; x.className = 'close'; x.textContent = '×'; x.setAttribute('aria-label', 'Dismiss');
+      const x = document.createElement('button'); x.type = 'button'; x.className = 'close'; x.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>'; x.setAttribute('aria-label', 'Dismiss');
       x.addEventListener('click', () => setStatus(''));
       statusEl.append(t, x);
       if (ttl) statusTimer = setTimeout(() => setStatus(''), ttl);
@@ -643,8 +1712,10 @@
     seg.appendChild(b);
   });
   function syncSeg() {
-    seg.querySelectorAll('button').forEach(b =>
-      b.setAttribute('aria-pressed', String(b.dataset.style === styleName)));
+    seg.querySelectorAll('button').forEach(b => {
+      b.setAttribute('aria-pressed', String(b.dataset.style === styleName));
+      b.classList.toggle('on', b.dataset.style === styleName);
+    });
   }
   function setStyle(name) {
     if (!STYLES[name] || name === styleName) return;
@@ -1436,7 +2507,7 @@
       closeMobile();
       toolbar.insertBefore(seg, hillsBtn);
       hillsMenu.classList.remove('inline');
-      toolbar.after(hillsMenu);
+      document.getElementById('map').after(hillsMenu);   // drop-downs float over the map, under the title bar
       offlineMenu.classList.remove('inline');
       hillsMenu.after(offlineMenu);
       gpxBtn.textContent = 'GPX';
@@ -1453,6 +2524,9 @@
   if (hash.p) dropPin(toLatLng(hash.p[0], hash.p[1]));
   syncHills();
   applyLayout();
+  // The map sits between the title bar and the status bar; keep Leaflet's size in step with that box
+  map.invalidateSize();
+  if (window.ResizeObserver) new ResizeObserver(() => map && map.invalidateSize()).observe(document.getElementById('mapWrap'));
   ['routeChip', 'hillsMenu', 'offlineMenu', 'menuBtn', 'mobileMenu'].forEach(id => {
     const el = document.getElementById(id);
     L.DomEvent.disableClickPropagation(el);

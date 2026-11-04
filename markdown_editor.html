@@ -12,8 +12,10 @@
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   /* ==========================================================================
-     SOFT PLATINUM THEME - v1 (Nov 2026)
+     SOFT PLATINUM THEME - v2 (Nov 2026)
      Variables pasted from the shared theme file (section 1), unchanged.
+     v2: left-aligned title bar with no grooves or logo; the sidebar toggle
+     (.side-toggle) stays held down while the sidebar is showing; status bar.
      The editor's own tokens (--bg, --surface ...) are mapped onto them below.
      Light only: dark mode was removed when this theme was applied.
      ========================================================================== */
@@ -134,36 +136,19 @@
     overflow: hidden;
   }
 
-  /* ── LOGO (used inside .appbar) ── */
-  .hdr-logo {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-family: var(--ui);
-    font-weight: 600;
-    font-size: 14px;
-    letter-spacing: 0;
-    color: var(--text);
-    text-decoration: none;
-    padding: 5px 8px;
-    border-radius: var(--radius);
-    transition: background 0.12s;
-  }
-  .hdr-logo:hover { background: var(--surface2); }
-  .hdr-logo svg { flex-shrink: 0; }
-
-  /* ── APP BAR (unified header + toolbar) ── */
-  .appbar {
-    background: var(--surface);
-    border-bottom: 1px solid var(--border);
-    padding: 6px 12px;
+  /* ── TITLE BAR (unified header + toolbar) ── */
+  .titlebar {
+    position: relative;
+    z-index: 2;
     display: flex;
     align-items: center;
-    gap: 3px;
     flex-wrap: wrap;
+    gap: 8px;
+    min-height: 44px;
+    padding: 7px 12px;
     flex-shrink: 0;
   }
-  .appbar-spacer { flex: 1; min-width: 8px; }
+  .titlebar .spacer { flex: 1; min-width: 8px; }
 
   .tb-btn {
     font-family: var(--ui);
@@ -214,12 +199,18 @@
   .tb-dd-btn.gear-btn::after { content: none; }
   .tb-dd-btn.gear-btn { padding: 4px 7px; }
   .tb-dd-btn::after {
-    content: "▾";
-    font-size: 8px;
-    line-height: 1;
-    opacity: 0.6;
+    content: "";
+    width: 10px;
+    height: 10px;
     margin-left: 2px;
+    opacity: 0.6;
+    background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' fill='none' stroke='black' stroke-width='1.5'%3E%3Cpath d='M2 3.5l3 3 3-3'/%3E%3C/svg%3E") center / 10px 10px no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' fill='none' stroke='black' stroke-width='1.5'%3E%3Cpath d='M2 3.5l3 3 3-3'/%3E%3C/svg%3E") center / 10px 10px no-repeat;
   }
+  /* Icon-only toolbar buttons (undo / redo) */
+  .tb-btn.tb-icon { display: inline-grid; place-items: center; padding: 0 7px; }
+  .tb-btn.tb-icon svg { width: 16px; height: 16px; display: block; }
   .tb-dd.open > .tb-dd-btn {
     background: var(--surface2);
     border-color: var(--border);
@@ -414,13 +405,15 @@
   body.doc-readonly #editor { background: var(--surface2); }
 
   /* ── OPEN DOCUMENTS MENU (top right of app bar) ── */
-  .dm-btn { max-width: 240px; gap: 7px; margin-left: 4px; }
+  .dm-btn { max-width: 260px; gap: 7px; margin-left: 4px; display: inline-flex; align-items: center; }
+  .dm-btn::after { content: none; }
+  .dm-btn .chev { width: 10px; height: 10px; flex-shrink: 0; opacity: 0.7; }
   .dm-btn .dm-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dm-count { font-family: var(--mono); font-size: 10px; line-height: 1.5; background: var(--accent); color: #fff; border-radius: 10px; padding: 0 6px; flex-shrink: 0; }
   .dm-btn.dm-empty { color: var(--muted); }
   .dm-btn.dm-empty .dm-count { display: none; }
   .dm-menu { width: 320px; padding: 4px 0; max-height: 70vh; overflow-y: auto; }
-  .dm-head { font-family: var(--mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 6px 12px 4px; }
+  .dm-head { font-family: var(--ui); font-size: 12px; font-weight: 600; color: var(--muted); padding: 6px 12px 4px; }
   .dm-menu .tb-dd-item { border-radius: 0; padding: 5px 12px 5px 8px; }
   .dm-menu .tb-dd-item:hover { background: var(--accent); color: #fff; }
   .dm-menu .tb-dd-item:hover .dm-proj, .dm-menu .tb-dd-item:hover .dm-tag { color: rgba(255,255,255,.85); }
@@ -604,11 +597,7 @@
   .field label { display:block; font-family:var(--ui); font-size:11px; letter-spacing:0; text-transform:none; color:var(--muted); margin-bottom:3px; }
   .field input { width:100%; border:1px solid var(--border); border-radius:var(--radius); padding:5px 7px; font-family:var(--mono); font-size:12px; color:var(--text); background:var(--surface2); transition:border .12s; }
   .field input:focus { outline:none; border-color:var(--accent); background:var(--surface); }
-  .btn { font-family:var(--ui); font-size:12px; letter-spacing:0; text-transform:none; border:none; border-radius:var(--radius); cursor:pointer; padding:6px 14px; transition:all .12s; }
-  .btn-primary { background:var(--accent); color:#fff; }
-  .btn-primary:hover { background:var(--accent-dim); }
-  .btn-ghost { background:transparent; border:1px solid var(--border); color:var(--text); }
-  .btn-ghost:hover { border-color:var(--muted); background:var(--surface2); }
+
 
   /* ── PRINT ── */
   @media print {
@@ -620,7 +609,7 @@
       display: block !important; height: auto !important; overflow: visible !important;
       background: #ffffff !important;
     }
-    .appbar, .pane-editor, .divider, .fh-sidebar, .fh-resizer, #no-doc-placeholder { display: none !important; }
+    .titlebar, .status, .pane-editor, .divider, .fh-sidebar, .fh-resizer, #no-doc-placeholder { display: none !important; }
     .fh-workspace { display: block !important; height: auto !important; overflow: visible !important; }
     .pane, .pane-preview {
       margin: 0 !important;
@@ -686,7 +675,7 @@
   /* ── TOAST ── */
   #toast {
     position: fixed;
-    bottom: 18px;
+    bottom: 36px;
     right: 18px;
     background: var(--surface);
     border: 1px solid var(--border);
@@ -760,11 +749,9 @@
   }
   body.reading-mode #toc { display: flex; }
   #toc-label {
-    font-family: var(--mono);
-    font-size: 9px;
+    font-family: var(--ui);
+    font-size: 12px;
     font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
     color: var(--muted);
     border-bottom: 2px solid var(--accent);
     padding-bottom: 5px;
@@ -772,8 +759,8 @@
   }
   #toc-list { display: flex; flex-direction: column; gap: 1px; }
   .toc-item {
-    font-family: var(--mono);
-    font-size: 11px;
+    font-family: var(--ui);
+    font-size: 12px;
     line-height: 1.4;
     color: var(--muted);
     padding: 3px 6px;
@@ -792,9 +779,9 @@
   .toc-item[data-level="1"] { padding-left: 6px; color: var(--text); font-weight: 600; }
   .toc-item[data-level="2"] { padding-left: 14px; }
   .toc-item[data-level="3"] { padding-left: 22px; }
-  .toc-item[data-level="4"] { padding-left: 30px; font-size: 10px; }
-  .toc-item[data-level="5"] { padding-left: 38px; font-size: 10px; }
-  .toc-item[data-level="6"] { padding-left: 46px; font-size: 10px; }
+  .toc-item[data-level="4"] { padding-left: 30px; font-size: 11px; }
+  .toc-item[data-level="5"] { padding-left: 38px; font-size: 11px; }
+  .toc-item[data-level="6"] { padding-left: 46px; font-size: 11px; }
 
   #click-sync-pill {
     display: inline-flex;
@@ -989,20 +976,6 @@
   }
   #styles-panel-header .modal-title { margin: 0; }
   #styles-panel-header .modal-msg { margin: 2px 0 0; font-size: 11px; }
-  #styles-close {
-    font-family: var(--mono);
-    font-size: 10px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    background: transparent;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    color: var(--muted);
-    padding: 4px 10px;
-    cursor: pointer;
-    transition: all .12s;
-  }
-  #styles-close:hover { border-color: var(--accent); color: var(--accent); }
   #styles-body {
     overflow-y: auto;
     padding: 14px 18px 18px;
@@ -1116,14 +1089,17 @@
     border: none;
     color: var(--muted);
     cursor: pointer;
-    padding: 2px 6px;
+    padding: 3px 4px;
     font-size: 14px;
     line-height: 1;
+    display: inline-grid;
+    place-items: center;
     border-radius: var(--radius);
     opacity: 0;
     transition: opacity .12s, background .12s, color .12s;
     flex-shrink: 0;
   }
+  .styles-row-reset svg { width: 14px; height: 14px; display: block; }
   .styles-row-reset[data-modified="1"] { opacity: 1; }
   .styles-row-reset:hover {
     background: var(--surface2);
@@ -1203,7 +1179,7 @@
      anything useful in that state) and let the editor pane reclaim its full
      left margin — otherwise a 13px dead zone lingers on the left edge. */
   body.sidebar-collapsed .fh-resizer { display: none; }
-  body.sidebar-collapsed .main > .pane:first-of-type { margin-left: 12px; }
+  body.sidebar-collapsed .main > .pane-editor { margin-left: 12px; }
 
   /* ── nav views ── */
   .fh-nav-view { display: none; flex-direction: column; flex: 1; overflow: hidden; }
@@ -1211,8 +1187,7 @@
 
   /* Both sidebar headers match the 42px pane headers (Editor / Preview). */
   .fh-view-hdr {
-    font-family: var(--mono); font-size: 10px; font-weight: 700;
-    letter-spacing: .08em; text-transform: uppercase; color: var(--text);
+    font-family: var(--ui); font-size: 13px; font-weight: 600; color: var(--text);
     display: flex; align-items: center;
     min-height: 42px;
     padding: 0 14px; border-bottom: 1px solid var(--border);
@@ -1226,12 +1201,11 @@
   }
   .fh-back-btn {
     background: none; border: none; cursor: pointer;
-    font-family: var(--mono); font-size: 10px; font-weight: 700;
+    font-family: var(--ui); font-size: 13px; font-weight: 600;
     color: var(--text); display: flex; align-items: center; gap: 4px;
     padding: 0; transition: color .12s;
-    letter-spacing: .04em; text-transform: uppercase;
   }
-  .fh-back-btn::before { content: '\2039'; font-size: 15px; line-height: 1; font-weight: 400; }
+  .fh-back-btn svg { width: 16px; height: 16px; display: block; }
   .fh-back-btn:hover { color: var(--accent); }
 
   .fh-proj-hdr { padding: 14px 14px 10px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
@@ -1239,7 +1213,7 @@
     font-size: 14px; font-weight: 600; color: var(--text);
     margin-bottom: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
-  .fh-proj-hdr-meta { font-family: var(--mono); font-size: 9px; color: var(--muted); }
+  .fh-proj-hdr-meta { font-family: var(--ui); font-size: 12px; color: var(--muted); }
 
   .fh-list { overflow-y: auto; flex: 1; }
 
@@ -1263,12 +1237,14 @@
     font-size: 13px; font-weight: 600; color: var(--text);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .fh-proj-meta { font-family: var(--mono); font-size: 9px; color: var(--muted); margin-top: 2px; }
+  .fh-proj-meta { font-family: var(--ui); font-size: 11px; color: var(--muted); margin-top: 2px; }
   .fh-proj-btn {
     background: none; border: none; cursor: pointer;
     color: var(--border); font-size: 13px; padding: 2px 5px; border-radius: var(--radius);
     flex-shrink: 0; opacity: 0; transition: all .12s; line-height: 1;
   }
+  .fh-proj-btn, .fh-doc-btn { display: inline-grid; place-items: center; }
+  .fh-proj-btn svg, .fh-doc-btn svg { display: block; }
   .fh-proj-hdr-row:hover .fh-proj-btn { opacity: 1; }
   .fh-proj-btn:hover { background: var(--surface2); color: var(--accent); }
   .fh-proj-btn.edit:hover { background: var(--surface2); color: var(--text); }
@@ -1292,7 +1268,7 @@
     vertical-align: middle;
   }
   .fh-doc-name {
-    font-family: var(--mono); font-size: 11px; color: var(--text);
+    font-family: var(--ui); font-size: 13px; color: var(--text);
     flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .fh-doc-item.active .fh-doc-name { color: var(--accent); font-weight: 600; }
@@ -1311,29 +1287,18 @@
     display: flex; flex-direction: column; gap: 5px;
     flex-shrink: 0; background: var(--surface2);
   }
-  .fh-btn-primary {
-    width: 100%; font-family: var(--mono); font-size: 10px; font-weight: 700;
-    letter-spacing: .08em; text-transform: uppercase;
-    background: var(--accent); color: #fff; border: none; border-radius: var(--radius);
-    padding: 8px 12px; cursor: pointer; text-align: left;
-    transition: background .12s;
+  .fh-sidebar-footer .btn {
+    width: 100%;
+    display: flex; align-items: center; gap: 6px;
+    text-align: left;
   }
-  .fh-btn-primary:hover { background: var(--accent-dim); }
-  .fh-btn-secondary {
-    width: 100%; font-family: var(--mono); font-size: 10px; font-weight: 700;
-    letter-spacing: .08em; text-transform: uppercase;
-    background: transparent; color: var(--muted);
-    border: 1px solid var(--border); border-radius: var(--radius);
-    padding: 7px 12px; cursor: pointer; text-align: left;
-    transition: all .12s;
-  }
-  .fh-btn-secondary:hover { background: var(--surface); border-color: var(--muted); color: var(--text); }
+  .fh-sidebar-footer .btn svg,
+  #no-doc-placeholder .btn svg { width: 16px; height: 16px; flex-shrink: 0; }
 
   .fh-empty {
     text-align: center; padding: 24px 16px;
-    font-family: var(--mono); font-size: 9px;
-    letter-spacing: .08em; text-transform: uppercase;
-    color: var(--border); line-height: 1.8;
+    font-family: var(--ui); font-size: 12px;
+    color: var(--muted); line-height: 1.6;
   }
 
   /* ── resizer ── */
@@ -1343,18 +1308,6 @@
     transition: background .15s; position: relative; z-index: 10;
   }
   .fh-resizer:hover, .fh-resizer.dragging { background: var(--accent); }
-
-  /* ── sidebar toggle button (slots into toolbar) ── */
-  .fh-toggle-btn {
-    display: inline-flex; align-items: center; justify-content: center;
-    background: transparent; border: 1px solid var(--border);
-    border-radius: var(--radius); color: var(--muted);
-    cursor: pointer; font-family: var(--mono); font-size: 12px; line-height: 1;
-    padding: 3px 7px; flex-shrink: 0;
-    transition: all .12s;
-    margin-right: 4px;
-  }
-  .fh-toggle-btn:hover { border-color: var(--accent); color: var(--accent); }
 
   /* ── FH modal (independent of editor's .modal) ── */
   .fh-modal-backdrop {
@@ -1388,17 +1341,6 @@
   }
   .fh-modal-field input:focus, .fh-modal-field select:focus { border-color: var(--accent); background: var(--surface); }
   .fh-modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
-  .fh-modal-btn {
-    font-family: var(--ui); font-size: 12px; font-weight: 500;
-    letter-spacing: 0; text-transform: none;
-    border: 1px solid var(--border); background: transparent;
-    cursor: pointer; padding: 6px 16px; border-radius: var(--radius);
-    transition: all .12s; color: var(--text);
-  }
-  .fh-modal-btn:hover { border-color: var(--muted); background: var(--surface2); }
-  .fh-modal-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .fh-modal-btn.primary:hover { background: var(--accent-dim); border-color: var(--accent-dim); }
-
   /* Hide the legacy autosave indicator's "restored" message when sidebar is in use —
      the sidebar now shows which document is active, making that redundant. */
 
@@ -1432,24 +1374,19 @@
     align-items: center;
     justify-content: center;
     color: var(--muted);
-    font-family: var(--mono);
-    font-size: 22px;
-    line-height: 1;
   }
+  #no-doc-placeholder .ph-icon svg { width: 28px; height: 28px; display: block; }
   #no-doc-placeholder .ph-title {
     font-family: var(--ui);
     font-size: 15px;
     font-weight: 600;
     color: var(--text);
-    letter-spacing: 0.01em;
   }
   #no-doc-placeholder .ph-msg {
-    font-family: var(--mono);
-    font-size: 10px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-family: var(--ui);
+    font-size: 13px;
     color: var(--muted);
-    line-height: 1.8;
+    line-height: 1.6;
     max-width: 340px;
   }
   #no-doc-placeholder .ph-actions {
@@ -1457,36 +1394,15 @@
     gap: 8px;
     margin-top: 6px;
   }
-  #no-doc-placeholder .ph-btn {
-    font-family: var(--mono);
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    border: 1px solid var(--border);
-    background: transparent;
-    color: var(--muted);
-    padding: 8px 14px;
-    border-radius: var(--radius);
-    cursor: pointer;
-    transition: all .12s;
-  }
-  #no-doc-placeholder .ph-btn:hover {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-  #no-doc-placeholder .ph-btn.primary {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #fff;
-  }
-  #no-doc-placeholder .ph-btn.primary:hover { background: var(--accent-dim); }
+  #no-doc-placeholder .btn { display: inline-flex; align-items: center; gap: 6px; }
 
 
 
   /* ==========================================================================
-     SOFT PLATINUM FINISH - v1
-     Raised buttons and panels, sunken wells and fields, grooved titles.
+     SOFT PLATINUM FINISH - v2
+     Raised buttons and panels, sunken wells and fields. Component rules
+     below are copied from the v2 theme (title bar, .btn, .side-toggle,
+     status bar) and adapted for this editor's own classes.
      Kept at the END of the stylesheet so it wins over the rules above.
      NOT applied to: the Markdown preview (#preview), or printed output.
      ========================================================================== */
@@ -1503,30 +1419,23 @@
   }
 
 
-  /* ----- Title bar ----- */
+  /* ----- Title bar (theme v2, section 4) ----- */
 
-  .appbar {
-    gap: 8px;
-    padding: 7px 12px;
+  .titlebar {
     background: linear-gradient(#f9fafb, var(--sp-chrome));
     border-bottom: 1px solid var(--sp-line);
     box-shadow: var(--sp-highlight), 0 1px 3px rgba(20, 30, 40, 0.06);
   }
 
-  /* Faint pinstripe grooves either side of the name */
-  .grooves {
-    flex: 0 1 140px;
-    min-width: 16px;
-    height: 9px;
-    background: repeating-linear-gradient(
-      to bottom,
-      #cdd3da 0,       #cdd3da 1px,
-      #ffffff 1px,     #ffffff 2px,
-      transparent 2px, transparent 4px
-    );
+  /* Name and version sit at the left, straight after the sidebar toggle */
+  .brand {
+    flex: none;
+    margin-right: 6px;
+    font-weight: 600;
+    font-size: var(--sp-size);
+    padding: 0 2px;
+    white-space: nowrap;
   }
-
-  .hdr-logo:hover { background: transparent; }
 
   .ver {
     margin-left: 6px;
@@ -1536,12 +1445,108 @@
   }
 
 
+  /* ----- Buttons (theme v2, section 5) ----- */
+
+  .btn {
+    font: inherit;
+    font-family: var(--sp-font);
+    font-size: var(--sp-size-small);
+    font-weight: 500;
+    color: var(--sp-text);
+    background: var(--sp-face);
+    border: 1px solid var(--sp-line-ctrl);
+    border-radius: var(--sp-r-ctrl);
+    padding: 4px 14px;
+    min-height: 30px;
+    box-shadow: var(--sp-raised);
+    cursor: pointer;
+  }
+
+  .btn:hover { background: var(--sp-face-hover); }
+
+  /* Pressed: darkens and drops 1 px */
+  .btn:active {
+    transform: translateY(1px);
+    background: var(--sp-pressed);
+    box-shadow: var(--sp-held);
+  }
+
+  .btn:disabled {
+    color: var(--sp-text-muted);
+    opacity: 0.6;
+    cursor: default;
+    transform: none;
+    background: var(--sp-face);
+    box-shadow: var(--sp-highlight);
+  }
+
+  /* ----- Sidebar toggle: held down while the sidebar is showing ----- */
+  .btn.side-toggle,
+  .icon-btn.side-toggle {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 30px;
+    height: 24px;
+    min-height: 24px;
+    padding: 0;
+  }
+
+  .side-toggle svg {
+    display: block;
+    width: 16px;
+    height: 16px;
+  }
+
+  .btn.side-toggle[aria-expanded="true"],
+  .icon-btn.side-toggle[aria-expanded="true"] {
+    color: var(--sp-accent-text);
+    background: var(--sp-pressed);
+    box-shadow: var(--sp-held);
+  }
+
+  /* ----- Primary (green) ----- */
+  .btn.primary {
+    color: #ffffff;
+    font-weight: 600;
+    background: linear-gradient(var(--sp-green-top), var(--sp-green));
+    border-color: var(--sp-green-line);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2),
+                0 1px 2px rgba(20, 30, 40, 0.18);
+  }
+
+  .btn.primary:hover { background: linear-gradient(#30a050, #22903f); }
+
+  .btn.primary:active {
+    background: #1c7c38;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25);
+  }
+
+
+  /* ----- Status bar (theme v2, section 15) ----- */
+
+  .status {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 16px;
+    flex-shrink: 0;
+    padding: 4px 12px;
+    font-size: var(--sp-size-tiny);
+    color: #4f5964;
+    background: linear-gradient(#eef1f4, var(--sp-ground));
+    border-top: 1px solid var(--sp-line);
+    box-shadow: var(--sp-highlight);
+  }
+
+  .status > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+
   /* ----- Buttons: raised, pressed when held ----- */
 
   .tb-btn,
   #toc-toggle,
-  #view-all,
-  .fh-toggle-btn {
+  #view-all {
     color: var(--sp-text);
     font-weight: 500;
     min-height: 26px;
@@ -1553,8 +1558,7 @@
 
   .tb-btn:hover,
   #toc-toggle:hover,
-  #view-all:hover,
-  .fh-toggle-btn:hover {
+  #view-all:hover {
     background: var(--sp-face-hover);
     border-color: var(--sp-line-ctrl);
     color: var(--sp-text);
@@ -1562,8 +1566,7 @@
 
   .tb-btn:active,
   #toc-toggle:active,
-  #view-all:active,
-  .fh-toggle-btn:active {
+  #view-all:active {
     transform: translateY(1px);
     background: var(--sp-pressed);
     box-shadow: var(--sp-held);
@@ -1718,39 +1721,6 @@
 
   .fh-doc-item.active { background: var(--sp-selection); }
 
-  .fh-btn-primary {
-    background: linear-gradient(var(--sp-green-top), var(--sp-green));
-    border: 1px solid var(--sp-green-line);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2),
-                0 1px 2px rgba(20, 30, 40, 0.18);
-  }
-
-  .fh-btn-primary:hover { background: linear-gradient(#30a050, #22903f); }
-
-  .fh-btn-primary:active {
-    background: #1c7c38;
-    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25);
-  }
-
-  .fh-btn-secondary {
-    color: var(--sp-text);
-    background: var(--sp-face);
-    border: 1px solid var(--sp-line-ctrl);
-    box-shadow: var(--sp-raised);
-  }
-
-  .fh-btn-secondary:hover {
-    color: var(--sp-text);
-    background: var(--sp-face-hover);
-    border-color: var(--sp-line-ctrl);
-  }
-
-  .fh-btn-secondary:active {
-    background: var(--sp-pressed);
-    box-shadow: var(--sp-held);
-  }
-
-
   /* ----- Menus: the only things with a real drop shadow ----- */
 
   .tb-dd-menu {
@@ -1776,7 +1746,7 @@
   }
 
 
-  /* ----- Dialogs: grooved title, raised panel ----- */
+  /* ----- Dialogs: raised panel, plain left-aligned title ----- */
 
   .modal-backdrop,
   .fh-modal-backdrop,
@@ -1789,72 +1759,6 @@
     border: 1px solid var(--sp-line-ctrl);
     border-radius: var(--sp-r-dialog);
     box-shadow: var(--sp-dialog-shadow);
-  }
-
-  .modal > .modal-title,
-  .fh-modal > .fh-modal-title {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    white-space: nowrap;
-  }
-
-  .modal > .modal-title::before,
-  .modal > .modal-title::after,
-  .fh-modal > .fh-modal-title::before,
-  .fh-modal > .fh-modal-title::after {
-    content: '';
-    flex: 1;
-    height: 9px;
-    background: repeating-linear-gradient(
-      to bottom,
-      #cdd3da 0,       #cdd3da 1px,
-      #ffffff 1px,     #ffffff 2px,
-      transparent 2px, transparent 4px
-    );
-  }
-
-  .btn-ghost,
-  .fh-modal-btn {
-    color: var(--sp-text);
-    background: var(--sp-face);
-    border: 1px solid var(--sp-line-ctrl);
-    box-shadow: var(--sp-raised);
-  }
-
-  .btn-ghost:hover,
-  .fh-modal-btn:hover {
-    background: var(--sp-face-hover);
-    border-color: var(--sp-line-ctrl);
-  }
-
-  .btn-ghost:active,
-  .fh-modal-btn:active {
-    background: var(--sp-pressed);
-    box-shadow: var(--sp-held);
-  }
-
-  .btn-primary,
-  .fh-modal-btn.primary {
-    color: #ffffff;
-    font-weight: 600;
-    background: linear-gradient(var(--sp-green-top), var(--sp-green));
-    border: 1px solid var(--sp-green-line);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2),
-                0 1px 2px rgba(20, 30, 40, 0.18);
-  }
-
-  .btn-primary:hover,
-  .fh-modal-btn.primary:hover {
-    background: linear-gradient(#30a050, #22903f);
-    border-color: var(--sp-green-line);
-  }
-
-  .btn-primary:active,
-  .fh-modal-btn.primary:active {
-    background: #1c7c38;
-    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25);
   }
 
 
@@ -1881,82 +1785,61 @@
   }
 
 
-  /* ----- App bar: every control is the same height ----- */
+  /* ----- Title bar: every control (bar the side toggle) is the same height ----- */
 
-  .appbar .fh-toggle-btn,
-  .appbar #click-sync-pill,
-  .appbar #toc-toggle,
-  .appbar #view-all,
-  .appbar .gear-btn,
-  .appbar .dm-btn,
-  .appbar .view-btn {
+  .titlebar #click-sync-pill,
+  .titlebar #toc-toggle,
+  .titlebar #view-all,
+  .titlebar .gear-btn,
+  .titlebar .dm-btn,
+  .titlebar .view-btn {
     min-height: 28px;
     height: 28px;
     box-sizing: border-box;
   }
 
 
-  /* ----- Document switcher: solid blue button, light text ----- */
+  /* ----- Document switcher: a plain .btn with a chevron ----- */
 
-  #dm-btn {
-    color: #ffffff;
-    font-weight: 600;
-    background: linear-gradient(#1a7ae8, var(--sp-accent));
-    border: 1px solid var(--sp-accent-text);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25),
-                0 1px 2px rgba(20, 30, 40, 0.18);
-  }
+  #dm-btn { padding: 0 10px; min-height: 28px; }
+  #dm-btn.dm-empty { color: var(--sp-text-muted); }
 
-  #dm-btn:hover {
-    color: #ffffff;
-    background: linear-gradient(#2a86ee, #0b6ee0);
-    border-color: var(--sp-accent-text);
-  }
-
-  /* Held down, or its menu is open */
-  #dm-btn:active,
+  /* Open menu: held down */
   .tb-dd.open > #dm-btn {
-    color: #ffffff;
-    background: var(--sp-accent-text);
-    border-color: var(--sp-accent-text);
-    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3);
+    color: var(--sp-accent-text);
+    background: var(--sp-pressed);
+    box-shadow: var(--sp-held);
   }
 
-  #dm-btn.dm-empty { color: rgba(255, 255, 255, 0.75); }
-
-  /* The count flips to a white pill with blue text */
   #dm-btn .dm-count {
-    color: var(--sp-accent-text);
-    background: #ffffff;
+    color: var(--sp-text-label);
+    background: var(--sp-pressed);
+    box-shadow: inset 0 1px 1px rgba(20, 30, 40, 0.12);
   }
 </style>
 </head>
 <body class="heading-numbers">
 
-<div class="appbar">
-  <button class="fh-toggle-btn" id="fh-toggle-btn" title="Toggle document sidebar">«</button>
-  <div class="appbar-spacer"></div>
-  <div class="grooves" aria-hidden="true"></div>
-  <a class="hdr-logo" href="../index.html" title="Back to toolkit index">
-    <svg width="18" height="18" viewBox="0 0 16 16" fill="var(--muted)" aria-hidden="true">
-      <path d="M14.85 3H1.15C.52 3 0 3.52 0 4.15v7.69C0 12.48.52 13 1.15 13h13.69c.64 0 1.15-.52 1.15-1.15v-7.7C16 3.52 15.48 3 14.85 3zM9 11H7V8L5.5 9.92 4 8v3H2V5h2l1.5 2L7 5h2v6zm2.99.5L9.5 8H11V5h2v3h1.5l-2.51 3.5z"/>
-    </svg>
-    <span>Markdown</span><span class="ver" id="app-ver"></span>
-  </a>
-  <div class="grooves" aria-hidden="true"></div>
-  <div class="appbar-spacer"></div>
+<header class="titlebar">
+  <button class="btn side-toggle" id="fh-toggle-btn" aria-expanded="true"
+          aria-controls="fh-sidebar" aria-label="Show or hide the sidebar" title="Sidebar">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+  </button>
+  <div class="brand">Markdown<span class="ver" id="app-ver"></span></div>
 
   <label id="click-sync-pill" title="Click preview to jump editor to line">
     <input type="checkbox" id="click-sync" checked>
     <span>Click-sync</span>
   </label>
   <button id="toc-toggle" onclick="toggleTOC()" title="Show/hide contents">Contents</button>
-  <button id="view-all" onclick="expandAll()" title="Expand all sections">View All</button>
+  <button id="view-all" onclick="expandAll()" title="Expand all sections">View all</button>
   <div id="view-switcher">
     <button class="view-btn" data-view="editor" onclick="setView('editor')" title="Editor only">Edit</button>
     <button class="view-btn active" data-view="split" onclick="setView('split')" title="Split view">Split</button>
     <button class="view-btn" data-view="read" onclick="setView('read')" title="Reading mode">Read</button>
   </div>
+
+  <div class="spacer"></div>
 
   <!-- ── GLOBAL MENU (app-wide actions) ── -->
   <div class="tb-dd" data-dd="global">
@@ -1964,22 +1847,22 @@
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
     </button>
     <div class="tb-dd-menu">
-      <button class="tb-dd-item" onclick="ddAction('global', () => document.getElementById('fh-import-input').click())"><span class="tb-dd-item-label">↑ Import project…</span></button>
+      <button class="tb-dd-item" onclick="ddAction('global', () => document.getElementById('fh-import-input').click())"><span class="tb-dd-item-label">Import project…</span></button>
       <div class="tb-dd-divider"></div>
-      <button class="tb-dd-item" onclick="ddAction('global', runBackupNow)"><span class="tb-dd-item-label">↓ Back up now</span></button>
-      <button class="tb-dd-item" onclick="ddAction('global', openBackupSettings)"><span class="tb-dd-item-label">⟳ Auto backup settings…</span></button>
+      <button class="tb-dd-item" onclick="ddAction('global', runBackupNow)"><span class="tb-dd-item-label">Back up now</span></button>
+      <button class="tb-dd-item" onclick="ddAction('global', openBackupSettings)"><span class="tb-dd-item-label">Auto backup settings…</span></button>
     </div>
   </div>
 
   <!-- ── OPEN DOCUMENTS MENU ── -->
   <div class="tb-sep"></div>
   <div class="tb-dd" data-dd="docs" id="dm-root">
-    <button class="tb-btn tb-dd-btn dm-btn dm-empty" id="dm-btn" onclick="toggleDropdown('docs')" title="Open documents">
-      <span class="dm-name" id="dm-name">No document</span><span class="dm-count" id="dm-count">0</span>
+    <button class="btn tb-dd-btn dm-btn dm-empty" id="dm-btn" onclick="toggleDropdown('docs')" title="Open documents">
+      <span class="dm-name" id="dm-name">No document</span><span class="dm-count" id="dm-count">0</span><svg class="chev" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg>
     </button>
     <div class="tb-dd-menu dm-menu" id="dm-menu"></div>
   </div>
-</div>
+</header>
 
 <div class="fh-workspace">
 
@@ -1992,8 +1875,8 @@
         <div class="fh-view-hdr">Projects</div>
         <div class="fh-list" id="fh-proj-list"></div>
         <div class="fh-sidebar-footer">
-          <button class="fh-btn-primary" id="fh-btn-new-project">+ New project</button>
-          <button class="fh-btn-secondary" id="fh-btn-import-project">↑ Import project…</button>
+          <button class="btn primary" id="fh-btn-new-project"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>New project</button>
+          <button class="btn" id="fh-btn-import-project"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10.5v-8M4.5 6L8 2.5 11.5 6M2.5 10.5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2"/></svg>Import project…</button>
           <input type="file" id="fh-import-input" accept=".json,.mdproj.json,application/json" style="display:none">
         </div>
       </div>
@@ -2001,7 +1884,7 @@
       <!-- View 2: document list -->
       <div class="fh-nav-view" id="fh-view-docs">
         <div class="fh-back-row">
-          <button class="fh-back-btn" id="fh-back-btn">Projects</button>
+          <button class="fh-back-btn" id="fh-back-btn"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg>Projects</button>
         </div>
         <div class="fh-proj-hdr" id="fh-proj-hdr">
           <div class="fh-proj-hdr-name" id="fh-proj-hdr-name"></div>
@@ -2009,7 +1892,7 @@
         </div>
         <div class="fh-list" id="fh-doc-list"></div>
         <div class="fh-sidebar-footer">
-          <button class="fh-btn-primary" id="fh-btn-new-doc">+ New document</button>
+          <button class="btn primary" id="fh-btn-new-doc"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>New document</button>
         </div>
       </div>
 
@@ -2020,20 +1903,20 @@
 
   <div class="main">
     <div id="no-doc-placeholder">
-      <div class="ph-icon">＋</div>
+      <div class="ph-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></div>
       <div class="ph-title">No document open</div>
       <div class="ph-msg">Select a document from the sidebar, or create a new one to start writing.</div>
       <div class="ph-actions">
-        <button class="ph-btn" id="ph-btn-new-project" type="button">+ New project</button>
-        <button class="ph-btn primary" id="ph-btn-new-doc" type="button">+ New document</button>
+        <button class="btn" id="ph-btn-new-project" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>New project</button>
+        <button class="btn primary" id="ph-btn-new-doc" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>New document</button>
       </div>
     </div>
     <div class="pane pane-editor">
       <div class="pane-header pane-header-editor">
         <span class="pane-header-label">Editor</span>
         <div class="pane-toolbar">
-          <button class="tb-btn" id="tb-undo" onclick="historyUndo()" title="Undo (Ctrl+Z)" disabled>↶</button>
-          <button class="tb-btn" id="tb-redo" onclick="historyRedo()" title="Redo (Ctrl+Y)" disabled>↷</button>
+          <button class="tb-btn tb-icon" id="tb-undo" onclick="historyUndo()" title="Undo (Ctrl+Z)" aria-label="Undo" disabled><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3.5l-3 3 3 3"/><path d="M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7"/></svg></button>
+          <button class="tb-btn tb-icon" id="tb-redo" onclick="historyRedo()" title="Redo (Ctrl+Y)" aria-label="Redo" disabled><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 3.5l3 3-3 3"/><path d="M13.5 6.5h-7a3.5 3.5 0 0 0 0 7H9"/></svg></button>
           <div class="tb-sep"></div>
 
           <!-- ── HEADING DROPDOWN ── -->
@@ -2059,8 +1942,8 @@
           <div class="tb-dd" data-dd="list">
             <button class="tb-btn tb-dd-btn" onclick="toggleDropdown('list')" title="List">List</button>
             <div class="tb-dd-menu">
-              <button class="tb-dd-item" onclick="ddAction('list', () => linePrefix('- '))"><span class="tb-dd-item-label">• Bulleted list</span></button>
-              <button class="tb-dd-item" onclick="ddAction('list', () => linePrefix('1. '))"><span class="tb-dd-item-label">1. Numbered list</span></button>
+              <button class="tb-dd-item" onclick="ddAction('list', () => linePrefix('- '))"><span class="tb-dd-item-label">Bulleted list</span></button>
+              <button class="tb-dd-item" onclick="ddAction('list', () => linePrefix('1. '))"><span class="tb-dd-item-label">Numbered list</span></button>
             </div>
           </div>
 
@@ -2070,26 +1953,26 @@
           <div class="tb-dd" data-dd="insert">
             <button class="tb-btn tb-dd-btn" onclick="toggleDropdown('insert')" title="Insert">Insert</button>
             <div class="tb-dd-menu">
-              <button class="tb-dd-item" onclick="ddAction('insert', () => wrap('\`','\`'))"><span class="tb-dd-item-label">` Inline code</span></button>
-              <button class="tb-dd-item" onclick="ddAction('insert', insertCodeBlock)"><span class="tb-dd-item-label">{ } Code block</span></button>
+              <button class="tb-dd-item" onclick="ddAction('insert', () => wrap('\`','\`'))"><span class="tb-dd-item-label">Inline code</span></button>
+              <button class="tb-dd-item" onclick="ddAction('insert', insertCodeBlock)"><span class="tb-dd-item-label">Code block</span></button>
               <div class="tb-dd-divider"></div>
-              <button class="tb-dd-item" onclick="ddAction('insert', () => linePrefix('> '))"><span class="tb-dd-item-label">❝ Quote</span></button>
-              <button class="tb-dd-item" onclick="ddAction('insert', insertLink)"><span class="tb-dd-item-label">🔗 Link</span></button>
-              <button class="tb-dd-item" onclick="ddAction('insert', insertTable)"><span class="tb-dd-item-label">⊞ Table</span></button>
-              <button class="tb-dd-item" onclick="ddAction('insert', insertHR)"><span class="tb-dd-item-label">― Horizontal rule</span></button>
+              <button class="tb-dd-item" onclick="ddAction('insert', () => linePrefix('> '))"><span class="tb-dd-item-label">Quote</span></button>
+              <button class="tb-dd-item" onclick="ddAction('insert', insertLink)"><span class="tb-dd-item-label">Link</span></button>
+              <button class="tb-dd-item" onclick="ddAction('insert', insertTable)"><span class="tb-dd-item-label">Table</span></button>
+              <button class="tb-dd-item" onclick="ddAction('insert', insertHR)"><span class="tb-dd-item-label">Horizontal rule</span></button>
             </div>
           </div>
 
           <div class="tb-sep"></div>
-          <button class="tb-btn" onclick="clearEditor()">✕ Clear</button>
+          <button class="tb-btn" onclick="clearEditor()">Clear</button>
           <div class="tb-sep"></div>
 
           <!-- ── FILE DROPDOWN (source .md only) ── -->
           <div class="tb-dd" data-dd="file">
             <button class="tb-btn tb-dd-btn" onclick="toggleDropdown('file')" title="File">File</button>
             <div class="tb-dd-menu">
-              <button class="tb-dd-item" onclick="ddAction('file', () => document.getElementById('load-input').click())"><span class="tb-dd-item-label">↑ Load .md</span></button>
-              <button class="tb-dd-item" onclick="ddAction('file', openSaveDialog)"><span class="tb-dd-item-label">↓ Save .md</span></button>
+              <button class="tb-dd-item" onclick="ddAction('file', () => document.getElementById('load-input').click())"><span class="tb-dd-item-label">Load .md</span></button>
+              <button class="tb-dd-item" onclick="ddAction('file', openSaveDialog)"><span class="tb-dd-item-label">Save .md</span></button>
             </div>
           </div>
           <input type="file" id="load-input" accept=".md,.txt" style="display:none" onchange="loadFile(event)">
@@ -2110,15 +1993,15 @@
       <div class="pane-header pane-header-editor">
         <span class="pane-header-label">Preview</span>
         <div class="pane-toolbar">
-          <button class="tb-btn" onclick="openStylesPanel()" title="Preview style reference">⊟ Styles</button>
+          <button class="tb-btn" onclick="openStylesPanel()" title="Preview style reference">Styles</button>
           <div class="tb-sep"></div>
           <!-- ── EXPORT DROPDOWN ── -->
           <div class="tb-dd" data-dd="export">
             <button class="tb-btn tb-dd-btn" onclick="toggleDropdown('export')" title="Export">Export</button>
             <div class="tb-dd-menu">
-              <button class="tb-dd-item" onclick="ddAction('export', copyHTML)"><span class="tb-dd-item-label">⧉ Copy HTML</span></button>
-              <button class="tb-dd-item" onclick="ddAction('export', exportRTF)"><span class="tb-dd-item-label">↓ Save .rtf</span></button>
-              <button class="tb-dd-item" onclick="ddAction('export', printDoc)"><span class="tb-dd-item-label">⎙ Print / PDF</span></button>
+              <button class="tb-dd-item" onclick="ddAction('export', copyHTML)"><span class="tb-dd-item-label">Copy HTML</span></button>
+              <button class="tb-dd-item" onclick="ddAction('export', exportRTF)"><span class="tb-dd-item-label">Save .rtf</span></button>
+              <button class="tb-dd-item" onclick="ddAction('export', printDoc)"><span class="tb-dd-item-label">Print / PDF</span></button>
             </div>
           </div>
         </div>
@@ -2129,14 +2012,19 @@
 
 </div>
 
+<footer class="status">
+  <span id="status-left">No document open</span>
+  <span id="status-right">Saved in this browser</span>
+</footer>
+
 <!-- FH Sidebar modal -->
 <div class="fh-modal-backdrop" id="fh-modal">
   <div class="fh-modal">
     <div class="fh-modal-title" id="fh-modal-title"></div>
     <div id="fh-modal-body"></div>
     <div class="fh-modal-actions">
-      <button class="fh-modal-btn" id="fh-modal-cancel">Cancel</button>
-      <button class="fh-modal-btn primary" id="fh-modal-confirm">OK</button>
+      <button class="btn" id="fh-modal-cancel">Cancel</button>
+      <button class="btn primary" id="fh-modal-confirm">OK</button>
     </div>
   </div>
 </div>
@@ -2146,12 +2034,12 @@
   <div id="styles-panel">
     <div id="styles-panel-header">
       <div>
-        <div class="modal-title">Preview Styles</div>
+        <div class="modal-title">Preview styles</div>
         <div class="modal-msg">Customise the preview appearance. Changes are saved locally.</div>
       </div>
       <div style="display:flex; gap:6px; align-items:center;">
-        <button id="styles-reset-all" class="btn btn-ghost" onclick="resetAllStyles()">Reset all</button>
-        <button id="styles-close" onclick="closeStylesPanel()">Close</button>
+        <button id="styles-reset-all" class="btn" onclick="resetAllStyles()">Reset all</button>
+        <button id="styles-close" class="btn" onclick="closeStylesPanel()">Close</button>
       </div>
     </div>
     <div id="styles-body">
@@ -2179,8 +2067,8 @@
       </label>
     </div>
     <div class="modal-actions">
-      <button class="btn btn-ghost" onclick="closePrintDialog()">Cancel</button>
-      <button class="btn btn-primary" onclick="confirmPrint()">⎙ Open Print Dialog</button>
+      <button class="btn" onclick="closePrintDialog()">Cancel</button>
+      <button class="btn primary" onclick="confirmPrint()">Open print dialog</button>
     </div>
   </div>
 </div>
@@ -2212,8 +2100,8 @@
       <div style="margin-top:4px;">A backup file can be restored via <strong>Import project…</strong> in the sidebar footer.</div>
     </div>
     <div class="modal-actions">
-      <button class="btn btn-ghost" onclick="closeBackupSettings()">Close</button>
-      <button class="btn btn-primary" onclick="runBackupNow()">↓ Back up now</button>
+      <button class="btn" onclick="closeBackupSettings()">Close</button>
+      <button class="btn primary" onclick="runBackupNow()">Back up now</button>
     </div>
   </div>
 </div>
@@ -2221,7 +2109,7 @@
 <!-- Save modal -->
 <div class="modal-backdrop" id="save-backdrop">
   <div class="modal">
-    <div class="modal-title">Save Markdown File</div>
+    <div class="modal-title">Save Markdown file</div>
     <div class="modal-msg">Choose a filename for your document.</div>
     <div class="field" style="margin:14px 0 20px;">
       <label>Filename</label>
@@ -2231,8 +2119,8 @@
       </div>
     </div>
     <div class="modal-actions">
-      <button class="btn btn-ghost" onclick="closeSaveDialog()">Cancel</button>
-      <button class="btn btn-primary" onclick="confirmSave()">↓ Download</button>
+      <button class="btn" onclick="closeSaveDialog()">Cancel</button>
+      <button class="btn primary" onclick="confirmSave()">Download</button>
     </div>
   </div>
 </div>
@@ -2497,6 +2385,7 @@ function renderTabs() {
   document.getElementById('dm-count').textContent = tabs.length;
   btn.classList.toggle('dm-empty', !active);
   btn.title = 'Open documents (' + tabs.length + ')';
+  updateStatus();
   menu.innerHTML = '';
   const head = document.createElement('div');
   head.className = 'dm-head';
@@ -2606,6 +2495,21 @@ function makeCollapsible() {
 }
 
 
+// Status bar (left): current document plus word / line counts.
+function updateStatus() {
+  const el = document.getElementById('status-left');
+  if (!el) return;
+  const active = (typeof FHSidebar !== 'undefined') ? FHSidebar.getActiveDoc() : null;
+  if (!active) { el.textContent = 'No document open'; return; }
+  const md = editor.value;
+  const words = (md.match(/\S+/g) || []).length;
+  const lines = md ? md.split('\n').length : 0;
+  let txt = active.name + ' \u00b7 ' + words.toLocaleString() + ' word' + (words === 1 ? '' : 's') +
+            ' \u00b7 ' + lines.toLocaleString() + ' line' + (lines === 1 ? '' : 's');
+  if (FHSidebar.isReadOnly && FHSidebar.isReadOnly()) txt += ' \u00b7 read-only here';
+  el.textContent = txt;
+}
+
 function render() {
   const md = editor.value;
   preview.innerHTML = marked.parse(md);
@@ -2614,6 +2518,7 @@ function render() {
   makeCollapsible();
   buildTOC();
   schedulePersist(md);
+  updateStatus();
 }
 
 // Restore on load
@@ -3671,13 +3576,13 @@ function _renderPresetPicker() {
   wrap.appendChild(sel);
 
   const saveBtn = document.createElement('button');
-  saveBtn.className = 'btn btn-ghost';
+  saveBtn.className = 'btn';
   saveBtn.textContent = 'Save as…';
   saveBtn.addEventListener('click', savePresetAs);
   wrap.appendChild(saveBtn);
 
   const delBtn = document.createElement('button');
-  delBtn.className = 'btn btn-ghost';
+  delBtn.className = 'btn';
   delBtn.id = 'preset-delete';
   delBtn.textContent = 'Delete';
   delBtn.addEventListener('click', deletePreset);
@@ -3887,7 +3792,7 @@ function renderStylesPanel() {
       reset.dataset.row = row.id;
       reset.dataset.modified = (row.id in _userStyles) ? '1' : '0';
       reset.title = 'Reset to default';
-      reset.innerHTML = '↺';
+      reset.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3.5l-3 3 3 3"/><path d="M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7"/></svg>';
       reset.addEventListener('click', () => resetOneStyle(row.id));
       r.appendChild(reset);
       g.appendChild(r);
@@ -4031,6 +3936,8 @@ var FHSidebar = (function() {
   var activeDocId     = null;
   var openTabs        = [];   // list of docIds currently open as tabs in this window
 
+  var CLOSE_ICON  = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
+  var EXPORT_ICON = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.5 7L8 10.5 11.5 7M2.5 10.5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2"/></svg>';
   var PENCIL = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z"/></svg>';
 
   // ── Multi-window storage layout ──────────────────────────────────────────
@@ -4274,7 +4181,7 @@ var FHSidebar = (function() {
     list.innerHTML = '';
     if (!projects.length) {
       var e = document.createElement('div'); e.className='fh-empty';
-      e.innerHTML = 'No projects yet<br>Click + New project<br>to get started';
+      e.innerHTML = 'No projects yet.<br>Choose New project to get started.';
       list.appendChild(e); return;
     }
     projects.forEach(function(proj) {
@@ -4290,13 +4197,13 @@ var FHSidebar = (function() {
       info.appendChild(nm); info.appendChild(mt);
       var ren  = document.createElement('button'); ren.className='fh-proj-btn edit'; ren.title='Rename'; ren.innerHTML=PENCIL;
       ren.addEventListener('click', function(e){ e.stopPropagation(); renameProject(proj.id); });
-      var exp  = document.createElement('button'); exp.className='fh-proj-btn edit'; exp.title='Export project'; exp.textContent='\u21e9';
+      var exp  = document.createElement('button'); exp.className='fh-proj-btn edit'; exp.title='Export project'; exp.innerHTML=EXPORT_ICON;
       exp.addEventListener('click', function(e){
         e.stopPropagation();
         var fname = _exportProject(proj.id);
         if (fname && typeof showToast === 'function') showToast('\u2713 Exported ' + fname);
       });
-      var del  = document.createElement('button'); del.className='fh-proj-btn'; del.title='Delete'; del.textContent='\u00d7';
+      var del  = document.createElement('button'); del.className='fh-proj-btn'; del.title='Delete'; del.innerHTML=CLOSE_ICON;
       del.addEventListener('click', function(e){ e.stopPropagation(); deleteProject(proj.id); });
       hdr.appendChild(info); hdr.appendChild(ren); hdr.appendChild(exp); hdr.appendChild(del);
       hdr.addEventListener('click', function(){ showDocsView(proj.id); });
@@ -4313,7 +4220,7 @@ var FHSidebar = (function() {
       projDocs.length + ' doc' + (projDocs.length===1?'':'s');
     var list = document.getElementById('fh-doc-list'); list.innerHTML = '';
     if (!projDocs.length) {
-      var e = document.createElement('div'); e.className='fh-empty'; e.textContent='No documents yet';
+      var e = document.createElement('div'); e.className='fh-empty'; e.textContent='No documents yet.';
       list.appendChild(e); return;
     }
     projDocs.forEach(function(doc) {
@@ -4327,7 +4234,7 @@ var FHSidebar = (function() {
       var nm = document.createElement('span'); nm.className='fh-doc-name'; nm.textContent=doc.name;
       var ren = document.createElement('button'); ren.className='fh-doc-btn edit'; ren.title='Rename'; ren.innerHTML=PENCIL;
       ren.addEventListener('click', function(e){ e.stopPropagation(); renameDoc(doc.id); });
-      var del = document.createElement('button'); del.className='fh-doc-btn'; del.textContent='\u00d7'; del.title='Delete';
+      var del = document.createElement('button'); del.className='fh-doc-btn'; del.innerHTML=CLOSE_ICON; del.title='Delete';
       del.addEventListener('click', function(e){ e.stopPropagation(); deleteDoc(doc.id); });
       si.appendChild(nm); si.appendChild(ren); si.appendChild(del);
       si.addEventListener('click', function(){ openDoc(doc.id); });
@@ -4840,7 +4747,7 @@ var FHSidebar = (function() {
         }
         sidebar.classList.toggle('collapsed', c);
         document.body.classList.toggle('sidebar-collapsed', c);
-        toggleBtn.innerHTML = c ? '\u00bb' : '\u00ab';
+        toggleBtn.setAttribute('aria-expanded', String(!c));
       }
       // Apply the user-stored width *before* the initial setCollapsed, so if
       // we're starting expanded the width is right from the first paint.

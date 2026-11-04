@@ -7,11 +7,12 @@
 <style>
 
   /* ==========================================================================
-     SOFT PLATINUM THEME — v1  (Nov 2026)
+     SOFT PLATINUM THEME — v2  (Nov 2026)
      Variables and finish recipes from the Work Tools theme file
      (claude/soft-platinum-theme.css). This tool keeps its own layout rules,
      so only section 1 (variables) is pasted here; the finish is applied to
-     the tool's own classes in the "PLATINUM FINISH" block at the end.
+     the tool's own classes in the "PLATINUM FINISH" block at the end, which
+     also carries the v2 title bar, sidebar toggle and status bar rules.
      ========================================================================== */
 
   :root{
@@ -73,22 +74,22 @@
   button{font-family:inherit;font-size:inherit;cursor:pointer}
   input,select,textarea{font-family:inherit;font-size:14px}
 
-  header{background:var(--bg);border-bottom:1px solid var(--border);padding:12px 20px;display:flex;align-items:center;gap:14px;flex:0 0 auto;z-index:20}
-  header h1{font-size:15px;font-weight:600;margin:0;white-space:nowrap}
-  header .proj{flex:1;min-width:0;display:flex;align-items:center;gap:8px}
+  header.titlebar{flex:0 0 auto;z-index:20}
+  header .proj{flex:0 1 auto;min-width:0;display:flex;align-items:center;gap:8px}
   .proj{position:relative}
   .proj-btn{display:flex;align-items:center;gap:6px;border:1px solid transparent;background:transparent;
             padding:4px 8px;border-radius:var(--radius);cursor:pointer;max-width:460px}
   .proj-btn:hover{border-color:var(--border);background:var(--canvas)}
-  .proj-caret{color:var(--fg-muted);font-size:11px}
+  .proj-caret{color:var(--fg-muted);display:inline-flex}
+  .proj-caret svg{width:10px;height:10px;display:block}
   #projMenu{right:auto;left:0;min-width:260px;max-width:380px;max-height:60vh;overflow-y:auto}
-  #projMenu .pm-head{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg-muted);font-weight:600;padding:6px 10px 4px}
+  #projMenu .pm-head{font-size:11px;color:var(--fg-muted);font-weight:600;padding:6px 10px 4px}
   #projMenu button.on{font-weight:600;background:var(--canvas)}
   #projMenu button.danger{color:var(--red)}
   #projMenu button.danger:hover{background:var(--red-bg)}
   .pm-tick{flex:0 0 auto;width:14px;text-align:center;color:var(--accent)}
   .pm-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  header .proj .proj-name{font-weight:600;font-size:15px;color:var(--fg);padding:5px 0;
+  header .proj .proj-name{font-weight:600;font-size:var(--sp-size);color:var(--fg);padding:0;
                           overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   header .proj .proj-name.unnamed{color:var(--fg-muted);font-style:italic}
 
@@ -104,7 +105,6 @@
   .check-lbl input{width:15px;height:15px;cursor:pointer;accent-color:var(--red);flex:0 0 auto}
   .btn.ghost{border-color:transparent;background:transparent}
   #readClose{display:inline-flex;align-items:center;justify-content:center;height:28px;min-width:28px;padding:0 6px;line-height:1;font-size:15px}
-  #readClose.rc-back{font-size:22px}
   .btn.ghost:hover{background:var(--grey-bg);border-color:transparent}
   .btn.icon{display:inline-flex;align-items:center;justify-content:center;padding:5px 8px;color:var(--fg-muted)}
   .btn.icon:hover,.btn.icon.open{color:var(--fg)}
@@ -126,7 +126,7 @@
   .card{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
   .card-head{padding:10px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--bg);flex:0 0 auto}
   #regBody{flex:1 1 auto;min-height:0;overflow-y:auto}
-  .card-head h2{font-size:13px;font-weight:600;margin:0;text-transform:uppercase;letter-spacing:.03em;color:var(--fg-muted)}
+  .card-head h2{font-size:13px;font-weight:600;margin:0;color:var(--fg-muted)}
 
   /* dashboard */
 
@@ -150,7 +150,7 @@
   .sidebar{flex:0 0 248px;width:248px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);
     padding:10px 8px;overflow-y:auto}
   .nav-group{margin-bottom:10px}
-  .nav-glabel{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--fg-muted);font-weight:600;padding:6px 10px 4px}
+  .nav-glabel{font-size:11px;color:var(--fg-muted);font-weight:600;padding:6px 10px 4px}
   .nav-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:none;background:none;cursor:pointer;
     padding:7px 10px;border-radius:var(--radius);color:var(--fg-muted);font-size:13.5px;font-family:inherit;position:relative}
   .nav-item:hover{background:var(--canvas);color:var(--fg)}
@@ -163,13 +163,9 @@
   .nav-item.active .nav-badge{background:var(--bg);color:var(--accent)}
   .nav-badge.hot{background:var(--red-bg);color:var(--red)}
   .nav-hotdot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--red)}
-  .nav-collapse{display:flex;align-items:center;gap:10px;width:100%;border:none;background:none;cursor:pointer;color:var(--fg-muted);
-    padding:7px 10px;border-radius:var(--radius);font-size:13px;font-family:inherit;margin-top:4px;border-top:1px solid var(--border-muted)}
-  .nav-collapse:hover{color:var(--fg);background:var(--canvas)}
   body.nav-collapsed .sidebar{flex-basis:54px;width:54px}
   body.nav-collapsed .nav-label,body.nav-collapsed .nav-badge,body.nav-collapsed .nav-glabel,body.nav-collapsed .nav-hotdot{display:none}
-  body.nav-collapsed .nav-item,body.nav-collapsed .nav-collapse{justify-content:center;padding:8px}
-  body.nav-collapsed .nav-collapse .nav-ico svg{transform:rotate(180deg)}
+  body.nav-collapsed .nav-item{justify-content:center;padding:8px}
   body.nav-collapsed .nav-item.hot::after{content:"";position:absolute;top:4px;right:7px;width:6px;height:6px;border-radius:50%;background:var(--red)}
   body.nav-collapsed .nav-group + .nav-group{border-top:1px solid var(--border-muted);margin-top:6px;padding-top:6px}
   @media(max-width:860px){.sidebar{overflow:visible;width:auto;flex-basis:auto}}
@@ -181,7 +177,7 @@
 
 
   table{width:100%;border-collapse:collapse}
-  thead th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--fg-muted);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--border);white-space:nowrap;cursor:pointer;user-select:none}
+  thead th{text-align:left;font-size:11px;color:var(--fg-muted);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--border);white-space:nowrap;cursor:pointer;user-select:none}
   thead th:hover{color:var(--fg)}
   thead th .arrow{opacity:.5;font-size:10px}
   tbody tr{border-bottom:1px solid var(--border-muted);cursor:pointer}
@@ -270,7 +266,7 @@
   .av-meta{font-size:12px;color:var(--fg-muted);margin-left:auto}
   .av-sect{padding:12px 16px;border-bottom:1px solid var(--border-muted)}
   .av-sect:last-child{border-bottom:none}
-  .av-sect-head{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg-muted);font-weight:600;margin-bottom:8px}
+  .av-sect-head{font-size:11px;color:var(--fg-muted);font-weight:600;margin-bottom:8px}
   .av-count{display:inline-block;min-width:16px;padding:0 5px;margin-left:4px;background:var(--grey-bg);border-radius:10px;font-size:11px}
   .av-none{font-size:13px;color:var(--fg-muted)}
   .av-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;
@@ -353,14 +349,14 @@
   .tlpop-ro{font-size:11px;color:var(--fg-muted);background:var(--yellow-bg);border:1px solid var(--yellow);border-radius:var(--radius);padding:3px 8px}
   .tlpop-deps-ro{cursor:default;color:var(--fg-muted)}
   .tlpop-row input:disabled,.tlpop-row select:disabled{color:var(--fg-muted);background:var(--canvas);cursor:default}
-  .tdep-group{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--fg-muted);
+  .tdep-group{font-size:11px;color:var(--fg-muted);
     padding:9px 4px 3px;border-bottom:1px solid var(--border);margin:2px 0}
   .tdep-group:first-child{padding-top:2px}
   .tdep-opt{padding-left:16px}
   .task-row:hover .task-due-clear{opacity:.55}
   .task-due-clear:hover{color:var(--red);opacity:1}
   .task-row.done .task-name{text-decoration:line-through;color:var(--fg-muted)}
-  .task-state{flex:0 0 auto;font-size:10px;text-transform:uppercase;letter-spacing:.03em;padding:1px 7px;border-radius:9px;border:1px solid var(--border-muted);color:var(--fg-muted)}
+  .task-state{flex:0 0 auto;font-size:11px;padding:1px 7px;border-radius:9px;border:1px solid var(--border-muted);color:var(--fg-muted)}
   .task-state-available{color:var(--green);border-color:var(--green)}
   .task-state-blocked{color:var(--red);border-color:var(--red)}
   .task-del{flex:0 0 auto;border:none;background:none;color:var(--fg-muted);cursor:pointer;font-size:12px;opacity:0;padding:2px 4px;border-radius:4px}
@@ -376,14 +372,14 @@
   .tk-pane-list .tkc-area .tk-pill{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
   .tk-pane-list .task-head{border-bottom:1px solid var(--border);margin-bottom:3px;padding-bottom:6px;border-left:3px solid transparent}
   .tk-pane-list .task-head:hover{background:none}
-  .tk-pane-list .task-head .th{font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:.06em;color:var(--fg-muted)}
+  .tk-pane-list .task-head .th{font-size:11px;color:var(--fg-muted)}
   .task-add{display:flex;gap:6px;margin-top:10px}
   .task-input{flex:1 1 auto;min-width:0;padding:5px 8px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);color:var(--fg);font-size:13px}
   .pt-tasks{font-size:10px;font-family:var(--mono);color:var(--fg-muted);background:var(--grey-bg);border-radius:9px;padding:0 6px;white-space:nowrap;flex:0 0 auto}
   .pt-tasks.avail{color:var(--green);background:transparent;border:1px solid var(--green)}
   .pt-tasks.done{color:var(--green)}
   .td-tasksect,.td-secthead{margin:0}
-  .td-secthead{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg-muted);font-weight:600;padding:12px 14px 6px}
+  .td-secthead{font-size:11px;color:var(--fg-muted);font-weight:600;padding:12px 14px 6px}
   .td-secthead-2{border-top:1px solid var(--border-muted);margin-top:6px}
   .td-task-table .td-check{width:34px}
   .td-task-table .task-check{margin:0 auto}
@@ -393,7 +389,7 @@
   /* Tasks tab: sidebar + pane */
   .tk-split{display:flex;align-items:stretch;height:100%}
   .tk-side{flex:0 0 232px;border-right:1px solid var(--border);overflow-y:auto;padding:6px}
-  .tk-side-head{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg-muted);font-weight:600;padding:6px 8px 4px}
+  .tk-side-head{font-size:11px;color:var(--fg-muted);font-weight:600;padding:6px 8px 4px}
   .tk-side-item{display:flex;align-items:center;gap:7px;width:100%;text-align:left;border:none;background:none;color:var(--fg);
     padding:6px 8px;border-radius:var(--radius);cursor:pointer;font-size:13px}
   .tk-side-item:hover{background:var(--canvas)}
@@ -475,7 +471,7 @@
   /* info = present but sets no state: neutral, so it reads as a note not a flag */
   .pt-ev.info{background:transparent;color:var(--fg-muted);border-color:var(--border);border-style:dashed}
   .pt-depline{font-size:12px;color:var(--fg-muted);padding-top:1px;padding-bottom:5px;display:flex;flex-wrap:wrap;align-items:center;gap:5px}
-  .pt-lbl{text-transform:uppercase;letter-spacing:.03em;font-size:10px}
+  .pt-lbl{font-size:11px}
   .pt-dep{font-size:11px;background:var(--grey-bg);color:var(--grey);border-radius:10px;padding:1px 8px}
   .pt-dep.blocked{background:var(--red-bg);color:var(--red)}
   .pt-dep.blocked .ap{color:var(--red);opacity:.65}
@@ -502,12 +498,19 @@
   .links-box .lopt{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:4px;cursor:pointer}
   .links-box .lopt:hover{background:var(--canvas)}
   .links-box .lopt input{margin:0}
-  .links-box .lopt .kind{font-size:10px;text-transform:uppercase;color:var(--fg-muted);border:1px solid var(--border-muted);border-radius:8px;padding:0 5px}
+  .links-box .lopt .kind{font-size:11px;color:var(--fg-muted);border:1px solid var(--border-muted);border-radius:8px;padding:0 5px}
   .links-empty{padding:10px;color:var(--fg-muted);font-size:12px;text-align:center}
-  .lopt .inherit-tag{display:none;font-size:10px;text-transform:uppercase;letter-spacing:.03em;color:var(--fg-muted);border:1px solid var(--border-muted);border-radius:8px;padding:0 5px}
+  .lopt .inherit-tag{display:none;font-size:11px;color:var(--fg-muted);border:1px solid var(--border-muted);border-radius:8px;padding:0 5px}
   .lopt.inherited{color:var(--fg-muted)}
   .lopt.inherited .inherit-tag{display:inline}
   .lopt.inherited input{opacity:.55}
+  /* Small inline SVG icons inside buttons (replace text glyphs) */
+  button .ico{width:14px;height:14px;flex:none;vertical-align:-2px}
+  button .ico + *{margin-left:0}
+  .btn > .ico:first-child{margin-right:4px}
+  .tl-addtask > .ico:first-child{margin-right:3px}
+  /* Sentence case for labels whose text is stored lower-case (flex items, so ::first-letter applies) */
+  .task-state::first-letter,.links-box .lopt .kind::first-letter,.lopt .inherit-tag::first-letter,.pt-lbl::first-letter{text-transform:uppercase}
   .lopt-all{border-bottom:1px solid var(--border);margin-bottom:2px;padding-bottom:6px!important}
   .lopt-all .kind{color:var(--accent)!important;border-color:var(--accent)!important}
   .modal-foot{padding:12px 18px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:8px;flex:0 0 auto}
@@ -530,7 +533,7 @@
   .info-count{font-size:12px;color:var(--fg-muted)}
   .info-sp{flex:1}
   .info-list{padding:2px 0 12px}
-  .info-ghead{display:flex;align-items:center;justify-content:space-between;padding:10px 16px 6px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--fg-muted)}
+  .info-ghead{display:flex;align-items:center;justify-content:space-between;padding:10px 16px 6px;font-size:11px;font-weight:600;color:var(--fg-muted)}
   .info-gn{font-family:var(--mono)}
   .info-item{display:flex;align-items:flex-start;gap:10px;padding:8px 16px;border-top:1px solid var(--border);border-left:3px solid transparent}
   .info-item.over{border-left-color:var(--red)}
@@ -606,7 +609,7 @@
   .suit-warn{color:var(--red);font-size:12px;margin-left:4px;cursor:help}
   .doclist-warn,.exp-warn{font-size:12px;color:var(--red);background:var(--red-bg);border-radius:var(--radius);padding:5px 9px;margin:6px 0}
   .rev-head,.rev-row{display:grid;grid-template-columns:90px 140px minmax(0,1.2fr) minmax(0,1.4fr) auto;gap:8px;align-items:center}
-  .rev-head{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg-muted);font-weight:600;margin-bottom:6px}
+  .rev-head{font-size:11px;color:var(--fg-muted);font-weight:600;margin-bottom:6px}
   .rev-rows{display:grid;gap:6px;margin-bottom:8px}
   .rev-row input,.rev-row select{padding:5px 8px;border:1px solid var(--border);border-radius:var(--radius);
                                  background:var(--bg);color:var(--fg);width:100%;min-width:0}
@@ -623,7 +626,7 @@
   .timebar-nav button:disabled{opacity:.4;cursor:default}
   .timebar-note{font-size:12px;color:var(--fg-muted);margin-left:auto}
   .act-date{border:none;background:transparent;color:var(--accent);padding:0;font:inherit;cursor:pointer;
-            text-transform:uppercase;letter-spacing:.04em}
+            }
   .act-date:hover{text-decoration:underline}
   .act-future{opacity:.4}
 
@@ -640,7 +643,7 @@
                 max-width:280px;overflow:hidden;text-overflow:ellipsis;
                 border-right:2px solid var(--border)}
   .ish thead th.ish-num,.ish thead th.ish-title{z-index:4;color:var(--fg-muted);
-                font-size:11px;text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+                font-size:11px;font-weight:600}
   .ish tbody tr{cursor:pointer}
   .ish tbody tr:hover td{background:var(--canvas)}
   .ish tbody tr:hover td.ish-num,.ish tbody tr:hover td.ish-title{background:var(--canvas)}
@@ -790,7 +793,7 @@
 
   /* to do */
   .td-table{width:100%;border-collapse:collapse}
-  .td-table thead th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.03em;
+  .td-table thead th{text-align:left;font-size:11px;
       color:var(--fg-muted);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--border);white-space:nowrap}
   .td-table tbody tr{border-bottom:1px solid var(--border-muted);cursor:pointer}
   .td-table tbody tr:hover{background:var(--canvas)}
@@ -804,7 +807,7 @@
 
   /* activity log */
   .act-list{padding:8px 14px 14px}
-  .act-day{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg-muted);
+  .act-day{font-size:11px;color:var(--fg-muted);
            font-weight:600;margin:14px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--border)}
   .act-day:first-child{margin-top:4px}
   .act-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;
@@ -864,7 +867,7 @@
   .ewref-empty{padding:8px;color:var(--fg-muted);font-size:13px}
   .rcard-block.answer{border-left:3px solid var(--border-muted);padding-left:14px;margin-left:1px}
   .rcard-block.answer.answered{border-left-color:var(--green)}
-  .rcard-label{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg-muted);font-weight:600;margin-bottom:5px}
+  .rcard-label{font-size:11px;color:var(--fg-muted);font-weight:600;margin-bottom:5px}
   .rcard-text{font-size:15px;line-height:1.65;white-space:pre-wrap;overflow-wrap:break-word}
   .rcard-text .awaiting{color:var(--fg-muted);font-style:italic}
   .rcard-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;padding-top:12px;border-top:1px solid var(--border-muted)}
@@ -874,7 +877,7 @@
   .modal.read.wide-read{max-width:960px}
   .doclist-head,.doclist-row{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.5fr) 64px 56px 56px;
                              gap:12px;align-items:center}
-  .doclist-head{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg-muted);
+  .doclist-head{font-size:11px;color:var(--fg-muted);
                 font-weight:600;padding:0 8px 6px;border-bottom:1px solid var(--border)}
   .doclist-row{padding:7px 8px;border-bottom:1px solid var(--border-muted);cursor:pointer;border-radius:var(--radius)}
   .doclist-row:hover{background:var(--canvas)}
@@ -902,7 +905,7 @@
   .exp-meta{font-size:11px;color:var(--fg-muted);margin-bottom:8px}
   .exp-lineage{font-size:12px;color:var(--fg-muted);margin-bottom:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
   .exp-notes{font-size:12px;color:var(--fg);margin-bottom:10px;white-space:pre-wrap}
-  .exp-lbl{text-transform:uppercase;font-size:10px;letter-spacing:.04em;color:var(--fg-muted);font-weight:600;margin-right:4px}
+  .exp-lbl{font-size:11px;color:var(--fg-muted);font-weight:600;margin-right:4px}
   .exp-tl{display:grid;gap:3px}
   .exp-ev{display:grid;grid-template-columns:110px 52px minmax(0,1fr) auto;gap:10px;align-items:baseline;
           font-size:12px;padding:3px 8px;border-left:3px solid var(--border);border-radius:0 4px 4px 0}
@@ -922,7 +925,7 @@
   .pkgdoc-num{font-family:var(--mono);font-size:12px;color:var(--accent);overflow-wrap:anywhere}
   .pkgdoc-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
   .pkg-head,.pkg-row{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.4fr) 120px auto;gap:10px;align-items:center}
-  .pkg-head{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg-muted);
+  .pkg-head{font-size:11px;color:var(--fg-muted);
             font-weight:600;padding:0 4px 5px;border-bottom:1px solid var(--border)}
   .pkg-row{padding:4px;border-bottom:1px solid var(--border-muted)}
   .pkg-row select{padding:4px 6px;border:1px solid var(--border);border-radius:var(--radius);
@@ -948,7 +951,7 @@
   .help{line-height:1.6}
   .help-modal{max-width:900px}
   .help .flow-block{margin:2px 0 16px}
-  .help .flow-cap{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--fg-muted);font-weight:600;margin-bottom:4px}
+  .help .flow-cap{font-size:12px;color:var(--fg-muted);font-weight:600;margin-bottom:4px}
   .help .flow-scroll{overflow-x:auto;border:1px solid var(--border-muted);border-radius:8px;background:var(--canvas);padding:12px 14px}
   .help svg.flow{width:100%;height:auto;min-width:560px;display:block}
   .help .flow-note{font-size:12.5px;color:var(--fg-muted);margin:6px 0 0}
@@ -958,7 +961,7 @@
   .help ul{margin:0 0 12px;padding-left:20px}
   .help li{margin-bottom:5px}
   .help-table{width:100%;border-collapse:collapse;margin:0 0 14px;font-size:13px}
-  .help-table th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.03em;
+  .help-table th{text-align:left;font-size:11px;
                  color:var(--fg-muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--border)}
   .help-table td{padding:6px 8px;border-bottom:1px solid var(--border-muted);vertical-align:top}
   .help-note{background:var(--accent-bg);border-left:3px solid var(--accent);
@@ -991,38 +994,80 @@
     font-size:var(--sp-size);
   }
 
-  header{
-    background:linear-gradient(#f9fafb, var(--sp-chrome));
-    border-bottom:1px solid var(--sp-line);
-    box-shadow:var(--sp-highlight), 0 1px 3px rgba(20,30,40,.06);
-    padding:8px 16px;
+  /* v2 title bar, sidebar toggle and status bar (copied from soft-platinum-v2.css) */
+
+  .titlebar {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 7px 12px;
+    background: linear-gradient(#f9fafb, var(--sp-chrome));
+    border-bottom: 1px solid var(--sp-line);
+    box-shadow: var(--sp-highlight), 0 1px 3px rgba(20, 30, 40, 0.06);
   }
 
-  header h1{
-    display:flex;
-    align-items:center;
-    gap:10px;
+  .brand {
+    flex: none;
+    margin-right: 6px;
+    font-weight: 600;
+    font-size: var(--sp-size);
+    padding: 0 2px;
+    white-space: nowrap;
   }
 
-  /* Faint pinstripe grooves after the name */
-  header h1::after{
-    content:"";
-    width:48px;
-    height:9px;
-    background:repeating-linear-gradient(
-      to bottom,
-      #cdd3da 0,       #cdd3da 1px,
-      #ffffff 1px,     #ffffff 2px,
-      transparent 2px, transparent 4px
-    );
+  .ver {
+    margin-left: 6px;
+    font-weight: 500;
+    font-size: var(--sp-size-tiny);
+    color: var(--sp-text-muted);
   }
 
-  .ver{
-    margin-left:-4px;
-    font-weight:500;
-    font-size:var(--sp-size-tiny);
-    color:var(--sp-text-muted);
+  .spacer { flex: 1; }
+
+  .btn.side-toggle,
+  .icon-btn.side-toggle {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 30px;
+    height: 24px;
+    min-height: 24px;
+    padding: 0;
   }
+
+  .side-toggle svg {
+    display: block;
+    width: 16px;
+    height: 16px;
+  }
+
+  .btn.side-toggle[aria-expanded="true"],
+  .icon-btn.side-toggle[aria-expanded="true"] {
+    color: var(--sp-accent-text);
+    background: var(--sp-pressed);
+    box-shadow: var(--sp-held);
+  }
+
+  .status {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 4px 12px;
+    font-size: var(--sp-size-tiny);
+    color: #4f5964;
+    background: linear-gradient(#eef1f4, var(--sp-ground));
+    border-top: 1px solid var(--sp-line);
+    box-shadow: var(--sp-highlight);
+  }
+
+  footer.status{flex:0 0 auto}
+  @media print{ .titlebar,.status{display:none!important} }
 
   .proj-btn:hover{
     background:var(--sp-face-hover);
@@ -1451,15 +1496,20 @@
 </style>
 </head>
 <body>
-<header>
-  <h1>Project Outliner<span class="ver">v1</span></h1>
+<header class="titlebar">
+  <button class="btn side-toggle" id="sideToggle" aria-expanded="true"
+          aria-controls="sidebar" aria-label="Show or hide the sidebar" title="Sidebar">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+  </button>
+  <div class="brand">Project Outliner<span class="ver">v1</span></div>
   <div class="proj">
     <button class="proj-btn" id="projBtn" aria-haspopup="true" aria-expanded="false">
       <span id="projName" class="proj-name"></span>
-      <span class="proj-caret">▾</span>
+      <span class="proj-caret"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg></span>
     </button>
     <div class="menu" id="projMenu" role="menu" hidden></div>
   </div>
+  <div class="spacer"></div>
   <button class="btn icon" id="helpBtn" aria-label="How it works" title="How it works">
     <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
       <path fill="currentColor" d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8z"/>
@@ -1493,8 +1543,8 @@
   <div class="timebar-inner">
     <span class="timebar-label">Viewing as at <b id="timebarDate"></b></span>
     <div class="timebar-nav">
-      <button class="btn small" id="timePrev" title="Previous key date">‹</button>
-      <button class="btn small" id="timeNext" title="Next key date">›</button>
+      <button class="btn small" id="timePrev" title="Previous key date" aria-label="Previous key date"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg></button>
+      <button class="btn small" id="timeNext" title="Next key date" aria-label="Next key date"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button>
     </div>
     <span class="timebar-note">Read-only. Item states are historical; the outline structure is not versioned.</span>
     <button class="btn small primary" id="timeToday">Return to today</button>
@@ -1512,12 +1562,12 @@
         <button class="btn small" id="expandAll" hidden></button>
         <button class="btn small" id="resetFilters" hidden title="Show everything again">Reset filters</button>
         <div class="head-right">
-          <button class="btn small" id="addArea" hidden>+ Area</button>
+          <button class="btn small" id="addArea" hidden><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Area</button>
           <button class="btn small" id="docImportBtn" hidden>Import CSV</button>
           <button class="btn small" id="docAreaBtn" hidden>Add to area</button>
           <button class="btn small" id="docPkgBtn" hidden>Add to package</button>
           <button class="btn small danger" id="docDeleteBtn" hidden>Delete selected</button>
-          <button class="btn primary small" id="addItem">+ New</button>
+          <button class="btn primary small" id="addItem"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>New</button>
         </div>
       </div>
       <div id="regBody"></div>
@@ -1525,12 +1575,14 @@
   </main>
 </div>
 
+<footer class="status"><span id="statusLeft"></span><span id="statusRight">Saved in this browser</span></footer>
+
 <!-- Modal -->
 <div class="overlay" id="overlay">
   <div class="modal" role="dialog" aria-modal="true">
     <div class="modal-head">
       <h3 id="modalTitle">Item</h3>
-      <button class="btn ghost" id="modalClose" aria-label="Close">✕</button>
+      <button class="btn ghost" id="modalClose" aria-label="Close"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
     </div>
     <div class="modal-body" id="modalBody"></div>
     <div class="modal-foot">
@@ -1555,12 +1607,12 @@
   <div class="modal">
     <div class="modal-head">
       <h3>People</h3>
-      <button class="btn ghost" id="peopleClose" aria-label="Close">✕</button>
+      <button class="btn ghost" id="peopleClose" aria-label="Close"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
     </div>
     <div class="modal-body" id="peopleBody"></div>
     <div class="modal-foot">
       <div class="left"></div>
-      <div class="right"><button class="btn primary" id="peopleAdd">+ Add person</button></div>
+      <div class="right"><button class="btn primary" id="peopleAdd"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Add person</button></div>
     </div>
   </div>
 </div>
@@ -1570,7 +1622,7 @@
   <div class="modal help-modal">
     <div class="modal-head">
       <h3>How it works</h3>
-      <button class="btn ghost" id="helpClose" aria-label="Close">✕</button>
+      <button class="btn ghost" id="helpClose" aria-label="Close"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
     </div>
     <div class="modal-body help">
 
@@ -1712,7 +1764,7 @@
   <div class="modal wide">
     <div class="modal-head">
       <h3>Add documents to package</h3>
-      <button class="btn ghost" id="pickClose" aria-label="Close">✕</button>
+      <button class="btn ghost" id="pickClose" aria-label="Close"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
     </div>
     <div class="pick-filters">
       <input type="text" id="pickSearch" placeholder="Search number or title…">
@@ -1734,7 +1786,7 @@
   <div class="modal wide-read">
     <div class="modal-head">
       <h3>Import documents</h3>
-      <button class="btn ghost" id="csvClose" aria-label="Close">✕</button>
+      <button class="btn ghost" id="csvClose" aria-label="Close"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
     </div>
     <div class="modal-body" id="csvBody"></div>
     <div class="modal-foot">
@@ -1752,12 +1804,12 @@
   <div class="modal">
     <div class="modal-head">
       <h3>Organisations</h3>
-      <button class="btn ghost" id="orgsClose" aria-label="Close">✕</button>
+      <button class="btn ghost" id="orgsClose" aria-label="Close"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
     </div>
     <div class="modal-body" id="orgsBody"></div>
     <div class="modal-foot">
       <div class="left"></div>
-      <div class="right"><button class="btn primary" id="orgsAdd">+ Add organisation</button></div>
+      <div class="right"><button class="btn primary" id="orgsAdd"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Add organisation</button></div>
     </div>
   </div>
 </div>
@@ -1767,7 +1819,7 @@
   <div class="modal read">
     <div class="modal-head">
       <h3><span id="readKind">RFI</span> <span class="ref-badge" id="readRef"></span></h3>
-      <button class="btn ghost" id="readClose" aria-label="Close">✕</button>
+      <button class="btn ghost" id="readClose" aria-label="Close"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
     </div>
     <div class="modal-body" id="readBody"></div>
     <div class="modal-foot">
@@ -1789,7 +1841,7 @@
   <div class="modal">
     <div class="modal-head">
       <h3 id="depsTitle">Dependencies</h3>
-      <button class="btn ghost" id="depsClose" aria-label="Close">✕</button>
+      <button class="btn ghost" id="depsClose" aria-label="Close"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
     </div>
     <div class="modal-body">
       <div class="field"><label>This node depends on (must be resolved first)</label>
@@ -1810,7 +1862,7 @@
   <div class="modal">
     <div class="modal-head">
       <h3 id="tdepsTitle">Depends on</h3>
-      <button class="btn ghost" id="tdepsClose" aria-label="Close">✕</button>
+      <button class="btn ghost" id="tdepsClose" aria-label="Close"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
     </div>
     <div class="modal-body">
       <div class="field"><label>This task depends on (must finish first)</label>
@@ -2650,10 +2702,18 @@ function renderTabs(){
     }).join("");
     return `<div class="nav-group"><div class="nav-glabel">${esc(g.label)}</div>${items}</div>`;
   }).join("");
-  document.getElementById("sidebar").innerHTML = groups +
-    `<button class="nav-collapse" data-navcollapse aria-label="Collapse sidebar" title="Collapse sidebar">
-       <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 7l-5 5 5 5M18 7l-5 5 5 5"/></svg></span>
-       <span class="nav-label">Collapse</span></button>`;
+  document.getElementById("sidebar").innerHTML = groups;
+  document.getElementById("sideToggle").setAttribute("aria-expanded", String(!navCollapsed));
+  renderStatus();
+}
+// Status bar: current view and outline counts on the left.
+function renderStatus(){
+  let areas=0; walk(state.tree,()=>{ areas++; });
+  const blocked = blockedNodeCount();
+  const parts = [TAB_LABELS[activeReg]||activeReg, areas+(areas===1?" area":" areas")];
+  if(blocked) parts.push(blocked+" blocked");
+  if(viewDate) parts.push("viewing as at "+fmtDate(viewDate)+" (read-only)");
+  document.getElementById("statusLeft").textContent = parts.join(" · ");
 }
 
 /* ---------- live events + dependency graph (project tree view) ---------- */
@@ -3378,7 +3438,7 @@ function tlBarHtml(){
       <div class="tl-toggles">${tog("pkg","Packages")}${tog("action","Actions")}${tog("task","Tasks")}</div>
       ${tlShow.task?`<div class="tl-kindleg"><span class="tl-sw" style="background:${TL_COLORS.task}"></span>Eng<span class="tl-sw" style="background:${TL_COLORS.taskdwg}"></span>Dwg<span class="tl-sw" style="background:${TL_COLORS.taskclient}"></span>Client</div>`:""}
       <div class="tl-zoom">${zoom}</div>
-      ${isReadOnly()?"":`<button class="tl-addtask" data-tladd title="Add a task to the timeline">+ Task</button>`}
+      ${isReadOnly()?"":`<button class="tl-addtask" data-tladd title="Add a task to the timeline"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Task</button>`}
     </div>`;
 }
 function tlMarker(m,x,y,color){
@@ -3601,7 +3661,7 @@ function taskDueHtml(task, ro){
         <span class="task-due ${cls}">${label}</span>
         <input type="date" class="task-due-native" data-taskduenative="${task.id}" value="${task.due||""}" aria-label="Due date">
       </span>
-      ${task.due?`<button class="task-due-clear" data-taskdueclear="${task.id}" title="Clear due date">✕</button>`:""}
+      ${task.due?`<button class="task-due-clear" data-taskdueclear="${task.id}" title="Clear due date" aria-label="Clear due date"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>`:""}
     </span>`;
 }
 function setTaskDue(id, value){
@@ -3640,15 +3700,15 @@ function renderTlPop(){
   const kindBtn = (k, lbl, on) => ro ? (on ? `<span class="on">${lbl}</span>` : "")
                                      : `<button data-tlpopkind="${k}" class="${on?"on":""}">${lbl}</button>`;
   pop.innerHTML = `
-    <div class="tlpop-head"><span class="tlpop-title" title="${esc(t.name)}">${esc(t.name)}</span><button class="tlpop-close" data-tlpopclose aria-label="Close">✕</button></div>
+    <div class="tlpop-head"><span class="tlpop-title" title="${esc(t.name)}">${esc(t.name)}</span><button class="tlpop-close" data-tlpopclose aria-label="Close"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
     <div class="tlpop-body">
       ${ro ? `<div class="tlpop-ro">Viewing history — read only</div>` : ""}
       <div class="tlpop-row"><label>Name</label><input type="text" data-tlpopname value="${esc(t.name)}" placeholder="Task name"${dis}></div>
       <div class="tlpop-row"><label>Area</label><select data-tlpoparea${dis}>${areaOptionsHtml(f.node.id)}</select></div>
       <div class="tlpop-row"><label>Due</label><div class="tlpop-due">
-        ${ro ? "" : `<button class="tlpop-nudge" data-tlpopnudge="-1" title="Back one day" aria-label="Back one day">‹</button>`}
+        ${ro ? "" : `<button class="tlpop-nudge" data-tlpopnudge="-1" title="Back one day" aria-label="Back one day"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg></button>`}
         <input type="date" data-tlpopdue value="${t.due||""}"${dis}>
-        ${ro ? "" : `<button class="tlpop-nudge" data-tlpopnudge="1" title="Forward one day" aria-label="Forward one day">›</button>`}
+        ${ro ? "" : `<button class="tlpop-nudge" data-tlpopnudge="1" title="Forward one day" aria-label="Forward one day"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button>`}
       </div></div>
       <div class="tlpop-row"><label>Type</label><div class="tlpop-kind">
         ${kindBtn("eng", "Eng", !(t.kind==="dwg"||t.kind==="client"))}
@@ -3820,7 +3880,7 @@ function renderTasks(){
         <span class="tkc tkc-deps">${taskDepsHtml(task, ro)}</span>
         <span class="tkc tkc-area"><button class="tk-pill" data-tasksel="${node.id}" title="${esc(fullPathText(node))}">${esc(taskPillLabel(node))}</button></span>
         <span class="tkc tkc-state"><span class="task-state task-state-${s}">${s}</span></span>
-        <span class="tkc tkc-del">${ro?"":`<button class="task-del" data-taskdel="${task.id}" title="Delete task">✕</button>`}</span>
+        <span class="tkc tkc-del">${ro?"":`<button class="task-del" data-taskdel="${task.id}" title="Delete task" aria-label="Delete task"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>`}</span>
       </div>`).join("");
   const headHtml = `<div class="task-row task-head">
       <span class="tkc"></span><span class="tkc"></span>
@@ -4098,7 +4158,7 @@ function renderReport(){
       <label>Report date</label>
       <select id="repDate">${optDates.map(d=>`<option value="${d}" ${d===reportDate?"selected":""}>${fmtDate(d)}${d===today?" · today":""}</option>`).join("")}</select>
       ${onLiveToday?`<button class="btn small primary" id="repSave">Save report date</button>`:""}
-      <button class="btn small" id="repAdd">+ New report date</button>
+      <button class="btn small" id="repAdd"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>New report date</button>
       ${(reportDate && !onLiveToday)?`<button class="btn small danger" id="repDel">Remove</button>`:""}
       <span class="rep-sp"></span>
       <button class="btn small" id="repPrint">Print / PDF</button>
@@ -4304,7 +4364,7 @@ function taskSectionHtml(n){
         ${taskDurHtml(t, ro)}
         ${taskDepsHtml(t, ro)}
         <span class="task-state task-state-${s}">${s}</span>
-        ${ro?"":`<button class="task-del" data-taskdel="${t.id}" title="Delete task">✕</button>`}
+        ${ro?"":`<button class="task-del" data-taskdel="${t.id}" title="Delete task" aria-label="Delete task"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>`}
       </div>`;
   }).join("");
   const note = (blocked && ts.some(t=>!t.done))
@@ -4433,7 +4493,7 @@ function allAreasRowHtml(evs){
           <span class="pt-dot${(blocked||attention)?'':' clear'}" title="${stateLbl}"></span>
           <span class="pt-name">All areas</span>
           <span class="pt-all-hint">whole project${evs.length?"":" — nothing attributed yet"}</span>
-          ${isReadOnly()?"":`<span class="pt-acts"><button data-addarea title="Add area">＋</button></span>`}
+          ${isReadOnly()?"":`<span class="pt-acts"><button data-addarea title="Add area" aria-label="Add area"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button></span>`}
         </span>
         <span class="pt-evs">${evCols}</span>
       </div>
@@ -4533,9 +4593,9 @@ function ptNode(n, depth){
                 <path fill="currentColor" d="M8.94 11.06a3.5 3.5 0 0 1-4.95-4.95l1.77-1.77a.75.75 0 0 1 1.06 1.06L5.05 7.17a2 2 0 0 0 2.83 2.83l1.77-1.77a.75.75 0 1 1 1.06 1.06l-1.77 1.77z"/>
               </svg>
             </button>
-            <button data-add="${n.id}" title="Add sub-area">＋</button>
-            <button data-rename="${n.id}" title="Rename">✎</button>
-            <button data-del="${n.id}" title="Delete">🗑</button>
+            <button data-add="${n.id}" title="Add sub-area" aria-label="Add sub-area"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button>
+            <button data-rename="${n.id}" title="Rename" aria-label="Rename"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2.5l3 3L6 13H3v-3z"/><path d="M9 4l3 3"/></svg></button>
+            <button data-del="${n.id}" title="Delete" aria-label="Delete"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4h11M6.5 4V2.5h3V4M4 4l.7 9.5h6.6L12 4"/><path d="M6.8 6.5v4.5M9.2 6.5v4.5"/></svg></button>
           </span>
         </span>
         <span class="pt-evs">${evCols}</span>
@@ -4641,7 +4701,7 @@ function renderInfo(){
       <div class="pv-switch info-filter">${filterBtns}</div>
       <span class="info-count">${infoOpenItems().length} outstanding</span>
       <span class="info-sp"></span>
-      ${ro?"":`<button class="btn small primary" data-infoadd>+ Add item</button>`}
+      ${ro?"":`<button class="btn small primary" data-infoadd><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Add item</button>`}
     </div>`;
   let bodyHtml;
   if(!groups.length){
@@ -4741,7 +4801,7 @@ function renderNotes(){
   const bar = `<div class="info-bar">
       <span class="info-count">${all.length} note${all.length===1?"":"s"}</span>
       <span class="info-sp"></span>
-      ${ro?"":`<button class="btn small primary" data-noteadd>+ Add note</button>`}
+      ${ro?"":`<button class="btn small primary" data-noteadd><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Add note</button>`}
     </div>`;
   let bodyHtml;
   if(!groups.length){
@@ -4883,7 +4943,7 @@ function renderRegisterInner(){
       ? `No ${esc(def.name.toLowerCase())} linked to <b>${esc(area.name)}</b>${regFilter==="blockers"&&activeReg!=="doc"?" are currently flagging an area":""}.`
       : regFilter==="blockers"
         ? `No ${esc(def.name.toLowerCase())} are currently flagging an area. Switch to <b>All</b> to see the rest.`
-        : `No ${esc(def.name.toLowerCase())} yet. Use <b>+ New</b> to add one.`;
+        : `No ${esc(def.name.toLowerCase())} yet. Use <b>New</b> to add one.`;
     body.innerHTML = `<div class="table-empty">${msg}</div>`;
     return;
   }
@@ -4914,7 +4974,7 @@ function cell(it, c, def, reg){
   if(c.type==="expander"){
     const open = subExpanded.has(it.id);
     return `<td class="exp-col"><button class="exp-btn${open?" open":""}" data-expand="${it.id}"
-      title="${open?"Collapse":"Expand"}" aria-expanded="${open}">▸</button></td>`;
+      title="${open?"Collapse":"Expand"}" aria-expanded="${open}" aria-label="${open?"Collapse":"Expand"}"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button></td>`;
   }
   if(c.type==="selectbox") return isReadOnly() ? `<td class="sel-col"></td>`
     : `<td class="sel-col"><input type="checkbox" data-docsel="${it.id}" ${docSel.has(it.id)?"checked":""}></td>`;
@@ -5347,11 +5407,12 @@ function openReading(id, reg, opts){
   document.querySelector("#readOverlay .modal").classList.toggle("wide-read", !!wide);
   const back = readStack.length>0;
   const rc = document.getElementById("readClose");
-  rc.textContent = back ? "‹" : "✕"; rc.setAttribute("aria-label", back?"Back":"Close"); rc.title = back?"Back":"Close";
+  rc.innerHTML = back ? RC_BACK_SVG : RC_CLOSE_SVG; rc.setAttribute("aria-label", back?"Back":"Close"); rc.title = back?"Back":"Close";
   rc.classList.toggle("rc-back", back);
   const rcb = document.getElementById("readCloseBtn"); if(rcb) rcb.textContent = back ? "Back" : "Close";
   document.getElementById("readOverlay").classList.add("open");
 }
+const RC_CLOSE_SVG = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>', RC_BACK_SVG = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg>';
 function closeReading(){
   if(readStack.length){ const prev = readStack.pop(); openReading(prev.id, prev.reg, {back:true}); return; }
   closeReadingFull();
@@ -5749,7 +5810,7 @@ function fieldEl(f, item){
     wrap.innerHTML = label +
       `<div class="person-field">
          <select class="person-select" data-key="${f.key}">${personOptionsHtml(val)}</select>
-         <button type="button" class="btn small" data-addperson="1" title="Add a new person">＋</button>
+         <button type="button" class="btn small" data-addperson="1" title="Add a new person" aria-label="Add a new person"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button>
        </div>`;
     return wrap;
   }
@@ -5794,7 +5855,7 @@ function fieldEl(f, item){
         <input type="date" data-hist-date value="${esc(e.d||"")}">
         <select data-hist-status>${opts.map(o=>`<option ${o===e.s?"selected":""}>${esc(o)}</option>`).join("")}</select>
         ${e.est?`<span class="hist-est" title="Estimated during migration — correct the date if you know it">est.</span>`:`<span></span>`}
-        <button type="button" class="hist-del" data-hist-del title="Remove entry">✕</button>
+        <button type="button" class="hist-del" data-hist-del title="Remove entry" aria-label="Remove entry"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
       </div>`;
     wrap.innerHTML = label +
       `<div class="hist" data-histkey="${f.key}" data-hist-opts="${esc(opts.join("|"))}" data-hist-datekey="${esc(dk)}" data-hist-terminal="${esc((f.terminal||[]).join("|"))}">
@@ -5805,7 +5866,7 @@ function fieldEl(f, item){
            <span></span>
          </div>
          <div class="hist-rows">${later.map(rowHtml).join("")}</div>
-         <button type="button" class="btn small" data-hist-add>+ Add entry</button>
+         <button type="button" class="btn small" data-hist-add><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Add entry</button>
          <div class="field-hint">Add an entry for each change after it was raised. The latest entry is the current status.</div>
        </div>`;
     return wrap;
@@ -5828,7 +5889,7 @@ function fieldEl(f, item){
       `<div class="pkgdocs" data-pkgkey="1">
          <div class="pkg-lock" id="pkgLock"></div>
          <div class="pkg-list" id="pkgList"></div>
-         <button type="button" class="btn small" data-pkgadd id="pkgAddBtn">+ Add documents</button>
+         <button type="button" class="btn small" data-pkgadd id="pkgAddBtn"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Add documents</button>
        </div>`;
     setTimeout(renderPkgList, 0);
     return wrap;
@@ -5843,13 +5904,13 @@ function fieldEl(f, item){
         <input type="date" data-rev-date value="${esc(r.d||"")}">
         <select data-rev-suit>${suitOpts(r.suit)}</select>
         <select data-rev-sub>${subOpts(r.subId)}</select>
-        <button type="button" class="hist-del" data-rev-del title="Remove revision">✕</button>
+        <button type="button" class="hist-del" data-rev-del title="Remove revision" aria-label="Remove revision"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
       </div>`;
     wrap.innerHTML = label +
       `<div class="revs" data-revskey="${f.key}">
          <div class="rev-head"><span>Rev</span><span>Date</span><span>Suitability</span><span>Issued in</span><span></span></div>
          <div class="rev-rows">${rows.map(rowHtml).join("")}</div>
-         <button type="button" class="btn small" data-rev-add>+ Add revision</button>
+         <button type="button" class="btn small" data-rev-add><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Add revision</button>
          <div class="field-hint">The latest revision by date is the document's current state.</div>
        </div>`;
     return wrap;
@@ -6594,7 +6655,7 @@ document.getElementById("modalBody").addEventListener("click", e=>{
       <input type="date" data-rev-date value="${todayISO()}">
       <select data-rev-suit>${suit}</select>
       <select data-rev-sub>${subs}</select>
-      <button type="button" class="hist-del" data-rev-del title="Remove revision">✕</button>`;
+      <button type="button" class="hist-del" data-rev-del title="Remove revision" aria-label="Remove revision"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>`;
     box.appendChild(div);
     return;
   }
@@ -6609,7 +6670,7 @@ document.getElementById("modalBody").addEventListener("click", e=>{
     div.innerHTML = `<input type="date" data-hist-date value="${todayISO()}">
       <select data-hist-status>${opts.map(o=>`<option>${esc(o)}</option>`).join("")}</select>
       <span></span>
-      <button type="button" class="hist-del" data-hist-del title="Remove entry">✕</button>`;
+      <button type="button" class="hist-del" data-hist-del title="Remove entry" aria-label="Remove entry"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>`;
     box.appendChild(div);
     refreshHistOptions();
     return;
@@ -6781,10 +6842,12 @@ document.getElementById("regBody").addEventListener("pointerdown", e=>{
     dv.classList.remove("dragging"); tlLabelW = Math.round(w); localStorage.setItem("po_tlLabelW", tlLabelW); renderRegister(); };
   document.addEventListener("pointermove", move); document.addEventListener("pointerup", up);
 });
+document.getElementById("sideToggle").addEventListener("click", ()=>{
+  navCollapsed = !navCollapsed; localStorage.setItem("po_navCollapsed", navCollapsed?"1":"0");
+  document.body.classList.toggle("nav-collapsed", navCollapsed);
+  document.getElementById("sideToggle").setAttribute("aria-expanded", String(!navCollapsed));
+});
 document.getElementById("sidebar").addEventListener("click", e=>{
-  const col = e.target.closest("[data-navcollapse]");
-  if(col){ navCollapsed = !navCollapsed; localStorage.setItem("po_navCollapsed", navCollapsed?"1":"0");
-    document.body.classList.toggle("nav-collapsed", navCollapsed); return; }
   const it = e.target.closest(".nav-item"); if(!it) return;
   closeTlPop();
   if(it.dataset.reg !== activeReg){ areaView = null; docSel.clear(); issueView = null; editingTaskId = null; resetScroll = true; }

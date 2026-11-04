@@ -9,12 +9,15 @@
 
 /* ==========================================================================
 
-   SOFT PLATINUM THEME — v1  (Nov 2026)
+   SOFT PLATINUM THEME — v2  (Nov 2026)
 
    Shared look for the Work Tools suite. GitHub light colours and type,
    with a gently physical finish borrowed from Mac OS 9 "Platinum":
    raised buttons and panels, sunken wells and fields, a ring round the
-   default button, centred title between faint grooves, striped meters.
+   default button, a plain left-aligned title bar, striped meters.
+
+   v2: title bar is left-aligned with no grooves or logo; sidebar toggle
+   (.side-toggle) stays held down while the sidebar is showing.
 
    --------------------------------------------------------------------------
    HOW TO USE
@@ -48,11 +51,10 @@
 
      <div class="app">
        <header class="titlebar">
-         <button class="icon-btn" aria-label="Toggle sidebar"> svg </button>
-         <div class="spacer"></div>
-         <div class="grooves" aria-hidden="true"></div>
+         <button class="btn side-toggle" aria-expanded="true" aria-controls="side"
+                 aria-label="Show or hide the sidebar" title="Sidebar"> svg </button>
          <div class="brand">Tool name<span class="ver">v12</span></div>
-         <div class="grooves" aria-hidden="true"></div>
+         ... tool controls ...
          <div class="spacer"></div>
          <button class="btn">Export</button>
        </header>
@@ -62,6 +64,18 @@
        </div>
        <footer class="status"><span>Saved</span><span>Code ref</span></footer>
      </div>
+
+     The title bar reads left to right: sidebar toggle (only if the tool
+     has a sidebar), name and version, then the tool's controls. No logo,
+     no grooves. Every tool has a status bar.
+
+   Sidebar toggle (the panel icon; keep aria-expanded in step with the sidebar)
+
+     <button class="btn side-toggle" aria-expanded="true" aria-controls="side"
+             aria-label="Show or hide the sidebar" title="Sidebar">
+       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
+            aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+     </button>
 
    Buttons
 
@@ -135,7 +149,7 @@
 
      <div class="backdrop">
        <div class="dialog" role="dialog" aria-labelledby="dlg-title">
-         <div class="dialog-head"><div class="grooves"></div><h2 id="dlg-title">Save as</h2><div class="grooves"></div></div>
+         <div class="dialog-head"><h2 id="dlg-title">Save as</h2></div>
          <div class="dialog-body"> ... </div>
          <div class="dialog-foot">
            <button class="btn">Cancel</button>
@@ -334,26 +348,18 @@ kbd {
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
+  min-height: 44px;
+  box-sizing: border-box;
   padding: 7px 12px;
   background: linear-gradient(#f9fafb, var(--sp-chrome));
   border-bottom: 1px solid var(--sp-line);
   box-shadow: var(--sp-highlight), 0 1px 3px rgba(20, 30, 40, 0.06);
 }
 
-/* Faint pinstripe grooves either side of the name */
-.grooves {
-  flex: 0 1 140px;
-  min-width: 16px;
-  height: 9px;
-  background: repeating-linear-gradient(
-    to bottom,
-    #cdd3da 0,       #cdd3da 1px,
-    #ffffff 1px,     #ffffff 2px,
-    transparent 2px, transparent 4px
-  );
-}
-
+/* Name and version sit at the left, straight after the sidebar toggle */
 .brand {
+  flex: none;
+  margin-right: 6px;
   font-weight: 600;
   font-size: var(--sp-size);
   padding: 0 2px;
@@ -423,6 +429,33 @@ kbd {
   min-height: 24px;
   padding: 1px 8px;
   font-size: var(--sp-size-tiny);
+}
+
+
+/* ----- Sidebar toggle: held down while the sidebar is showing ----- */
+
+.btn.side-toggle,
+.icon-btn.side-toggle {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+
+.side-toggle svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.btn.side-toggle[aria-expanded="true"],
+.icon-btn.side-toggle[aria-expanded="true"] {
+  color: var(--sp-accent-text);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
 }
 
 
@@ -956,8 +989,6 @@ kbd {
   border-bottom: 1px solid var(--sp-line);
 }
 
-.dialog-head .grooves { flex: 1; }
-
 .dialog-head h2 {
   margin: 0;
   font-size: var(--sp-size);
@@ -1077,21 +1108,11 @@ body {
 .muted { color: var(--sp-text-muted); }
 
 
-/* ---------- Title bar: equal-width sides keep the name centred ---------- */
-
-.tb-side {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.tb-side.right {
-  justify-content: flex-end;
-}
+/* ---------- Title bar ---------- */
 
 .file-name {
+  flex: 0 1 auto;
+  min-width: 0;
   color: var(--sp-text-muted);
   font-size: var(--sp-size-small);
   overflow: hidden;
@@ -1242,8 +1263,6 @@ body {
   font-size: 11px;
   font-weight: 600;
   color: var(--sp-text-label);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 .count-table {
@@ -1615,26 +1634,21 @@ body {
 
   <header class="titlebar">
 
-    <div class="tb-side">
+    <button class="btn side-toggle" id="btnSidebar" aria-expanded="true" aria-controls="side"
+            aria-label="Show or hide the sidebar" title="Sidebar">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+    </button>
 
-      <button id="btnSidebar" class="icon-btn" title="Show / hide the side panel" aria-label="Toggle sidebar">
-        <svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><line x1="6" y1="2.5" x2="6" y2="13.5"/></svg>
-      </button>
-
-      <button id="btnOpen" class="btn primary">Open DXF&hellip;</button>
-      <input id="fileInput" type="file" accept=".dxf,.DXF" hidden>
-
-      <span id="fileName" class="file-name"></span>
-
-    </div>
-
-    <div class="grooves" aria-hidden="true"></div>
     <div class="brand">DXF Viewer<span class="ver" id="appVersion"></span></div>
-    <div class="grooves" aria-hidden="true"></div>
 
-    <div class="tb-side right">
-      <button id="btnHelp" class="icon-btn help" title="Controls and shortcuts" aria-label="Help">?</button>
-    </div>
+    <button id="btnOpen" class="btn primary">Open DXF&hellip;</button>
+    <input id="fileInput" type="file" accept=".dxf,.DXF" hidden>
+
+    <span id="fileName" class="file-name"></span>
+
+    <div class="spacer"></div>
+
+    <button id="btnHelp" class="icon-btn help" title="Controls and shortcuts" aria-label="Help">?</button>
 
   </header>
 
@@ -1681,7 +1695,7 @@ body {
          Sidebar
          ========================================================= -->
 
-    <nav class="side">
+    <nav class="side" id="side">
 
       <details class="card" open>
         <summary>Drawing</summary>
@@ -1807,9 +1821,7 @@ body {
       <div class="popover hidden" id="helpPopover">
 
         <div class="dialog-head">
-          <div class="grooves"></div>
           <h2>Controls</h2>
-          <div class="grooves"></div>
         </div>
 
         <div class="dialog-body">
@@ -4905,9 +4917,7 @@ body {
 
     dialog.innerHTML =
       '<div class="dialog-head">' +
-        '<div class="grooves"></div>' +
         '<h2>Couldn\'t open the file</h2>' +
-        '<div class="grooves"></div>' +
       '</div>' +
       '<div class="dialog-body"><div class="error-text">' + escapeHtml(message) + '</div></div>' +
       '<div class="dialog-foot">' +
@@ -6268,7 +6278,8 @@ body {
   });
 
   document.getElementById('btnSidebar').addEventListener('click', () => {
-    document.getElementById('app').classList.toggle('sidebar-hidden');
+    const hidden = document.getElementById('app').classList.toggle('sidebar-hidden');
+    document.getElementById('btnSidebar').setAttribute('aria-expanded', String(!hidden));
   });
 
   window.addEventListener('keydown', (ev) => {

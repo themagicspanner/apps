@@ -10,12 +10,15 @@
 <style>
 /* ==========================================================================
 
-   SOFT PLATINUM THEME — v1  (Nov 2026)
+   SOFT PLATINUM THEME — v2  (Nov 2026)
 
    Shared look for the Work Tools suite. GitHub light colours and type,
    with a gently physical finish borrowed from Mac OS 9 "Platinum":
    raised buttons and panels, sunken wells and fields, a ring round the
-   default button, centred title between faint grooves, striped meters.
+   default button, a plain left-aligned title bar, striped meters.
+
+   v2: title bar is left-aligned with no grooves or logo; sidebar toggle
+   (.side-toggle) stays held down while the sidebar is showing.
 
    --------------------------------------------------------------------------
    HOW TO USE
@@ -49,11 +52,10 @@
 
      <div class="app">
        <header class="titlebar">
-         <button class="icon-btn" aria-label="Toggle sidebar"> svg </button>
-         <div class="spacer"></div>
-         <div class="grooves" aria-hidden="true"></div>
+         <button class="btn side-toggle" aria-expanded="true" aria-controls="side"
+                 aria-label="Show or hide the sidebar" title="Sidebar"> svg </button>
          <div class="brand">Tool name<span class="ver">v12</span></div>
-         <div class="grooves" aria-hidden="true"></div>
+         ... tool controls ...
          <div class="spacer"></div>
          <button class="btn">Export</button>
        </header>
@@ -63,6 +65,18 @@
        </div>
        <footer class="status"><span>Saved</span><span>Code ref</span></footer>
      </div>
+
+     The title bar reads left to right: sidebar toggle (only if the tool
+     has a sidebar), name and version, then the tool's controls. No logo,
+     no grooves. Every tool has a status bar.
+
+   Sidebar toggle (the panel icon; keep aria-expanded in step with the sidebar)
+
+     <button class="btn side-toggle" aria-expanded="true" aria-controls="side"
+             aria-label="Show or hide the sidebar" title="Sidebar">
+       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
+            aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+     </button>
 
    Buttons
 
@@ -136,7 +150,7 @@
 
      <div class="backdrop">
        <div class="dialog" role="dialog" aria-labelledby="dlg-title">
-         <div class="dialog-head"><div class="grooves"></div><h2 id="dlg-title">Save as</h2><div class="grooves"></div></div>
+         <div class="dialog-head"><h2 id="dlg-title">Save as</h2></div>
          <div class="dialog-body"> ... </div>
          <div class="dialog-foot">
            <button class="btn">Cancel</button>
@@ -335,26 +349,18 @@ kbd {
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
+  min-height: 44px;
+  box-sizing: border-box;
   padding: 7px 12px;
   background: linear-gradient(#f9fafb, var(--sp-chrome));
   border-bottom: 1px solid var(--sp-line);
   box-shadow: var(--sp-highlight), 0 1px 3px rgba(20, 30, 40, 0.06);
 }
 
-/* Faint pinstripe grooves either side of the name */
-.grooves {
-  flex: 0 1 140px;
-  min-width: 16px;
-  height: 9px;
-  background: repeating-linear-gradient(
-    to bottom,
-    #cdd3da 0,       #cdd3da 1px,
-    #ffffff 1px,     #ffffff 2px,
-    transparent 2px, transparent 4px
-  );
-}
-
+/* Name and version sit at the left, straight after the sidebar toggle */
 .brand {
+  flex: none;
+  margin-right: 6px;
   font-weight: 600;
   font-size: var(--sp-size);
   padding: 0 2px;
@@ -424,6 +430,33 @@ kbd {
   min-height: 24px;
   padding: 1px 8px;
   font-size: var(--sp-size-tiny);
+}
+
+
+/* ----- Sidebar toggle: held down while the sidebar is showing ----- */
+
+.btn.side-toggle,
+.icon-btn.side-toggle {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+
+.side-toggle svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.btn.side-toggle[aria-expanded="true"],
+.icon-btn.side-toggle[aria-expanded="true"] {
+  color: var(--sp-accent-text);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
 }
 
 
@@ -957,8 +990,6 @@ kbd {
   border-bottom: 1px solid var(--sp-line);
 }
 
-.dialog-head .grooves { flex: 1; }
-
 .dialog-head h2 {
   margin: 0;
   font-size: var(--sp-size);
@@ -1132,31 +1163,8 @@ select {
   gap: 6px 7px;
   padding: 6px 12px;
 }
-.brand {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  min-width: 0;
-  font-weight: 400;
-}
-
-/* Grooves: a short run before the name, and a longer one after it that takes the spare room */
-.toolbar .grooves.lead {
-  flex: 0 1 28px;
-}
-.toolbar .grooves.fill {
-  flex: 1 1 40px;
-}
-.brand b {
-  font-weight: 600;
-  white-space: nowrap;
-}
-.brand small {
-  color: var(--muted);
-  font-size: 11px;
-  white-space: nowrap;
-}
-.brand span {
+.brand #docTitle {
+  margin-left: 10px;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
@@ -1295,6 +1303,21 @@ select {
   color: var(--muted);
   font-size: 13px;
   white-space: nowrap;
+}
+.side-head .back svg {
+  width: 14px;
+  height: 14px;
+  margin-right: 2px;
+  vertical-align: -2px;
+}
+#fbClose {
+  display: inline-grid;
+  place-items: center;
+}
+#fbClose svg {
+  display: block;
+  width: 14px;
+  height: 14px;
 }
 .side-head .back:hover {
   background: var(--btn-h);
@@ -1439,17 +1462,6 @@ select {
 }
 .side-foot .bin-btn[hidden] {
   display: none;
-}
-.tbtn {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 24px;
-  padding: 0;
-}
-.tbtn svg {
-  width: 16px;
-  height: 16px;
 }
 /* Dialogs: the theme's .dialog look on the browser's own <dialog> element */
 dialog.dialog {
@@ -1774,11 +1786,17 @@ dialog p {
   border-bottom-right-radius: 0;
 }
 .split-arrow {
+  display: inline-grid;
+  place-items: center;
   padding: 1px 5px;
   margin-left: -1px;
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
-  font-size: 11px;
+}
+.split-arrow svg {
+  display: block;
+  width: 10px;
+  height: 10px;
 }
 .outline .ol-key {
   margin-left: auto;
@@ -2939,9 +2957,6 @@ sup {
   .pane-tabs {
     display: flex;
   }
-  .toolbar .grooves {
-    display: none;
-  }
   .brand {
     margin-right: auto;
   }
@@ -2972,7 +2987,7 @@ sup {
     --c3: 5.4rem;
     font-size: 14.5px;
   }
-  .brand span {
+  .brand #docTitle {
     display: none;
   }
   .hide-narrow {
@@ -3081,10 +3096,10 @@ sup {
 <body>
 <!-- Toolbar: sidebar toggle, title, pane tabs (phones), check summary, actions, open-calcs menu -->
 <header class="toolbar titlebar">
-  <button class="btn sm tbtn" id="btnSide" aria-label="Show or hide calcs" aria-expanded="true" aria-controls="side" title="Calcs"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg></button>
-  <div class="grooves lead" aria-hidden="true"></div>
-  <div class="brand"><b>Calc pad</b><small id="appVersion"></small><span id="docTitle" hidden></span></div>
-  <div class="grooves fill" aria-hidden="true"></div>
+  <button class="btn side-toggle" id="btnSide" aria-expanded="true" aria-controls="side" aria-label="Show or hide the sidebar" title="Sidebar">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+  </button>
+  <div class="brand">Calc pad<span class="ver" id="appVersion"></span><span id="docTitle" hidden></span></div>
   <div class="pane-tabs" role="tablist">
     <button role="tab" data-pane="src" aria-selected="true">Source</button>
     <button role="tab" data-pane="view" aria-selected="false">Calc</button>
@@ -3095,11 +3110,12 @@ sup {
     <option value="numbers">Working as numbers</option>
     <option value="off">Hide working</option>
   </select>
+  <div class="spacer"></div>
   <button class="btn sm" id="btnOpen">Open</button>
   <!-- Save: the button saves the HTML sheet; the arrow offers the sheet or the source only -->
   <span class="split" id="saveSplit">
     <button class="btn sm" id="btnSave" title="Save the calc as an HTML sheet (Ctrl+S)">Save</button>
-    <button class="btn sm split-arrow" id="btnSaveMenu" aria-haspopup="menu" aria-expanded="false" aria-controls="saveMenu" aria-label="Save as…">&#9662;</button>
+    <button class="btn sm split-arrow" id="btnSaveMenu" aria-haspopup="menu" aria-expanded="false" aria-controls="saveMenu" aria-label="Save as…"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg></button>
   </span>
   <button class="btn sm hide-narrow" id="btnPrint">Print</button>
   <button class="btn sm" id="btnHelp" aria-expanded="false" aria-controls="help">Syntax</button>
@@ -3156,7 +3172,7 @@ sup {
         <input type="text" id="fbFind" placeholder="Find" spellcheck="false" autocomplete="off" aria-label="Find">
         <button class="btn sm" id="fbPrev" title="Previous (Shift+Enter)" aria-label="Previous match">&uarr;</button>
         <button class="btn sm" id="fbNext" title="Next (Enter)" aria-label="Next match">&darr;</button>
-        <button class="btn sm" id="fbClose" title="Close (Esc)" aria-label="Close">&times;</button>
+        <button class="btn sm" id="fbClose" title="Close (Esc)" aria-label="Close"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button>
       </div>
       <div class="fb-row">
         <input type="text" id="fbRepl" placeholder="Replace with" spellcheck="false" autocomplete="off" aria-label="Replace with">
@@ -3232,18 +3248,20 @@ sup {
 </main>
 </div>
 </div>
+<!-- Status bar: the calc showing and how many are open; where the calcs are kept -->
+<footer class="status" id="statusBar"><span id="statusLeft">No calc open</span><span id="statusRight">Saved in this browser</span></footer>
 <!-- Confirm dialog (delete, restore) and toast messages -->
 <!-- The ring marks the button Enter presses: Create when naming, Cancel when confirming a delete -->
 <dialog id="nameDlg" class="dialog" aria-labelledby="nameTitle">
   <form method="dialog">
-    <div class="dialog-head"><div class="grooves"></div><h2 id="nameTitle">New project</h2><div class="grooves"></div></div>
+    <div class="dialog-head"><h2 id="nameTitle">New project</h2></div>
     <div class="dialog-body"><p id="nameMsg">Name of the new project</p><input type="text" id="nameIn" class="name-in" autocomplete="off" spellcheck="false"></div>
     <div class="dialog-foot"><button class="btn" value="cancel">Cancel</button><span class="ring"><button class="btn primary" value="ok">Create</button></span></div>
   </form>
 </dialog>
 <dialog id="dlg" class="dialog" aria-labelledby="dlgTitle">
   <form method="dialog">
-    <div class="dialog-head"><div class="grooves"></div><h2 id="dlgTitle">Delete</h2><div class="grooves"></div></div>
+    <div class="dialog-head"><h2 id="dlgTitle">Delete</h2></div>
     <div class="dialog-body"><p id="dlgMsg"></p></div>
     <div class="dialog-foot"><span class="ring"><button class="btn" value="cancel">Cancel</button></span><button class="btn danger" value="ok" id="dlgOk">Delete</button></div>
   </form>
@@ -7970,6 +7988,8 @@ function startLive() {
     '<button class="btn sm" id="btnLiveReset" title="Put back the values as issued">Reset</button>' +
     '<button class="btn sm primary" id="btnLiveSave" title="Save a live sheet with the values as they are now (Ctrl+S)">Save a copy</button>';
   $('#btnPrint').before(tools);
+  $('#statusLeft').textContent = 'Live sheet: click a value to change it';
+  $('#statusRight').textContent = 'Nothing is kept until you save a copy';
   $('#btnLiveReset').addEventListener('click', () => {
     loadText(liveIssued);
     toast('Reset to the values as issued');
@@ -8655,7 +8675,7 @@ const FHSidebar = (() => {
     binBtn.textContent = `Recently deleted (${bin.length})`;
 
     if (view === 'bin') {
-      headEl.innerHTML = `<button class="back" data-act="back" aria-label="All projects">‹ Back</button><h2>Recently deleted</h2><button class="btn sm" data-act="emptyBin">Empty</button>`;
+      headEl.innerHTML = `<button class="back" data-act="back" aria-label="All projects"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg>Back</button><h2>Recently deleted</h2><button class="btn sm" data-act="emptyBin">Empty</button>`;
       listEl.innerHTML = bin.map(binItem).join('');
     } else if (view === 'projects') {
       headEl.innerHTML = `<h2>Projects</h2><button class="btn sm" data-act="newProject">New project</button>`;
@@ -8676,7 +8696,7 @@ const FHSidebar = (() => {
             .join('')
         : `<li class="side-empty">No projects yet.</li>`;
     } else {
-      headEl.innerHTML = `<button class="back" data-act="back" aria-label="All projects">‹ Projects</button><h2 title="${esc(p.name)}">${esc(p.name)}</h2><button class="btn sm" data-act="newDoc">New calc</button>`;
+      headEl.innerHTML = `<button class="back" data-act="back" aria-label="All projects"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg>Projects</button><h2 title="${esc(p.name)}">${esc(p.name)}</h2><button class="btn sm" data-act="newDoc">New calc</button>`;
       const ds = docsIn(p.id);
       listEl.innerHTML = ds.length
         ? ds.map(d => item(d.id, 'doc', d.name, docSub(d), d.id === state.doc, true)).join('')
@@ -8724,6 +8744,8 @@ const FHSidebar = (() => {
     const cur = docOf(state.doc);
     $('#dmName').textContent = cur ? cur.name + (ro ? ' (read only)' : '') : 'No calc open';
     $('#dmCount').textContent = state.open.length;
+    $('#statusLeft').textContent =
+      (cur ? cur.name + (ro ? ' (read only)' : '') : 'No calc open') + ' · ' + state.open.length + ' open';
     dmBtn.classList.toggle('empty', !cur);
     dmBtn.title = `Open calcs (${state.open.length})`;
     if (!dmMenu.hidden) buildMenu();
@@ -10386,7 +10408,7 @@ const REF_SECTIONS = [
         ['Item', 'Behaviour'],
         [
           ['Projects view', 'Lists projects with their calc counts. Click one to see its calcs. **New project** adds one called New project and opens its name for typing.'],
-          ['Calcs view', 'Lists the calcs in one project. **‹ Projects** goes back. **New calc** adds a calc from a template and opens it.'],
+          ['Calcs view', 'Lists the calcs in one project. **Projects** goes back. **New calc** adds a calc from a template and opens it.'],
           ['Calc entry', 'Shows the name and a grey line with its state: Open in another window, Errors, N checks fail or N checks pass, then its last-edited date.'],
           ['Row actions', 'Appear when you hover or focus a row: Rename, Duplicate (calcs only, named “... copy”), Move or copy (calcs only) and Delete.'],
           ['Move or copy', 'The folder button on a calc lists the other projects twice: under **Move to** to move the calc there, and under **Copy to** to put a copy there (same name, not opened). **New project…** in either list asks for a name and creates it. Only the calc’s project changes on a move, so it is safe while the calc is open, here or in another window. A message with **Undo** follows either.'],
