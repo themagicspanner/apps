@@ -3066,7 +3066,7 @@ sup {
 <style id="pageStyle"></style>
 </head>
 <body>
-<!-- Toolbar: sidebar toggle, title, pane tabs (phones), working selector, actions, open-calcs menu -->
+<!-- Toolbar: sidebar toggle, title, pane tabs (phones), then on the right the working selector, actions and open-calcs menu -->
 <header class="toolbar titlebar">
   <button class="btn side-toggle" id="btnSide" aria-expanded="true" aria-controls="side" aria-label="Show or hide the sidebar" title="Sidebar">
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
@@ -3076,12 +3076,12 @@ sup {
     <button role="tab" data-pane="src" aria-selected="true">Source</button>
     <button role="tab" data-pane="view" aria-selected="false">Calc</button>
   </div>
+  <div class="spacer"></div>
   <select id="subMode" aria-label="Working shown in the calc">
     <option value="units">Working with units</option>
     <option value="numbers">Working as numbers</option>
     <option value="off">Hide working</option>
   </select>
-  <div class="spacer"></div>
   <button class="btn sm" id="btnOpen">Open</button>
   <!-- Save: the button saves the HTML sheet; the arrow offers the sheet or the source only -->
   <span class="split" id="saveSplit">
