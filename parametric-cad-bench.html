@@ -6,21 +6,1097 @@
 <title>Parametric CAD Bench</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
-/* Layout: CAD workbench. Model panel on the left; the stage on the right switches between the 2D sketcher and the 3D view. On phones the stage sits on top. */
+/* ==========================================================================
+
+   SOFT PLATINUM THEME — v2  (Nov 2026)
+
+   Shared look for the Work Tools suite. GitHub light colours and type,
+   with a gently physical finish borrowed from Mac OS 9 "Platinum":
+   raised buttons and panels, sunken wells and fields, a ring round the
+   default button, a plain left-aligned title bar, striped meters.
+
+   v2: title bar is left-aligned with no grooves or logo; sidebar toggle
+   (.side-toggle) stays held down while the sidebar is showing.
+
+   --------------------------------------------------------------------------
+   HOW TO USE
+   --------------------------------------------------------------------------
+
+   The tools are single files with no build step, so this whole file is
+   pasted into the tool's <style> block, at the top, before the tool's own
+   rules. Keep the version line above so it is clear which theme a tool is
+   on. When the theme changes, bump the version and re-paste.
+
+   Everything is driven by the --sp-* variables in section 1. Change a
+   colour there, not in the component rules.
+
+   Class names are plain and readable (.btn, .card, .well ...). When
+   converting an older tool, remove its own rules for those classes so
+   the two sets do not fight.
+
+   Light source: from above. Two recipes are used throughout:
+
+     raised  = white top highlight + soft shadow underneath
+     sunken  = soft inner shadow at the top
+
+   Keep FLAT (do not theme): 3D viewports, canvases, very dense data
+   tables, and printed output (section 16 strips the finish for print).
+
+   --------------------------------------------------------------------------
+   MARKUP CHEAT SHEET
+   --------------------------------------------------------------------------
+
+   App shell
+
+     <div class="app">
+       <header class="titlebar">
+         <button class="btn side-toggle" aria-expanded="true" aria-controls="side"
+                 aria-label="Show or hide the sidebar" title="Sidebar"> svg </button>
+         <div class="brand">Tool name<span class="ver">v12</span></div>
+         ... tool controls ...
+         <div class="spacer"></div>
+         <button class="btn">Export</button>
+       </header>
+       <div class="body">
+         <nav class="side"> ... </nav>
+         <main class="main"> ... </main>
+       </div>
+       <footer class="status"><span>Saved</span><span>Code ref</span></footer>
+     </div>
+
+     The title bar reads left to right: sidebar toggle (only if the tool
+     has a sidebar), name and version, then the tool's controls. No logo,
+     no grooves. Every tool has a status bar.
+
+   Sidebar toggle (the panel icon; keep aria-expanded in step with the sidebar)
+
+     <button class="btn side-toggle" aria-expanded="true" aria-controls="side"
+             aria-label="Show or hide the sidebar" title="Sidebar">
+       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
+            aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+     </button>
+
+   Buttons
+
+     <button class="btn">Reset</button>
+     <button class="btn primary">Calculate</button>
+     <button class="btn danger">Delete</button>
+     <button class="btn sm">New</button>
+     <span class="ring"><button class="btn primary">Calculate</button></span>
+                                            ^ default button (what Enter does)
+
+   Switches (segmented control)
+
+     <div class="seg" role="group" aria-label="Member type">
+       <button class="on" aria-pressed="true">Beam</button>
+       <button aria-pressed="false">Slab</button>
+     </div>
+
+   Sidebar list
+
+     <nav class="side">
+       <div class="side-head"><span>Projects</span><button class="btn sm">New</button></div>
+       <div class="well">
+         <div class="proj">Project name</div>
+         <a class="doc active" href="#">Document</a>
+       </div>
+     </nav>
+
+   Card with fields
+
+     <section class="card">
+       <h3>Section</h3>
+       <div class="card-body">
+         <div class="fields">
+           <div class="field">
+             <label for="b">Width b</label>
+             <div class="inp"><input id="b" value="300"><span class="unit">mm</span></div>
+           </div>
+         </div>
+       </div>
+     </section>
+
+   Results table in a well, with a meter and status badge
+
+     <h3>Results<span class="badge ok"><span class="lamp"></span>All checks pass</span></h3>
+     <div class="well">
+       <table class="table">
+         <tr><td>Bending</td><td class="num">0.79<div class="meter"><span style="width: 79%"></span></div></td></tr>
+       </table>
+     </div>
+
+     Badge / meter states:  ok (green, default) · warn (amber) · fail (red)
+       <span class="badge warn"> ... </span>      <div class="meter fail"> ... </div>
+
+   Tabs
+
+     <div class="tabs" role="tablist">
+       <button class="tab on" role="tab" aria-selected="true">Inputs</button>
+       <button class="tab" role="tab" aria-selected="false">Results</button>
+     </div>
+     <div class="tab-panel"> ... </div>
+
+   Menu (dropdown / popover)
+
+     <div class="menu" role="menu">
+       <button role="menuitem">Open…</button>
+       <div class="menu-sep"></div>
+       <button role="menuitem">Export DXF</button>
+     </div>
+
+   Dialog
+
+     <div class="backdrop">
+       <div class="dialog" role="dialog" aria-labelledby="dlg-title">
+         <div class="dialog-head"><h2 id="dlg-title">Save as</h2></div>
+         <div class="dialog-body"> ... </div>
+         <div class="dialog-foot">
+           <button class="btn">Cancel</button>
+           <span class="ring"><button class="btn primary">Save</button></span>
+         </div>
+       </div>
+     </div>
+
+   ========================================================================== */
+
+
+
+
+/* ==========================================================================
+   1. VARIABLES
+   ========================================================================== */
+
 :root {
-  --bg: #ffffff;
-  --surface: #f6f8fa;
-  --fg: #1f2328;
-  --muted: #59636e;
-  --border: #d1d9e0;
-  --border-muted: #e6eaef;
-  --accent: #0969da;
-  --accent-strong: #0969da;
-  --accent-soft: #ddf4ff;
+
+  /* ----- Type ----- */
+
+  --sp-font:       -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  --sp-font-mono:  ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sp-size:       14px;
+  --sp-size-small: 13px;
+  --sp-size-tiny:  12px;
+
+
+  /* ----- Surfaces (back to front) ----- */
+
+  --sp-ground:     #e4e8ec;   /* behind everything                        */
+  --sp-chrome:     #eceff2;   /* sidebars, title / status bars            */
+  --sp-panel:      #f7f8fa;   /* cards, dialogs                           */
+  --sp-well:       #ffffff;   /* sunken lists, tables, fields             */
+  --sp-pressed:    #dfe4e9;   /* a button or switch that is held down     */
+
+
+  /* ----- Outlines ----- */
+
+  --sp-line:        #c3cad2;  /* panels, wells, bars                      */
+  --sp-line-card:   #c8ced5;  /* cards                                    */
+  --sp-line-ctrl:   #aab2bb;  /* buttons, switches                        */
+  --sp-line-field:  #b4bcc6;  /* text fields                              */
+  --sp-line-soft:   #d5dbe1;  /* etched divider under card headings       */
+  --sp-line-row:    #eef1f4;  /* table rows                               */
+  --sp-ring:        #8f99a4;  /* default-button ring                      */
+
+
+  /* ----- Text ----- */
+
+  --sp-text:        #1f2328;
+  --sp-text-label:  #3d4650;  /* headings in chrome, table headers        */
+  --sp-text-muted:  #59636e;
+
+
+  /* ----- Accents (GitHub) ----- */
+
+  --sp-accent:        #0969da;   /* links, focus, checkboxes              */
+  --sp-accent-text:   #0550ae;   /* the chosen switch, link hover         */
+  --sp-selection:     #d6e7fb;   /* selected list row                     */
+  --sp-selection-hov: #f0f4f8;   /* hovered list row                      */
+
+  --sp-green:         #1f883d;   /* primary action                        */
+  --sp-green-top:     #2c974b;
+  --sp-green-line:    #1a7536;
+  --sp-green-text:    #116329;
+
+  --sp-amber:         #bf8700;
+  --sp-amber-text:    #7d4e00;
+
+  --sp-red:           #cf222e;
+  --sp-red-text:      #a40e26;
+
+
+  /* ----- Depth ----- */
+
+  --sp-highlight:     inset 0 1px 0 #ffffff;
+
+  --sp-raised:        inset 0 1px 0 #ffffff,
+                      0 1px 2px rgba(20, 30, 40, 0.12);
+
+  --sp-sunken:        inset 0 1px 2px rgba(20, 30, 40, 0.10);
+
+  --sp-held:          inset 0 1px 3px rgba(20, 30, 40, 0.16);
+
+  --sp-card-shadow:   inset 0 1px 0 #ffffff,
+                      0 1px 2px rgba(20, 30, 40, 0.06),
+                      0 3px 8px rgba(20, 30, 40, 0.06);
+
+  --sp-float-shadow:  inset 0 1px 0 #ffffff,
+                      0 6px 16px rgba(20, 30, 40, 0.18);
+
+  --sp-dialog-shadow: inset 0 1px 0 #ffffff,
+                      0 12px 32px rgba(20, 30, 40, 0.25);
+
+  --sp-focus:         0 0 0 3px rgba(9, 105, 218, 0.2);
+
+  --sp-face:          linear-gradient(#ffffff, #eef1f4);   /* button face */
+  --sp-face-hover:    linear-gradient(#ffffff, #f4f6f8);
+
+
+  /* ----- Corners ----- */
+
+  --sp-r-ctrl:   5px;   /* buttons, switches, wells */
+  --sp-r-card:   6px;   /* cards, menus             */
+  --sp-r-field:  4px;   /* text fields              */
+  --sp-r-dialog: 8px;
+}
+
+
+
+
+/* ==========================================================================
+   2. BASE
+   ========================================================================== */
+
+body {
+  margin: 0;
+  font-family: var(--sp-font);
+  font-size: var(--sp-size);
+  line-height: 1.45;
+  color: var(--sp-text);
+  background: var(--sp-ground);
+}
+
+a       { color: var(--sp-accent); }
+a:hover { color: var(--sp-accent-text); }
+
+:focus-visible {
+  outline: 2px solid var(--sp-accent);
+  outline-offset: 1px;
+}
+
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+  accent-color: var(--sp-accent);
+}
+
+code, kbd, .mono {
+  font-family: var(--sp-font-mono);
+  font-size: 0.92em;
+}
+
+kbd {
+  padding: 0 5px;
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: 4px;
+  background: var(--sp-face);
+  box-shadow: var(--sp-raised);
+}
+
+
+
+
+/* ==========================================================================
+   3. APP SHELL
+   ========================================================================== */
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--sp-ground);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.main {
+  flex: 999 1 560px;
+  min-width: 0;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.spacer { flex: 1; }
+
+
+
+
+/* ==========================================================================
+   4. TITLE BAR
+   ========================================================================== */
+
+.titlebar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 7px 12px;
+  background: linear-gradient(#f9fafb, var(--sp-chrome));
+  border-bottom: 1px solid var(--sp-line);
+  box-shadow: var(--sp-highlight), 0 1px 3px rgba(20, 30, 40, 0.06);
+}
+
+/* Name and version sit at the left, straight after the sidebar toggle */
+.brand {
+  flex: none;
+  margin-right: 6px;
+  font-weight: 600;
+  font-size: var(--sp-size);
+  padding: 0 2px;
+  white-space: nowrap;
+}
+
+.ver {
+  margin-left: 6px;
+  font-weight: 500;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+
+
+
+/* ==========================================================================
+   5. BUTTONS
+   ========================================================================== */
+
+.btn,
+.icon-btn {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  font-weight: 500;
+  color: var(--sp-text);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-ctrl);
+  padding: 4px 14px;
+  min-height: 30px;
+  box-shadow: var(--sp-raised);
+  cursor: pointer;
+}
+
+.btn:hover,
+.icon-btn:hover {
+  background: var(--sp-face-hover);
+}
+
+/* Pressed: darkens and drops 1 px */
+.btn:active,
+.icon-btn:active {
+  transform: translateY(1px);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+.btn:disabled,
+.icon-btn:disabled {
+  color: var(--sp-text-muted);
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
+  background: var(--sp-face);
+  box-shadow: var(--sp-highlight);
+}
+
+.icon-btn {
+  width: 30px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+}
+
+.btn.sm {
+  min-height: 24px;
+  padding: 1px 8px;
+  font-size: var(--sp-size-tiny);
+}
+
+
+/* ----- Sidebar toggle: held down while the sidebar is showing ----- */
+
+.btn.side-toggle,
+.icon-btn.side-toggle {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+
+.side-toggle svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.btn.side-toggle[aria-expanded="true"],
+.icon-btn.side-toggle[aria-expanded="true"] {
+  color: var(--sp-accent-text);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+
+/* ----- Primary (green) ----- */
+
+.btn.primary {
+  color: #ffffff;
+  font-weight: 600;
+  background: linear-gradient(var(--sp-green-top), var(--sp-green));
+  border-color: var(--sp-green-line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2),
+              0 1px 2px rgba(20, 30, 40, 0.18);
+}
+
+.btn.primary:hover {
+  background: linear-gradient(#30a050, #22903f);
+}
+
+.btn.primary:active {
+  background: #1c7c38;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+
+/* ----- Danger (red text, red when pressed) ----- */
+
+.btn.danger {
+  color: var(--sp-red-text);
+}
+
+.btn.danger:active {
+  color: #ffffff;
+  background: var(--sp-red);
+  border-color: #a40e26;
+}
+
+
+/* ----- Default-button ring: wrap the button that Enter triggers ----- */
+
+.ring {
+  display: inline-flex;
+  padding: 2px;
+  border: 1.5px solid var(--sp-ring);
+  border-radius: 8px;
+  box-shadow: inset 0 1px 1px rgba(20, 30, 40, 0.08), 0 1px 0 #ffffff;
+}
+
+
+
+
+/* ==========================================================================
+   6. SWITCHES (segmented control) and TOOLBAR
+   ========================================================================== */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.seg {
+  display: inline-flex;
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: 0 1px 2px rgba(20, 30, 40, 0.12);
+}
+
+.seg button {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 4px 14px;
+  min-height: 30px;
+  margin-left: -1px;
+  border: 1px solid var(--sp-line-ctrl);
+  background: var(--sp-face);
+  color: var(--sp-text);
+  box-shadow: var(--sp-highlight);
+  cursor: pointer;
+}
+
+.seg button:first-child { margin-left: 0; border-radius: var(--sp-r-ctrl) 0 0 var(--sp-r-ctrl); }
+.seg button:last-child  { border-radius: 0 var(--sp-r-ctrl) var(--sp-r-ctrl) 0; }
+
+.seg button:hover { background: var(--sp-face-hover); }
+
+/* The chosen option stays held down */
+.seg button.on {
+  color: var(--sp-accent-text);
+  font-weight: 600;
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--sp-size-small);
+}
+
+.check input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+
+
+
+
+/* ==========================================================================
+   7. SIDEBAR and LISTS
+   ========================================================================== */
+
+.side {
+  flex: 1 1 240px;
+  background: var(--sp-chrome);
+  border-right: 1px solid var(--sp-line);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.7);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-label);
+}
+
+.side .well {
+  flex: 1;
+  padding: 4px;
+}
+
+.proj {
+  padding: 8px 8px 2px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-muted);
+}
+
+.doc {
+  display: block;
+  padding: 4px 8px 4px 16px;
+  border-radius: 3px;
+  color: var(--sp-text);
+  text-decoration: none;
+}
+
+.doc:hover  { background: var(--sp-selection-hov); color: var(--sp-text); }
+.doc.active { background: var(--sp-selection); font-weight: 600; }
+
+
+
+
+/* ==========================================================================
+   8. WELLS (sunken white areas for lists and tables)
+   ========================================================================== */
+
+.well {
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line);
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+  overflow: auto;
+}
+
+
+
+
+/* ==========================================================================
+   9. CARDS
+   ========================================================================== */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.card {
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-card);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-card-shadow);
+}
+
+/* Heading with an etched line beneath (dark line + white line) */
+.card h3 {
+  margin: 0 12px;
+  padding: 9px 2px 7px;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+.card-body { padding: 14px; }
+
+
+
+
+/* ==========================================================================
+   10. FIELDS
+   ========================================================================== */
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.field label {
+  display: block;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+/* The box. Holds an <input> or <select>, plus an optional .unit */
+.inp {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 8px;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-field);
+  border-radius: var(--sp-r-field);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+}
+
+.inp:focus-within {
+  border-color: var(--sp-accent);
+  box-shadow: var(--sp-sunken), var(--sp-focus);
+}
+
+.inp input,
+.inp select,
+.inp textarea {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  padding: 4px 0;
+}
+
+.inp textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+
+.unit {
+  margin-left: 6px;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+/* A field that is calculated, not typed */
+.inp.readonly {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+
+
+
+/* ==========================================================================
+   11. TABLES
+   ========================================================================== */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--sp-size-small);
+}
+
+.table th {
+  text-align: left;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-label);
+  padding: 5px 12px;
+  background: linear-gradient(#fbfcfd, #eef1f4);
+  border-bottom: 1px solid #d0d6dc;
+  border-right: 1px solid #e1e5ea;
+  box-shadow: var(--sp-highlight);
+}
+
+.table th:last-child { border-right: 0; }
+
+.table td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--sp-line-row);
+}
+
+.table tr:last-child td { border-bottom: 0; }
+
+.table tbody tr:hover td { background: #f8fafc; }
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dense tables: drop the header bevel so the data stays quiet */
+.table.flat th {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+
+
+
+/* ==========================================================================
+   12. METERS and STATUS BADGES
+   ========================================================================== */
+
+/* Utilisation / progress: a groove with a striped bar in it.
+   Set the bar's width inline:  <span style="width: 79%"></span> */
+
+.meter {
+  height: 9px;
+  margin-top: 3px;
+  padding: 1px;
+  box-sizing: border-box;
+  background: #eef1f4;
+  border: 1px solid var(--sp-line);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 1px rgba(20, 30, 40, 0.08);
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  max-width: 100%;
+  border-radius: 2px;
+  background: repeating-linear-gradient(-45deg, #2ea043 0, #2ea043 5px, #3fb153 5px, #3fb153 10px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.meter.warn span {
+  background: repeating-linear-gradient(-45deg, #bf8700 0, #bf8700 5px, #d4a72c 5px, #d4a72c 10px);
+}
+
+.meter.fail span {
+  background: repeating-linear-gradient(-45deg, #cf222e 0, #cf222e 5px, #e5534b 5px, #e5534b 10px);
+}
+
+
+/* Badge: a status lamp on a small raised plate */
+
+.badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  line-height: 18px;
+  padding: 1px 8px 1px 6px;
+  border: 1px solid #c3d9c8;
+  border-radius: 4px;
+  color: var(--sp-green-text);
+  background: linear-gradient(#f8fbf9, #edf5ef);
+  box-shadow: var(--sp-highlight), 0 1px 1px rgba(20, 30, 40, 0.06);
+  white-space: nowrap;
+}
+
+.lamp {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #c3f7c8, #2ea043 65%);
+  box-shadow: 0 0 3px rgba(46, 160, 67, 0.5);
+}
+
+.badge.warn {
+  color: var(--sp-amber-text);
+  border-color: #e6d29a;
+  background: linear-gradient(#fffcf0, #fbf3d6);
+}
+
+.badge.warn .lamp {
+  background: radial-gradient(circle at 35% 35%, #fff1b3, #d4a72c 65%);
+  box-shadow: 0 0 3px rgba(191, 135, 0, 0.5);
+}
+
+.badge.fail {
+  color: var(--sp-red-text);
+  border-color: #f1b5b9;
+  background: linear-gradient(#fff8f8, #ffebe9);
+}
+
+.badge.fail .lamp {
+  background: radial-gradient(circle at 35% 35%, #ffc1c0, #cf222e 65%);
+  box-shadow: 0 0 3px rgba(207, 34, 46, 0.5);
+}
+
+
+
+
+/* ==========================================================================
+   13. TABS
+   ========================================================================== */
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--sp-line-card);
+}
+
+.tab {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 5px 14px;
+  margin-bottom: -1px;
+  color: var(--sp-text-muted);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-bottom-color: var(--sp-line-card);
+  border-radius: var(--sp-r-ctrl) var(--sp-r-ctrl) 0 0;
+  box-shadow: var(--sp-highlight);
+  cursor: pointer;
+}
+
+.tab:hover { color: var(--sp-text); }
+
+/* The open tab joins the panel beneath it */
+.tab.on {
+  position: relative;
+  z-index: 1;
+  color: var(--sp-text);
+  font-weight: 600;
+  background: var(--sp-panel);
+  border-color: var(--sp-line-card);
+  border-bottom-color: var(--sp-panel);
+}
+
+.tab-panel {
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-card);
+  border-top: 0;
+  border-radius: 0 0 var(--sp-r-card) var(--sp-r-card);
+  padding: 14px;
+}
+
+
+
+
+/* ==========================================================================
+   14. MENUS and DIALOGS (the only things with a real drop shadow)
+   ========================================================================== */
+
+.menu {
+  min-width: 180px;
+  padding: 4px;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-float-shadow);
+}
+
+.menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--sp-text);
+  cursor: pointer;
+}
+
+/* Platinum nod: menu items highlight in solid blue */
+.menu button:hover,
+.menu button:focus-visible {
+  color: #ffffff;
+  background: var(--sp-accent);
+  outline: none;
+}
+
+.menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(20, 30, 40, 0.25);
+}
+
+.dialog {
+  width: min(480px, 100%);
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-dialog);
+  box-shadow: var(--sp-dialog-shadow);
+  overflow: hidden;
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  background: linear-gradient(#f9fafb, var(--sp-chrome));
+  border-bottom: 1px solid var(--sp-line);
+}
+
+.dialog-head h2 {
+  margin: 0;
+  font-size: var(--sp-size);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dialog-body { padding: 16px; }
+
+.dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px 14px;
+}
+
+
+
+
+/* ==========================================================================
+   15. STATUS BAR
+   ========================================================================== */
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 12px;
+  font-size: var(--sp-size-tiny);
+  color: #4f5964;
+  background: linear-gradient(#eef1f4, var(--sp-ground));
+  border-top: 1px solid var(--sp-line);
+  box-shadow: var(--sp-highlight);
+}
+
+
+
+
+/* ==========================================================================
+   16. PRINT — strip the finish so calc sheets print clean
+   ========================================================================== */
+
+@media print {
+
+  body,
+  .app {
+    background: #ffffff;
+  }
+
+  .titlebar,
+  .side,
+  .status,
+  .toolbar,
+  .ring,
+  .menu,
+  .backdrop {
+    display: none !important;
+  }
+
+  .card,
+  .well,
+  .inp,
+  .btn,
+  .badge,
+  .meter,
+  .table th,
+  .tab-panel {
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  .card {
+    border-color: #999999;
+    break-inside: avoid;
+  }
+
+  .meter span {
+    background: #555555 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
+
+
+
+/* ==========================================================================
+   PARAMETRIC CAD BENCH — tool rules
+   Layout: CAD workbench. Model panel on the left; the stage on the right switches between the 2D sketcher and the 3D view. On phones the stage sits on top.
+   ========================================================================== */
+/* ---- Tool variables, mapped onto the Soft Platinum tokens. The sketch (--sk-*) and
+   3D view (--vp-*, --ax-*) colours stay as they were: those surfaces are kept flat.
+   JS reads several of these with getComputedStyle for canvas drawing. ---- */
+:root {
+  --bg: var(--sp-well);
+  --surface: var(--sp-chrome);
+  --fg: var(--sp-text);
+  --muted: var(--sp-text-muted);
+  --border: var(--sp-line);
+  --border-muted: var(--sp-line-soft);
+  --accent: var(--sp-accent);
+  --accent-strong: var(--sp-accent);
+  --accent-soft: var(--sp-selection);
   --on-accent: #ffffff;
-  --ok: #1a7f37;
-  --warn: #9a6700;
-  --danger: #d1242f;
+  --ok: var(--sp-green);
+  --warn: var(--sp-amber-text);
+  --danger: var(--sp-red);
   --danger-soft: #ffebe9;
   --vp-bg: #f6f8fa;
   --vp-grid: #dfe4ea;
@@ -38,50 +1114,26 @@
   --sk-dim: #8250df;
   --sk-cons: #8c959f;
   --sk-ref: #1b7c83;
-  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
-  --radius: 6px;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #0d1117; --surface: #151b23; --fg: #f0f6fc; --muted: #9198a1; --border: #3d444d; --border-muted: #2a313c;
-    --accent: #4493f8; --accent-strong: #1f6feb; --accent-soft: #121d2f; --on-accent: #ffffff;
-    --ok: #3fb950; --warn: #d29922; --danger: #f85149; --danger-soft: #25171c;
-    --vp-bg: #151b23; --vp-grid: #222932; --vp-grid-major: #323a45; --vp-edge: #0d1117;
-    --ax-x: #f85149; --ax-y: #3fb950; --ax-z: #4493f8;
-    --sk-bg: #0d1117; --sk-grid: #161c24; --sk-grid-major: #232a34; --sk-def: #e6edf3; --sk-free: #4493f8; --sk-sel: #f0883e; --sk-dim: #ab7df8; --sk-cons: #6e7681; --sk-ref: #39c5cf;
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #0d1117; --surface: #151b23; --fg: #f0f6fc; --muted: #9198a1; --border: #3d444d; --border-muted: #2a313c;
-  --accent: #4493f8; --accent-strong: #1f6feb; --accent-soft: #121d2f; --on-accent: #ffffff;
-  --ok: #3fb950; --warn: #d29922; --danger: #f85149; --danger-soft: #25171c;
-  --vp-bg: #151b23; --vp-grid: #222932; --vp-grid-major: #323a45; --vp-edge: #0d1117;
-  --ax-x: #f85149; --ax-y: #3fb950; --ax-z: #4493f8;
-  --sk-bg: #0d1117; --sk-grid: #161c24; --sk-grid-major: #232a34; --sk-def: #e6edf3; --sk-free: #4493f8; --sk-sel: #f0883e; --sk-dim: #ab7df8; --sk-cons: #6e7681; --sk-ref: #39c5cf;
-  color-scheme: dark;
+  --font-ui: var(--sp-font);
+  --font-mono: var(--sp-font-mono);
+  --radius: var(--sp-r-ctrl);
 }
 
 html, body { height: 100%; margin: 0; }   /* no browser margin: the app fills the window exactly, with its own padding */
-body { background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 14px; line-height: 1.45; }
 *, *::before, *::after { box-sizing: border-box; }
 button, input, select { font: inherit; color: inherit; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .app {
-  height: 100%; display: grid; grid-template-rows: auto 1fr; gap: 12px;
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
-  padding-right: max(16px, env(safe-area-inset-right, 0px));
-  padding-block: 12px;
+  height: 100%; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
 }
-.top { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; min-width: 0; }
-.brand { display: flex; align-items: center; gap: 10px; min-width: 0; margin-right: auto; }
-.brand svg { flex: none; }
-.brand h1 { font-size: 15px; font-weight: 600; margin: 0; white-space: nowrap; }
-.brand .model { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.brand .model::before { content: "/"; margin-right: 8px; color: var(--border); }
-.appver { font-size: 11px; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 0 6px; line-height: 17px; }
+.titlebar {
+  z-index: 30;
+  padding-left: max(12px, env(safe-area-inset-left, 0px));
+  padding-right: max(12px, env(safe-area-inset-right, 0px));
+}
+.titlebar .brand { margin-right: 0; }
+.titlebar .model { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+.titlebar .model::before { content: "/"; margin-right: 8px; color: var(--sp-line-ctrl); }
 .savestate { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
 .savestate.err { color: var(--danger); }
 .libmenu { position: fixed; top: 0; left: 0; right: auto; width: min(360px, calc(100vw - 24px)); max-height: min(70vh, 560px); padding: 0; overflow: hidden; }
@@ -97,26 +1149,23 @@ button, input, select { font: inherit; color: inherit; }
 .menu .librow .libdel { flex: none; padding: 4px 8px; color: var(--muted); font-size: 12px; }
 .menu .librow .libdel.armed { color: var(--danger); font-weight: 600; }
 .libempty { padding: 14px 12px; color: var(--muted); font-size: 12.5px; }
-.status { display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.status .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
-.status[data-state="ready"] .dot { background: var(--ok); }
-.status[data-state="busy"] .dot, .status[data-state="loading"] .dot { background: var(--accent); animation: pulse 1s ease-in-out infinite; }
-.status[data-state="error"] .dot { background: var(--danger); }
-.status[data-state="error"] { color: var(--danger); border-color: var(--danger); }
+.app > .status { align-items: center; gap: 4px 16px; min-height: 30px; padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); padding-bottom: max(4px, env(safe-area-inset-bottom, 0px)); }
+.kstat { display: inline-flex; align-items: center; gap: 7px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kstat .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.kstat[data-state="ready"] .dot { background: radial-gradient(circle at 35% 35%, #c3f7c8, #2ea043 65%); box-shadow: 0 0 3px rgba(46, 160, 67, 0.5); }
+.kstat[data-state="busy"] .dot, .kstat[data-state="loading"] .dot { background: var(--accent); animation: pulse 1s ease-in-out infinite; }
+.kstat[data-state="error"] .dot { background: radial-gradient(circle at 35% 35%, #ffc1c0, #cf222e 65%); box-shadow: 0 0 3px rgba(207, 34, 46, 0.5); }
+.kstat[data-state="error"] { color: var(--sp-red-text); font-weight: 600; }
 @keyframes pulse { 50% { opacity: .35; } }
-.actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: var(--radius);
-  border: 1px solid var(--border); background: var(--surface); color: var(--fg); font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; user-select: none;
-}
-.btn:hover:not(:disabled) { border-color: var(--muted); }
-.btn:disabled { opacity: .45; cursor: default; }
-.btn.primary { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--on-accent); }
-.btn.primary:hover:not(:disabled) { filter: brightness(1.08); }
-.btn.danger { color: var(--danger); }
-.btn.armed { background: var(--danger); border-color: var(--danger); color: var(--on-accent); }
-.btn.sm { height: 26px; padding: 0 9px; font-size: 12px; }
+.actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* Theme buttons (.btn, .primary, .danger, .sm) plus this tool's layout: icon + label in a row */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; user-select: none; }
+.btn:disabled:active { transform: none; }
+.btn.primary:disabled { color: #ffffff; background: linear-gradient(var(--sp-green-top), var(--sp-green)); border-color: var(--sp-green-line); opacity: .5; }
+.btn.sm { padding: 1px 9px; }
+.btn.armed, .btn.armed:hover { color: #ffffff; background: var(--sp-red); border-color: #a40e26; box-shadow: var(--sp-held); }
 .btn.icon { width: 30px; padding: 0; }
+.btn.side-toggle { flex: none; }
 
 /* The tree and Properties widths come from --treeW / --inspW once the user drags a grip;
    until then the original flexible sizes apply (the fallback after the comma). */
@@ -127,6 +1176,10 @@ button, input, select { font: inherit; color: inherit; }
   grid-template-areas: "tree insp stage";
 }
 #treePanel { grid-area: tree; } #inspPanel { grid-area: insp; } .stage { grid-area: stage; }
+.work { padding: 12px max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px)); }
+/* Model tree hidden with the title bar's sidebar toggle */
+.work.notree { grid-template-columns: var(--inspW, minmax(280px, 330px)) minmax(0, 1fr); grid-template-areas: "insp stage"; }
+.work.notree #treePanel, .work.notree #treeGrip { display: none; }
 
 /* Column grips: a thin strip centred in the 12 px gap to the right of a panel.
    Absolutely positioned grid children, so they sit over the gap without taking a grid cell. */
@@ -145,21 +1198,22 @@ button, input, select { font: inherit; color: inherit; }
 #treeGrip { grid-area: tree; }
 #inspGrip { grid-area: insp; }
 body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-select: none !important; }
-.colhead { flex: none; display: flex; align-items: center; gap: 6px; padding: 7px 8px 7px 12px; min-height: 42px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.colhead { flex: none; display: flex; align-items: center; gap: 6px; padding: 7px 8px 7px 12px; min-height: 42px; border-bottom: 1px solid var(--sp-line); background: linear-gradient(#f9fafb, var(--sp-chrome)); box-shadow: var(--sp-highlight); }
 #treePanel .colhead { position: relative; gap: 4px; padding-left: 10px; }
 #treePanel .colhead .btn.sm { padding: 0 7px; gap: 5px; }
-.menu { position: absolute; right: 8px; top: 38px; z-index: 20; min-width: 200px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(31,35,40,.12); padding: 4px; display: flex; flex-direction: column; }
+/* Look from the theme's .menu; position and layout here */
+.menu { position: absolute; right: 8px; top: 38px; z-index: 20; min-width: 200px; display: flex; flex-direction: column; }
 .menu[hidden] { display: none !important; }
-.menu .mhead { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; padding: 6px 8px 2px; font-weight: 600; }
-.menu button { text-align: left; border: 0; background: none; padding: 5px 8px; border-radius: 4px; font: inherit; font-size: 13px; color: var(--fg); cursor: pointer; }
+.menu .mhead { font-size: var(--sp-size-tiny); color: var(--sp-text-label); padding: 6px 10px 2px; font-weight: 600; }
 .menu button small { color: var(--muted); margin-left: 4px; }
-.menu button:hover, .menu button:focus-visible { background: var(--accent-soft); outline: none; }
+.menu button:hover small, .menu button:focus-visible small { color: inherit; opacity: .85; }
+.menu button:disabled, .menu button:disabled:hover { color: var(--muted); background: none; cursor: default; }
 .checks { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
 .checks label { display: flex; gap: 6px; align-items: center; }
-.colhead h2 { margin: 0 auto 0 0; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+.colhead h2 { margin: 0 auto 0 0; font-size: var(--sp-size-small); color: var(--sp-text-label); font-weight: 600; }
 
 /* Feature tree */
-.tree { flex: 1; min-height: 0; overflow: auto; padding: 4px 0 10px; font-size: 13px; }
+.tree { flex: 1; min-height: 0; overflow: auto; padding: 4px 0 10px; font-size: 13px; margin: 8px; background: var(--sp-well); border: 1px solid var(--sp-line); border-radius: var(--sp-r-ctrl); box-shadow: var(--sp-sunken), 0 1px 0 #ffffff; }
 .trow {
   display: grid; grid-template-columns: 14px 18px minmax(0, 1fr) auto; align-items: center; gap: 4px; min-height: 26px;
   padding: 0 10px 0 calc(6px + var(--lvl) * 14px); cursor: pointer; user-select: none; outline: none; position: relative;
@@ -216,15 +1270,15 @@ body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-sel
 .namelist button:hover { color: var(--accent); }
 
 /* Panel */
-.panel { min-height: 0; min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); overflow: hidden; }
+.panel { min-height: 0; min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--sp-line-card); border-radius: var(--sp-r-card); background: var(--sp-panel); box-shadow: var(--sp-card-shadow); overflow: hidden; }
 .pane { flex: 1; min-height: 0; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 16px; }
 .section { display: flex; flex-direction: column; gap: 8px; }
-.section-title { margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; padding-bottom: 6px; border-bottom: 1px solid var(--border-muted); display: flex; align-items: center; gap: 8px; }
+.section-title { margin: 0; font-size: var(--sp-size-small); color: var(--sp-text-label); font-weight: 600; padding-bottom: 6px; border-bottom: 1px solid var(--sp-line-soft); box-shadow: 0 1px 0 #ffffff; display: flex; align-items: center; gap: 8px; }
 .section-title span { margin-right: auto; }
 .note { margin: 0; color: var(--muted); font-size: 12px; }
 .note.warn { color: var(--warn); }
-.subhead { margin: 14px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; }
-.flist { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.subhead { margin: 14px 0 6px; font-size: var(--sp-size-small); color: var(--sp-text-label); font-weight: 600; }
+.flist { display: flex; flex-direction: column; background: var(--sp-well); border: 1px solid var(--sp-line); border-radius: var(--sp-r-ctrl); box-shadow: var(--sp-sunken), 0 1px 0 #ffffff; overflow: hidden; }
 .frow { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 7px 10px; border-top: 1px solid var(--border-muted); cursor: pointer; font-size: 13px; }
 .frow:first-child { border-top: 0; }
 .frow:hover { background: var(--surface); }
@@ -240,8 +1294,9 @@ body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-sel
 .form { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px 10px; align-items: center; }
 .form > label { font-size: 12.5px; color: var(--muted); }
 .form .full { grid-column: 1 / -1; }
-.txt, .sel { height: 28px; padding: 0 7px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); width: 100%; min-width: 0; }
-.txt.num { font-family: var(--font-mono); font-size: 12.5px; }
+.txt, .sel { height: 28px; padding: 0 7px; border: 1px solid var(--sp-line-field); border-radius: var(--sp-r-field); background: var(--sp-well); box-shadow: var(--sp-sunken), 0 1px 0 #ffffff; width: 100%; min-width: 0; }
+.txt:focus, .sel:focus, .crow input:focus { outline: none; border-color: var(--sp-accent); box-shadow: var(--sp-sunken), var(--sp-focus); }
+.txt.num { font-family: var(--font-mono); font-size: 12.5px; text-align: left; }   /* the theme's .num right-aligns */
 .txt.bad { border-color: var(--danger); background: var(--danger-soft); }
 .unitfield { display: flex; align-items: center; gap: 6px; }
 .unitfield span { color: var(--muted); font-size: 12px; white-space: nowrap; }
@@ -254,9 +1309,10 @@ body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-sel
 .crow.dim .glyph { color: var(--sk-dim); border-color: var(--sk-dim); }
 .crow .cdesc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .crow .cdesc small { color: var(--muted); }
-.crow input { width: 78px; height: 24px; font-family: var(--font-mono); font-size: 12px; padding: 0 5px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); text-align: right; }
+.crow input { width: 78px; height: 24px; font-family: var(--font-mono); font-size: 12px; padding: 0 5px; border: 1px solid var(--sp-line-field); border-radius: var(--sp-r-field); background: var(--sp-well); box-shadow: var(--sp-sunken); text-align: right; }
 .crow .ref { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
-.x { border: 0; background: none; cursor: pointer; color: var(--muted); font-size: 16px; line-height: 1; padding: 2px 4px; border-radius: 4px; }
+.x { border: 0; background: none; cursor: pointer; color: var(--muted); line-height: 0; padding: 3px; border-radius: 4px; }
+.x svg { display: block; width: 14px; height: 14px; }
 .x:hover { color: var(--danger); background: var(--danger-soft); }
 .summary table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .summary select { width: 100%; min-width: 118px; height: 26px; font-size: 12px; padding: 0 2px; }
@@ -272,14 +1328,12 @@ body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-sel
 .credits a { color: var(--accent); text-decoration: none; }
 
 /* Stage */
-.stage { min-height: 0; min-width: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--bg); }
-.stagebar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 8px; border-bottom: 1px solid var(--border); background: var(--surface); }
-.seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); overflow: hidden; }
-.seg button { border: 0; background: none; height: 28px; padding: 0 10px; font-size: 12.5px; cursor: pointer; color: var(--fg); display: inline-flex; align-items: center; gap: 5px; }
-.seg button + button { border-left: 1px solid var(--border); }
-.seg button:hover { background: var(--surface); }
-.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-.seg button:disabled { opacity: .45; cursor: default; }
+.stage { min-height: 0; min-width: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr); border: 1px solid var(--sp-line-card); border-radius: var(--sp-r-card); overflow: hidden; background: var(--sp-panel); box-shadow: var(--sp-card-shadow); }
+.stagebar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 8px; border-bottom: 1px solid var(--sp-line); background: linear-gradient(#f9fafb, var(--sp-chrome)); box-shadow: var(--sp-highlight); }
+/* Theme switches. This tool marks the chosen option with aria-pressed, so that gets the theme's .on (held) look. */
+.seg button { padding: 4px 10px; display: inline-flex; align-items: center; gap: 5px; line-height: 1.2; }
+.seg button[aria-pressed="true"] { color: var(--sp-accent-text); font-weight: 600; background: var(--sp-pressed); box-shadow: var(--sp-held); }
+.seg button:disabled { color: var(--sp-text-muted); opacity: .55; cursor: default; background: var(--sp-face); }
 .ic { flex: none; display: block; }
 .selwrap { display: inline-flex; align-items: center; gap: 4px; }
 .selic { display: grid; place-items: center; color: var(--muted); }
@@ -293,23 +1347,24 @@ body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-sel
 .spacer { flex: 1; }
 .toolgroup { display: inline-flex; gap: 6px; flex-wrap: wrap; }
 .ctxbar .txt { height: 26px; }
-.ctxbar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--border-muted); min-height: 41px; font-size: 12.5px; }
+.ctxbar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--sp-line); min-height: 41px; font-size: 12.5px; background: var(--sp-chrome); }
 .ctxbar .hint { color: var(--muted); }
 .ctxbar .grp { display: inline-flex; gap: 4px; flex-wrap: wrap; }
 .ctxbar .sepv { width: 1px; align-self: stretch; background: var(--border-muted); margin: 0 2px; }
-.cbtn { height: 26px; padding: 0 8px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--bg); font-size: 12px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
-.cbtn:hover { border-color: var(--muted); }
+.cbtn { height: 26px; padding: 0 8px; border-radius: var(--sp-r-ctrl); border: 1px solid var(--sp-line-ctrl); background: var(--sp-face); box-shadow: var(--sp-raised); font-size: 12px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.cbtn:hover { background: var(--sp-face-hover); }
+.cbtn:active { transform: translateY(1px); background: var(--sp-pressed); box-shadow: var(--sp-held); }
 .cbtn b { font-family: var(--font-mono); font-size: 11px; color: var(--muted); font-weight: 600; }
 .cbtn.dim b { color: var(--sk-dim); }
 .canvaswrap { position: relative; min-height: 0; overflow: hidden; }
 /* Fixed rows, so hiding the constraint bar in 3D doesn't shift the canvas into an auto-height row. */
-.stagebar { grid-row: 1; } .ctxbar { grid-row: 2; } .canvaswrap { grid-row: 3; } .statusbar { grid-row: 4; }
+.stagebar { grid-row: 1; } .ctxbar { grid-row: 2; } .canvaswrap { grid-row: 3; }
 [hidden] { display: none !important; }
 .canvaswrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 #sk { background: var(--sk-bg); cursor: default; }
 #sk.draw { cursor: crosshair; }
 #cv { background: var(--vp-bg); }
-#dw { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: var(--surface); touch-action: none; cursor: default; user-select: none; }
+#dw { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: var(--vp-bg); touch-action: none; cursor: default; user-select: none; }
 #dw .dview { cursor: move; }
 #dw text { font-family: Helvetica, Arial, sans-serif; }
 .dwbar { display: contents; }
@@ -317,13 +1372,12 @@ body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-sel
 .dwbar button { white-space: nowrap; }
 .rowbreak { flex-basis: 100%; height: 0; }
 .dwgrp { display: inline-flex; align-items: center; gap: 6px; }
-.glab { font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+.glab { font-size: var(--sp-size-tiny); color: var(--sp-text-label); font-weight: 600; }
 .sheettabs button { max-width: 180px; }
 .sheettabs button .lb { overflow: hidden; text-overflow: ellipsis; }
 .sheettabs button small { color: var(--muted); font-weight: 400; font-size: 10.5px; }
 .sheettabs button[aria-pressed="true"] small { color: inherit; opacity: .75; }
-.dwpdf.btn { height: 30px; display: inline-flex; align-items: center; gap: 6px; }
-.dwpdf.btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.dwpdf.btn { min-height: 30px; }
 .dwpdf .ic { color: currentColor; }
 .vh, .iconly .lb, .dwbar.compact #dwTools .lb, .dwbar.compact #dwTools kbd, .dwbar.tight .glab { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .iconly button, .dwbar.compact #dwTools button { padding: 0 8px; }
@@ -331,7 +1385,7 @@ body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-sel
 .dimedit { position: absolute; width: 96px; height: 28px; transform: translate(-50%, -50%); font-family: var(--font-mono); font-size: 13px; text-align: center; border: 2px solid var(--sk-dim); border-radius: var(--radius); background: var(--bg); color: var(--fg); padding: 0 6px; }
 .dimedit.bad { border-color: var(--danger); }
 .febar { flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 12px;
-  background: var(--accent-soft); border-bottom: 1px solid var(--border); }
+  background: var(--sp-selection); border-bottom: 1px solid var(--sp-line); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6); }
 .febar[hidden] { display: none; }
 .febar strong { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ctxmenu { position: fixed; z-index: 40; }
@@ -342,8 +1396,8 @@ body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-sel
 .trow.hot { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .trow.multi { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .pickhint { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: var(--fg); color: var(--bg); border-radius: var(--radius); padding: 6px 12px; font-size: 12.5px; display: flex; gap: 10px; align-items: center; max-width: calc(100% - 20px); z-index: 2; }
-.dwwarn { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-left: 3px solid var(--warn); border-radius: var(--radius); padding: 6px 8px 6px 12px; font-size: 12.5px; display: flex; gap: 10px; align-items: center; max-width: calc(100% - 20px); z-index: 2; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
-.dwwarn button { border: 1px solid var(--border); background: var(--surface); color: inherit; border-radius: 4px; font-size: 12px; padding: 2px 8px; cursor: pointer; white-space: nowrap; }
+.dwwarn { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: var(--sp-panel); color: var(--fg); border: 1px solid var(--sp-line-ctrl); border-left: 3px solid var(--sp-amber); border-radius: var(--sp-r-card); padding: 6px 8px 6px 12px; font-size: 12.5px; display: flex; gap: 10px; align-items: center; max-width: calc(100% - 20px); z-index: 2; box-shadow: var(--sp-float-shadow); }
+.dwwarn button { border: 1px solid var(--sp-line-ctrl); background: var(--sp-face); box-shadow: var(--sp-raised); color: inherit; border-radius: var(--sp-r-ctrl); font-size: 12px; padding: 2px 8px; cursor: pointer; white-space: nowrap; }
 .pickhint button { border: 1px solid currentColor; background: none; color: inherit; border-radius: 4px; font-size: 12px; padding: 1px 8px; cursor: pointer; }
 #cv.picking { cursor: crosshair; }
 #cvo { pointer-events: none; }
@@ -353,8 +1407,7 @@ body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-sel
 #cv.navigating { cursor: grabbing; }
 .vmenu { right: auto; top: auto; }
 .facepop { min-width: 210px; max-width: 280px; }
-.facepop .mhead { text-transform: none; letter-spacing: 0; font-size: 12px; color: var(--fg); padding: 6px 8px 4px; }
-.facepop button:disabled { color: var(--muted); cursor: default; background: none; }
+.facepop .mhead { font-size: 12px; color: var(--fg); padding: 6px 10px 4px; }
 details.fold > summary { display: flex; align-items: center; justify-content: flex-start; gap: 4px; cursor: pointer; list-style: none; }
 details.fold > summary::-webkit-details-marker { display: none; }
 details.fold > summary > span { margin-right: 0; }
@@ -366,8 +1419,8 @@ details.fold[open] > summary .fcaret { transform: rotate(90deg); }
 .fpnote { margin: 2px 8px 6px; font-size: 12px; color: var(--muted); line-height: 1.4; }
 .tip3d {
   position: absolute; z-index: 15; max-width: 340px; padding: 8px 10px; pointer-events: none;
-  background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: var(--radius);
-  box-shadow: 0 4px 14px rgba(31,35,40,.12); font-size: 12.5px; line-height: 1.45;
+  background: var(--sp-well); color: var(--fg); border: 1px solid var(--sp-line-ctrl); border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-float-shadow); font-size: 12.5px; line-height: 1.45;
 }
 .tip3d b { display: block; margin-bottom: 2px; }
 .tip3d .st { font-weight: 600; }
@@ -375,14 +1428,15 @@ details.fold[open] > summary .fcaret { transform: rotate(90deg); }
 .tip3d .st.def { color: var(--ok); }
 .tip3d ul { margin: 4px 0 0; padding-left: 16px; color: var(--muted); }
 .gridlabel { position: absolute; left: 92px; bottom: 12px; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; pointer-events: none; }
-.statusbar { display: flex; gap: 8px 16px; flex-wrap: wrap; align-items: center; padding: 6px 10px; border-top: 1px solid var(--border); background: var(--surface); font-size: 12px; min-height: 33px; }
+.statusbar { flex: 1 1 auto; min-width: 0; display: flex; gap: 4px 16px; flex-wrap: wrap; align-items: center; justify-content: flex-end; text-align: right; }
 .chip { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .chip.def { color: var(--ok); }
 .chip.free { color: var(--sk-free); }
 .chip.err { color: var(--danger); }
 .statusbar .muted { color: var(--muted); }
-.statusbar .seg.mini button { height: 22px; padding: 0 8px; font-size: 11.5px; }
+.statusbar .seg.mini { box-shadow: none; }
+.statusbar .seg.mini button { min-height: 22px; padding: 0 8px; font-size: var(--sp-size-tiny); }
 .statusbar .coords { font-family: var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
 .loader { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; background: var(--vp-bg); }
 .loader-card { width: min(360px, 100%); display: flex; flex-direction: column; gap: 8px; }
@@ -392,7 +1446,7 @@ details.fold[open] > summary .fcaret { transform: rotate(90deg); }
 .pbar div { height: 100%; width: 0; background: var(--accent-strong); transition: width .2s; }
 .loader-card .meta { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .loader-card.failed strong { color: var(--danger); }
-.toast { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 8px 14px; border-radius: var(--radius); font-size: 13px; z-index: 20; max-width: calc(100% - 32px); }
+.toast { position: fixed; left: 50%; bottom: calc(44px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 8px 14px; border-radius: var(--radius); font-size: 13px; z-index: 20; max-width: calc(100% - 32px); }
 
 @media (max-width: 1180px) and (min-width: 861px) {
   .work { grid-template-columns: var(--treeW, minmax(270px, 310px)) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "tree stage" "insp stage"; }
@@ -400,6 +1454,7 @@ details.fold[open] > summary .fcaret { transform: rotate(90deg); }
   /* One left column here: the tree grip runs its full height and sizes it; no Properties grip. */
   #treeGrip { grid-area: auto; grid-column: 1; grid-row: 1 / 3; }
   #inspGrip { display: none; }
+  .work.notree { grid-template-columns: var(--treeW, minmax(270px, 310px)) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); grid-template-areas: "insp stage"; }
 }
 @media (max-width: 860px) {
   html, body { height: auto; }
@@ -410,8 +1465,10 @@ details.fold[open] > summary .fcaret { transform: rotate(90deg); }
   .panel, .pane { overflow: visible; }
   .seg kbd { display: none; }
   .grip { display: none; }   /* stacked phone layout: nothing to resize */
+  .work.notree { grid-template-areas: "stage" "insp"; }
+  .app > .status { position: sticky; bottom: 0; z-index: 25; }
 }
-@media (prefers-reduced-motion: reduce) { .status .dot { animation: none !important; } .pbar div { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .kstat .dot { animation: none !important; } .pbar div { transition: none; } }
 </style>
 
 <script type="importmap">
@@ -422,15 +1479,14 @@ details.fold[open] > summary .fcaret { transform: rotate(90deg); }
 </script>
 
 <div class="app">
-  <header class="top">
-    <div class="brand">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 20 7.4v9.2l-8 4.6-8-4.6V7.4z"/><path d="M4 7.4l8 4.6 8-4.6M12 12v9.2"/></svg>
-      <h1>Parametric CAD Bench</h1>
-      <span class="appver" title="App version">v69</span>
-      <span class="model" id="modelName"></span>
-      <span class="savestate" id="saveState" role="status" aria-live="polite"></span>
-    </div>
-    <div class="status" id="status" data-state="loading" role="status" aria-live="polite"><span class="dot"></span><span id="statusText">Loading kernel</span></div>
+  <header class="titlebar">
+    <button class="btn side-toggle" id="sideToggle" aria-expanded="true" aria-controls="treePanel" aria-label="Show or hide the sidebar" title="Sidebar">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+    </button>
+    <div class="brand">Parametric CAD Bench<span class="ver">v69</span></div>
+    <span class="model" id="modelName"></span>
+    <span class="savestate" id="saveState" role="status" aria-live="polite"></span>
+    <div class="spacer"></div>
     <div class="actions">
       <button class="btn icon" id="undoBtn" type="button" title="Undo (Ctrl+Z)" aria-label="Undo" disabled><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5 2.5 6.5l3 3"/><path d="M2.5 6.5h7a4 4 0 0 1 0 8H7"/></svg></button>
       <button class="btn icon" id="redoBtn" type="button" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m10.5 3.5 3 3-3 3"/><path d="M13.5 6.5h-7a4 4 0 0 0 0 8H9"/></svg></button>
@@ -461,7 +1517,7 @@ details.fold[open] > summary .fcaret { transform: rotate(90deg); }
       <div class="colhead">
         <h2>Model</h2>
         <button class="btn sm" id="addFeature" type="button" title="New sketch on the selected plane (Top if none)">Sketch</button>
-        <button class="btn sm" id="addMenuBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="addMenu">Feature ▾</button>
+        <button class="btn sm" id="addMenuBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="addMenu">Feature <svg class="caret-dd" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg></button>
         <button class="btn sm" id="insertComp" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="insMenu" title="Bring a part from your Models into this assembly" hidden>Insert part</button>
         <button class="btn sm" id="mateBtn" type="button" title="Tie two components together: pick a face or edge on each" hidden>Mate</button>
         <div class="menu" id="addMenu" role="menu" hidden>
@@ -669,18 +1725,21 @@ details.fold[open] > summary .fcaret { transform: rotate(90deg); }
           </div>
         </div>
       </div>
-      <div class="statusbar" id="statusbar">
-        <span class="chip" id="defChip"></span>
-        <span class="muted" id="profChip"></span>
-        <span class="spacer"></span>
-        <div class="seg mini" role="group" aria-label="Sketch view" id="skViewSeg">
-          <button type="button" id="skFit" title="Fit (F)">Fit</button>
-          <button type="button" id="skRefs" aria-pressed="true" title="Show model edges and earlier sketches projected onto this plane">References</button>
-        </div>
-        <span class="coords" id="coords"></span>
-      </div>
     </section>
   </main>
+
+  <footer class="status">
+    <span class="kstat" id="status" data-state="loading" role="status" aria-live="polite"><span class="dot"></span><span id="statusText">Loading kernel</span></span>
+  <div class="statusbar" id="statusbar">
+    <span class="chip" id="defChip"></span>
+    <span class="muted" id="profChip"></span>
+    <div class="seg mini" role="group" aria-label="Sketch view" id="skViewSeg">
+      <button type="button" id="skFit" title="Fit (F)">Fit</button>
+      <button type="button" id="skRefs" aria-pressed="true" title="Show model edges and earlier sketches projected onto this plane">References</button>
+    </div>
+    <span class="coords" id="coords"></span>
+  </div>
+  </footer>
 </div>
 
 <script type="application/json" id="example-model">
@@ -3246,6 +4305,7 @@ function kernelFactory(post) {
 
 /* ------------------------------------------------------------------------------ */
 const $ = (id) => document.getElementById(id);
+const X_SVG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 const EXAMPLE = $('example-model').textContent;
@@ -4784,7 +5844,7 @@ function conRow(c, s, a) {
     val = el('input'); val.id = 'dv_' + c.id; val.value = shown(); val.inputMode = c.type === 'angle' ? 'decimal' : 'text'; val.setAttribute('aria-label', `${label} value`);
     val.onchange = () => applyDimension(c.id, val.value, () => { val.value = shown(); });
   } else val = el('span', 'ref', isDim ? `(${dimText(c)})` : '');
-  const x = el('button', 'x', '×'); x.type = 'button'; x.title = 'Delete constraint'; x.setAttribute('aria-label', `Delete ${label}`);
+  const x = el('button', 'x'); x.innerHTML = X_SVG; x.type = 'button'; x.title = 'Delete constraint'; x.setAttribute('aria-label', `Delete ${label}`);
   x.onclick = () => { s.constraints = s.constraints.filter((k) => k !== c); sel = sel.filter((q) => !(q.k === 'con' && q.id === c.id)); solveSketch(s); commit(); };
   const gl = el('span', 'glyph'); if (CON_ICON[c.type]) gl.innerHTML = ICON[CON_ICON[c.type]]; else gl.textContent = g;
   row.append(gl, desc, val, x);
@@ -4996,11 +6056,11 @@ function inspLoft(box, form, f) {
     const g = doc.features.find((x) => x.id === fid), row = el('div', 'row');
     row.style.gap = '4px';
     const lab = el('span', null, `${i + 1}. ${g ? g.name : 'deleted sketch'}`); lab.style.flex = '1'; if (!g) lab.style.color = 'var(--danger)';
-    const b = (t, title, fn, dis) => { const x = el('button', 'btn sm', t); x.type = 'button'; x.title = title; x.disabled = !!dis; x.onclick = fn; row.append(x); };
+    const b = (svg, title, fn, dis) => { const x = el('button', 'btn sm'); x.innerHTML = svg; x.setAttribute('aria-label', title); x.type = 'button'; x.title = title; x.disabled = !!dis; x.onclick = fn; row.append(x); };
     row.append(lab);
-    b('↑', 'Earlier in the loft', () => { [f.profiles[i - 1], f.profiles[i]] = [f.profiles[i], f.profiles[i - 1]]; commit(); }, i === 0);
-    b('↓', 'Later in the loft', () => { [f.profiles[i + 1], f.profiles[i]] = [f.profiles[i], f.profiles[i + 1]]; commit(); }, i === f.profiles.length - 1);
-    b('×', 'Remove from the loft', () => { f.profiles.splice(i, 1); commit(); });
+    b('<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4"/></svg>', 'Earlier in the loft', () => { [f.profiles[i - 1], f.profiles[i]] = [f.profiles[i], f.profiles[i - 1]]; commit(); }, i === 0);
+    b('<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M4 9l4 4 4-4"/></svg>', 'Later in the loft', () => { [f.profiles[i + 1], f.profiles[i]] = [f.profiles[i], f.profiles[i + 1]]; commit(); }, i === f.profiles.length - 1);
+    b(X_SVG, 'Remove from the loft', () => { f.profiles.splice(i, 1); commit(); });
     list.append(row);
   });
   const addSel = el('select', 'sel'); addSel.id = 'fp_addprof';
@@ -11966,7 +13026,7 @@ function inspDView(box, sh, v) {
     desc.onclick = () => { dwSelDim = dm.id; renderDrawing(); renderInspector(); };
     const fx = el('input'); fx.placeholder = 'note'; fx.value = dm.suf || ''; fx.title = 'Text after the value, e.g. TYP.'; fx.setAttribute('aria-label', 'Text after the value'); fx.style.width = '64px';
     fx.onchange = () => { dm.suf = fx.value ? ' ' + fx.value.trim() : ''; commit({ rebuild: false }); renderDrawing(); };
-    const x = el('button', 'x', '×'); x.type = 'button'; x.title = 'Delete dimension'; x.onclick = () => deleteDim(dm.id);
+    const x = el('button', 'x'); x.innerHTML = X_SVG; x.setAttribute('aria-label', 'Delete dimension'); x.type = 'button'; x.title = 'Delete dimension'; x.onclick = () => deleteDim(dm.id);
     const gl = el('span', 'glyph'); gl.innerHTML = ICON[DTOOL_ICON[dm.t]]; row.append(gl, desc, fx, x); list.append(row);
   }
   sec.append(list);
@@ -12523,6 +13583,16 @@ function decorateIcons() {
   for (const b of document.querySelectorAll('[data-dtool]')) addIcon(b, DTOOL_ICON[b.dataset.dtool]);
 }
 decorateIcons();
+
+/* ---------- sidebar toggle: show or hide the model tree (remembered per browser) ---------- */
+function setTreeShown(on, save = true) {
+  document.querySelector('.work').classList.toggle('notree', !on);
+  $('sideToggle').setAttribute('aria-expanded', String(on));
+  if (save) store.set('pcb3.tree', on ? '1' : '0');
+  if (mode === 'drawing') { fitSheet(); renderDrawing(); }
+}
+$('sideToggle').onclick = () => setTreeShown($('sideToggle').getAttribute('aria-expanded') !== 'true');
+setTreeShown(store.get('pcb3.tree') !== '0', false);
 
 /* ---------- boot ---------- */
 async function boot() {
