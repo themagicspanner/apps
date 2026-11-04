@@ -1,0 +1,2292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Staff Holiday Tracker</title>
+<style>
+/* ==========================================================================
+
+   SOFT PLATINUM THEME — v1  (Nov 2026)
+
+   Shared look for the Work Tools suite. GitHub light colours and type,
+   with a gently physical finish borrowed from Mac OS 9 "Platinum":
+   raised buttons and panels, sunken wells and fields, a ring round the
+   default button, centred title between faint grooves, striped meters.
+
+   Everything is driven by the --sp-* variables in section 1.
+   (Markup cheat sheet: see claude/soft-platinum-theme.css in the Work
+   Tools project.)
+
+   ========================================================================== */
+
+
+
+
+/* ==========================================================================
+   1. VARIABLES
+   ========================================================================== */
+
+:root {
+
+  /* ----- Type ----- */
+
+  --sp-font:       -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  --sp-font-mono:  ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sp-size:       14px;
+  --sp-size-small: 13px;
+  --sp-size-tiny:  12px;
+
+
+  /* ----- Surfaces (back to front) ----- */
+
+  --sp-ground:     #e4e8ec;   /* behind everything                        */
+  --sp-chrome:     #eceff2;   /* sidebars, title / status bars            */
+  --sp-panel:      #f7f8fa;   /* cards, dialogs                           */
+  --sp-well:       #ffffff;   /* sunken lists, tables, fields             */
+  --sp-pressed:    #dfe4e9;   /* a button or switch that is held down     */
+
+
+  /* ----- Outlines ----- */
+
+  --sp-line:        #c3cad2;  /* panels, wells, bars                      */
+  --sp-line-card:   #c8ced5;  /* cards                                    */
+  --sp-line-ctrl:   #aab2bb;  /* buttons, switches                        */
+  --sp-line-field:  #b4bcc6;  /* text fields                              */
+  --sp-line-soft:   #d5dbe1;  /* etched divider under card headings       */
+  --sp-line-row:    #eef1f4;  /* table rows                               */
+  --sp-ring:        #8f99a4;  /* default-button ring                      */
+
+
+  /* ----- Text ----- */
+
+  --sp-text:        #1f2328;
+  --sp-text-label:  #3d4650;  /* headings in chrome, table headers        */
+  --sp-text-muted:  #59636e;
+
+
+  /* ----- Accents (GitHub) ----- */
+
+  --sp-accent:        #0969da;   /* links, focus, checkboxes              */
+  --sp-accent-text:   #0550ae;   /* the chosen switch, link hover         */
+  --sp-selection:     #d6e7fb;   /* selected list row                     */
+  --sp-selection-hov: #f0f4f8;   /* hovered list row                      */
+
+  --sp-green:         #1f883d;   /* primary action                        */
+  --sp-green-top:     #2c974b;
+  --sp-green-line:    #1a7536;
+  --sp-green-text:    #116329;
+
+  --sp-amber:         #bf8700;
+  --sp-amber-text:    #7d4e00;
+
+  --sp-red:           #cf222e;
+  --sp-red-text:      #a40e26;
+
+
+  /* ----- Depth ----- */
+
+  --sp-highlight:     inset 0 1px 0 #ffffff;
+
+  --sp-raised:        inset 0 1px 0 #ffffff,
+                      0 1px 2px rgba(20, 30, 40, 0.12);
+
+  --sp-sunken:        inset 0 1px 2px rgba(20, 30, 40, 0.10);
+
+  --sp-held:          inset 0 1px 3px rgba(20, 30, 40, 0.16);
+
+  --sp-card-shadow:   inset 0 1px 0 #ffffff,
+                      0 1px 2px rgba(20, 30, 40, 0.06),
+                      0 3px 8px rgba(20, 30, 40, 0.06);
+
+  --sp-float-shadow:  inset 0 1px 0 #ffffff,
+                      0 6px 16px rgba(20, 30, 40, 0.18);
+
+  --sp-dialog-shadow: inset 0 1px 0 #ffffff,
+                      0 12px 32px rgba(20, 30, 40, 0.25);
+
+  --sp-focus:         0 0 0 3px rgba(9, 105, 218, 0.2);
+
+  --sp-face:          linear-gradient(#ffffff, #eef1f4);   /* button face */
+  --sp-face-hover:    linear-gradient(#ffffff, #f4f6f8);
+
+
+  /* ----- Corners ----- */
+
+  --sp-r-ctrl:   5px;   /* buttons, switches, wells */
+  --sp-r-card:   6px;   /* cards, menus             */
+  --sp-r-field:  4px;   /* text fields              */
+  --sp-r-dialog: 8px;
+}
+
+
+
+
+/* ==========================================================================
+   2. BASE
+   ========================================================================== */
+
+body {
+  margin: 0;
+  font-family: var(--sp-font);
+  font-size: var(--sp-size);
+  line-height: 1.45;
+  color: var(--sp-text);
+  background: var(--sp-ground);
+}
+
+a       { color: var(--sp-accent); }
+a:hover { color: var(--sp-accent-text); }
+
+:focus-visible {
+  outline: 2px solid var(--sp-accent);
+  outline-offset: 1px;
+}
+
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+  accent-color: var(--sp-accent);
+}
+
+code, kbd, .mono {
+  font-family: var(--sp-font-mono);
+  font-size: 0.92em;
+}
+
+kbd {
+  padding: 0 5px;
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: 4px;
+  background: var(--sp-face);
+  box-shadow: var(--sp-raised);
+}
+
+
+
+
+/* ==========================================================================
+   3. APP SHELL
+   ========================================================================== */
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--sp-ground);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.main {
+  flex: 999 1 560px;
+  min-width: 0;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.spacer { flex: 1; }
+
+
+
+
+/* ==========================================================================
+   4. TITLE BAR
+   ========================================================================== */
+
+.titlebar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 7px 12px;
+  background: linear-gradient(#f9fafb, var(--sp-chrome));
+  border-bottom: 1px solid var(--sp-line);
+  box-shadow: var(--sp-highlight), 0 1px 3px rgba(20, 30, 40, 0.06);
+}
+
+/* Faint pinstripe grooves either side of the name */
+.grooves {
+  flex: 0 1 140px;
+  min-width: 16px;
+  height: 9px;
+  background: repeating-linear-gradient(
+    to bottom,
+    #cdd3da 0,       #cdd3da 1px,
+    #ffffff 1px,     #ffffff 2px,
+    transparent 2px, transparent 4px
+  );
+}
+
+.brand {
+  font-weight: 600;
+  font-size: var(--sp-size);
+  padding: 0 2px;
+  white-space: nowrap;
+}
+
+.ver {
+  margin-left: 6px;
+  font-weight: 500;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+
+
+
+/* ==========================================================================
+   5. BUTTONS
+   ========================================================================== */
+
+.btn,
+.icon-btn {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  font-weight: 500;
+  color: var(--sp-text);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-ctrl);
+  padding: 4px 14px;
+  min-height: 30px;
+  box-shadow: var(--sp-raised);
+  cursor: pointer;
+}
+
+.btn:hover,
+.icon-btn:hover {
+  background: var(--sp-face-hover);
+}
+
+/* Pressed: darkens and drops 1 px */
+.btn:active,
+.icon-btn:active {
+  transform: translateY(1px);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+.btn:disabled,
+.icon-btn:disabled {
+  color: var(--sp-text-muted);
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
+  background: var(--sp-face);
+  box-shadow: var(--sp-highlight);
+}
+
+.icon-btn {
+  width: 30px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+}
+
+.btn.sm {
+  min-height: 24px;
+  padding: 1px 8px;
+  font-size: var(--sp-size-tiny);
+}
+
+
+/* ----- Primary (green) ----- */
+
+.btn.primary {
+  color: #ffffff;
+  font-weight: 600;
+  background: linear-gradient(var(--sp-green-top), var(--sp-green));
+  border-color: var(--sp-green-line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2),
+              0 1px 2px rgba(20, 30, 40, 0.18);
+}
+
+.btn.primary:hover {
+  background: linear-gradient(#30a050, #22903f);
+}
+
+.btn.primary:active {
+  background: #1c7c38;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+
+/* ----- Danger (red text, red when pressed) ----- */
+
+.btn.danger {
+  color: var(--sp-red-text);
+}
+
+.btn.danger:active {
+  color: #ffffff;
+  background: var(--sp-red);
+  border-color: #a40e26;
+}
+
+
+/* ----- Default-button ring: wrap the button that Enter triggers ----- */
+
+.ring {
+  display: inline-flex;
+  padding: 2px;
+  border: 1.5px solid var(--sp-ring);
+  border-radius: 8px;
+  box-shadow: inset 0 1px 1px rgba(20, 30, 40, 0.08), 0 1px 0 #ffffff;
+}
+
+
+
+
+/* ==========================================================================
+   6. SWITCHES (segmented control) and TOOLBAR
+   ========================================================================== */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.seg {
+  display: inline-flex;
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: 0 1px 2px rgba(20, 30, 40, 0.12);
+}
+
+.seg button {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 4px 14px;
+  min-height: 30px;
+  margin-left: -1px;
+  border: 1px solid var(--sp-line-ctrl);
+  background: var(--sp-face);
+  color: var(--sp-text);
+  box-shadow: var(--sp-highlight);
+  cursor: pointer;
+}
+
+.seg button:first-child { margin-left: 0; border-radius: var(--sp-r-ctrl) 0 0 var(--sp-r-ctrl); }
+.seg button:last-child  { border-radius: 0 var(--sp-r-ctrl) var(--sp-r-ctrl) 0; }
+
+.seg button:hover { background: var(--sp-face-hover); }
+
+/* The chosen option stays held down */
+.seg button.on {
+  color: var(--sp-accent-text);
+  font-weight: 600;
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--sp-size-small);
+}
+
+.check input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+
+
+
+
+/* ==========================================================================
+   7. SIDEBAR and LISTS
+   ========================================================================== */
+
+.side {
+  flex: 1 1 240px;
+  background: var(--sp-chrome);
+  border-right: 1px solid var(--sp-line);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.7);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-label);
+}
+
+.side .well {
+  flex: 1;
+  padding: 4px;
+}
+
+.proj {
+  padding: 8px 8px 2px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-muted);
+}
+
+.doc {
+  display: block;
+  padding: 4px 8px 4px 16px;
+  border-radius: 3px;
+  color: var(--sp-text);
+  text-decoration: none;
+}
+
+.doc:hover  { background: var(--sp-selection-hov); color: var(--sp-text); }
+.doc.active { background: var(--sp-selection); font-weight: 600; }
+
+
+
+
+/* ==========================================================================
+   8. WELLS (sunken white areas for lists and tables)
+   ========================================================================== */
+
+.well {
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line);
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+  overflow: auto;
+}
+
+
+
+
+/* ==========================================================================
+   9. CARDS
+   ========================================================================== */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.card {
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-card);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-card-shadow);
+}
+
+/* Heading with an etched line beneath (dark line + white line) */
+.card h3 {
+  margin: 0 12px;
+  padding: 9px 2px 7px;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+.card-body { padding: 14px; }
+
+
+
+
+/* ==========================================================================
+   10. FIELDS
+   ========================================================================== */
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.field label {
+  display: block;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+/* The box. Holds an <input> or <select>, plus an optional .unit */
+.inp {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 8px;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-field);
+  border-radius: var(--sp-r-field);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+}
+
+.inp:focus-within {
+  border-color: var(--sp-accent);
+  box-shadow: var(--sp-sunken), var(--sp-focus);
+}
+
+.inp input,
+.inp select,
+.inp textarea {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  padding: 4px 0;
+}
+
+.inp textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+
+.unit {
+  margin-left: 6px;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+/* A field that is calculated, not typed */
+.inp.readonly {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+
+
+
+/* ==========================================================================
+   11. TABLES
+   ========================================================================== */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--sp-size-small);
+}
+
+.table th {
+  text-align: left;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-label);
+  padding: 5px 12px;
+  background: linear-gradient(#fbfcfd, #eef1f4);
+  border-bottom: 1px solid #d0d6dc;
+  border-right: 1px solid #e1e5ea;
+  box-shadow: var(--sp-highlight);
+}
+
+.table th:last-child { border-right: 0; }
+
+.table td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--sp-line-row);
+}
+
+.table tr:last-child td { border-bottom: 0; }
+
+.table tbody tr:hover td { background: #f8fafc; }
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dense tables: drop the header bevel so the data stays quiet */
+.table.flat th {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+
+
+
+/* ==========================================================================
+   12. METERS and STATUS BADGES
+   ========================================================================== */
+
+/* Utilisation / progress: a groove with a striped bar in it.
+   Set the bar's width inline:  <span style="width: 79%"></span> */
+
+.meter {
+  height: 9px;
+  margin-top: 3px;
+  padding: 1px;
+  box-sizing: border-box;
+  background: #eef1f4;
+  border: 1px solid var(--sp-line);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 1px rgba(20, 30, 40, 0.08);
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  max-width: 100%;
+  border-radius: 2px;
+  background: repeating-linear-gradient(-45deg, #2ea043 0, #2ea043 5px, #3fb153 5px, #3fb153 10px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.meter.warn span {
+  background: repeating-linear-gradient(-45deg, #bf8700 0, #bf8700 5px, #d4a72c 5px, #d4a72c 10px);
+}
+
+.meter.fail span {
+  background: repeating-linear-gradient(-45deg, #cf222e 0, #cf222e 5px, #e5534b 5px, #e5534b 10px);
+}
+
+
+/* Badge: a status lamp on a small raised plate */
+
+.badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  line-height: 18px;
+  padding: 1px 8px 1px 6px;
+  border: 1px solid #c3d9c8;
+  border-radius: 4px;
+  color: var(--sp-green-text);
+  background: linear-gradient(#f8fbf9, #edf5ef);
+  box-shadow: var(--sp-highlight), 0 1px 1px rgba(20, 30, 40, 0.06);
+  white-space: nowrap;
+}
+
+.lamp {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #c3f7c8, #2ea043 65%);
+  box-shadow: 0 0 3px rgba(46, 160, 67, 0.5);
+}
+
+.badge.warn {
+  color: var(--sp-amber-text);
+  border-color: #e6d29a;
+  background: linear-gradient(#fffcf0, #fbf3d6);
+}
+
+.badge.warn .lamp {
+  background: radial-gradient(circle at 35% 35%, #fff1b3, #d4a72c 65%);
+  box-shadow: 0 0 3px rgba(191, 135, 0, 0.5);
+}
+
+.badge.fail {
+  color: var(--sp-red-text);
+  border-color: #f1b5b9;
+  background: linear-gradient(#fff8f8, #ffebe9);
+}
+
+.badge.fail .lamp {
+  background: radial-gradient(circle at 35% 35%, #ffc1c0, #cf222e 65%);
+  box-shadow: 0 0 3px rgba(207, 34, 46, 0.5);
+}
+
+
+
+
+/* ==========================================================================
+   13. TABS
+   ========================================================================== */
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--sp-line-card);
+}
+
+.tab {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 5px 14px;
+  margin-bottom: -1px;
+  color: var(--sp-text-muted);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-bottom-color: var(--sp-line-card);
+  border-radius: var(--sp-r-ctrl) var(--sp-r-ctrl) 0 0;
+  box-shadow: var(--sp-highlight);
+  cursor: pointer;
+}
+
+.tab:hover { color: var(--sp-text); }
+
+/* The open tab joins the panel beneath it */
+.tab.on {
+  position: relative;
+  z-index: 1;
+  color: var(--sp-text);
+  font-weight: 600;
+  background: var(--sp-panel);
+  border-color: var(--sp-line-card);
+  border-bottom-color: var(--sp-panel);
+}
+
+.tab-panel {
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-card);
+  border-top: 0;
+  border-radius: 0 0 var(--sp-r-card) var(--sp-r-card);
+  padding: 14px;
+}
+
+
+
+
+/* ==========================================================================
+   14. MENUS and DIALOGS (the only things with a real drop shadow)
+   ========================================================================== */
+
+.menu {
+  min-width: 180px;
+  padding: 4px;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-float-shadow);
+}
+
+.menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--sp-text);
+  cursor: pointer;
+}
+
+/* Platinum nod: menu items highlight in solid blue */
+.menu button:hover,
+.menu button:focus-visible {
+  color: #ffffff;
+  background: var(--sp-accent);
+  outline: none;
+}
+
+.menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(20, 30, 40, 0.25);
+}
+
+.dialog {
+  width: min(480px, 100%);
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-dialog);
+  box-shadow: var(--sp-dialog-shadow);
+  overflow: hidden;
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  background: linear-gradient(#f9fafb, var(--sp-chrome));
+  border-bottom: 1px solid var(--sp-line);
+}
+
+.dialog-head .grooves { flex: 1; }
+
+.dialog-head h2 {
+  margin: 0;
+  font-size: var(--sp-size);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dialog-body { padding: 16px; }
+
+.dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px 14px;
+}
+
+
+
+
+/* ==========================================================================
+   15. STATUS BAR
+   ========================================================================== */
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 12px;
+  font-size: var(--sp-size-tiny);
+  color: #4f5964;
+  background: linear-gradient(#eef1f4, var(--sp-ground));
+  border-top: 1px solid var(--sp-line);
+  box-shadow: var(--sp-highlight);
+}
+
+
+
+
+/* ==========================================================================
+   16. PRINT — strip the finish so calc sheets print clean
+   ========================================================================== */
+
+@media print {
+
+  body,
+  .app {
+    background: #ffffff;
+  }
+
+  .titlebar,
+  .side,
+  .status,
+  .toolbar,
+  .ring,
+  .menu,
+  .backdrop {
+    display: none !important;
+  }
+
+  .card,
+  .well,
+  .inp,
+  .btn,
+  .badge,
+  .meter,
+  .table th,
+  .tab-panel {
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  .card {
+    border-color: #999999;
+    break-inside: avoid;
+  }
+
+  .meter span {
+    background: #555555 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
+
+
+/* ==========================================================================
+   STAFF HOLIDAY TRACKER — own rules (sit on top of the Soft Platinum theme)
+   ========================================================================== */
+
+*{ box-sizing: border-box; }
+
+:root{
+  --glow: rgba(9, 105, 218, 0.10);   /* today column */
+}
+
+
+/* ── Dialogs: hidden until .open ─────────────────────────────────────────── */
+
+.backdrop{ display: none; }
+.backdrop.open{ display: grid; }
+
+.dialog{ width: min(520px, 100%); }
+
+.fields.three{ grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.field.wide{ grid-column: 1 / -1; }
+.field-note{ font-weight: 400; color: var(--sp-text-muted); }
+
+.dialog-foot .btn.push-left{ margin-right: auto; }
+
+.small-hint{ font-size: 12px; color: var(--sp-text-muted); margin-top: 10px; }
+.checks{ display: flex; gap: 24px; margin-top: 12px; }
+
+.inp input[data-datefield]{ font-family: var(--sp-font-mono); }
+
+
+/* ── Tab bar and ⋯ menu ──────────────────────────────────────────────────── */
+
+.tabs{ position: relative; }
+
+.tab-menu{ margin-left: auto; position: relative; align-self: center; margin-bottom: 3px; }
+
+.tab-menu-dropdown{
+  display: none;
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 4px;
+  z-index: 50;
+}
+.tab-menu-dropdown.open{ display: block; }
+
+
+/* ── Page layout ─────────────────────────────────────────────────────────── */
+
+.main{ gap: 0; }
+
+.empty-note{ color: var(--sp-text-muted); font-size: 14px; padding: 16px 0; text-align: center; }
+
+.panel-title{
+  margin: 0 0 12px;
+  padding-bottom: 7px;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+  border-bottom: 1px solid var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+
+/* ── Gantt controls ──────────────────────────────────────────────────────── */
+
+.cal-header{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 8px; flex-wrap: wrap; }
+.cal-title{ font-weight: 600; color: var(--sp-text); font-size: 16px; min-width: 52px; text-align: center; }
+.cal-header-controls{ display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.zoom-label{ font-size: 12px; color: var(--sp-text-muted); padding: 0 6px; }
+
+#togglePast{ margin-left: 6px; }
+#btnNewRequestGantt{ margin-left: 10px; }
+
+
+/* ── Gantt chart (kept flat — dense data, no raised/sunken finish) ───────── */
+
+.dot{ width: 10px; height: 10px; flex-shrink: 0; border-radius: 50%; }
+
+.gantt-outer{ display: flex; overflow: hidden; }
+.gantt-names{ flex-shrink: 0; width: 170px; border-right: 1px solid var(--sp-line); background: var(--sp-chrome); }
+.gantt-names-spacer{ height: 45px; border-bottom: 1px solid var(--sp-line); }
+.gantt-name-row{ height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: 13px; font-weight: 500; border-bottom: 1px solid var(--sp-line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gantt-name-row:last-child{ border-bottom: none; }
+
+.gantt-scroll{ overflow-x: auto; overflow-y: hidden; flex: 1; }
+.gantt-header{ border-bottom: 1px solid var(--sp-line); background: var(--sp-chrome); }
+.gantt-month-header{ height: 24px; display: flex; position: relative; }
+.gantt-month-cell{ flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: var(--sp-text-label); border-right: 1px solid var(--sp-line); }
+.gantt-day-header{ height: 20px; display: flex; position: relative; border-top: 1px solid var(--sp-line); }
+.gantt-day-cell{ flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-family: var(--sp-font-mono); font-size: 9px; color: var(--sp-text-muted); border-right: 1px solid rgba(195, 202, 210, 0.7); overflow: hidden; }
+.gantt-day-cell.we{ background: rgba(0, 0, 0, 0.05); }
+.gantt-day-cell.bh{ background: rgba(255, 201, 0, 0.45); }
+.gantt-day-cell.today{ background: var(--glow); color: var(--sp-accent); font-weight: 600; }
+.gantt-day-cell.mstart{ border-left: 1px solid var(--sp-line); }
+
+.gantt-track{ position: relative; }
+.gantt-weekend-col{ position: absolute; top: 0; bottom: 0; background: rgba(0, 0, 0, 0.05); z-index: 0; }
+.gantt-bh-col{ position: absolute; top: 0; bottom: 0; background: rgba(255, 201, 0, 0.30); z-index: 0; }
+.gantt-month-sep{ position: absolute; top: 0; bottom: 0; width: 1px; background: var(--sp-line); z-index: 1; }
+.gantt-row-line{ position: absolute; left: 0; right: 0; height: 36px; border-bottom: 1px solid var(--sp-line); z-index: 1; }
+.gantt-bar{ position: absolute; height: 34px; margin-top: 1px; cursor: pointer; border-radius: 4px; z-index: 3; opacity: 0.75; }
+.gantt-bar:hover{ opacity: 1; }
+.gantt-today-col{ position: absolute; top: 0; bottom: 0; background: var(--glow); z-index: 4; pointer-events: none; }
+
+
+/* ── Input Data tab: staff list + main area ──────────────────────────────── */
+
+.table-input-layout{ display: flex; gap: 20px; align-items: flex-start; }
+.staff-col{ width: 210px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; }
+.staff-col .well{ padding: 4px; }
+.staff-sidebar{ display: flex; flex-direction: column; gap: 1px; }
+.table-input-main{ flex: 1; min-width: 0; }
+
+@media (max-width: 700px){
+  .table-input-layout{ flex-direction: column; }
+  .staff-col{ width: 100%; }
+}
+
+.chip{ display: flex; align-items: center; gap: 8px; padding: 5px 8px; cursor: pointer; }
+.chip.active .dot{ box-shadow: 0 0 0 2px var(--sp-selection), 0 0 0 3px var(--sp-accent); }
+.chip-sep{ height: 1px; margin: 6px 4px; background: var(--sp-line-soft); box-shadow: 0 1px 0 #ffffff; }
+.chip-bh.active{ color: var(--sp-amber-text); background: #fbf3d6; }
+
+.bh-panel-head{ font-size: 13px; color: var(--sp-text-muted); margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+.bh-swatch{ display: inline-block; width: 12px; height: 12px; border-radius: 2px; background: rgba(255, 201, 0, 0.45); border: 1px solid #d4a72c; flex-shrink: 0; }
+
+.table td .inp{ min-height: 26px; }
+.table td .inp input, .table td .inp select{ padding: 2px 0; font-size: 13px; }
+.half-cell{ white-space: nowrap; }
+.half-cell label{ display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--sp-text-muted); margin-right: 8px; }
+.muted{ color: var(--sp-text-muted); }
+
+
+/* ── Usage bars (segment colours carry meaning, so only the track is themed) ─ */
+
+.usage-chart{ display: flex; flex-direction: column; gap: 12px; }
+.usage-row{ display: grid; grid-template-columns: 150px 1fr 84px; gap: 14px; align-items: center; }
+.usage-name{ font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 7px; }
+
+.usage-track{
+  position: relative;
+  height: 20px;
+  background: #eef1f4;
+  border: 1px solid var(--sp-line);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 1px rgba(20, 30, 40, 0.08);
+  overflow: hidden;
+}
+.usage-seg-bg{ position: absolute; top: 0; bottom: 0; }
+.usage-seg-used{ position: absolute; top: 0; bottom: 0; }
+.usage-seg-div{ position: absolute; top: 0; bottom: 0; width: 1px; background: #ffffff; opacity: .7; }
+
+.usage-val{ font-family: var(--sp-font-mono); font-size: 12px; color: var(--sp-text-muted); text-align: right; white-space: nowrap; }
+.usage-val .over{ color: var(--sp-red); font-weight: 600; }
+
+.usage-legend{ font-size: 12px; color: var(--sp-text-muted); margin-top: 16px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.usage-legend .lg{ display: flex; align-items: center; gap: 6px; }
+.usage-legend .sw{ display: inline-block; width: 12px; height: 12px; border-radius: 2px; position: relative; overflow: hidden; }
+
+/* selected-person block at the top of the Input Data tab — a sunken well */
+.indiv-usage{
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line);
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+.indiv-usage-head{ display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+.indiv-usage-head-right{ display: flex; align-items: center; gap: 14px; }
+.indiv-usage-title{ font-size: 14px; font-weight: 600; }
+.indiv-usage-total{ font-family: var(--sp-font-mono); font-size: 12px; color: var(--sp-text-muted); }
+.indiv-usage-stats{ display: flex; gap: 16px; margin-top: 10px; flex-wrap: wrap; }
+.indiv-chip{ font-size: 12px; color: var(--sp-text-muted); display: flex; align-items: center; gap: 6px; }
+.indiv-chip-dot{ width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+.indiv-chip b{ font-family: var(--sp-font-mono); color: var(--sp-text); }
+
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="titlebar">
+    <div class="spacer"></div>
+    <div class="grooves" aria-hidden="true"></div>
+    <div class="brand">Staff Holiday Tracker<span class="ver">v1.1</span></div>
+    <div class="grooves" aria-hidden="true"></div>
+    <div class="spacer"></div>
+  </header>
+
+  <div class="body">
+    <main class="main">
+
+      <div class="tabs" role="tablist">
+        <button class="tab on" role="tab" aria-selected="true" data-tab="gantt">Holiday Chart</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="usage">Holidays Used</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="table">Input Data</button>
+
+        <div class="tab-menu">
+          <button id="menuBtn" class="icon-btn" aria-label="Menu">&#8943;</button>
+          <div class="menu tab-menu-dropdown" id="menuDropdown" role="menu">
+            <button id="btnExport" role="menuitem">Export JSON</button>
+            <button id="btnImport" role="menuitem">Import JSON</button>
+          </div>
+        </div>
+        <input type="file" id="fileImport" accept=".json" style="display:none;">
+      </div>
+
+
+      <!-- ── Holiday Chart ─────────────────────────────────────────────── -->
+      <div id="tab-gantt" class="tab-panel">
+        <div class="cal-header">
+          <div class="cal-header-controls">
+            <button id="yearPrev" class="btn">&laquo;</button>
+            <div class="cal-title" id="yearLabel"></div>
+            <button id="yearNext" class="btn">&raquo;</button>
+            <button id="togglePast" class="btn"></button>
+          </div>
+          <div class="cal-header-controls">
+            <button id="zoomOut" class="btn">&minus;</button>
+            <span class="zoom-label" id="zoomLabel"></span>
+            <button id="zoomIn" class="btn">+</button>
+            <button id="btnNewRequestGantt" class="btn primary">New request</button>
+          </div>
+        </div>
+        <div class="well gantt-outer" id="ganttOuter"></div>
+      </div>
+
+
+      <!-- ── Input Data ────────────────────────────────────────────────── -->
+      <div id="tab-table" class="tab-panel" style="display:none;">
+        <div class="table-input-layout">
+          <div class="staff-col">
+            <div class="side-head">
+              <span>Staff</span>
+              <button id="btnOpenAddStaff" class="btn sm">+ Add staff</button>
+            </div>
+            <div class="well">
+              <div class="staff-sidebar" id="staffChips"></div>
+            </div>
+          </div>
+          <div class="table-input-main">
+            <div id="individualChart"></div>
+            <div id="tableInputArea"></div>
+          </div>
+        </div>
+      </div>
+
+
+      <!-- ── Holidays Used ─────────────────────────────────────────────── -->
+      <div id="tab-usage" class="tab-panel" style="display:none;">
+        <div class="panel-title">Holidays used</div>
+        <div class="usage-chart" id="usageChart"></div>
+      </div>
+
+    </main>
+  </div>
+
+  <footer class="status">
+    <span>Staff Holiday Tracker</span>
+    <span>Holiday Tracker v1.1</span>
+  </footer>
+
+</div>
+
+
+<!-- ══ Dialogs ═══════════════════════════════════════════════════════════ -->
+
+<div class="backdrop" id="addStaffModal">
+  <div class="dialog" role="dialog" aria-labelledby="addStaffTitle">
+    <div class="dialog-head">
+      <div class="grooves" aria-hidden="true"></div>
+      <h2 id="addStaffTitle">Add staff</h2>
+      <div class="grooves" aria-hidden="true"></div>
+    </div>
+
+    <div class="dialog-body">
+      <div class="fields three">
+        <div class="field wide">
+          <label for="newStaffName">Name</label>
+          <div class="inp"><input id="newStaffName" placeholder="e.g. J. Sinclair"></div>
+        </div>
+        <div class="field">
+          <label for="newStaffDays">Annual entitlement</label>
+          <div class="inp"><input id="newStaffDays" type="number" value="25" min="0"><span class="unit">days</span></div>
+        </div>
+        <div class="field">
+          <label for="newStaffCarried">Carried over</label>
+          <div class="inp"><input id="newStaffCarried" type="number" value="0" min="0"><span class="unit">days</span></div>
+        </div>
+        <div class="field">
+          <label for="newStaffPurchased">Purchased</label>
+          <div class="inp"><input id="newStaffPurchased" type="number" value="0" min="0"><span class="unit">days</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dialog-foot">
+      <button class="btn" id="btnCancelAddStaff">Cancel</button>
+      <span class="ring"><button class="btn primary" id="btnAddStaff">Add staff</button></span>
+    </div>
+  </div>
+</div>
+
+
+<div class="backdrop" id="editStaffModal">
+  <div class="dialog" role="dialog" aria-labelledby="editStaffTitle">
+    <div class="dialog-head">
+      <div class="grooves" aria-hidden="true"></div>
+      <h2 id="editStaffTitle">Edit staff</h2>
+      <div class="grooves" aria-hidden="true"></div>
+    </div>
+
+    <div class="dialog-body">
+      <div class="fields three">
+        <div class="field wide">
+          <label for="editStaffName">Name</label>
+          <div class="inp"><input id="editStaffName"></div>
+        </div>
+        <div class="field">
+          <label for="editStaffDays">Annual entitlement</label>
+          <div class="inp"><input id="editStaffDays" type="number" min="0"><span class="unit">days</span></div>
+        </div>
+        <div class="field">
+          <label for="editStaffCarried">Carried over</label>
+          <div class="inp"><input id="editStaffCarried" type="number" min="0"><span class="unit">days</span></div>
+        </div>
+        <div class="field">
+          <label for="editStaffPurchased">Purchased</label>
+          <div class="inp"><input id="editStaffPurchased" type="number" min="0"><span class="unit">days</span></div>
+        </div>
+      </div>
+      <div class="small-hint" id="editStaffUsed"></div>
+    </div>
+
+    <div class="dialog-foot">
+      <button class="btn danger push-left" id="btnDeleteStaffEdit">Delete staff</button>
+      <button class="btn" id="btnCancelStaffEdit">Cancel</button>
+      <span class="ring"><button class="btn primary" id="btnSaveStaffEdit">Save</button></span>
+    </div>
+  </div>
+</div>
+
+
+<div class="backdrop" id="requestModal">
+  <div class="dialog" role="dialog" aria-labelledby="modalTitle">
+    <div class="dialog-head">
+      <div class="grooves" aria-hidden="true"></div>
+      <h2 id="modalTitle">New request</h2>
+      <div class="grooves" aria-hidden="true"></div>
+    </div>
+
+    <div class="dialog-body">
+      <input type="hidden" id="reqId">
+
+      <div class="fields">
+        <div class="field wide">
+          <label for="reqStaff">Staff</label>
+          <div class="inp"><select id="reqStaff"></select></div>
+        </div>
+        <div class="field">
+          <label for="reqFrom">From</label>
+          <div class="inp"><input type="text" id="reqFrom" placeholder="dd/mm/yyyy" inputmode="numeric" maxlength="10" data-datefield></div>
+        </div>
+        <div class="field">
+          <label for="reqTo">To <span class="field-note">(optional)</span></label>
+          <div class="inp"><input type="text" id="reqTo" placeholder="dd/mm/yyyy" inputmode="numeric" maxlength="10" data-datefield></div>
+        </div>
+      </div>
+
+      <div class="checks">
+        <label class="check"><input type="checkbox" id="reqHalfStart"> Half day (start)</label>
+        <label class="check"><input type="checkbox" id="reqHalfEnd"> Half day (end)</label>
+      </div>
+
+      <div class="small-hint" id="reqDaysHint"></div>
+
+      <div class="fields" style="margin-top:12px;">
+        <div class="field wide">
+          <label for="reqStatus">Status</label>
+          <div class="inp">
+            <select id="reqStatus">
+              <option value="requested">Requested</option>
+              <option value="approved">Approved</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dialog-foot">
+      <button class="btn danger push-left" id="btnDeleteModal" style="display:none;">Delete</button>
+      <button class="btn" id="btnCancelModal">Cancel</button>
+      <span class="ring"><button class="btn primary" id="btnSaveRequest">Save</button></span>
+    </div>
+  </div>
+</div>
+
+
+<script>
+(function(){
+  const LS_KEY = 'mcrn_holiday_tracker_v1';
+  const COLORS = ['#cc1111','#1565c0','#2e7d32','#c77700','#6a1b9a','#00838f','#4e342e','#37474f'];
+  const ZOOM_LEVELS = [4,6,9,14,20];
+
+  function loadState(){
+    try{
+      const raw = localStorage.getItem(LS_KEY);
+      if(raw) return JSON.parse(raw);
+    }catch(e){}
+    return { staff: [], requests: [], bankHolidays: [] };
+  }
+  function saveState(){ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+
+  let state = loadState();
+  if(!state.bankHolidays) state.bankHolidays = []; // backward compat
+  let ganttYear = new Date().getFullYear();
+  let zoomIdx = 4; // index into ZOOM_LEVELS (20px/day)
+  let hidePastMonths = true; // collapse months before the current one (current year only)
+  let activeTableStaffId = null;
+  let editingRowId = null; // which leave row is currently in edit mode
+  let showBankHolidays = false; // bank-holidays view selected in the sidebar
+  let ganttScrollLeft = null;   // remembered scroll position; null = centre on today
+  let ganttScrollPinned = false; // true when ganttScrollLeft was set explicitly for the next render
+
+  function uid(){ return Math.random().toString(36).slice(2,10); }
+  function fmtDate(d){ const p=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`; }
+  function parseDate(s){ const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); }
+  // date text entry — dd/mm (current year) or dd/mm/yy(yy)
+  function ddmmToIso(str){
+    if(str===undefined || str===null) return '';
+    str = String(str).trim();
+    if(!str) return '';
+    const m = str.match(/^(\d{1,2})\s*[\/\-.]\s*(\d{1,2})(?:\s*[\/\-.]\s*(\d{2}|\d{4}))?$/);
+    if(!m) return null;
+    const d = parseInt(m[1],10), mo = parseInt(m[2],10);
+    if(mo<1 || mo>12 || d<1 || d>31) return null;
+    let y;
+    if(m[3]===undefined){
+      y = new Date().getFullYear();          // year left blank -> current year
+    } else if(m[3].length===2){
+      y = 2000 + parseInt(m[3],10);          // two-digit shorthand -> 20xx
+    } else {
+      y = parseInt(m[3],10);
+    }
+    const dt = new Date(y, mo-1, d);
+    if(dt.getMonth()!==mo-1 || dt.getDate()!==d) return null; // e.g. 31/02
+    const pad = n=>String(n).padStart(2,'0');
+    return `${y}-${pad(mo)}-${pad(d)}`;
+  }
+  function isoToDdmm(iso){
+    if(!iso) return '';
+    const [y, mo, d] = iso.split('-');
+    return `${d}/${mo}/${y}`;
+  }
+  // auto-insert slashes as digits are typed in any date field (dd/mm/yyyy)
+  function autoSlashDate(input){
+    const digits = input.value.replace(/\D/g,'').slice(0,8); // ddmmyyyy
+    let out = digits.slice(0,2);
+    if(digits.length >= 3) out += '/' + digits.slice(2,4);
+    if(digits.length >= 5) out += '/' + digits.slice(4,8);
+    input.value = out;
+  }
+  document.addEventListener('input', (e)=>{
+    const t = e.target;
+    if(t && t.matches && t.matches('input[data-datefield]') && e.inputType!=='deleteContentBackward'){
+      autoSlashDate(t);
+    }
+  }, true);
+  function isWeekend(d){ const day=d.getDay(); return day===0||day===6; }
+  function isLeap(y){ return (y%4===0 && y%100!==0) || y%400===0; }
+  function daysInYear(y){ return isLeap(y) ? 366 : 365; }
+  function dayOfYearIndex(d){ // 0-based day index within its own year
+    const start = new Date(d.getFullYear(),0,1);
+    const day = new Date(d.getFullYear(), d.getMonth(), d.getDate()); // strip time-of-day
+    return Math.round((day - start) / 86400000);
+  }
+
+  // find an existing entry for the same staff whose date range overlaps [from,to]
+  function findOverlap(staffId, from, to, excludeId){
+    return state.requests.find(r =>
+      r.staffId===staffId &&
+      r.id!==excludeId &&
+      from <= r.to && r.from <= to // inclusive overlap on ISO date strings
+    );
+  }
+  function fmtRange(r){
+    return (r.to && r.to!==r.from) ? `${isoToDdmm(r.from)} – ${isoToDdmm(r.to)}` : isoToDdmm(r.from);
+  }
+
+  function countWorkingDays(fromStr, toStr, halfStart, halfEnd){
+    let start = parseDate(fromStr), end = parseDate(toStr);
+    if(end < start) return 0;
+    let count = 0;
+    let cur = new Date(start);
+    while(cur <= end){
+      if(!isWeekend(cur)) count++;
+      cur.setDate(cur.getDate()+1);
+    }
+    const sameDay = fromStr === toStr;
+    if(sameDay){
+      if((halfStart || halfEnd) && !isWeekend(start)) count -= 0.5;
+    } else {
+      if(halfStart && !isWeekend(start)) count -= 0.5;
+      if(halfEnd && !isWeekend(end)) count -= 0.5;
+    }
+    return count;
+  }
+
+  function staffColor(idx){ return COLORS[idx % COLORS.length]; }
+  function getStaff(id){ return state.staff.find(s=>s.id===id); }
+
+  function escapeHtml(str){
+    return String(str).replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+
+  function totalDaysUsed(staffId){
+    return state.requests
+      .filter(r=>r.staffId===staffId)
+      .reduce((sum,r)=>sum + countWorkingDays(r.from, r.to, r.halfStart, r.halfEnd), 0);
+  }
+  // status: only 'requested' is treated as not-approved; anything else (incl. legacy/undefined) = approved
+  function reqStatus(r){ return r.status==='requested' ? 'requested' : 'approved'; }
+  function daysUsedByStatus(staffId, status){
+    return state.requests
+      .filter(r=>r.staffId===staffId && reqStatus(r)===status)
+      .reduce((sum,r)=>sum + countWorkingDays(r.from, r.to, r.halfStart, r.halfEnd), 0);
+  }
+  // total allowance = annual entitlement + carried over + purchased
+  function totalAllowance(s){
+    return (s.entitlement||0) + (s.carriedOver||0) + (s.purchased||0);
+  }
+  // lighten a #rrggbb hex toward white; used for the diagonal stripe pattern
+  function lighten(hex, amt){
+    const n = parseInt(hex.slice(1),16);
+    let r=(n>>16)&255, g=(n>>8)&255, b=n&255;
+    r=Math.round(r+(255-r)*amt); g=Math.round(g+(255-g)*amt); b=Math.round(b+(255-b)*amt);
+    return '#'+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1);
+  }
+  // diagonal stripes in a colour — marks "requested / not yet approved"
+  function stripes(color){
+    return `repeating-linear-gradient(45deg, ${color} 0 6px, ${lighten(color,0.55)} 6px 12px)`;
+  }
+  function overlap(a0,a1,b0,b1){ return Math.max(0, Math.min(a1,b1)-Math.max(a0,b0)); }
+
+  // parse an allowance field: blank/invalid -> fallback, negatives clamped to 0
+  function nonNeg(raw, fallback){
+    const n = parseFloat(raw);
+    if(isNaN(n)) return fallback;
+    return Math.max(0, n);
+  }
+
+  // ---------- ADD STAFF ----------
+  const addStaffModal = document.getElementById('addStaffModal');
+  function openAddStaff(){
+    document.getElementById('newStaffName').value='';
+    document.getElementById('newStaffDays').value='25';
+    document.getElementById('newStaffCarried').value='0';
+    document.getElementById('newStaffPurchased').value='0';
+    addStaffModal.classList.add('open');
+    document.getElementById('newStaffName').focus();
+  }
+  function closeAddStaff(){ addStaffModal.classList.remove('open'); }
+  document.getElementById('btnOpenAddStaff').addEventListener('click', openAddStaff);
+  document.getElementById('btnCancelAddStaff').addEventListener('click', closeAddStaff);
+  addStaffModal.addEventListener('click',(e)=>{ if(e.target===addStaffModal) closeAddStaff(); });
+
+  document.getElementById('btnAddStaff').addEventListener('click', ()=>{
+    const name = document.getElementById('newStaffName').value.trim();
+    const days = nonNeg(document.getElementById('newStaffDays').value, 0);
+    const carriedOver = nonNeg(document.getElementById('newStaffCarried').value, 0);
+    const purchased = nonNeg(document.getElementById('newStaffPurchased').value, 0);
+    if(!name){ document.getElementById('newStaffName').focus(); return; }
+    state.staff.push({id:uid(), name, entitlement:days, carriedOver, purchased});
+    activeTableStaffId = state.staff[state.staff.length-1].id;
+    saveState(); closeAddStaff(); renderAll();
+  });
+  ['newStaffName','newStaffDays','newStaffCarried','newStaffPurchased'].forEach(fid=>{
+    document.getElementById(fid).addEventListener('keydown',(e)=>{ if(e.key==='Enter') document.getElementById('btnAddStaff').click(); });
+  });
+
+  // ---------- EDIT STAFF (popover) ----------
+  const editStaffModal = document.getElementById('editStaffModal');
+  function openEditStaff(){
+    const s = getStaff(activeTableStaffId);
+    if(!s) return;
+    document.getElementById('editStaffName').value = s.name;
+    document.getElementById('editStaffDays').value = s.entitlement;
+    document.getElementById('editStaffCarried').value = s.carriedOver||0;
+    document.getElementById('editStaffPurchased').value = s.purchased||0;
+    updateEditStaffHint();
+    editStaffModal.classList.add('open');
+    document.getElementById('editStaffName').focus();
+  }
+  function updateEditStaffHint(){
+    const s = getStaff(activeTableStaffId);
+    if(!s) return;
+    const days = nonNeg(document.getElementById('editStaffDays').value, 0);
+    const carried = nonNeg(document.getElementById('editStaffCarried').value, 0);
+    const purchased = nonNeg(document.getElementById('editStaffPurchased').value, 0);
+    const total = days + carried + purchased;
+    const used = totalDaysUsed(s.id);
+    const remaining = total - used;
+    document.getElementById('editStaffUsed').innerHTML =
+      `Total allowance: <b>${total}</b> &nbsp;·&nbsp; used <b>${used}</b> &nbsp;·&nbsp; remaining <b>${remaining}</b>`;
+  }
+  ['editStaffDays','editStaffCarried','editStaffPurchased'].forEach(fid=>{
+    document.getElementById(fid).addEventListener('input', updateEditStaffHint);
+  });
+  function closeEditStaff(){ editStaffModal.classList.remove('open'); }
+  document.getElementById('btnCancelStaffEdit').addEventListener('click', closeEditStaff);
+  editStaffModal.addEventListener('click',(e)=>{ if(e.target===editStaffModal) closeEditStaff(); });
+
+  document.getElementById('btnSaveStaffEdit').addEventListener('click', ()=>{
+    const s = getStaff(activeTableStaffId);
+    if(!s) return;
+    const newName = document.getElementById('editStaffName').value.trim();
+    if(!newName){ alert('Name cannot be empty.'); return; }
+    s.name = newName;
+    s.entitlement = nonNeg(document.getElementById('editStaffDays').value, s.entitlement);
+    s.carriedOver = nonNeg(document.getElementById('editStaffCarried').value, 0);
+    s.purchased = nonNeg(document.getElementById('editStaffPurchased').value, 0);
+    saveState(); closeEditStaff(); renderAll();
+  });
+  ['editStaffName','editStaffDays','editStaffCarried','editStaffPurchased'].forEach(fid=>{
+    document.getElementById(fid).addEventListener('keydown',(e)=>{ if(e.key==='Enter') document.getElementById('btnSaveStaffEdit').click(); });
+  });
+
+  document.getElementById('btnDeleteStaffEdit').addEventListener('click', ()=>{
+    const s = getStaff(activeTableStaffId);
+    if(!s) return;
+    if(confirm('Delete this staff member and their leave records?')){
+      state.staff = state.staff.filter(x=>x.id!==s.id);
+      state.requests = state.requests.filter(r=>r.staffId!==s.id);
+      activeTableStaffId = null;
+      saveState(); closeEditStaff(); renderAll();
+    }
+  });
+
+  // ---------- TABS ----------
+  document.querySelectorAll('.tab').forEach(tab=>{
+    tab.addEventListener('click', ()=>{
+      document.querySelectorAll('.tab').forEach(t=>{
+        t.classList.remove('on');
+        t.setAttribute('aria-selected', 'false');
+      });
+      tab.classList.add('on');
+      tab.setAttribute('aria-selected', 'true');
+      const target = tab.getAttribute('data-tab');
+      ['gantt','table','usage'].forEach(t=>{
+        document.getElementById('tab-'+t).style.display = (t===target)?'block':'none';
+      });
+      if(target==='gantt') renderGantt();
+      if(target==='table') renderTableTab();
+      if(target==='usage') renderUsageChart();
+    });
+  });
+
+  // ---------- GANTT ----------
+  const ROW_H = 36;
+  const MONTH_NAMES = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+
+  function renderGantt(){
+    // remember the current scroll so toggle/edit don't snap back to today
+    // (skipped when the caller has already set an explicit target, e.g. zoom rescale)
+    const prevScroll = document.getElementById('ganttScrollEl');
+    if(prevScroll && ganttScrollLeft!==null && !ganttScrollPinned) ganttScrollLeft = prevScroll.scrollLeft;
+    ganttScrollPinned = false;
+
+    document.getElementById('yearLabel').textContent = ganttYear;
+    document.getElementById('zoomLabel').textContent = ZOOM_LEVELS[zoomIdx]+'px/day';
+    document.getElementById('zoomOut').disabled = zoomIdx===0;
+    document.getElementById('zoomIn').disabled = zoomIdx===ZOOM_LEVELS.length-1;
+
+    const outer = document.getElementById('ganttOuter');
+    if(state.staff.length===0){
+      outer.innerHTML = '<div class="empty-note" style="padding:2rem; width:100%;">Add staff members to see the Gantt chart.</div>';
+      return;
+    }
+
+    const dw = ZOOM_LEVELS[zoomIdx];
+    const totalDays = daysInYear(ganttYear);
+
+    // determine where the visible window starts (hide past months on current year)
+    const now = new Date();
+    const isCurrentYear = ganttYear === now.getFullYear();
+    const collapsible = isCurrentYear && now.getMonth() > 0;
+    const startMonth = (hidePastMonths && isCurrentYear) ? now.getMonth() : 0;
+    const startDay = dayOfYearIndex(new Date(ganttYear, startMonth, 1));
+    const displayDays = totalDays - startDay;
+    const totalWidth = displayDays * dw;
+    const X = (absIdx)=> (absIdx - startDay) * dw; // absolute day index -> pixel left
+
+    // update toggle button (only relevant for current year with past months)
+    const tp = document.getElementById('togglePast');
+    if(collapsible){
+      tp.style.display = 'inline-block';
+      tp.textContent = hidePastMonths ? 'Show earlier months' : 'Hide earlier months';
+    } else {
+      tp.style.display = 'none';
+    }
+
+    // names column
+    let namesHtml = '<div class="gantt-names-spacer"></div>';
+    state.staff.forEach((s,i)=>{
+      namesHtml += `<div class="gantt-name-row"><span class="dot" style="background:${staffColor(i)}"></span>${escapeHtml(s.name)}</div>`;
+    });
+
+    // month header (from startMonth onward)
+    let monthHtml = '';
+    for(let m=startMonth;m<12;m++){
+      const dim = new Date(ganttYear, m+1, 0).getDate();
+      monthHtml += `<div class="gantt-month-cell" style="width:${dim*dw}px;">${MONTH_NAMES[m]}</div>`;
+    }
+
+    // day header ruler — show day-of-month numbers when columns are wide enough
+    const showDayNums = dw >= 13;
+    const todayStr = fmtDate(new Date());
+    const bhSet = new Set(state.bankHolidays.map(b=>b.date));
+    const bhName = {}; state.bankHolidays.forEach(b=>{ bhName[b.date] = b.name||'Bank holiday'; });
+    let dayHtml = '';
+    for(let i=startDay;i<totalDays;i++){
+      const d = new Date(ganttYear,0,1+i);
+      const ds = fmtDate(d);
+      const we = isWeekend(d);
+      const bh = bhSet.has(ds);
+      const first = d.getDate()===1;
+      const isToday = ds===todayStr;
+      const num = showDayNums ? d.getDate() : '';
+      const title = bh ? ` title="${escapeHtml(bhName[ds])}"` : '';
+      dayHtml += `<div class="gantt-day-cell${we?' we':''}${bh?' bh':''}${first?' mstart':''}${isToday?' today':''}" style="width:${dw}px;"${title}>${num}</div>`;
+    }
+
+    // weekend columns — solid full-height shading spanning all rows
+    let weekendColsHtml = '';
+    for(let i=startDay;i<totalDays;i++){
+      const d = new Date(ganttYear,0,1+i);
+      if(isWeekend(d)){
+        weekendColsHtml += `<div class="gantt-weekend-col" style="left:${X(i)}px; width:${dw}px;"></div>`;
+      }
+    }
+
+    // bank holiday columns — yellow, drawn on top of weekend shading
+    let bhColsHtml = '';
+    for(let i=startDay;i<totalDays;i++){
+      const d = new Date(ganttYear,0,1+i);
+      const ds = fmtDate(d);
+      if(bhSet.has(ds)){
+        bhColsHtml += `<div class="gantt-bh-col" style="left:${X(i)}px; width:${dw}px;" title="${escapeHtml(bhName[ds])}"></div>`;
+      }
+    }
+
+    // per-day gridlines only (no graduated shading)
+    const gridGradient = `repeating-linear-gradient(90deg, rgba(0,0,0,0.06) 0 1px, transparent 1px ${dw}px)`;
+    const trackBg = dw >= 9 ? gridGradient : 'none';
+
+    const trackHeight = state.staff.length * ROW_H;
+    let rowLines = '';
+    for(let i=0;i<state.staff.length;i++){
+      rowLines += `<div class="gantt-row-line" style="top:${i*ROW_H}px;"></div>`;
+    }
+
+    // month separator lines (stronger vertical dividers)
+    let monthSepHtml = '';
+    for(let m=startMonth;m<12;m++){
+      const monthStartIdx = dayOfYearIndex(new Date(ganttYear, m, 1));
+      monthSepHtml += `<div class="gantt-month-sep" style="left:${X(monthStartIdx)}px;"></div>`;
+    }
+
+    // bars
+    let barsHtml = '';
+    state.staff.forEach((s,i)=>{
+      const reqs = state.requests.filter(r=>r.staffId===s.id);
+      reqs.forEach(r=>{
+        const from = parseDate(r.from), to = parseDate(r.to);
+        const yearStart = new Date(ganttYear,0,1), yearEnd = new Date(ganttYear,11,31);
+        if(to < yearStart || from > yearEnd) return; // outside this year
+        const clippedFrom = from < yearStart ? yearStart : from;
+        const clippedTo = to > yearEnd ? yearEnd : to;
+
+        // half-day handling — only when the true start/end sits inside this year
+        const hs = r.halfStart && from >= yearStart;
+        const he = r.halfEnd && to <= yearEnd;
+        let leftDays = dayOfYearIndex(clippedFrom);
+        let spanDays = Math.round((clippedTo - clippedFrom)/86400000) + 1; // inclusive
+        if(hs){ leftDays += 0.5; spanDays -= 0.5; }
+        if(he){ spanDays -= 0.5; }
+        if(spanDays <= 0) spanDays = 0.5;
+
+        // clip against the visible window (hidden past months)
+        let barEnd = leftDays + spanDays;
+        if(barEnd <= startDay) return; // entirely before the visible window
+        if(leftDays < startDay){ spanDays = barEnd - startDay; leftDays = startDay; }
+
+        const left = X(leftDays);
+        const width = Math.max(spanDays * dw, 3);
+        const color = staffColor(i);
+        const requested = reqStatus(r)==='requested';
+        const bg = requested ? stripes(color) : color;
+        const style = `left:${left}px; top:${i*ROW_H}px; width:${width}px; background:${bg};`;
+        const dayCount = countWorkingDays(r.from, r.to, r.halfStart, r.halfEnd);
+        const range = fmtRange(r);
+        barsHtml += `<div class="gantt-bar" style="${style}" data-req-id="${r.id}" title="${escapeHtml(s.name)}: ${range} — ${dayCount} day${dayCount!==1?'s':''} (${requested?'requested':'approved'})"></div>`;
+      });
+    });
+
+    // today column shading
+    const today = new Date();
+    let todayHtml = '';
+    if(today.getFullYear()===ganttYear){
+      todayHtml = `<div class="gantt-today-col" style="left:${X(dayOfYearIndex(today))}px; width:${dw}px;"></div>`;
+    }
+
+    outer.innerHTML = `
+      <div class="gantt-names">${namesHtml}</div>
+      <div class="gantt-scroll" id="ganttScrollEl">
+        <div class="gantt-header" style="width:${totalWidth}px;">
+          <div class="gantt-month-header">${monthHtml}</div>
+          <div class="gantt-day-header">${dayHtml}</div>
+        </div>
+        <div class="gantt-track" style="width:${totalWidth}px; height:${trackHeight}px; background-color:var(--sp-well); background-image:${trackBg};">
+          ${weekendColsHtml}${bhColsHtml}${monthSepHtml}${rowLines}${barsHtml}${todayHtml}
+        </div>
+      </div>`;
+
+    // restore the remembered scroll, or centre on today when first shown / year changed
+    const scrollEl = document.getElementById('ganttScrollEl');
+    if(ganttScrollLeft!==null){
+      scrollEl.scrollLeft = ganttScrollLeft;
+    } else if(today.getFullYear()===ganttYear){
+      scrollEl.scrollLeft = Math.max(X(dayOfYearIndex(today)) - scrollEl.clientWidth/2, 0);
+      ganttScrollLeft = scrollEl.scrollLeft;
+    } else {
+      ganttScrollLeft = 0;
+    }
+
+    outer.querySelectorAll('[data-req-id]').forEach(el=>{
+      el.addEventListener('click', ()=>{
+        const req = state.requests.find(r=>r.id===el.getAttribute('data-req-id'));
+        if(req) openModal(req);
+      });
+    });
+  }
+
+  document.getElementById('yearPrev').addEventListener('click', ()=>{ ganttYear--; ganttScrollLeft = null; renderGantt(); });
+  document.getElementById('yearNext').addEventListener('click', ()=>{ ganttYear++; ganttScrollLeft = null; renderGantt(); });
+  function setZoom(newIdx){
+    const el = document.getElementById('ganttScrollEl');
+    if(el){
+      // keep the same day at the left edge after the column width changes
+      const dayAtLeft = el.scrollLeft / ZOOM_LEVELS[zoomIdx];
+      ganttScrollLeft = dayAtLeft * ZOOM_LEVELS[newIdx];
+      ganttScrollPinned = true;
+    }
+    zoomIdx = newIdx;
+    renderGantt();
+  }
+  document.getElementById('zoomOut').addEventListener('click', ()=>{ if(zoomIdx>0) setZoom(zoomIdx-1); });
+  document.getElementById('zoomIn').addEventListener('click', ()=>{ if(zoomIdx<ZOOM_LEVELS.length-1) setZoom(zoomIdx+1); });
+  document.getElementById('btnNewRequestGantt').addEventListener('click', ()=>openModal(null));
+  document.getElementById('togglePast').addEventListener('click', ()=>{ hidePastMonths = !hidePastMonths; renderGantt(); });
+
+  // ---------- HOLIDAYS USED CHART ----------
+  const USAGE_TYPES = {
+    carried:     {solid:'#1565c0', bg:'rgba(21,101,192,0.16)',  label:'Carried over'},
+    purchased:   {solid:'#c77700', bg:'rgba(199,119,0,0.16)',   label:'Purchased'},
+    entitlement: {solid:'#2e7d32', bg:'rgba(46,125,50,0.16)',   label:'Entitlement'},
+  };
+  const USAGE_OVER = '#c62828';
+
+  // build the inner segments (backgrounds + used fills + dividers) for one staff member
+  function buildUsageSegments(s, maxScale){
+    const approvedUsed = daysUsedByStatus(s.id, 'approved');
+    const requestedUsed = daysUsedByStatus(s.id, 'requested');
+    const used = approvedUsed + requestedUsed;
+    const c = s.carriedOver||0, p = s.purchased||0, e = s.entitlement||0;
+    const allowance = c + p + e;
+    const over = Math.max(used - allowance, 0);
+    const pct = d => d/maxScale*100;
+    const segs = [
+      {key:'carried',     start:0,     size:c},
+      {key:'purchased',   start:c,     size:p},
+      {key:'entitlement', start:c+p,   size:e},
+      {key:'over',        start:allowance, size:over},
+    ];
+    let bgHtml = '', usedHtml = '', divHtml = '';
+    segs.forEach(seg=>{
+      if(seg.size<=0) return;
+      const solid = seg.key==='over' ? USAGE_OVER : USAGE_TYPES[seg.key].solid;
+      const end = seg.start + seg.size;
+      // background tint (allowance segments only; the over region has no tint)
+      if(seg.key!=='over'){
+        bgHtml += `<div class="usage-seg-bg" style="left:${pct(seg.start)}%; width:${pct(seg.size)}%; background:${USAGE_TYPES[seg.key].bg};"></div>`;
+      }
+      // approved used (solid) occupies [0, approvedUsed]; requested (striped) occupies [approvedUsed, used]
+      const appIn = overlap(0, approvedUsed, seg.start, end);
+      const reqIn = overlap(approvedUsed, used, seg.start, end);
+      if(appIn>0){
+        usedHtml += `<div class="usage-seg-used" style="left:${pct(seg.start)}%; width:${pct(appIn)}%; background:${solid};"></div>`;
+      }
+      if(reqIn>0){
+        const reqLeft = Math.max(seg.start, approvedUsed);
+        usedHtml += `<div class="usage-seg-used" style="left:${pct(reqLeft)}%; width:${pct(reqIn)}%; background:${stripes(solid)};"></div>`;
+      }
+      // divider between allowance segments
+      if(seg.key!=='over' && end < allowance){
+        divHtml += `<div class="usage-seg-div" style="left:${pct(end)}%;"></div>`;
+      }
+    });
+    return {inner: bgHtml+usedHtml+divHtml, used, approvedUsed, requestedUsed, allowance, over, c, p, e};
+  }
+
+  function usageLegend(){
+    return `<div class="usage-legend">`
+      + Object.values(USAGE_TYPES).map(t=>
+          `<span class="lg"><span class="sw" style="background:${t.bg};"><span style="position:absolute;left:0;top:0;bottom:0;width:50%;background:${t.solid};"></span></span>${t.label}</span>`
+        ).join('')
+      + `<span class="lg"><span class="sw" style="background:${USAGE_OVER};"></span>Over allowance</span>`
+      + `<span class="lg"><span class="sw" style="background:${stripes('#8a8478')};"></span>Requested</span>`
+      + `<span style="color:var(--sp-text-muted);">(solid = approved · striped = requested)</span></div>`;
+  }
+
+  // individual chart for the selected person (top of Input Data tab)
+  function renderIndividualChart(){
+    const el = document.getElementById('individualChart');
+    if(!el) return;
+    const s = getStaff(activeTableStaffId);
+    if(!s){ el.innerHTML = ''; return; }
+    const maxScale = Math.max(1, totalAllowance(s), totalDaysUsed(s.id));
+    const seg = buildUsageSegments(s, maxScale);
+    const remaining = seg.allowance - seg.used;
+    const chip = (label, val, color)=> `<span class="indiv-chip"><span class="indiv-chip-dot" style="background:${color};"></span>${label} <b>${val}</b></span>`;
+    el.innerHTML = `
+      <div class="indiv-usage">
+        <div class="indiv-usage-head">
+          <span class="indiv-usage-title">${escapeHtml(s.name)} — holidays used</span>
+          <div class="indiv-usage-head-right">
+            <span class="indiv-usage-total">${seg.used} / ${seg.allowance} days${seg.requestedUsed>0?` <span style="color:var(--sp-text-muted);">(${seg.approvedUsed} approved · ${seg.requestedUsed} requested)</span>`:''}${seg.over>0?` · <span style="color:var(--sp-red);font-weight:600;">${seg.over} over</span>`:` · ${remaining} remaining`}</span>
+            <button class="btn sm" id="btnOpenEditStaff">Edit staff</button>
+          </div>
+        </div>
+        <div class="usage-track" style="height:22px;">${seg.inner}</div>
+        <div class="indiv-usage-stats">
+          ${chip('Carried over', seg.c, USAGE_TYPES.carried.solid)}
+          ${chip('Purchased', seg.p, USAGE_TYPES.purchased.solid)}
+          ${chip('Entitlement', seg.e, USAGE_TYPES.entitlement.solid)}
+        </div>
+      </div>`;
+    document.getElementById('btnOpenEditStaff').addEventListener('click', ()=>openEditStaff());
+  }
+
+  // team chart (Holidays Used tab)
+  function renderUsageChart(){
+    const el = document.getElementById('usageChart');
+    if(!el) return;
+    if(state.staff.length===0){
+      el.innerHTML = '<div class="empty-note">No staff yet.</div>';
+      return;
+    }
+    const maxScale = Math.max(1, ...state.staff.map(s=>Math.max(totalAllowance(s), totalDaysUsed(s.id))));
+    const rows = state.staff.map((s)=>{
+      const seg = buildUsageSegments(s, maxScale);
+      const breakdown = [
+        seg.c>0?`${seg.c} carried`:'', seg.p>0?`${seg.p} purchased`:'', `${seg.e} entitlement`
+      ].filter(Boolean).join(' + ');
+      const valHtml = seg.over>0 ? `<span class="over">${seg.used}</span> / ${seg.allowance}` : `${seg.used} / ${seg.allowance}`;
+      return `<div class="usage-row">
+        <div class="usage-name">${escapeHtml(s.name)}</div>
+        <div class="usage-track" title="${breakdown} = ${seg.allowance} allowance; ${seg.used} used">${seg.inner}</div>
+        <div class="usage-val" title="${seg.used} used of ${seg.allowance} total allowance">${valHtml}</div>
+      </div>`;
+    }).join('');
+    el.innerHTML = rows + usageLegend();
+  }
+
+  // ---------- SIDEBAR CHIPS (staff + bank holidays) ----------
+  function renderChips(){
+    const chipsEl = document.getElementById('staffChips');
+    const staffChips = state.staff.map((s,i)=>{
+      const active = (!showBankHolidays && s.id===activeTableStaffId) ? 'active' : '';
+      return `<div class="chip doc ${active}" data-chip-staff="${s.id}"><span class="dot" style="background:${staffColor(i)}"></span>${escapeHtml(s.name)}</div>`;
+    }).join('');
+    const bhChip = `<div class="chip doc chip-bh ${showBankHolidays?'active':''}" data-chip-bh="1"><span class="dot" style="background:rgba(255,201,0,0.85); border:1px solid #d4a72c;"></span>Bank holidays</div>`;
+    chipsEl.innerHTML = staffChips + `<div class="chip-sep"></div>` + bhChip;
+
+    chipsEl.querySelectorAll('[data-chip-staff]').forEach(chip=>{
+      chip.addEventListener('click', ()=>{
+        activeTableStaffId = chip.getAttribute('data-chip-staff');
+        showBankHolidays = false;
+        editingRowId = null;
+        renderTableTab();
+      });
+    });
+    chipsEl.querySelector('[data-chip-bh]').addEventListener('click', ()=>{
+      showBankHolidays = true;
+      editingRowId = null;
+      renderTableTab();
+    });
+  }
+
+  // ---------- BANK HOLIDAYS (editable table in main body) ----------
+  function renderBankHolidayTable(){
+    const areaEl = document.getElementById('tableInputArea');
+    document.getElementById('individualChart').innerHTML = '';
+    const list = [...state.bankHolidays].sort((a,b)=>a.date.localeCompare(b.date));
+    const rowsHtml = list.length
+      ? list.map(b=>`<tr data-bh-id="${b.id}">
+          <td>${isoToDdmm(b.date)}</td>
+          <td>${b.name ? escapeHtml(b.name) : '<span style="color:var(--sp-text-muted);">—</span>'}</td>
+          <td style="white-space:nowrap;"><button class="btn sm danger" data-del-bh="${b.id}">Delete</button></td>
+        </tr>`).join('')
+      : `<tr><td colspan="3" class="empty-note">No bank holidays added yet.</td></tr>`;
+    areaEl.innerHTML = `
+      <div class="bh-panel-head"><span class="bh-swatch"></span> Bank holidays are shaded yellow on the Holiday Chart.</div>
+      <div class="well"><table class="table">
+        <thead><tr><th>Date</th><th>Name</th><th></th></tr></thead>
+        <tbody>
+          ${rowsHtml}
+          <tr>
+            <td><div class="inp"><input type="text" id="bhNewDate" placeholder="dd/mm/yyyy" inputmode="numeric" maxlength="10" data-datefield></div></td>
+            <td><div class="inp"><input type="text" id="bhNewName" placeholder="name (optional)"></div></td>
+            <td><button id="bhAddBtn" class="btn sm primary">Add</button></td>
+          </tr>
+        </tbody>
+      </table></div>`;
+
+    areaEl.querySelectorAll('[data-del-bh]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        if(!confirm('Delete this bank holiday?')) return;
+        state.bankHolidays = state.bankHolidays.filter(b=>b.id!==btn.getAttribute('data-del-bh'));
+        saveState(); renderBankHolidayTable();
+        if(document.getElementById('tab-gantt').style.display!=='none') renderGantt();
+      });
+    });
+    const addBh = ()=>{
+      const date = ddmmToIso(document.getElementById('bhNewDate').value);
+      const name = document.getElementById('bhNewName').value.trim();
+      if(!date){ alert('Enter the bank holiday date as dd/mm/yyyy.'); return; }
+      if(state.bankHolidays.some(b=>b.date===date)){ alert('That date is already a bank holiday.'); return; }
+      state.bankHolidays.push({id:uid(), date, name});
+      saveState(); renderBankHolidayTable();
+      if(document.getElementById('tab-gantt').style.display!=='none') renderGantt();
+      document.getElementById('bhNewDate').focus();
+    };
+    document.getElementById('bhAddBtn').addEventListener('click', addBh);
+    ['bhNewDate','bhNewName'].forEach(fid=>{
+      document.getElementById(fid).addEventListener('keydown',(e)=>{ if(e.key==='Enter'){ e.preventDefault(); addBh(); } });
+    });
+  }
+
+  function renderTableTab(){
+    // pick a default person first so the sidebar can highlight them
+    if(state.staff.length>0 && (!activeTableStaffId || !getStaff(activeTableStaffId))){
+      activeTableStaffId = state.staff[0].id;
+    }
+    renderChips();
+    const areaEl = document.getElementById('tableInputArea');
+
+    // bank holidays view
+    if(showBankHolidays){
+      renderBankHolidayTable();
+      return;
+    }
+
+    if(state.staff.length===0){
+      document.getElementById('individualChart').innerHTML = '';
+      areaEl.innerHTML = '<div class="empty-note">No staff yet — use “+ Add staff” to get started.</div>';
+      return;
+    }
+    if(!activeTableStaffId || !getStaff(activeTableStaffId)){
+      activeTableStaffId = state.staff[0].id;
+    }
+    renderIndividualChart();
+
+    const rows = state.requests.filter(r=>r.staffId===activeTableStaffId)
+      .sort((a,b)=>a.from.localeCompare(b.from));
+
+    const halfLabel = (r)=>{
+      const parts = [];
+      if(r.halfStart) parts.push('½ start');
+      if(r.halfEnd) parts.push('½ end');
+      return parts.length ? parts.join(', ') : '—';
+    };
+
+    const statusBadge = (r)=>{
+      const st = reqStatus(r);
+      return st==='approved'
+        ? '<span class="badge"><span class="lamp"></span>Approved</span>'
+        : '<span class="badge warn"><span class="lamp"></span>Requested</span>';
+    };
+    const statusSelect = (id, val)=>`<div class="inp"><select id="${id}">
+        <option value="requested" ${val==='requested'?'selected':''}>Requested</option>
+        <option value="approved" ${val==='approved'?'selected':''}>Approved</option>
+      </select></div>`;
+
+    const rowsHtml = rows.map(r=>{
+      const days = countWorkingDays(r.from, r.to, r.halfStart, r.halfEnd);
+      const toVal = (r.to && r.to!==r.from) ? r.to : '';
+      if(r.id===editingRowId){
+        // editable row
+        return `<tr data-row-id="${r.id}" class="editing">
+          <td><div class="inp"><input type="text" id="editFrom" value="${isoToDdmm(r.from)}" placeholder="dd/mm/yyyy" inputmode="numeric" maxlength="10" data-datefield></div></td>
+          <td><div class="inp"><input type="text" id="editTo" value="${isoToDdmm(toVal)}" placeholder="dd/mm/yyyy" inputmode="numeric" maxlength="10" data-datefield title="Leave blank for a single day"></div></td>
+          <td class="half-cell">
+            <label title="Half day at start"><input type="checkbox" id="editHalfStart" ${r.halfStart?'checked':''}> S</label>
+            <label title="Half day at end"><input type="checkbox" id="editHalfEnd" ${r.halfEnd?'checked':''}> E</label>
+          </td>
+          <td style="text-align:center;">${days}</td>
+          <td>${statusSelect('editStatus', reqStatus(r))}</td>
+          <td style="white-space:nowrap;">
+            <button class="btn sm primary" id="btnSaveEdit">Save</button>
+            <button class="btn sm" id="btnCancelEdit">Cancel</button>
+          </td>
+        </tr>`;
+      }
+      // read-only row
+      return `<tr data-row-id="${r.id}">
+        <td>${isoToDdmm(r.from)}</td>
+        <td>${toVal ? isoToDdmm(toVal) : '<span style="color:var(--sp-text-muted);">—</span>'}</td>
+        <td style="color:var(--sp-text-muted);">${halfLabel(r)}</td>
+        <td style="text-align:center;">${days}</td>
+        <td>${statusBadge(r)}</td>
+        <td style="white-space:nowrap;">
+          <button class="btn sm" data-edit-row="${r.id}">Edit</button>
+          <button class="btn sm danger" data-del-row="${r.id}">Delete</button>
+        </td>
+      </tr>`;
+    }).join('');
+
+    const emptyRow = rows.length===0 ? `<tr><td colspan="6" class="empty-note">No leave entries yet for this person.</td></tr>` : '';
+
+    areaEl.innerHTML = `
+      <div class="well"><table class="table">
+        <thead>
+          <tr><th>From</th><th>To</th><th>Half</th><th>Days</th><th>Status</th><th></th></tr>
+        </thead>
+        <tbody id="tableInputBody">
+          ${rowsHtml}${emptyRow}
+          <tr>
+            <td><div class="inp"><input type="text" id="newRowFrom" placeholder="dd/mm/yyyy" inputmode="numeric" maxlength="10" data-datefield></div></td>
+            <td><div class="inp"><input type="text" id="newRowTo" placeholder="dd/mm/yyyy" inputmode="numeric" maxlength="10" data-datefield title="Leave blank for a single day"></div></td>
+            <td class="half-cell">
+              <label title="Half day at start"><input type="checkbox" id="newRowHalfStart"> S</label>
+              <label title="Half day at end"><input type="checkbox" id="newRowHalfEnd"> E</label>
+            </td>
+            <td></td>
+            <td>${statusSelect('newRowStatus', 'requested')}</td>
+            <td><button id="btnAddRow" class="btn sm primary">Add</button></td>
+          </tr>
+        </tbody>
+      </table></div>`;
+
+    // enter edit mode for a row
+    areaEl.querySelectorAll('[data-edit-row]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        editingRowId = btn.getAttribute('data-edit-row');
+        renderTableTab();
+        const ef = document.getElementById('editFrom');
+        if(ef) ef.focus();
+      });
+    });
+
+    // save an edited row (validates before committing)
+    const btnSave = document.getElementById('btnSaveEdit');
+    if(btnSave){
+      const commitEdit = ()=>{
+        const req = state.requests.find(r=>r.id===editingRowId);
+        if(!req) return;
+        const from = ddmmToIso(document.getElementById('editFrom').value);
+        let to = ddmmToIso(document.getElementById('editTo').value);
+        const halfStart = document.getElementById('editHalfStart').checked;
+        const halfEnd = document.getElementById('editHalfEnd').checked;
+        const status = document.getElementById('editStatus').value;
+        if(!from){ alert('Enter a start date as dd/mm/yyyy.'); return; }
+        if(to===null){ alert('Enter the end date as dd/mm/yyyy, or leave it blank.'); return; }
+        if(!to) to = from; // single-day entry
+        if(to < from){ alert('End date is before start date.'); return; }
+        const clash = findOverlap(req.staffId, from, to, req.id);
+        if(clash){ alert(`That overlaps an existing entry for this person (${fmtRange(clash)}).`); return; }
+        Object.assign(req, {from, to, halfStart, halfEnd, status});
+        editingRowId = null;
+        saveState(); renderTableTab();
+        if(document.getElementById('tab-gantt').style.display!=='none') renderGantt();
+      };
+      btnSave.addEventListener('click', commitEdit);
+      ['editFrom','editTo','editStatus'].forEach(fid=>{
+        const el = document.getElementById(fid);
+        if(el) el.addEventListener('keydown',(e)=>{ if(e.key==='Enter'){ e.preventDefault(); commitEdit(); } });
+      });
+      document.getElementById('btnCancelEdit').addEventListener('click', ()=>{
+        editingRowId = null; renderTableTab();
+      });
+    }
+
+    areaEl.querySelectorAll('[data-del-row]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const id = btn.getAttribute('data-del-row');
+        if(confirm('Delete this entry?')){
+          if(editingRowId===id) editingRowId = null;
+          state.requests = state.requests.filter(r=>r.id!==id);
+          saveState(); renderTableTab();
+        }
+      });
+    });
+
+    const doAddRow = ()=>{
+      const from = ddmmToIso(document.getElementById('newRowFrom').value);
+      let to = ddmmToIso(document.getElementById('newRowTo').value);
+      const halfStart = document.getElementById('newRowHalfStart').checked;
+      const halfEnd = document.getElementById('newRowHalfEnd').checked;
+      const status = document.getElementById('newRowStatus').value;
+      if(!from){ alert('Enter a start date as dd/mm.'); return; }
+      if(to===null){ alert('Enter the end date as dd/mm, or leave it blank.'); return; }
+      if(!to) to = from; // single-day entry
+      if(to < from){ alert('End date is before start date.'); return; }
+      const clash = findOverlap(activeTableStaffId, from, to, null);
+      if(clash){ alert(`That overlaps an existing entry for this person (${fmtRange(clash)}).`); return; }
+      state.requests.push({id:uid(), staffId:activeTableStaffId, from, to, halfStart, halfEnd, status});
+      saveState(); renderTableTab();
+      const nf = document.getElementById('newRowFrom');
+      if(nf) nf.focus();
+    };
+    document.getElementById('btnAddRow').addEventListener('click', doAddRow);
+    ['newRowFrom','newRowTo','newRowHalfStart','newRowHalfEnd','newRowStatus'].forEach(fid=>{
+      document.getElementById(fid).addEventListener('keydown', (e)=>{
+        if(e.key==='Enter'){ e.preventDefault(); doAddRow(); }
+      });
+    });
+  }
+
+  // ---------- MODAL (shared, used from Gantt tab) ----------
+  const modal = document.getElementById('requestModal');
+  function populateStaffSelect(){
+    const sel = document.getElementById('reqStaff');
+    sel.innerHTML = state.staff.map(s=>`<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+  }
+  function openModal(req){
+    populateStaffSelect();
+    if(state.staff.length===0){ alert('Add a staff member first.'); return; }
+    document.getElementById('modalTitle').textContent = req ? 'Edit request' : 'New request';
+    document.getElementById('reqId').value = req ? req.id : '';
+    document.getElementById('reqStaff').value = req ? req.staffId : state.staff[0].id;
+    document.getElementById('reqFrom').value = req ? isoToDdmm(req.from) : isoToDdmm(fmtDate(new Date()));
+    document.getElementById('reqTo').value = req ? ((req.to && req.to!==req.from) ? isoToDdmm(req.to) : '') : '';
+    document.getElementById('reqHalfStart').checked = req ? !!req.halfStart : false;
+    document.getElementById('reqHalfEnd').checked = req ? !!req.halfEnd : false;
+    document.getElementById('reqStatus').value = req ? reqStatus(req) : 'requested';
+    document.getElementById('btnDeleteModal').style.display = req ? 'inline-block' : 'none';
+    updateDaysHint();
+    modal.classList.add('open');
+  }
+  function closeModal(){ modal.classList.remove('open'); }
+
+  function updateDaysHint(){
+    const from = ddmmToIso(document.getElementById('reqFrom').value);
+    let to = ddmmToIso(document.getElementById('reqTo').value);
+    const hintEl = document.getElementById('reqDaysHint');
+    if(!from){ hintEl.textContent = from===null ? 'Enter date as dd/mm' : ''; return; }
+    if(to===null){ hintEl.textContent = 'Enter date as dd/mm'; return; }
+    if(!to) to = from; // single day
+    const halfStart = document.getElementById('reqHalfStart').checked;
+    const halfEnd = document.getElementById('reqHalfEnd').checked;
+    const days = countWorkingDays(from, to, halfStart, halfEnd);
+    hintEl.textContent = `= ${days} working day${days!==1?'s':''} (weekends excluded)`;
+  }
+  document.getElementById('reqFrom').addEventListener('input', updateDaysHint);
+  document.getElementById('reqTo').addEventListener('input', updateDaysHint);
+  document.getElementById('reqHalfStart').addEventListener('change', updateDaysHint);
+  document.getElementById('reqHalfEnd').addEventListener('change', updateDaysHint);
+  document.getElementById('btnCancelModal').addEventListener('click', closeModal);
+  modal.addEventListener('click',(e)=>{ if(e.target===modal) closeModal(); });
+
+  document.getElementById('btnDeleteModal').addEventListener('click', ()=>{
+    const id = document.getElementById('reqId').value;
+    if(id && confirm('Delete this request?')){
+      state.requests = state.requests.filter(r=>r.id!==id);
+      saveState(); closeModal(); renderAll();
+    }
+  });
+
+  document.getElementById('btnSaveRequest').addEventListener('click', ()=>{
+    const id = document.getElementById('reqId').value;
+    const staffId = document.getElementById('reqStaff').value;
+    const from = ddmmToIso(document.getElementById('reqFrom').value);
+    let to = ddmmToIso(document.getElementById('reqTo').value);
+    const halfStart = document.getElementById('reqHalfStart').checked;
+    const halfEnd = document.getElementById('reqHalfEnd').checked;
+    const status = document.getElementById('reqStatus').value;
+    if(!staffId || !from){ alert('Please choose staff and enter a start date as dd/mm.'); return; }
+    if(to===null){ alert('Enter the end date as dd/mm, or leave it blank.'); return; }
+    if(!to) to = from; // single-day entry
+    if(to < from){ alert('End date is before start date.'); return; }
+    const clash = findOverlap(staffId, from, to, id||null);
+    if(clash){ alert(`That overlaps an existing entry for this person (${fmtRange(clash)}).`); return; }
+
+    if(id){
+      const r = state.requests.find(r=>r.id===id);
+      Object.assign(r, {staffId, from, to, halfStart, halfEnd, status});
+    } else {
+      state.requests.push({id:uid(), staffId, from, to, halfStart, halfEnd, status});
+    }
+    saveState(); closeModal(); renderAll();
+  });
+
+  // ---------- TAB-BAR MENU ----------
+  const menuDropdown = document.getElementById('menuDropdown');
+  document.getElementById('menuBtn').addEventListener('click', (e)=>{
+    e.stopPropagation();
+    menuDropdown.classList.toggle('open');
+  });
+  document.addEventListener('click', (e)=>{
+    if(menuDropdown.classList.contains('open') && !menuDropdown.contains(e.target) && e.target.id!=='menuBtn'){
+      menuDropdown.classList.remove('open');
+    }
+  });
+
+  document.addEventListener('keydown', (e)=>{
+    if(e.key!=='Escape') return;
+    menuDropdown.classList.remove('open');
+    document.querySelectorAll('.backdrop.open').forEach(m=>m.classList.remove('open'));
+  });
+
+  // ---------- EXPORT / IMPORT ----------
+  document.getElementById('btnExport').addEventListener('click', ()=>{
+    menuDropdown.classList.remove('open');
+    const blob = new Blob([JSON.stringify(state,null,2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'holiday_tracker_backup_'+fmtDate(new Date())+'.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+  document.getElementById('btnImport').addEventListener('click', ()=>{
+    menuDropdown.classList.remove('open');
+    document.getElementById('fileImport').click();
+  });
+  document.getElementById('fileImport').addEventListener('change', (e)=>{
+    const file = e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = (evt)=>{
+      try{
+        const imported = JSON.parse(evt.target.result);
+        if(!imported || !Array.isArray(imported.staff) || !Array.isArray(imported.requests)) throw new Error('bad format');
+        if(confirm('This will replace all current data. Continue?')){
+          state = imported;
+          if(!Array.isArray(state.bankHolidays)) state.bankHolidays = [];
+          activeTableStaffId = null;
+          editingRowId = null;
+          showBankHolidays = false;
+          ganttScrollLeft = null;
+          saveState(); renderAll();
+        }
+      }catch(err){ alert('Invalid backup file.'); }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  });
+
+  // ---------- MASTER RENDER ----------
+  function renderAll(){
+    if(document.getElementById('tab-gantt').style.display!=='none') renderGantt();
+    if(document.getElementById('tab-table').style.display!=='none') renderTableTab();
+    if(document.getElementById('tab-usage').style.display!=='none') renderUsageChart();
+  }
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

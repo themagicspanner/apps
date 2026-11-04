@@ -1,0 +1,3278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF Combiner</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+<style>
+/* ==========================================================================
+
+   SOFT PLATINUM THEME — v1  (Nov 2026)
+
+   Shared look for the Work Tools suite. GitHub light colours and type,
+   with a gently physical finish borrowed from Mac OS 9 "Platinum":
+   raised buttons and panels, sunken wells and fields, a ring round the
+   default button, centred title between faint grooves, striped meters.
+
+   --------------------------------------------------------------------------
+   HOW TO USE
+   --------------------------------------------------------------------------
+
+   The tools are single files with no build step, so this whole file is
+   pasted into the tool's <style> block, at the top, before the tool's own
+   rules. Keep the version line above so it is clear which theme a tool is
+   on. When the theme changes, bump the version and re-paste.
+
+   Everything is driven by the --sp-* variables in section 1. Change a
+   colour there, not in the component rules.
+
+   Class names are plain and readable (.btn, .card, .well ...). When
+   converting an older tool, remove its own rules for those classes so
+   the two sets do not fight.
+
+   Light source: from above. Two recipes are used throughout:
+
+     raised  = white top highlight + soft shadow underneath
+     sunken  = soft inner shadow at the top
+
+   Keep FLAT (do not theme): 3D viewports, canvases, very dense data
+   tables, and printed output (section 16 strips the finish for print).
+
+   --------------------------------------------------------------------------
+   MARKUP CHEAT SHEET
+   --------------------------------------------------------------------------
+
+   App shell
+
+     <div class="app">
+       <header class="titlebar">
+         <button class="icon-btn" aria-label="Toggle sidebar"> svg </button>
+         <div class="spacer"></div>
+         <div class="grooves" aria-hidden="true"></div>
+         <div class="brand">Tool name<span class="ver">v12</span></div>
+         <div class="grooves" aria-hidden="true"></div>
+         <div class="spacer"></div>
+         <button class="btn">Export</button>
+       </header>
+       <div class="body">
+         <nav class="side"> ... </nav>
+         <main class="main"> ... </main>
+       </div>
+       <footer class="status"><span>Saved</span><span>Code ref</span></footer>
+     </div>
+
+   Buttons
+
+     <button class="btn">Reset</button>
+     <button class="btn primary">Calculate</button>
+     <button class="btn danger">Delete</button>
+     <button class="btn sm">New</button>
+     <span class="ring"><button class="btn primary">Calculate</button></span>
+                                            ^ default button (what Enter does)
+
+   Switches (segmented control)
+
+     <div class="seg" role="group" aria-label="Member type">
+       <button class="on" aria-pressed="true">Beam</button>
+       <button aria-pressed="false">Slab</button>
+     </div>
+
+   Sidebar list
+
+     <nav class="side">
+       <div class="side-head"><span>Projects</span><button class="btn sm">New</button></div>
+       <div class="well">
+         <div class="proj">Project name</div>
+         <a class="doc active" href="#">Document</a>
+       </div>
+     </nav>
+
+   Card with fields
+
+     <section class="card">
+       <h3>Section</h3>
+       <div class="card-body">
+         <div class="fields">
+           <div class="field">
+             <label for="b">Width b</label>
+             <div class="inp"><input id="b" value="300"><span class="unit">mm</span></div>
+           </div>
+         </div>
+       </div>
+     </section>
+
+   Results table in a well, with a meter and status badge
+
+     <h3>Results<span class="badge ok"><span class="lamp"></span>All checks pass</span></h3>
+     <div class="well">
+       <table class="table">
+         <tr><td>Bending</td><td class="num">0.79<div class="meter"><span style="width: 79%"></span></div></td></tr>
+       </table>
+     </div>
+
+     Badge / meter states:  ok (green, default) · warn (amber) · fail (red)
+       <span class="badge warn"> ... </span>      <div class="meter fail"> ... </div>
+
+   Tabs
+
+     <div class="tabs" role="tablist">
+       <button class="tab on" role="tab" aria-selected="true">Inputs</button>
+       <button class="tab" role="tab" aria-selected="false">Results</button>
+     </div>
+     <div class="tab-panel"> ... </div>
+
+   Menu (dropdown / popover)
+
+     <div class="menu" role="menu">
+       <button role="menuitem">Open…</button>
+       <div class="menu-sep"></div>
+       <button role="menuitem">Export DXF</button>
+     </div>
+
+   Dialog
+
+     <div class="backdrop">
+       <div class="dialog" role="dialog" aria-labelledby="dlg-title">
+         <div class="dialog-head"><div class="grooves"></div><h2 id="dlg-title">Save as</h2><div class="grooves"></div></div>
+         <div class="dialog-body"> ... </div>
+         <div class="dialog-foot">
+           <button class="btn">Cancel</button>
+           <span class="ring"><button class="btn primary">Save</button></span>
+         </div>
+       </div>
+     </div>
+
+   ========================================================================== */
+
+
+
+
+/* ==========================================================================
+   1. VARIABLES
+   ========================================================================== */
+
+:root {
+
+  /* ----- Type ----- */
+
+  --sp-font:       -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  --sp-font-mono:  ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sp-size:       14px;
+  --sp-size-small: 13px;
+  --sp-size-tiny:  12px;
+
+
+  /* ----- Surfaces (back to front) ----- */
+
+  --sp-ground:     #e4e8ec;   /* behind everything                        */
+  --sp-chrome:     #eceff2;   /* sidebars, title / status bars            */
+  --sp-panel:      #f7f8fa;   /* cards, dialogs                           */
+  --sp-well:       #ffffff;   /* sunken lists, tables, fields             */
+  --sp-pressed:    #dfe4e9;   /* a button or switch that is held down     */
+
+
+  /* ----- Outlines ----- */
+
+  --sp-line:        #c3cad2;  /* panels, wells, bars                      */
+  --sp-line-card:   #c8ced5;  /* cards                                    */
+  --sp-line-ctrl:   #aab2bb;  /* buttons, switches                        */
+  --sp-line-field:  #b4bcc6;  /* text fields                              */
+  --sp-line-soft:   #d5dbe1;  /* etched divider under card headings       */
+  --sp-line-row:    #eef1f4;  /* table rows                               */
+  --sp-ring:        #8f99a4;  /* default-button ring                      */
+
+
+  /* ----- Text ----- */
+
+  --sp-text:        #1f2328;
+  --sp-text-label:  #3d4650;  /* headings in chrome, table headers        */
+  --sp-text-muted:  #59636e;
+
+
+  /* ----- Accents (GitHub) ----- */
+
+  --sp-accent:        #0969da;   /* links, focus, checkboxes              */
+  --sp-accent-text:   #0550ae;   /* the chosen switch, link hover         */
+  --sp-selection:     #d6e7fb;   /* selected list row                     */
+  --sp-selection-hov: #f0f4f8;   /* hovered list row                      */
+
+  --sp-green:         #1f883d;   /* primary action                        */
+  --sp-green-top:     #2c974b;
+  --sp-green-line:    #1a7536;
+  --sp-green-text:    #116329;
+
+  --sp-amber:         #bf8700;
+  --sp-amber-text:    #7d4e00;
+
+  --sp-red:           #cf222e;
+  --sp-red-text:      #a40e26;
+
+
+  /* ----- Depth ----- */
+
+  --sp-highlight:     inset 0 1px 0 #ffffff;
+
+  --sp-raised:        inset 0 1px 0 #ffffff,
+                      0 1px 2px rgba(20, 30, 40, 0.12);
+
+  --sp-sunken:        inset 0 1px 2px rgba(20, 30, 40, 0.10);
+
+  --sp-held:          inset 0 1px 3px rgba(20, 30, 40, 0.16);
+
+  --sp-card-shadow:   inset 0 1px 0 #ffffff,
+                      0 1px 2px rgba(20, 30, 40, 0.06),
+                      0 3px 8px rgba(20, 30, 40, 0.06);
+
+  --sp-float-shadow:  inset 0 1px 0 #ffffff,
+                      0 6px 16px rgba(20, 30, 40, 0.18);
+
+  --sp-dialog-shadow: inset 0 1px 0 #ffffff,
+                      0 12px 32px rgba(20, 30, 40, 0.25);
+
+  --sp-focus:         0 0 0 3px rgba(9, 105, 218, 0.2);
+
+  --sp-face:          linear-gradient(#ffffff, #eef1f4);   /* button face */
+  --sp-face-hover:    linear-gradient(#ffffff, #f4f6f8);
+
+
+  /* ----- Corners ----- */
+
+  --sp-r-ctrl:   5px;   /* buttons, switches, wells */
+  --sp-r-card:   6px;   /* cards, menus             */
+  --sp-r-field:  4px;   /* text fields              */
+  --sp-r-dialog: 8px;
+}
+
+
+
+
+/* ==========================================================================
+   2. BASE
+   ========================================================================== */
+
+body {
+  margin: 0;
+  font-family: var(--sp-font);
+  font-size: var(--sp-size);
+  line-height: 1.45;
+  color: var(--sp-text);
+  background: var(--sp-ground);
+}
+
+a       { color: var(--sp-accent); }
+a:hover { color: var(--sp-accent-text); }
+
+:focus-visible {
+  outline: 2px solid var(--sp-accent);
+  outline-offset: 1px;
+}
+
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+  accent-color: var(--sp-accent);
+}
+
+code, kbd, .mono {
+  font-family: var(--sp-font-mono);
+  font-size: 0.92em;
+}
+
+kbd {
+  padding: 0 5px;
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: 4px;
+  background: var(--sp-face);
+  box-shadow: var(--sp-raised);
+}
+
+
+
+
+/* ==========================================================================
+   3. APP SHELL
+   ========================================================================== */
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--sp-ground);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.main {
+  flex: 999 1 560px;
+  min-width: 0;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.spacer { flex: 1; }
+
+
+
+
+/* ==========================================================================
+   4. TITLE BAR
+   ========================================================================== */
+
+.titlebar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 7px 12px;
+  background: linear-gradient(#f9fafb, var(--sp-chrome));
+  border-bottom: 1px solid var(--sp-line);
+  box-shadow: var(--sp-highlight), 0 1px 3px rgba(20, 30, 40, 0.06);
+}
+
+/* Faint pinstripe grooves either side of the name */
+.grooves {
+  flex: 0 1 140px;
+  min-width: 16px;
+  height: 9px;
+  background: repeating-linear-gradient(
+    to bottom,
+    #cdd3da 0,       #cdd3da 1px,
+    #ffffff 1px,     #ffffff 2px,
+    transparent 2px, transparent 4px
+  );
+}
+
+.brand {
+  font-weight: 600;
+  font-size: var(--sp-size);
+  padding: 0 2px;
+  white-space: nowrap;
+}
+
+.ver {
+  margin-left: 6px;
+  font-weight: 500;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+
+
+
+/* ==========================================================================
+   5. BUTTONS
+   ========================================================================== */
+
+.btn,
+.icon-btn {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  font-weight: 500;
+  color: var(--sp-text);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-ctrl);
+  padding: 4px 14px;
+  min-height: 30px;
+  box-shadow: var(--sp-raised);
+  cursor: pointer;
+}
+
+.btn:hover,
+.icon-btn:hover {
+  background: var(--sp-face-hover);
+}
+
+/* Pressed: darkens and drops 1 px */
+.btn:active,
+.icon-btn:active {
+  transform: translateY(1px);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+.btn:disabled,
+.icon-btn:disabled {
+  color: var(--sp-text-muted);
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
+  background: var(--sp-face);
+  box-shadow: var(--sp-highlight);
+}
+
+.icon-btn {
+  width: 30px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+}
+
+.btn.sm {
+  min-height: 24px;
+  padding: 1px 8px;
+  font-size: var(--sp-size-tiny);
+}
+
+
+/* ----- Primary (green) ----- */
+
+.btn.primary {
+  color: #ffffff;
+  font-weight: 600;
+  background: linear-gradient(var(--sp-green-top), var(--sp-green));
+  border-color: var(--sp-green-line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2),
+              0 1px 2px rgba(20, 30, 40, 0.18);
+}
+
+.btn.primary:hover {
+  background: linear-gradient(#30a050, #22903f);
+}
+
+.btn.primary:active {
+  background: #1c7c38;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+
+/* ----- Danger (red text, red when pressed) ----- */
+
+.btn.danger {
+  color: var(--sp-red-text);
+}
+
+.btn.danger:active {
+  color: #ffffff;
+  background: var(--sp-red);
+  border-color: #a40e26;
+}
+
+
+/* ----- Default-button ring: wrap the button that Enter triggers ----- */
+
+.ring {
+  display: inline-flex;
+  padding: 2px;
+  border: 1.5px solid var(--sp-ring);
+  border-radius: 8px;
+  box-shadow: inset 0 1px 1px rgba(20, 30, 40, 0.08), 0 1px 0 #ffffff;
+}
+
+
+
+
+/* ==========================================================================
+   6. SWITCHES (segmented control) and TOOLBAR
+   ========================================================================== */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.seg {
+  display: inline-flex;
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: 0 1px 2px rgba(20, 30, 40, 0.12);
+}
+
+.seg button {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 4px 14px;
+  min-height: 30px;
+  margin-left: -1px;
+  border: 1px solid var(--sp-line-ctrl);
+  background: var(--sp-face);
+  color: var(--sp-text);
+  box-shadow: var(--sp-highlight);
+  cursor: pointer;
+}
+
+.seg button:first-child { margin-left: 0; border-radius: var(--sp-r-ctrl) 0 0 var(--sp-r-ctrl); }
+.seg button:last-child  { border-radius: 0 var(--sp-r-ctrl) var(--sp-r-ctrl) 0; }
+
+.seg button:hover { background: var(--sp-face-hover); }
+
+/* The chosen option stays held down */
+.seg button.on {
+  color: var(--sp-accent-text);
+  font-weight: 600;
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--sp-size-small);
+}
+
+.check input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+
+
+
+
+/* ==========================================================================
+   7. SIDEBAR and LISTS
+   ========================================================================== */
+
+.side {
+  flex: 1 1 240px;
+  background: var(--sp-chrome);
+  border-right: 1px solid var(--sp-line);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.7);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-label);
+}
+
+.side .well {
+  flex: 1;
+  padding: 4px;
+}
+
+.proj {
+  padding: 8px 8px 2px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-muted);
+}
+
+.doc {
+  display: block;
+  padding: 4px 8px 4px 16px;
+  border-radius: 3px;
+  color: var(--sp-text);
+  text-decoration: none;
+}
+
+.doc:hover  { background: var(--sp-selection-hov); color: var(--sp-text); }
+.doc.active { background: var(--sp-selection); font-weight: 600; }
+
+
+
+
+/* ==========================================================================
+   8. WELLS (sunken white areas for lists and tables)
+   ========================================================================== */
+
+.well {
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line);
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+  overflow: auto;
+}
+
+
+
+
+/* ==========================================================================
+   9. CARDS
+   ========================================================================== */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.card {
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-card);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-card-shadow);
+}
+
+/* Heading with an etched line beneath (dark line + white line) */
+.card h3 {
+  margin: 0 12px;
+  padding: 9px 2px 7px;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+.card-body { padding: 14px; }
+
+
+
+
+/* ==========================================================================
+   10. FIELDS
+   ========================================================================== */
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.field label {
+  display: block;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+/* The box. Holds an <input> or <select>, plus an optional .unit */
+.inp {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 8px;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-field);
+  border-radius: var(--sp-r-field);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+}
+
+.inp:focus-within {
+  border-color: var(--sp-accent);
+  box-shadow: var(--sp-sunken), var(--sp-focus);
+}
+
+.inp input,
+.inp select,
+.inp textarea {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  padding: 4px 0;
+}
+
+.inp textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+
+.unit {
+  margin-left: 6px;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+/* A field that is calculated, not typed */
+.inp.readonly {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+
+
+
+/* ==========================================================================
+   11. TABLES
+   ========================================================================== */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--sp-size-small);
+}
+
+.table th {
+  text-align: left;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-label);
+  padding: 5px 12px;
+  background: linear-gradient(#fbfcfd, #eef1f4);
+  border-bottom: 1px solid #d0d6dc;
+  border-right: 1px solid #e1e5ea;
+  box-shadow: var(--sp-highlight);
+}
+
+.table th:last-child { border-right: 0; }
+
+.table td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--sp-line-row);
+}
+
+.table tr:last-child td { border-bottom: 0; }
+
+.table tbody tr:hover td { background: #f8fafc; }
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dense tables: drop the header bevel so the data stays quiet */
+.table.flat th {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+
+
+
+/* ==========================================================================
+   12. METERS and STATUS BADGES
+   ========================================================================== */
+
+/* Utilisation / progress: a groove with a striped bar in it.
+   Set the bar's width inline:  <span style="width: 79%"></span> */
+
+.meter {
+  height: 9px;
+  margin-top: 3px;
+  padding: 1px;
+  box-sizing: border-box;
+  background: #eef1f4;
+  border: 1px solid var(--sp-line);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 1px rgba(20, 30, 40, 0.08);
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  max-width: 100%;
+  border-radius: 2px;
+  background: repeating-linear-gradient(-45deg, #2ea043 0, #2ea043 5px, #3fb153 5px, #3fb153 10px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.meter.warn span {
+  background: repeating-linear-gradient(-45deg, #bf8700 0, #bf8700 5px, #d4a72c 5px, #d4a72c 10px);
+}
+
+.meter.fail span {
+  background: repeating-linear-gradient(-45deg, #cf222e 0, #cf222e 5px, #e5534b 5px, #e5534b 10px);
+}
+
+
+/* Badge: a status lamp on a small raised plate */
+
+.badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  line-height: 18px;
+  padding: 1px 8px 1px 6px;
+  border: 1px solid #c3d9c8;
+  border-radius: 4px;
+  color: var(--sp-green-text);
+  background: linear-gradient(#f8fbf9, #edf5ef);
+  box-shadow: var(--sp-highlight), 0 1px 1px rgba(20, 30, 40, 0.06);
+  white-space: nowrap;
+}
+
+.lamp {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #c3f7c8, #2ea043 65%);
+  box-shadow: 0 0 3px rgba(46, 160, 67, 0.5);
+}
+
+.badge.warn {
+  color: var(--sp-amber-text);
+  border-color: #e6d29a;
+  background: linear-gradient(#fffcf0, #fbf3d6);
+}
+
+.badge.warn .lamp {
+  background: radial-gradient(circle at 35% 35%, #fff1b3, #d4a72c 65%);
+  box-shadow: 0 0 3px rgba(191, 135, 0, 0.5);
+}
+
+.badge.fail {
+  color: var(--sp-red-text);
+  border-color: #f1b5b9;
+  background: linear-gradient(#fff8f8, #ffebe9);
+}
+
+.badge.fail .lamp {
+  background: radial-gradient(circle at 35% 35%, #ffc1c0, #cf222e 65%);
+  box-shadow: 0 0 3px rgba(207, 34, 46, 0.5);
+}
+
+
+
+
+/* ==========================================================================
+   13. TABS
+   ========================================================================== */
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--sp-line-card);
+}
+
+.tab {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 5px 14px;
+  margin-bottom: -1px;
+  color: var(--sp-text-muted);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-bottom-color: var(--sp-line-card);
+  border-radius: var(--sp-r-ctrl) var(--sp-r-ctrl) 0 0;
+  box-shadow: var(--sp-highlight);
+  cursor: pointer;
+}
+
+.tab:hover { color: var(--sp-text); }
+
+/* The open tab joins the panel beneath it */
+.tab.on {
+  position: relative;
+  z-index: 1;
+  color: var(--sp-text);
+  font-weight: 600;
+  background: var(--sp-panel);
+  border-color: var(--sp-line-card);
+  border-bottom-color: var(--sp-panel);
+}
+
+.tab-panel {
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-card);
+  border-top: 0;
+  border-radius: 0 0 var(--sp-r-card) var(--sp-r-card);
+  padding: 14px;
+}
+
+
+
+
+/* ==========================================================================
+   14. MENUS and DIALOGS (the only things with a real drop shadow)
+   ========================================================================== */
+
+.menu {
+  min-width: 180px;
+  padding: 4px;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-float-shadow);
+}
+
+.menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--sp-text);
+  cursor: pointer;
+}
+
+/* Platinum nod: menu items highlight in solid blue */
+.menu button:hover,
+.menu button:focus-visible {
+  color: #ffffff;
+  background: var(--sp-accent);
+  outline: none;
+}
+
+.menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(20, 30, 40, 0.25);
+}
+
+.dialog {
+  width: min(480px, 100%);
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-dialog);
+  box-shadow: var(--sp-dialog-shadow);
+  overflow: hidden;
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  background: linear-gradient(#f9fafb, var(--sp-chrome));
+  border-bottom: 1px solid var(--sp-line);
+}
+
+.dialog-head .grooves { flex: 1; }
+
+.dialog-head h2 {
+  margin: 0;
+  font-size: var(--sp-size);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dialog-body { padding: 16px; }
+
+.dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px 14px;
+}
+
+
+
+
+/* ==========================================================================
+   15. STATUS BAR
+   ========================================================================== */
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 12px;
+  font-size: var(--sp-size-tiny);
+  color: #4f5964;
+  background: linear-gradient(#eef1f4, var(--sp-ground));
+  border-top: 1px solid var(--sp-line);
+  box-shadow: var(--sp-highlight);
+}
+
+
+
+
+/* ==========================================================================
+   16. PRINT — strip the finish so calc sheets print clean
+   ========================================================================== */
+
+@media print {
+
+  body,
+  .app {
+    background: #ffffff;
+  }
+
+  .titlebar,
+  .side,
+  .status,
+  .toolbar,
+  .ring,
+  .menu,
+  .backdrop {
+    display: none !important;
+  }
+
+  .card,
+  .well,
+  .inp,
+  .btn,
+  .badge,
+  .meter,
+  .table th,
+  .tab-panel {
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  .card {
+    border-color: #999999;
+    break-inside: avoid;
+  }
+
+  .meter span {
+    background: #555555 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
+
+
+
+/* ==========================================================================
+
+   PDF COMBINER — the tool's own rules
+
+   Everything above this line is the Soft Platinum theme, unchanged.
+   Only things the theme does not cover are styled here, and colours
+   come from the theme's --sp-* variables.
+
+   ========================================================================== */
+
+
+/* ==========================================================================
+   A. LAYOUT
+   ========================================================================== */
+
+.content {
+  width: 100%;
+  max-width: 940px;
+  margin: 0 auto;
+}
+
+.tab-panel { padding: 20px; }
+
+/* Only the open mode is shown */
+.panel        { display: none; }
+
+.panel.active {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* A column of blocks with even spacing */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+/* Etched divider — a dark line with a white line beneath */
+.etch {
+  height: 1px;
+  margin: 6px 0;
+  border: 0;
+  background: var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.field .inp { max-width: 440px; }
+
+.inp .unit { font-family: var(--sp-font-mono); }
+
+
+
+
+/* ==========================================================================
+   B. BUTTON GROUPS and SMALL BITS
+   ========================================================================== */
+
+/* Buttons joined edge to edge — for actions, not on/off switches */
+.btn-group {
+  display: inline-flex;
+}
+
+.btn-group > .btn,
+.btn-group > .icon-btn {
+  border-radius: 0;
+  margin-left: -1px;
+}
+
+.btn-group > :first-child {
+  margin-left: 0;
+  border-radius: var(--sp-r-ctrl) 0 0 var(--sp-r-ctrl);
+}
+
+.btn-group > :last-child {
+  border-radius: 0 var(--sp-r-ctrl) var(--sp-r-ctrl) 0;
+}
+
+.btn-group > :hover { position: relative; }
+
+.icon-btn {
+  font-size: 15px;
+  line-height: 1;
+}
+
+/* A small sunken count beside a heading */
+.count {
+  font-size: var(--sp-size-tiny);
+  font-weight: 500;
+  line-height: 18px;
+  padding: 0 7px;
+  border: 1px solid var(--sp-line);
+  border-radius: 9px;
+  color: var(--sp-text-muted);
+  background: var(--sp-well);
+  box-shadow: var(--sp-sunken);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Card headings here carry controls as well as a title */
+.card h3 {
+  min-height: 30px;
+  flex-wrap: wrap;
+}
+
+.h3-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+
+
+
+/* ==========================================================================
+   C. DROP ZONES
+   ========================================================================== */
+
+.dropzone {
+  position: relative;
+  padding: 36px 24px;
+  text-align: center;
+  cursor: pointer;
+  background: var(--sp-well);
+  border: 1px dashed var(--sp-line-ctrl);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+  transition: border-color 0.12s, background-color 0.12s;
+}
+
+.dropzone:hover,
+.dropzone.drag-over {
+  border-color: var(--sp-accent);
+  background: var(--sp-selection-hov);
+}
+
+.dropzone input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.dropzone-icon {
+  margin-bottom: 8px;
+  color: var(--sp-text-muted);
+  transition: color 0.12s;
+}
+
+.dropzone:hover     .dropzone-icon,
+.dropzone.drag-over .dropzone-icon { color: var(--sp-accent); }
+
+.dropzone-label {
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.dropzone-hint {
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+
+
+
+/* ==========================================================================
+   D. FILE LIST (Combine)
+   ========================================================================== */
+
+.file-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.file-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-top: 1px solid var(--sp-line-row);
+  user-select: none;
+  transition: background-color 0.1s, opacity 0.12s;
+}
+
+.file-item:first-child { border-top: 0; }
+.file-item:hover       { background: var(--sp-selection-hov); }
+
+.file-item.drag-source { opacity: 0.4; }
+
+.file-item.drag-target {
+  background: var(--sp-selection);
+  box-shadow: inset 0 2px 0 var(--sp-accent);
+}
+
+.drag-handle {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--sp-line-ctrl);
+  cursor: grab;
+}
+
+.file-item:hover .drag-handle { color: var(--sp-text-muted); }
+.drag-handle:active           { cursor: grabbing; }
+
+.file-index {
+  width: 20px;
+  flex-shrink: 0;
+  text-align: right;
+  font-family: var(--sp-font-mono);
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+.file-icon {
+  display: flex;
+  flex-shrink: 0;
+  color: var(--sp-text-muted);
+}
+
+.file-info { flex: 1; min-width: 0; }
+
+.file-name {
+  font-weight: 600;
+  color: var(--sp-accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.file-meta {
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+.btn-remove {
+  flex-shrink: 0;
+  padding: 2px 4px;
+  line-height: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: transparent;
+  cursor: pointer;
+  transition: color 0.12s, background-color 0.12s;
+}
+
+.file-item:hover .btn-remove { color: var(--sp-text-muted); }
+
+.file-item:hover .btn-remove:hover {
+  color: var(--sp-red-text);
+  background: rgba(207, 34, 46, 0.1);
+}
+
+
+
+
+/* ==========================================================================
+   E. PAGE STRIP (Edit document)
+   ========================================================================== */
+
+.sel-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sel-count {
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+  white-space: nowrap;
+}
+
+/* The strip sits in a .well; this lays the pages out inside it */
+.page-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  padding: 12px 8px;
+  user-select: none;
+}
+
+.strip-empty {
+  align-self: center;
+  padding: 0 12px;
+  font-size: var(--sp-size-small);
+  color: var(--sp-text-muted);
+}
+
+
+/* ----- One page of the finished document ----- */
+
+.page-card {
+  position: relative;
+  width: 120px;
+  margin: 6px 0;
+  padding: 4px 4px 2px;
+  border-radius: var(--sp-r-card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: grab;
+  transition: background-color 0.1s, box-shadow 0.1s, opacity 0.12s;
+}
+
+.page-card:hover  { background: var(--sp-selection-hov); }
+.page-card:active { cursor: grabbing; }
+
+.page-card.selected {
+  background: var(--sp-selection);
+  box-shadow: 0 0 0 2px var(--sp-accent);
+}
+
+.page-card.moving { opacity: 0.35; }
+
+/* The thumbnail is plain paper — kept flat, as the theme asks for images */
+.page-thumb {
+  width: 112px;
+  height: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid var(--sp-line);
+  border-radius: 2px;
+  box-shadow: 0 1px 2px rgba(20, 30, 40, 0.12);
+}
+
+/* Pages brought in from another file get a coloured top edge */
+.page-card.inserted .page-thumb {
+  border-top: 3px solid var(--src);
+}
+
+.page-thumb img {
+  display: block;
+  pointer-events: none;
+}
+
+.page-thumb.loading::after {
+  content: '';
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--sp-line-soft);
+  border-top-color: var(--sp-text-muted);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.page-label {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.3;
+}
+
+.page-pos {
+  font-family: var(--sp-font-mono);
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+}
+
+.page-src {
+  max-width: 100%;
+  font-size: 11px;
+  color: var(--sp-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.page-card.inserted .page-src { color: var(--src); }
+
+
+/* ----- Rotate and remove buttons, shown on hover ----- */
+
+.page-del,
+.page-rot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--sp-text-muted);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: 50%;
+  box-shadow: var(--sp-raised);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s, color 0.12s;
+}
+
+.page-rot { right: 34px; }
+
+.page-card:hover .page-del,
+.page-card:hover .page-rot { opacity: 1; }
+
+.page-del:hover { color: var(--sp-red-text); }
+.page-rot:hover { color: var(--sp-accent-text); }
+
+.page-del:active,
+.page-rot:active {
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+
+/* ----- The gap between two pages: click to insert, or drop onto it ----- */
+
+.slot {
+  position: relative;
+  width: 26px;
+  margin: 6px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+
+.slot-line {
+  width: 2px;
+  flex: 1;
+  min-height: 120px;
+  border-radius: 1px;
+  background: var(--sp-line-soft);
+  transition: background-color 0.12s, width 0.12s;
+}
+
+.slot-plus {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--sp-accent);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: 50%;
+  box-shadow: var(--sp-raised);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.slot:hover .slot-plus { opacity: 1; }
+.slot:hover .slot-line { background: var(--sp-accent); }
+
+/* Drop indicator while dragging pages or files */
+.slot.drag-over            { background: var(--sp-selection-hov); }
+.slot.drag-over .slot-line { background: var(--sp-accent); width: 3px; }
+.slot.drag-over .slot-plus { opacity: 0; }
+
+
+
+
+/* ==========================================================================
+   F. SOURCE CHIPS (one per file in the document)
+   ========================================================================== */
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* A small raised plate, like the theme's badge, with a coloured lamp */
+.chip {
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 8px 1px 6px;
+  font-size: var(--sp-size-tiny);
+  line-height: 20px;
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: 4px;
+  box-shadow: var(--sp-highlight), 0 1px 1px rgba(20, 30, 40, 0.06);
+}
+
+.chip.removable { padding-right: 3px; }
+
+.chip-dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--src);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+
+.chip-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chip-meta {
+  color: var(--sp-text-muted);
+  white-space: nowrap;
+}
+
+.chip-x {
+  padding: 2px;
+  line-height: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--sp-text-muted);
+  cursor: pointer;
+}
+
+.chip-x:hover {
+  color: var(--sp-red-text);
+  background: rgba(207, 34, 46, 0.1);
+}
+
+
+/* Drag image used when moving several pages at once */
+.drag-ghost {
+  position: fixed;
+  top: -1000px;
+  left: -1000px;
+  padding: 2px 10px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  color: #ffffff;
+  background: var(--sp-accent);
+  border-radius: 4px;
+}
+
+
+
+
+/* ==========================================================================
+   G. STATUS MESSAGES — the theme's badge, plus a "busy" state
+   ========================================================================== */
+
+.flash {
+  display: none;
+  align-self: flex-start;
+  margin-left: 0;
+  padding: 3px 10px 3px 8px;
+  font-size: var(--sp-size-small);
+  line-height: 20px;
+  white-space: normal;
+}
+
+.flash.visible { display: inline-flex; }
+
+/* Working: neutral plate with a spinner in place of the lamp */
+.flash.busy {
+  color: var(--sp-text-label);
+  border-color: var(--sp-line-ctrl);
+  background: var(--sp-face);
+}
+
+.flash.busy .lamp { display: none; }
+
+.spinner {
+  display: none;
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  border: 2px solid var(--sp-line-soft);
+  border-top-color: var(--sp-accent);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+
+
+
+/* ==========================================================================
+   H. SMALL SCREENS
+   ========================================================================== */
+
+@media (max-width: 560px) {
+  .main      { padding: 12px; }
+  .tab-panel { padding: 14px; }
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <header class="titlebar">
+    <div class="spacer"></div>
+    <div class="grooves" aria-hidden="true"></div>
+    <div class="brand">PDF Combiner<span class="ver">v5</span></div>
+    <div class="grooves" aria-hidden="true"></div>
+    <div class="spacer"></div>
+  </header>
+
+
+  <div class="body">
+    <main class="main">
+      <div class="content">
+
+        <div class="tabs" role="tablist">
+          <button class="tab on" role="tab" aria-selected="true"  data-panel="combine">Combine</button>
+          <button class="tab"    role="tab" aria-selected="false" data-panel="edit">Edit document</button>
+        </div>
+
+        <div class="tab-panel">
+
+
+          <!-- ══════════════════════ COMBINE PANEL ══════════════════════ -->
+          <section class="panel active" id="panel-combine">
+
+            <div class="dropzone" id="dropzone">
+              <input type="file" id="fileInput" accept=".pdf" multiple>
+              <div class="dropzone-icon">
+                <svg width="24" height="24" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                  <path d="M8.53 1.22a.75.75 0 0 0-1.06 0L3.72 4.97a.75.75 0 0 0 1.06 1.06l2.47-2.47v6.69a.75.75 0 0 0 1.5 0V3.56l2.47 2.47a.75.75 0 1 0 1.06-1.06L8.53 1.22ZM2.75 12a.75.75 0 0 0-.75.75v.5A2.75 2.75 0 0 0 4.75 16h6.5A2.75 2.75 0 0 0 14 13.25v-.5a.75.75 0 0 0-1.5 0v.5c0 .69-.56 1.25-1.25 1.25h-6.5c-.69 0-1.25-.56-1.25-1.25v-.5a.75.75 0 0 0-.75-.75Z"/>
+                </svg>
+              </div>
+              <div class="dropzone-label">Drop PDFs here</div>
+              <div class="dropzone-hint">or click to browse — add as many as you need</div>
+            </div>
+
+            <div class="stack" id="listSection" style="display:none">
+
+              <section class="card">
+                <h3>
+                  Files
+                  <span class="count" id="fileCount">0</span>
+                  <span class="spacer"></span>
+                  <span class="btn-group">
+                    <button class="btn sm" id="sortAZ">A–Z</button>
+                    <button class="btn sm" id="sortZA">Z–A</button>
+                    <button class="btn sm" id="sortReverse">Reverse</button>
+                  </span>
+                </h3>
+
+                <div class="card-body stack">
+                  <div class="well">
+                    <ul class="file-list" id="fileList"></ul>
+                  </div>
+                  <p class="hint">Drag rows to reorder — files are merged top to bottom.</p>
+                </div>
+              </section>
+
+              <hr class="etch">
+
+              <div class="field">
+                <label for="outputName">Output filename</label>
+                <div class="inp">
+                  <input id="outputName" type="text" value="combined" spellcheck="false">
+                  <span class="unit">.pdf</span>
+                </div>
+              </div>
+
+              <div class="actions">
+                <span class="ring"><button class="btn primary" id="combineBtn">Combine PDFs</button></span>
+                <button class="btn danger" id="clearBtn">Clear all</button>
+              </div>
+
+              <div class="badge flash" id="statusBar" role="status">
+                <span class="lamp"></span>
+                <span class="spinner" id="spinner"></span>
+                <span id="statusText"></span>
+              </div>
+
+            </div>
+          </section>
+
+
+          <!-- ══════════════════════ EDIT PANEL ══════════════════════ -->
+          <section class="panel" id="panel-edit">
+
+            <!-- Step 1: choose the document to edit -->
+            <div class="dropzone" id="baseDropzone">
+              <input type="file" id="baseInput" accept=".pdf">
+              <div class="dropzone-icon">
+                <svg width="24" height="24" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                  <path d="M2 1.75C2 .784 2.784 0 3.75 0h6.586c.464 0 .909.184 1.237.513l2.914 2.914c.329.328.513.773.513 1.237v9.586A1.75 1.75 0 0 1 13.25 16h-9.5A1.75 1.75 0 0 1 2 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v12.5c0 .138.112.25.25.25h9.5a.25.25 0 0 0 .25-.25V6h-2.75A1.75 1.75 0 0 1 9 4.25V1.5Zm6.75.062V4.25c0 .138.112.25.25.25h2.688l-.011-.013-2.914-2.914-.013-.011Z"/>
+                </svg>
+              </div>
+              <div class="dropzone-label">Drop the document to edit here</div>
+              <div class="dropzone-hint">reorder its pages, remove pages, or insert other PDFs between them</div>
+            </div>
+
+            <!-- Step 2: the page strip — this IS the finished document -->
+            <div class="stack" id="baseLoaded" style="display:none">
+
+              <section class="card">
+                <h3>
+                  <span class="file-icon">
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 1.75C2 .784 2.784 0 3.75 0h6.586c.464 0 .909.184 1.237.513l2.914 2.914c.329.328.513.773.513 1.237v9.586A1.75 1.75 0 0 1 13.25 16h-9.5A1.75 1.75 0 0 1 2 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v12.5c0 .138.112.25.25.25h9.5a.25.25 0 0 0 .25-.25V6h-2.75A1.75 1.75 0 0 1 9 4.25V1.5Zm6.75.062V4.25c0 .138.112.25.25.25h2.688l-.011-.013-2.914-2.914-.013-.011Z"/></svg>
+                  </span>
+                  <span class="h3-name" id="baseName">—</span>
+                  <span class="count" id="pageTotal">0 pages</span>
+                  <span class="spacer"></span>
+                  <button class="btn sm" id="changeBaseBtn">Change</button>
+                </h3>
+
+                <div class="card-body">
+                  <div class="legend" id="legend"></div>
+                </div>
+              </section>
+
+              <div class="toolbar">
+
+                <div class="btn-group">
+                  <button class="btn" id="undoBtn" title="Undo (Ctrl+Z)" disabled>Undo</button>
+                  <button class="btn" id="redoBtn" title="Redo (Ctrl+Shift+Z)" disabled>Redo</button>
+                </div>
+
+                <div class="spacer"></div>
+
+                <div class="sel-actions" id="selActions" style="display:none">
+                  <span class="sel-count" id="selCount"></span>
+
+                  <div class="btn-group">
+                    <button class="icon-btn" id="rotLeftBtn"  title="Rotate left"  aria-label="Rotate left">↺</button>
+                    <button class="icon-btn" id="rotRightBtn" title="Rotate right" aria-label="Rotate right">↻</button>
+                  </div>
+
+                  <button class="btn" id="duplicateBtn" title="Copy the selected pages and place the copies straight after them">Duplicate</button>
+                  <button class="btn" id="extractBtn"   title="Save just the selected pages as a new PDF">Extract</button>
+                  <button class="btn danger" id="deleteSelBtn" title="Delete (Del)">Delete</button>
+                </div>
+
+              </div>
+
+              <p class="hint">
+                Drag pages to reorder · Shift- or Ctrl-click to select several ·
+                click a gap, or drop a PDF onto it, to insert
+              </p>
+
+              <div class="well page-grid" id="pageGrid"></div>
+
+              <!-- hidden picker used when a gap is clicked -->
+              <input type="file" id="slotInput" accept=".pdf" multiple style="display:none">
+
+              <!-- drag image for multi-page moves -->
+              <div class="drag-ghost" id="dragGhost"></div>
+
+              <hr class="etch">
+
+              <div class="field">
+                <label for="editOutputName">Output filename</label>
+                <div class="inp">
+                  <input id="editOutputName" type="text" value="edited" spellcheck="false">
+                  <span class="unit">.pdf</span>
+                </div>
+              </div>
+
+              <div class="actions">
+                <span class="ring"><button class="btn primary" id="buildBtn">Build PDF</button></span>
+                <button class="btn danger" id="resetBtn">Reset to original</button>
+              </div>
+
+              <div class="badge flash" id="editStatus" role="status">
+                <span class="lamp"></span>
+                <span class="spinner" id="editSpinner"></span>
+                <span id="editStatusText"></span>
+              </div>
+
+            </div>
+          </section>
+
+
+        </div>
+      </div>
+    </main>
+  </div>
+
+
+  <footer class="status">
+    <span>Client-side — your files never leave this browser</span>
+  </footer>
+
+</div>
+
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════
+//  Setup
+// ═══════════════════════════════════════════════════════════════════════
+
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+
+const ICON_GRIP = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M10 13a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm0-4a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm0-4a1 1 0 1 1 0-2 1 1 0 0 1 0 2ZM6 13a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm0-4a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm0-4a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"/></svg>';
+const ICON_FILE = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M2 1.75C2 .784 2.784 0 3.75 0h6.586c.464 0 .909.184 1.237.513l2.914 2.914c.329.328.513.773.513 1.237v9.586A1.75 1.75 0 0 1 13.25 16h-9.5A1.75 1.75 0 0 1 2 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v12.5c0 .138.112.25.25.25h9.5a.25.25 0 0 0 .25-.25V6h-2.75A1.75 1.75 0 0 1 9 4.25V1.5Zm6.75.062V4.25c0 .138.112.25.25.25h2.688l-.011-.013-2.914-2.914-.013-.011Z"/></svg>';
+const ICON_X    = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"/></svg>';
+const ICON_PLUS = '<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M7.75 2a.75.75 0 0 1 .75.75V7h4.25a.75.75 0 0 1 0 1.5H8.5v4.25a.75.75 0 0 1-1.5 0V8.5H2.75a.75.75 0 0 1 0-1.5H7V2.75A.75.75 0 0 1 7.75 2Z"/></svg>';
+
+
+// ═══════════════════════════════════════════════════════════════════════
+//  Shared helpers
+// ═══════════════════════════════════════════════════════════════════════
+
+function fmtSize(bytes) {
+  if (bytes < 1024)        return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / 1024 / 1024).toFixed(2) + ' MB';
+}
+
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c =>
+    ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+}
+
+
+function isPdf(file) {
+  return file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+}
+
+
+/**
+ * Show a status message, as the theme's badge with a status lamp.
+ * type = working | success | error
+ */
+const FLASH_STATE = { working: 'busy', success: 'ok', error: 'fail' };
+
+function setFlash(barEl, spinnerEl, textEl, msg, type) {
+  barEl.className         = 'badge flash visible ' + FLASH_STATE[type];
+  textEl.textContent      = msg;
+  spinnerEl.style.display = (type === 'working') ? 'block' : 'none';
+}
+
+
+function clearFlash(barEl) {
+  barEl.className = 'badge flash';
+}
+
+
+/** Trigger a browser download of the given PDF bytes. */
+function downloadPdf(bytes, rawName, fallback) {
+  const blob = new Blob([bytes], { type: 'application/pdf' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+
+  a.href     = url;
+  a.download = (rawName.trim() || fallback).replace(/\.pdf$/i, '') + '.pdf';
+  a.click();
+
+  URL.revokeObjectURL(url);
+}
+
+
+// ═══════════════════════════════════════════════════════════════════════
+//  Tabs
+// ═══════════════════════════════════════════════════════════════════════
+
+document.querySelectorAll('.tab').forEach(tab => {
+
+  tab.addEventListener('click', () => {
+
+    document.querySelectorAll('.tab').forEach(t => {
+      t.classList.remove('on');
+      t.setAttribute('aria-selected', 'false');
+    });
+
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+
+    tab.classList.add('on');
+    tab.setAttribute('aria-selected', 'true');
+    document.getElementById('panel-' + tab.dataset.panel).classList.add('active');
+  });
+
+});
+
+
+// ═══════════════════════════════════════════════════════════════════════
+//  Enter runs the default button — the one inside the .ring
+// ═══════════════════════════════════════════════════════════════════════
+
+document.addEventListener('keydown', e => {
+
+  if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+
+  // A focused button, link or file picker does its own thing on Enter
+  if (e.target.closest('button, a, textarea, select, input[type="file"]')) return;
+
+  const btn = document.querySelector('.panel.active .ring .btn');
+
+  // Not there yet (no files loaded), or busy building
+  if (!btn || btn.disabled || btn.offsetParent === null) return;
+
+  e.preventDefault();
+  btn.click();
+});
+
+
+// ═══════════════════════════════════════════════════════════════════════
+//  COMBINE MODE
+// ═══════════════════════════════════════════════════════════════════════
+
+let files     = [];
+let idCounter = 0;
+let dragSrcId = null;
+
+const dropzone    = document.getElementById('dropzone');
+const fileInput   = document.getElementById('fileInput');
+const fileList    = document.getElementById('fileList');
+const listSection = document.getElementById('listSection');
+const combineBtn  = document.getElementById('combineBtn');
+const clearBtn    = document.getElementById('clearBtn');
+const sortAZ      = document.getElementById('sortAZ');
+const sortZA      = document.getElementById('sortZA');
+const sortReverse = document.getElementById('sortReverse');
+const outputName  = document.getElementById('outputName');
+const statusBar   = document.getElementById('statusBar');
+const statusText  = document.getElementById('statusText');
+const spinner     = document.getElementById('spinner');
+const fileCount   = document.getElementById('fileCount');
+
+
+function addFiles(newFiles) {
+
+  for (const f of newFiles) {
+
+    if (!isPdf(f)) continue;
+
+    // skip an identical file that is already in the list
+    if (files.some(e => e.name === f.name && e.file.size === f.size)) continue;
+
+    files.push({
+      id:      ++idCounter,
+      file:    f,
+      name:    f.name,
+      sizeStr: fmtSize(f.size)
+    });
+  }
+
+  renderFileList();
+}
+
+
+function renderFileList() {
+
+  fileList.innerHTML = '';
+
+  listSection.style.display = files.length ? '' : 'none';
+  fileCount.textContent     = files.length;
+
+  files.forEach((entry, idx) => {
+
+    const li  = document.createElement('li');
+    const safe = escapeHtml(entry.name);
+
+    li.className    = 'file-item';
+    li.draggable    = true;
+    li.dataset.id   = entry.id;
+
+    li.innerHTML = `
+      <span class="drag-handle" title="Drag to reorder">${ICON_GRIP}</span>
+      <span class="file-index">${idx + 1}</span>
+      <span class="file-icon">${ICON_FILE}</span>
+      <div class="file-info">
+        <div class="file-name" title="${safe}">${safe}</div>
+        <div class="file-meta">${entry.sizeStr}</div>
+      </div>
+      <button class="btn-remove" data-id="${entry.id}" title="Remove" aria-label="Remove">${ICON_X}</button>
+    `;
+
+    li.addEventListener('dragstart', onDragStart);
+    li.addEventListener('dragover',  onDragOver);
+    li.addEventListener('drop',      onDrop);
+    li.addEventListener('dragend',   onDragEnd);
+    li.addEventListener('dragleave', onDragLeave);
+
+    fileList.appendChild(li);
+  });
+
+  fileList.querySelectorAll('.btn-remove').forEach(btn => {
+
+    btn.addEventListener('click', () => {
+      files = files.filter(e => e.id !== +btn.dataset.id);
+      renderFileList();
+    });
+
+  });
+
+  clearFlash(statusBar);
+}
+
+
+/* ── Drag to reorder ─────────────────────────────────────────────────── */
+
+function onDragStart(e) {
+  dragSrcId = +this.dataset.id;
+  this.classList.add('drag-source');
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', dragSrcId);
+}
+
+function onDragOver(e) {
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  this.classList.add('drag-target');
+}
+
+function onDragLeave() {
+  this.classList.remove('drag-target');
+}
+
+function onDrop(e) {
+  e.preventDefault();
+  this.classList.remove('drag-target');
+
+  const targetId = +this.dataset.id;
+  if (dragSrcId === null || dragSrcId === targetId) return;
+
+  const srcIdx  = files.findIndex(f => f.id === dragSrcId);
+  const tgtIdx  = files.findIndex(f => f.id === targetId);
+  const [moved] = files.splice(srcIdx, 1);
+
+  files.splice(tgtIdx, 0, moved);
+  renderFileList();
+}
+
+function onDragEnd() {
+  document.querySelectorAll('.file-item').forEach(el =>
+    el.classList.remove('drag-source', 'drag-target'));
+  dragSrcId = null;
+}
+
+
+/* ── Sorting ─────────────────────────────────────────────────────────── */
+
+const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
+
+sortAZ.addEventListener('click',      () => { files.sort(byName);            renderFileList(); });
+sortZA.addEventListener('click',      () => { files.sort(byName).reverse();  renderFileList(); });
+sortReverse.addEventListener('click', () => { files.reverse();               renderFileList(); });
+
+
+/* ── Drop zone ───────────────────────────────────────────────────────── */
+
+dropzone.addEventListener('dragover', e => {
+  e.preventDefault();
+  dropzone.classList.add('drag-over');
+});
+
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag-over'));
+
+dropzone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropzone.classList.remove('drag-over');
+  addFiles([...e.dataTransfer.files]);
+  fileInput.value = '';
+});
+
+fileInput.addEventListener('change', () => {
+  addFiles([...fileInput.files]);
+  fileInput.value = '';
+});
+
+clearBtn.addEventListener('click', () => {
+  files = [];
+  renderFileList();
+});
+
+
+/* ── Combine ─────────────────────────────────────────────────────────── */
+
+combineBtn.addEventListener('click', async () => {
+
+  if (!files.length) return;
+
+  combineBtn.disabled = true;
+  setFlash(statusBar, spinner, statusText, 'Merging…', 'working');
+
+  try {
+    const { PDFDocument } = PDFLib;
+
+    const merged = await PDFDocument.create();
+    let totalPages = 0;
+
+    for (let i = 0; i < files.length; i++) {
+
+      setFlash(statusBar, spinner, statusText,
+               `Reading ${i + 1} of ${files.length}: ${files[i].name}`, 'working');
+
+      const buf   = await files[i].file.arrayBuffer();
+      const doc   = await PDFDocument.load(buf, { ignoreEncryption: true });
+      const idx   = doc.getPageIndices();
+      const pages = await merged.copyPages(doc, idx);
+
+      pages.forEach(p => merged.addPage(p));
+      totalPages += idx.length;
+    }
+
+    setFlash(statusBar, spinner, statusText,
+             `Writing output (${totalPages} pages)…`, 'working');
+
+    const bytes = await merged.save();
+    downloadPdf(bytes, outputName.value, 'combined');
+
+    setFlash(statusBar, spinner, statusText,
+             `${files.length} files merged — ${totalPages} pages`, 'success');
+
+  } catch (err) {
+
+    setFlash(statusBar, spinner, statusText, 'Error: ' + err.message, 'error');
+    console.error(err);
+
+  } finally {
+    combineBtn.disabled = false;
+  }
+
+});
+
+
+// ═══════════════════════════════════════════════════════════════════════
+//  EDIT DOCUMENT MODE
+// ═══════════════════════════════════════════════════════════════════════
+//
+//  The strip is the whole document. Each entry in `pages` is one page of
+//  the finished PDF, pointing back at the file it came from:
+//
+//      { uid, srcId, srcPage, rotation }
+//
+//  srcPage is 1-based. rotation is the extra turn added on top of the
+//  page's own, in degrees clockwise: 0, 90, 180 or 270.
+//
+//  Page entries are never changed in place — an edit swaps in new
+//  entries — so an undo snapshot is just a copy of the `pages` array.
+//
+//  `sources` holds every file brought in — the document being edited
+//  plus anything inserted into it — keyed by srcId:
+//
+//      { id, file, name, pdf, pageCount, colour, isBase }
+//
+//  Building the PDF simply writes `pages` out in order.
+// ═══════════════════════════════════════════════════════════════════════
+
+const SOURCE_COLOURS = ['#8250df', '#bc4c00', '#1b7c83', '#bf3989', '#9a6700', '#0969da'];
+const BASE_COLOUR    = '#afb8c1';
+
+const ICON_X_SMALL = '<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"/></svg>';
+
+
+let sources     = new Map();   // srcId -> source
+let pages       = [];          // the document, in order
+let baseSrcId   = null;
+
+let srcCounter  = 0;
+let uidCounter  = 0;
+let colourIndex = 0;
+
+let selected    = new Set();   // uids of selected pages
+let anchorUid   = null;        // where a shift-click range starts from
+
+let undoStack   = [];          // earlier versions of `pages`
+let redoStack   = [];
+const HISTORY_LIMIT = 100;
+
+let activeGap   = null;        // gap waiting for a file from the picker
+let dragUids    = null;        // pages being dragged (null when not dragging)
+let dropGap     = null;        // gap currently highlighted as the drop point
+
+const thumbCache   = new Map();   // "srcId:page" -> { url, width, height }
+const thumbPending = new Set();   // keys currently being rendered
+
+
+const editPanel    = document.getElementById('panel-edit');
+const baseDropzone = document.getElementById('baseDropzone');
+const baseInput    = document.getElementById('baseInput');
+const baseLoaded   = document.getElementById('baseLoaded');
+const baseNameEl   = document.getElementById('baseName');
+const pageTotalEl  = document.getElementById('pageTotal');
+const changeBtn    = document.getElementById('changeBaseBtn');
+const legendEl     = document.getElementById('legend');
+const selActions   = document.getElementById('selActions');
+const selCountEl   = document.getElementById('selCount');
+const deleteSelBtn = document.getElementById('deleteSelBtn');
+const rotLeftBtn   = document.getElementById('rotLeftBtn');
+const rotRightBtn  = document.getElementById('rotRightBtn');
+const duplicateBtn = document.getElementById('duplicateBtn');
+const extractBtn   = document.getElementById('extractBtn');
+const undoBtn      = document.getElementById('undoBtn');
+const redoBtn      = document.getElementById('redoBtn');
+const pageGrid     = document.getElementById('pageGrid');
+const slotInput    = document.getElementById('slotInput');
+const dragGhost    = document.getElementById('dragGhost');
+const editOutput   = document.getElementById('editOutputName');
+const buildBtn     = document.getElementById('buildBtn');
+const resetBtn     = document.getElementById('resetBtn');
+const editStatus   = document.getElementById('editStatus');
+const editSpinner  = document.getElementById('editSpinner');
+const editStatusTx = document.getElementById('editStatusText');
+
+
+function editFlash(msg, type) {
+  setFlash(editStatus, editSpinner, editStatusTx, msg, type);
+}
+
+
+function stripExt(name) {
+  return name.replace(/\.pdf$/i, '');
+}
+
+
+function plural(n, word) {
+  return n + ' ' + word + (n === 1 ? '' : 's');
+}
+
+
+// Stop the browser opening a PDF that is dropped just outside a target
+window.addEventListener('dragover', e => {
+  if (e.dataTransfer.types.includes('Files')) e.preventDefault();
+});
+
+window.addEventListener('drop', e => e.preventDefault());
+
+
+/* ── Sources ─────────────────────────────────────────────────────────── */
+
+/** Read a PDF with pdf.js (for page count and thumbnails) and register it. */
+async function loadSource(file, isBase) {
+
+  // pdf.js detaches the buffer it is given, so it gets its own copy
+  const buf = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+
+  const source = {
+    id:        ++srcCounter,
+    file:      file,
+    name:      file.name,
+    pdf:       pdf,
+    pageCount: pdf.numPages,
+    isBase:    isBase,
+    colour:    isBase ? BASE_COLOUR
+                      : SOURCE_COLOURS[colourIndex++ % SOURCE_COLOURS.length]
+  };
+
+  sources.set(source.id, source);
+  return source;
+}
+
+
+/** One strip entry for every page of a source, in its original order. */
+function pagesOf(source) {
+
+  return Array.from({ length: source.pageCount }, (_, i) => ({
+    uid:      ++uidCounter,
+    srcId:    source.id,
+    srcPage:  i + 1,
+    rotation: 0
+  }));
+
+}
+
+
+function dropSource(srcId) {
+
+  const source = sources.get(srcId);
+  if (!source) return;
+
+  if (source.pdf && source.pdf.destroy) source.pdf.destroy();   // free pdf.js memory
+  sources.delete(srcId);
+}
+
+
+function resetAll() {
+
+  for (const id of [...sources.keys()]) dropSource(id);
+
+  pages       = [];
+  baseSrcId   = null;
+  colourIndex = 0;
+
+  selected.clear();
+  anchorUid = null;
+
+  undoStack = [];
+  redoStack = [];
+
+  for (const t of thumbCache.values()) URL.revokeObjectURL(t.url);
+
+  thumbCache.clear();
+  thumbPending.clear();
+}
+
+
+/* ── Loading the document to edit ────────────────────────────────────── */
+
+async function loadBase(file) {
+
+  if (!isPdf(file)) return;
+
+  editFlash('Reading document…', 'working');
+
+  try {
+    resetAll();
+
+    const source = await loadSource(file, true);
+
+    baseSrcId = source.id;
+    pages     = pagesOf(source);
+
+    baseNameEl.textContent = file.name;
+    editOutput.value       = stripExt(file.name) + '-edited';
+
+    baseDropzone.style.display = 'none';
+    baseLoaded.style.display   = '';
+
+    renderStrip();
+    clearFlash(editStatus);
+
+  } catch (err) {
+    editFlash('Could not read that PDF: ' + err.message, 'error');
+    console.error(err);
+  }
+
+}
+
+
+baseDropzone.addEventListener('dragover', e => {
+  e.preventDefault();
+  baseDropzone.classList.add('drag-over');
+});
+
+baseDropzone.addEventListener('dragleave', () => baseDropzone.classList.remove('drag-over'));
+
+baseDropzone.addEventListener('drop', e => {
+  e.preventDefault();
+  baseDropzone.classList.remove('drag-over');
+
+  const f = [...e.dataTransfer.files].find(isPdf);
+  if (f) loadBase(f);
+
+  baseInput.value = '';
+});
+
+baseInput.addEventListener('change', () => {
+  if (baseInput.files[0]) loadBase(baseInput.files[0]);
+  baseInput.value = '';
+});
+
+
+changeBtn.addEventListener('click', () => {
+
+  resetAll();
+
+  baseLoaded.style.display   = 'none';
+  baseDropzone.style.display = 'block';
+
+  clearFlash(editStatus);
+});
+
+
+resetBtn.addEventListener('click', () => {
+
+  // Put the original pages back in order. Inserted files stay loaded,
+  // so this can be undone like any other edit.
+  remember();
+
+  pages = pagesOf(sources.get(baseSrcId));
+
+  selected.clear();
+  anchorUid = null;
+
+  renderStrip();
+  clearFlash(editStatus);
+});
+
+
+/* ── Drawing the strip ───────────────────────────────────────────────── */
+
+/**
+ * The strip is: gap 0, page 1, gap 1, page 2, … gap n.
+ * Gap g is the position *before* pages[g], so gap 0 is the very start
+ * and gap pages.length is the very end.
+ */
+function renderStrip() {
+
+  pageGrid.innerHTML = '';
+
+  for (let g = 0; g <= pages.length; g++) {
+
+    pageGrid.appendChild(makeSlot(g));
+
+    if (g < pages.length) {
+      pageGrid.appendChild(makePageCard(pages[g], g));
+    }
+
+  }
+
+  if (!pages.length) {
+    const msg = document.createElement('div');
+    msg.className   = 'strip-empty';
+    msg.textContent = 'No pages left — click the gap to insert a PDF, or use Reset to original.';
+    pageGrid.appendChild(msg);
+  }
+
+  dropGap = null;
+
+  pageTotalEl.textContent = plural(pages.length, 'page');
+
+  renderLegend();
+  renderSelectionInfo();
+  renderHistoryButtons();
+  observeThumbnails();
+}
+
+
+function makeSlot(gap) {
+
+  const slot = document.createElement('div');
+
+  slot.className   = 'slot';
+  slot.dataset.gap = gap;
+  slot.title       = 'Insert a PDF here';
+  slot.innerHTML   = `<div class="slot-line"></div><span class="slot-plus">${ICON_PLUS}</span>`;
+
+  slot.addEventListener('click', () => {
+    activeGap = gap;
+    slotInput.click();
+  });
+
+  return slot;
+}
+
+
+function makePageCard(page, index) {
+
+  const source = sources.get(page.srcId);
+  const card   = document.createElement('div');
+  const key    = page.srcId + ':' + page.srcPage;
+
+  card.className = 'page-card'
+                 + (source.isBase ? '' : ' inserted')
+                 + (selected.has(page.uid) ? ' selected' : '');
+
+  card.draggable     = true;
+  card.dataset.uid   = page.uid;
+  card.dataset.index = index;
+  card.title         = source.name + ' — page ' + page.srcPage;
+
+  card.style.setProperty('--src', source.colour);
+
+  let srcLabel = source.isBase
+    ? 'p.' + page.srcPage
+    : escapeHtml(stripExt(source.name)) + ' · p.' + page.srcPage;
+
+  if (page.rotation) srcLabel += ' · ' + page.rotation + '°';
+
+  card.innerHTML = `
+    <div class="page-thumb" data-key="${key}"></div>
+    <div class="page-label">
+      <span class="page-pos">${index + 1}</span>
+      <span class="page-src">${srcLabel}</span>
+    </div>
+    <button class="page-rot" title="Rotate this page" aria-label="Rotate this page">↻</button>
+    <button class="page-del" title="Remove this page" aria-label="Remove this page">${ICON_X_SMALL}</button>
+  `;
+
+  // Reuse the thumbnail if it has already been drawn
+  const holder = card.querySelector('.page-thumb');
+
+  if (thumbCache.has(key)) fillThumb(holder, key, page.rotation);
+  else                     holder.classList.add('loading');
+
+  return card;
+}
+
+
+function renderLegend() {
+
+  legendEl.innerHTML = '';
+
+  for (const source of sources.values()) {
+
+    const inStrip = pages.filter(p => p.srcId === source.id).length;
+
+    // An inserted file with nothing left in the strip stays loaded
+    // (so undo can bring its pages back) but is not listed.
+    if (!source.isBase && inStrip === 0) continue;
+
+    const meta = inStrip === source.pageCount
+      ? plural(inStrip, 'page')
+      : inStrip + ' of ' + plural(source.pageCount, 'page');
+
+    const chip = document.createElement('span');
+    chip.className = 'chip' + (source.isBase ? '' : ' removable');
+    chip.style.setProperty('--src', source.colour);
+
+    chip.innerHTML = `
+      <span class="chip-dot"></span>
+      <span class="chip-name" title="${escapeHtml(source.name)}">${escapeHtml(source.name)}</span>
+      <span class="chip-meta">${source.isBase ? 'original · ' : ''}${meta}</span>
+      ${source.isBase ? '' :
+        `<button class="chip-x" data-src="${source.id}" title="Remove all pages from this file"
+                 aria-label="Remove this file">${ICON_X_SMALL}</button>`}
+    `;
+
+    legendEl.appendChild(chip);
+  }
+
+}
+
+
+legendEl.addEventListener('click', e => {
+
+  const btn = e.target.closest('.chip-x');
+  if (!btn) return;
+
+  const srcId = +btn.dataset.src;
+
+  remember();
+  pages = pages.filter(p => p.srcId !== srcId);
+  forgetMissingSelection();
+
+  renderStrip();
+});
+
+
+/* ── Selection ───────────────────────────────────────────────────────── */
+
+function renderSelectionInfo() {
+
+  const n = selected.size;
+
+  selActions.style.display = n ? 'flex' : 'none';
+  selCountEl.textContent   = n + ' selected';
+}
+
+
+function updateSelectionClasses() {
+
+  pageGrid.querySelectorAll('.page-card').forEach(card =>
+    card.classList.toggle('selected', selected.has(+card.dataset.uid)));
+
+  renderSelectionInfo();
+}
+
+
+function clearSelection() {
+  selected.clear();
+  anchorUid = null;
+  updateSelectionClasses();
+}
+
+
+/** Drop any selected uids that are no longer in the strip. */
+function forgetMissingSelection() {
+
+  const present = new Set(pages.map(p => p.uid));
+
+  for (const uid of [...selected]) {
+    if (!present.has(uid)) selected.delete(uid);
+  }
+
+  if (!present.has(anchorUid)) anchorUid = null;
+}
+
+
+function handleSelectClick(uid, e) {
+
+  const additive = e.ctrlKey || e.metaKey;
+
+  // Shift-click: select the run between the anchor and this page
+  if (e.shiftKey && anchorUid !== null) {
+
+    const a = pages.findIndex(p => p.uid === anchorUid);
+    const b = pages.findIndex(p => p.uid === uid);
+
+    if (a !== -1 && b !== -1) {
+
+      const lo = Math.min(a, b);
+      const hi = Math.max(a, b);
+
+      if (!additive) selected.clear();
+
+      for (let i = lo; i <= hi; i++) selected.add(pages[i].uid);
+
+      updateSelectionClasses();
+      return;
+    }
+
+  }
+
+  // Ctrl / Cmd-click: toggle this page in or out
+  if (additive) {
+    if (selected.has(uid)) selected.delete(uid);
+    else                   selected.add(uid);
+  }
+
+  // Plain click: just this page
+  else {
+    selected = new Set([uid]);
+  }
+
+  anchorUid = uid;
+  updateSelectionClasses();
+}
+
+
+pageGrid.addEventListener('click', e => {
+
+  // Rotate-page button
+  const rot = e.target.closest('.page-rot');
+
+  if (rot) {
+    rotatePages([+rot.closest('.page-card').dataset.uid], 90);
+    return;
+  }
+
+  // Remove-page button
+  const del = e.target.closest('.page-del');
+
+  if (del) {
+    const uid = +del.closest('.page-card').dataset.uid;
+    deletePages([uid]);
+    return;
+  }
+
+  // Click on a page selects it
+  const card = e.target.closest('.page-card');
+
+  if (card) {
+    handleSelectClick(+card.dataset.uid, e);
+    return;
+  }
+
+  // Click on empty background clears the selection (gaps have their own handler)
+  if (!e.target.closest('.slot')) clearSelection();
+});
+
+
+deleteSelBtn.addEventListener('click', () => deletePages([...selected]));
+rotLeftBtn  .addEventListener('click', () => rotatePages([...selected], 270));
+rotRightBtn .addEventListener('click', () => rotatePages([...selected],  90));
+duplicateBtn.addEventListener('click', () => duplicatePages([...selected]));
+extractBtn  .addEventListener('click', () => extractSelected());
+undoBtn     .addEventListener('click', () => undo());
+redoBtn     .addEventListener('click', () => redo());
+
+
+document.addEventListener('keydown', e => {
+
+  if (!editPanel.classList.contains('active')) return;
+  if (baseLoaded.style.display === 'none')    return;
+  if (e.target.matches('input, textarea'))    return;
+
+  const mod = e.ctrlKey || e.metaKey;
+  const key = e.key.toLowerCase();
+
+  if (e.key === 'Escape') clearSelection();
+
+  // Delete / Backspace removes the selected pages (undo brings them back)
+  if ((e.key === 'Delete' || e.key === 'Backspace') && selected.size) {
+    e.preventDefault();
+    deletePages([...selected]);
+  }
+
+  // Ctrl+Z undoes · Ctrl+Shift+Z or Ctrl+Y redoes
+  if (mod && key === 'z' && !e.shiftKey) {
+    e.preventDefault();
+    undo();
+  }
+
+  if (mod && (key === 'y' || (key === 'z' && e.shiftKey))) {
+    e.preventDefault();
+    redo();
+  }
+
+  // Ctrl / Cmd + A selects every page
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+    e.preventDefault();
+    selected = new Set(pages.map(p => p.uid));
+    updateSelectionClasses();
+  }
+
+});
+
+
+/* ── Removing and moving pages ───────────────────────────────────────── */
+
+function deletePages(uids) {
+
+  const gone = new Set(uids);
+  if (!gone.size) return;
+
+  remember();
+  pages = pages.filter(p => !gone.has(p.uid));
+  forgetMissingSelection();
+
+  renderStrip();
+  clearFlash(editStatus);
+}
+
+
+/**
+ * Move a set of pages so they sit together at `gap`, keeping their
+ * existing order relative to each other.
+ */
+function movePages(uids, gap) {
+
+  const moving = new Set(uids);
+
+  // Every moving page in front of the gap shifts the gap left by one
+  // once those pages are lifted out.
+  const shift = pages.slice(0, gap).filter(p => moving.has(p.uid)).length;
+
+  const lifted = pages.filter(p =>  moving.has(p.uid));
+  const rest   = pages.filter(p => !moving.has(p.uid));
+
+  rest.splice(gap - shift, 0, ...lifted);
+
+  // Dropped back where they started — nothing to record
+  if (rest.every((p, i) => p === pages[i])) {
+    renderStrip();
+    return;
+  }
+
+  remember();
+  pages = rest;
+
+  renderStrip();
+  clearFlash(editStatus);
+}
+
+
+/** Turn pages by `degrees` clockwise (90 = right, 270 = left). */
+function rotatePages(uids, degrees) {
+
+  const turning = new Set(uids);
+  if (!turning.size) return;
+
+  remember();
+
+  pages = pages.map(p => turning.has(p.uid)
+    ? { ...p, rotation: (p.rotation + degrees) % 360 }
+    : p);
+
+  renderStrip();
+  clearFlash(editStatus);
+}
+
+
+/**
+ * Copy pages. The copies go in as one block straight after the last
+ * of the originals, and become the selection so they can be dragged away.
+ */
+function duplicatePages(uids) {
+
+  const chosen    = new Set(uids);
+  const originals = pages.filter(p => chosen.has(p.uid));
+
+  if (!originals.length) return;
+
+  remember();
+
+  const copies = originals.map(p => ({ ...p, uid: ++uidCounter }));
+  const last   = pages.indexOf(originals[originals.length - 1]);
+
+  pages = [
+    ...pages.slice(0, last + 1),
+    ...copies,
+    ...pages.slice(last + 1)
+  ];
+
+  selected  = new Set(copies.map(p => p.uid));
+  anchorUid = null;
+
+  renderStrip();
+  clearFlash(editStatus);
+}
+
+
+/* ── Undo / redo ─────────────────────────────────────────────────────── */
+
+/** Call just before any edit to `pages`. */
+function remember() {
+
+  undoStack.push(pages.slice());
+
+  if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
+
+  redoStack = [];   // a fresh edit ends the redo trail
+}
+
+
+function undo() {
+
+  if (!undoStack.length) return;
+
+  redoStack.push(pages.slice());
+  pages = undoStack.pop();
+
+  forgetMissingSelection();
+  renderStrip();
+  clearFlash(editStatus);
+}
+
+
+function redo() {
+
+  if (!redoStack.length) return;
+
+  undoStack.push(pages.slice());
+  pages = redoStack.pop();
+
+  forgetMissingSelection();
+  renderStrip();
+  clearFlash(editStatus);
+}
+
+
+function renderHistoryButtons() {
+  undoBtn.disabled = !undoStack.length;
+  redoBtn.disabled = !redoStack.length;
+}
+
+
+/* ── Inserting other PDFs ────────────────────────────────────────────── */
+
+async function insertFiles(fileArray, gap) {
+
+  const pdfs = fileArray.filter(isPdf);
+  if (!pdfs.length) return;
+
+  editFlash('Reading ' + (pdfs.length === 1 ? pdfs[0].name : pdfs.length + ' files') + '…', 'working');
+
+  try {
+    const added = [];
+
+    for (const f of pdfs) {
+      const source = await loadSource(f, false);
+      added.push(...pagesOf(source));
+    }
+
+    remember();
+    pages.splice(gap, 0, ...added);
+
+    // Select what was just added, so it is easy to see — and to move
+    selected  = new Set(added.map(p => p.uid));
+    anchorUid = null;
+
+    renderStrip();
+    clearFlash(editStatus);
+
+  } catch (err) {
+    editFlash('Could not read that PDF: ' + err.message, 'error');
+    console.error(err);
+  }
+
+}
+
+
+slotInput.addEventListener('change', () => {
+
+  if (activeGap !== null) insertFiles([...slotInput.files], activeGap);
+
+  slotInput.value = '';
+  activeGap       = null;
+});
+
+
+/* ── Drag and drop on the strip ──────────────────────────────────────── */
+
+/**
+ * Work out which gap the pointer is over:
+ *   over a gap          -> that gap
+ *   over a page's left  -> the gap before it
+ *   over a page's right -> the gap after it
+ */
+function gapFromEvent(e) {
+
+  const slot = e.target.closest('.slot');
+  if (slot) return +slot.dataset.gap;
+
+  const card = e.target.closest('.page-card');
+
+  if (card) {
+    const r = card.getBoundingClientRect();
+    const i = +card.dataset.index;
+    return (e.clientX < r.left + r.width / 2) ? i : i + 1;
+  }
+
+  return null;
+}
+
+
+function showDropGap(gap) {
+
+  if (gap === dropGap) return;
+
+  hideDropGap();
+
+  const slot = pageGrid.querySelector(`.slot[data-gap="${gap}"]`);
+  if (slot) slot.classList.add('drag-over');
+
+  dropGap = gap;
+}
+
+
+function hideDropGap() {
+  pageGrid.querySelectorAll('.slot.drag-over').forEach(s => s.classList.remove('drag-over'));
+  dropGap = null;
+}
+
+
+pageGrid.addEventListener('dragstart', e => {
+
+  const card = e.target.closest('.page-card');
+  if (!card) return;
+
+  const uid = +card.dataset.uid;
+
+  // Dragging an unselected page drags just that page
+  if (!selected.has(uid)) {
+    selected  = new Set([uid]);
+    anchorUid = uid;
+    updateSelectionClasses();
+  }
+
+  // Move in strip order, not the order they were clicked
+  dragUids = pages.filter(p => selected.has(p.uid)).map(p => p.uid);
+
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', 'pdf-pages');
+
+  if (dragUids.length > 1) {
+    dragGhost.textContent = dragUids.length + ' pages';
+    e.dataTransfer.setDragImage(dragGhost, 12, 12);
+  }
+
+  // Fade the pages once the browser has taken its drag snapshot
+  requestAnimationFrame(() =>
+    pageGrid.querySelectorAll('.page-card.selected').forEach(c => c.classList.add('moving')));
+});
+
+
+pageGrid.addEventListener('dragover', e => {
+
+  const isFiles = e.dataTransfer.types.includes('Files');
+
+  if (!dragUids && !isFiles) return;
+
+  e.preventDefault();
+  e.dataTransfer.dropEffect = isFiles ? 'copy' : 'move';
+
+  const gap = gapFromEvent(e);
+  if (gap !== null) showDropGap(gap);
+});
+
+
+pageGrid.addEventListener('dragleave', e => {
+  if (!pageGrid.contains(e.relatedTarget)) hideDropGap();
+});
+
+
+pageGrid.addEventListener('drop', e => {
+
+  e.preventDefault();
+
+  const gap = gapFromEvent(e) ?? dropGap;
+  const uids = dragUids;
+
+  hideDropGap();
+  dragUids = null;   // the drag source is about to be redrawn, so dragend may not fire
+
+  if (gap === null) return;
+
+  if (uids) movePages(uids, gap);
+  else      insertFiles([...e.dataTransfer.files], gap);
+});
+
+
+pageGrid.addEventListener('dragend', () => {
+
+  dragUids = null;
+  hideDropGap();
+
+  pageGrid.querySelectorAll('.page-card.moving').forEach(c => c.classList.remove('moving'));
+});
+
+
+/* ── Lazy thumbnail rendering ────────────────────────────────────────── */
+
+let thumbObserver = null;
+
+function observeThumbnails() {
+
+  if (thumbObserver) thumbObserver.disconnect();
+
+  thumbObserver = new IntersectionObserver(entries => {
+
+    for (const entry of entries) {
+
+      if (!entry.isIntersecting) continue;
+
+      thumbObserver.unobserve(entry.target);
+      renderThumb(entry.target.dataset.key);
+    }
+
+  }, { root: null, rootMargin: '200px' });
+
+  pageGrid.querySelectorAll('.page-thumb.loading').forEach(el => thumbObserver.observe(el));
+}
+
+
+async function renderThumb(key) {
+
+  if (thumbCache.has(key))   { placeThumb(key); return; }
+  if (thumbPending.has(key)) return;
+
+  const [srcId, pageNo] = key.split(':').map(Number);
+  const source = sources.get(srcId);
+
+  if (!source) return;
+
+  thumbPending.add(key);
+
+  try {
+    const page     = await source.pdf.getPage(pageNo);
+    const unscaled = page.getViewport({ scale: 1 });
+
+    // fit the page inside the 112 x 150 thumbnail box
+    const dpr      = window.devicePixelRatio || 1;
+    const scale    = Math.min(110 / unscaled.width, 147 / unscaled.height);
+    const viewport = page.getViewport({ scale: scale * dpr });
+
+    const canvas  = document.createElement('canvas');
+    canvas.width  = viewport.width;
+    canvas.height = viewport.height;
+
+    await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+
+    // Kept as an image URL, so one thumbnail can show in several places
+    // at once — a duplicated page shares its original's.
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+
+    thumbCache.set(key, {
+      url:    URL.createObjectURL(blob),
+      width:  viewport.width  / dpr,
+      height: viewport.height / dpr
+    });
+
+  } catch (err) {
+    console.error('Thumbnail failed for ' + key, err);
+
+  } finally {
+    thumbPending.delete(key);
+    placeThumb(key);
+  }
+
+}
+
+
+/** Put a finished thumbnail into every card showing that page. */
+function placeThumb(key) {
+
+  pageGrid.querySelectorAll(`.page-thumb[data-key="${key}"]`).forEach(holder => {
+
+    holder.classList.remove('loading');
+
+    if (!thumbCache.has(key)) return;
+
+    const uid  = +holder.closest('.page-card').dataset.uid;
+    const page = pages.find(p => p.uid === uid);
+
+    fillThumb(holder, key, page ? page.rotation : 0);
+  });
+
+}
+
+
+/** Show a cached thumbnail in a holder, turned to the page's rotation. */
+function fillThumb(holder, key, rotation) {
+
+  const t   = thumbCache.get(key);
+  const img = document.createElement('img');
+
+  img.src          = t.url;
+  img.alt          = '';
+  img.draggable    = false;
+  img.style.width  = t.width  + 'px';
+  img.style.height = t.height + 'px';
+
+  // Turned on its side, the page has to shrink to still fit the box
+  const sideways = rotation % 180 !== 0;
+  const fit      = sideways ? Math.min(110 / t.height, 147 / t.width) : 1;
+
+  img.style.transform = `rotate(${rotation}deg) scale(${fit})`;
+
+  holder.classList.remove('loading');
+  holder.innerHTML = '';
+  holder.appendChild(img);
+}
+
+
+/* ── Building the finished document ──────────────────────────────────── */
+
+/**
+ * Write a list of strip entries out as a PDF and download it.
+ * Used for the whole document ("Build PDF") and for "Extract".
+ */
+async function buildPdf(list, filename, fallback, button) {
+
+  button.disabled = true;
+
+  try {
+    const { PDFDocument, degrees } = PDFLib;
+
+    const out    = await PDFDocument.create();
+    const copied = new Map();   // uid -> page copied into `out`
+    const used   = [...new Set(list.map(p => p.srcId))];
+
+    for (let i = 0; i < used.length; i++) {
+
+      const source = sources.get(used[i]);
+
+      editFlash(`Reading ${i + 1} of ${used.length}: ${source.name}`, 'working');
+
+      const doc = await PDFDocument.load(await source.file.arrayBuffer(), { ignoreEncryption: true });
+
+      // Copy everything needed from this file in ONE call, so fonts and
+      // images shared between its pages are only embedded once.
+      // A duplicated page simply appears in the list twice.
+      const entries = list.filter(p => p.srcId === source.id);
+      const result  = await out.copyPages(doc, entries.map(p => p.srcPage - 1));
+
+      entries.forEach((p, k) => copied.set(p.uid, result[k]));
+    }
+
+    editFlash('Assembling ' + plural(list.length, 'page') + '…', 'working');
+
+    for (const p of list) {
+
+      const pg = copied.get(p.uid);
+
+      if (!pg) {
+        throw new Error(`page ${p.srcPage} of ${sources.get(p.srcId).name} could not be read`);
+      }
+
+      // Add our turn on top of whatever rotation the page already had
+      if (p.rotation) {
+        const angle = (pg.getRotation().angle + p.rotation) % 360;
+        pg.setRotation(degrees((angle + 360) % 360));
+      }
+
+      out.addPage(pg);
+    }
+
+    const bytes = await out.save();
+    downloadPdf(bytes, filename, fallback);
+
+    editFlash('Built — ' + plural(out.getPageCount(), 'page'), 'success');
+
+  } catch (err) {
+
+    editFlash('Error: ' + err.message, 'error');
+    console.error(err);
+
+  } finally {
+    button.disabled = false;
+  }
+
+}
+
+
+buildBtn.addEventListener('click', () => {
+
+  if (!pages.length) {
+    editFlash('There are no pages left to build.', 'error');
+    return;
+  }
+
+  buildPdf(pages, editOutput.value, 'edited', buildBtn);
+});
+
+
+function extractSelected() {
+
+  const chosen = pages.filter(p => selected.has(p.uid));
+  if (!chosen.length) return;
+
+  const name = (stripExt(editOutput.value.trim()) || 'edited') + '-extract';
+
+  buildPdf(chosen, name, 'extract', extractBtn);
+}
+</script>
+</body>
+</html>

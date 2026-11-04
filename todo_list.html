@@ -1,0 +1,4791 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Todo</title>
+<style>
+/* ==========================================================================
+
+   SOFT PLATINUM THEME — v1  (Nov 2026)
+
+   Shared look for the Work Tools suite. GitHub light colours and type,
+   with a gently physical finish borrowed from Mac OS 9 "Platinum":
+   raised buttons and panels, sunken wells and fields, a ring round the
+   default button, centred title between faint grooves, striped meters.
+
+   --------------------------------------------------------------------------
+   HOW TO USE
+   --------------------------------------------------------------------------
+
+   The tools are single files with no build step, so this whole file is
+   pasted into the tool's <style> block, at the top, before the tool's own
+   rules. Keep the version line above so it is clear which theme a tool is
+   on. When the theme changes, bump the version and re-paste.
+
+   Everything is driven by the --sp-* variables in section 1. Change a
+   colour there, not in the component rules.
+
+   Class names are plain and readable (.btn, .card, .well ...). When
+   converting an older tool, remove its own rules for those classes so
+   the two sets do not fight.
+
+   Light source: from above. Two recipes are used throughout:
+
+     raised  = white top highlight + soft shadow underneath
+     sunken  = soft inner shadow at the top
+
+   Keep FLAT (do not theme): 3D viewports, canvases, very dense data
+   tables, and printed output (section 16 strips the finish for print).
+
+   --------------------------------------------------------------------------
+   MARKUP CHEAT SHEET
+   --------------------------------------------------------------------------
+
+   App shell
+
+     <div class="app">
+       <header class="titlebar">
+         <button class="icon-btn" aria-label="Toggle sidebar"> svg </button>
+         <div class="spacer"></div>
+         <div class="grooves" aria-hidden="true"></div>
+         <div class="brand">Tool name<span class="ver">v12</span></div>
+         <div class="grooves" aria-hidden="true"></div>
+         <div class="spacer"></div>
+         <button class="btn">Export</button>
+       </header>
+       <div class="body">
+         <nav class="side"> ... </nav>
+         <main class="main"> ... </main>
+       </div>
+       <footer class="status"><span>Saved</span><span>Code ref</span></footer>
+     </div>
+
+   Buttons
+
+     <button class="btn">Reset</button>
+     <button class="btn primary">Calculate</button>
+     <button class="btn danger">Delete</button>
+     <button class="btn sm">New</button>
+     <span class="ring"><button class="btn primary">Calculate</button></span>
+                                            ^ default button (what Enter does)
+
+   Switches (segmented control)
+
+     <div class="seg" role="group" aria-label="Member type">
+       <button class="on" aria-pressed="true">Beam</button>
+       <button aria-pressed="false">Slab</button>
+     </div>
+
+   Sidebar list
+
+     <nav class="side">
+       <div class="side-head"><span>Projects</span><button class="btn sm">New</button></div>
+       <div class="well">
+         <div class="proj">Project name</div>
+         <a class="doc active" href="#">Document</a>
+       </div>
+     </nav>
+
+   Card with fields
+
+     <section class="card">
+       <h3>Section</h3>
+       <div class="card-body">
+         <div class="fields">
+           <div class="field">
+             <label for="b">Width b</label>
+             <div class="inp"><input id="b" value="300"><span class="unit">mm</span></div>
+           </div>
+         </div>
+       </div>
+     </section>
+
+   Results table in a well, with a meter and status badge
+
+     <h3>Results<span class="badge ok"><span class="lamp"></span>All checks pass</span></h3>
+     <div class="well">
+       <table class="table">
+         <tr><td>Bending</td><td class="num">0.79<div class="meter"><span style="width: 79%"></span></div></td></tr>
+       </table>
+     </div>
+
+     Badge / meter states:  ok (green, default) · warn (amber) · fail (red)
+       <span class="badge warn"> ... </span>      <div class="meter fail"> ... </div>
+
+   Tabs
+
+     <div class="tabs" role="tablist">
+       <button class="tab on" role="tab" aria-selected="true">Inputs</button>
+       <button class="tab" role="tab" aria-selected="false">Results</button>
+     </div>
+     <div class="tab-panel"> ... </div>
+
+   Menu (dropdown / popover)
+
+     <div class="menu" role="menu">
+       <button role="menuitem">Open…</button>
+       <div class="menu-sep"></div>
+       <button role="menuitem">Export DXF</button>
+     </div>
+
+   Dialog
+
+     <div class="backdrop">
+       <div class="dialog" role="dialog" aria-labelledby="dlg-title">
+         <div class="dialog-head"><div class="grooves"></div><h2 id="dlg-title">Save as</h2><div class="grooves"></div></div>
+         <div class="dialog-body"> ... </div>
+         <div class="dialog-foot">
+           <button class="btn">Cancel</button>
+           <span class="ring"><button class="btn primary">Save</button></span>
+         </div>
+       </div>
+     </div>
+
+   ========================================================================== */
+
+
+
+
+/* ==========================================================================
+   1. VARIABLES
+   ========================================================================== */
+
+:root {
+
+  /* ----- Type ----- */
+
+  --sp-font:       -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  --sp-font-mono:  ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sp-size:       14px;
+  --sp-size-small: 13px;
+  --sp-size-tiny:  12px;
+
+
+  /* ----- Surfaces (back to front) ----- */
+
+  --sp-ground:     #e4e8ec;   /* behind everything                        */
+  --sp-chrome:     #eceff2;   /* sidebars, title / status bars            */
+  --sp-panel:      #f7f8fa;   /* cards, dialogs                           */
+  --sp-well:       #ffffff;   /* sunken lists, tables, fields             */
+  --sp-pressed:    #dfe4e9;   /* a button or switch that is held down     */
+
+
+  /* ----- Outlines ----- */
+
+  --sp-line:        #c3cad2;  /* panels, wells, bars                      */
+  --sp-line-card:   #c8ced5;  /* cards                                    */
+  --sp-line-ctrl:   #aab2bb;  /* buttons, switches                        */
+  --sp-line-field:  #b4bcc6;  /* text fields                              */
+  --sp-line-soft:   #d5dbe1;  /* etched divider under card headings       */
+  --sp-line-row:    #eef1f4;  /* table rows                               */
+  --sp-ring:        #8f99a4;  /* default-button ring                      */
+
+
+  /* ----- Text ----- */
+
+  --sp-text:        #1f2328;
+  --sp-text-label:  #3d4650;  /* headings in chrome, table headers        */
+  --sp-text-muted:  #59636e;
+
+
+  /* ----- Accents (GitHub) ----- */
+
+  --sp-accent:        #0969da;   /* links, focus, checkboxes              */
+  --sp-accent-text:   #0550ae;   /* the chosen switch, link hover         */
+  --sp-selection:     #d6e7fb;   /* selected list row                     */
+  --sp-selection-hov: #f0f4f8;   /* hovered list row                      */
+
+  --sp-green:         #1f883d;   /* primary action                        */
+  --sp-green-top:     #2c974b;
+  --sp-green-line:    #1a7536;
+  --sp-green-text:    #116329;
+
+  --sp-amber:         #bf8700;
+  --sp-amber-text:    #7d4e00;
+
+  --sp-red:           #cf222e;
+  --sp-red-text:      #a40e26;
+
+
+  /* ----- Depth ----- */
+
+  --sp-highlight:     inset 0 1px 0 #ffffff;
+
+  --sp-raised:        inset 0 1px 0 #ffffff,
+                      0 1px 2px rgba(20, 30, 40, 0.12);
+
+  --sp-sunken:        inset 0 1px 2px rgba(20, 30, 40, 0.10);
+
+  --sp-held:          inset 0 1px 3px rgba(20, 30, 40, 0.16);
+
+  --sp-card-shadow:   inset 0 1px 0 #ffffff,
+                      0 1px 2px rgba(20, 30, 40, 0.06),
+                      0 3px 8px rgba(20, 30, 40, 0.06);
+
+  --sp-float-shadow:  inset 0 1px 0 #ffffff,
+                      0 6px 16px rgba(20, 30, 40, 0.18);
+
+  --sp-dialog-shadow: inset 0 1px 0 #ffffff,
+                      0 12px 32px rgba(20, 30, 40, 0.25);
+
+  --sp-focus:         0 0 0 3px rgba(9, 105, 218, 0.2);
+
+  --sp-face:          linear-gradient(#ffffff, #eef1f4);   /* button face */
+  --sp-face-hover:    linear-gradient(#ffffff, #f4f6f8);
+
+
+  /* ----- Corners ----- */
+
+  --sp-r-ctrl:   5px;   /* buttons, switches, wells */
+  --sp-r-card:   6px;   /* cards, menus             */
+  --sp-r-field:  4px;   /* text fields              */
+  --sp-r-dialog: 8px;
+}
+
+
+
+
+/* ==========================================================================
+   2. BASE
+   ========================================================================== */
+
+body {
+  margin: 0;
+  font-family: var(--sp-font);
+  font-size: var(--sp-size);
+  line-height: 1.45;
+  color: var(--sp-text);
+  background: var(--sp-ground);
+}
+
+a       { color: var(--sp-accent); }
+a:hover { color: var(--sp-accent-text); }
+
+:focus-visible {
+  outline: 2px solid var(--sp-accent);
+  outline-offset: 1px;
+}
+
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+  accent-color: var(--sp-accent);
+}
+
+code, kbd, .mono {
+  font-family: var(--sp-font-mono);
+  font-size: 0.92em;
+}
+
+kbd {
+  padding: 0 5px;
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: 4px;
+  background: var(--sp-face);
+  box-shadow: var(--sp-raised);
+}
+
+
+
+
+/* ==========================================================================
+   3. APP SHELL
+   ========================================================================== */
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--sp-ground);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.main {
+  flex: 999 1 560px;
+  min-width: 0;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.spacer { flex: 1; }
+
+
+
+
+/* ==========================================================================
+   4. TITLE BAR
+   ========================================================================== */
+
+.titlebar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 7px 12px;
+  background: linear-gradient(#f9fafb, var(--sp-chrome));
+  border-bottom: 1px solid var(--sp-line);
+  box-shadow: var(--sp-highlight), 0 1px 3px rgba(20, 30, 40, 0.06);
+}
+
+/* Faint pinstripe grooves either side of the name */
+.grooves {
+  flex: 0 1 140px;
+  min-width: 16px;
+  height: 9px;
+  background: repeating-linear-gradient(
+    to bottom,
+    #cdd3da 0,       #cdd3da 1px,
+    #ffffff 1px,     #ffffff 2px,
+    transparent 2px, transparent 4px
+  );
+}
+
+.brand {
+  font-weight: 600;
+  font-size: var(--sp-size);
+  padding: 0 2px;
+  white-space: nowrap;
+}
+
+.ver {
+  margin-left: 6px;
+  font-weight: 500;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+
+
+
+/* ==========================================================================
+   5. BUTTONS
+   ========================================================================== */
+
+.btn,
+.icon-btn {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  font-weight: 500;
+  color: var(--sp-text);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-ctrl);
+  padding: 4px 14px;
+  min-height: 30px;
+  box-shadow: var(--sp-raised);
+  cursor: pointer;
+}
+
+.btn:hover,
+.icon-btn:hover {
+  background: var(--sp-face-hover);
+}
+
+/* Pressed: darkens and drops 1 px */
+.btn:active,
+.icon-btn:active {
+  transform: translateY(1px);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+.btn:disabled,
+.icon-btn:disabled {
+  color: var(--sp-text-muted);
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
+  background: var(--sp-face);
+  box-shadow: var(--sp-highlight);
+}
+
+.icon-btn {
+  width: 30px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+}
+
+.btn.sm {
+  min-height: 24px;
+  padding: 1px 8px;
+  font-size: var(--sp-size-tiny);
+}
+
+
+/* ----- Primary (green) ----- */
+
+.btn.primary {
+  color: #ffffff;
+  font-weight: 600;
+  background: linear-gradient(var(--sp-green-top), var(--sp-green));
+  border-color: var(--sp-green-line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2),
+              0 1px 2px rgba(20, 30, 40, 0.18);
+}
+
+.btn.primary:hover {
+  background: linear-gradient(#30a050, #22903f);
+}
+
+.btn.primary:active {
+  background: #1c7c38;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+
+/* ----- Danger (red text, red when pressed) ----- */
+
+.btn.danger {
+  color: var(--sp-red-text);
+}
+
+.btn.danger:active {
+  color: #ffffff;
+  background: var(--sp-red);
+  border-color: #a40e26;
+}
+
+
+/* ----- Default-button ring: wrap the button that Enter triggers ----- */
+
+.ring {
+  display: inline-flex;
+  padding: 2px;
+  border: 1.5px solid var(--sp-ring);
+  border-radius: 8px;
+  box-shadow: inset 0 1px 1px rgba(20, 30, 40, 0.08), 0 1px 0 #ffffff;
+}
+
+
+
+
+/* ==========================================================================
+   6. SWITCHES (segmented control) and TOOLBAR
+   ========================================================================== */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.seg {
+  display: inline-flex;
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: 0 1px 2px rgba(20, 30, 40, 0.12);
+}
+
+.seg button {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 4px 14px;
+  min-height: 30px;
+  margin-left: -1px;
+  border: 1px solid var(--sp-line-ctrl);
+  background: var(--sp-face);
+  color: var(--sp-text);
+  box-shadow: var(--sp-highlight);
+  cursor: pointer;
+}
+
+.seg button:first-child { margin-left: 0; border-radius: var(--sp-r-ctrl) 0 0 var(--sp-r-ctrl); }
+.seg button:last-child  { border-radius: 0 var(--sp-r-ctrl) var(--sp-r-ctrl) 0; }
+
+.seg button:hover { background: var(--sp-face-hover); }
+
+/* The chosen option stays held down */
+.seg button.on {
+  color: var(--sp-accent-text);
+  font-weight: 600;
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--sp-size-small);
+}
+
+.check input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+
+
+
+
+/* ==========================================================================
+   7. SIDEBAR and LISTS
+   ========================================================================== */
+
+.side {
+  flex: 1 1 240px;
+  background: var(--sp-chrome);
+  border-right: 1px solid var(--sp-line);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.7);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-label);
+}
+
+.side .well {
+  flex: 1;
+  padding: 4px;
+}
+
+.proj {
+  padding: 8px 8px 2px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-muted);
+}
+
+.doc {
+  display: block;
+  padding: 4px 8px 4px 16px;
+  border-radius: 3px;
+  color: var(--sp-text);
+  text-decoration: none;
+}
+
+.doc:hover  { background: var(--sp-selection-hov); color: var(--sp-text); }
+.doc.active { background: var(--sp-selection); font-weight: 600; }
+
+
+
+
+/* ==========================================================================
+   8. WELLS (sunken white areas for lists and tables)
+   ========================================================================== */
+
+.well {
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line);
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+  overflow: auto;
+}
+
+
+
+
+/* ==========================================================================
+   9. CARDS
+   ========================================================================== */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.card {
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-card);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-card-shadow);
+}
+
+/* Heading with an etched line beneath (dark line + white line) */
+.card h3 {
+  margin: 0 12px;
+  padding: 9px 2px 7px;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+.card-body { padding: 14px; }
+
+
+
+
+/* ==========================================================================
+   10. FIELDS
+   ========================================================================== */
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.field label {
+  display: block;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+/* The box. Holds an <input> or <select>, plus an optional .unit */
+.inp {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 8px;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-field);
+  border-radius: var(--sp-r-field);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+}
+
+.inp:focus-within {
+  border-color: var(--sp-accent);
+  box-shadow: var(--sp-sunken), var(--sp-focus);
+}
+
+.inp input,
+.inp select,
+.inp textarea {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  padding: 4px 0;
+}
+
+.inp textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+
+.unit {
+  margin-left: 6px;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+/* A field that is calculated, not typed */
+.inp.readonly {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+
+
+
+/* ==========================================================================
+   11. TABLES
+   ========================================================================== */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--sp-size-small);
+}
+
+.table th {
+  text-align: left;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-label);
+  padding: 5px 12px;
+  background: linear-gradient(#fbfcfd, #eef1f4);
+  border-bottom: 1px solid #d0d6dc;
+  border-right: 1px solid #e1e5ea;
+  box-shadow: var(--sp-highlight);
+}
+
+.table th:last-child { border-right: 0; }
+
+.table td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--sp-line-row);
+}
+
+.table tr:last-child td { border-bottom: 0; }
+
+.table tbody tr:hover td { background: #f8fafc; }
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dense tables: drop the header bevel so the data stays quiet */
+.table.flat th {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+
+
+
+/* ==========================================================================
+   12. METERS and STATUS BADGES
+   ========================================================================== */
+
+/* Utilisation / progress: a groove with a striped bar in it.
+   Set the bar's width inline:  <span style="width: 79%"></span> */
+
+.meter {
+  height: 9px;
+  margin-top: 3px;
+  padding: 1px;
+  box-sizing: border-box;
+  background: #eef1f4;
+  border: 1px solid var(--sp-line);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 1px rgba(20, 30, 40, 0.08);
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  max-width: 100%;
+  border-radius: 2px;
+  background: repeating-linear-gradient(-45deg, #2ea043 0, #2ea043 5px, #3fb153 5px, #3fb153 10px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.meter.warn span {
+  background: repeating-linear-gradient(-45deg, #bf8700 0, #bf8700 5px, #d4a72c 5px, #d4a72c 10px);
+}
+
+.meter.fail span {
+  background: repeating-linear-gradient(-45deg, #cf222e 0, #cf222e 5px, #e5534b 5px, #e5534b 10px);
+}
+
+
+/* Badge: a status lamp on a small raised plate */
+
+.badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  line-height: 18px;
+  padding: 1px 8px 1px 6px;
+  border: 1px solid #c3d9c8;
+  border-radius: 4px;
+  color: var(--sp-green-text);
+  background: linear-gradient(#f8fbf9, #edf5ef);
+  box-shadow: var(--sp-highlight), 0 1px 1px rgba(20, 30, 40, 0.06);
+  white-space: nowrap;
+}
+
+.lamp {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #c3f7c8, #2ea043 65%);
+  box-shadow: 0 0 3px rgba(46, 160, 67, 0.5);
+}
+
+.badge.warn {
+  color: var(--sp-amber-text);
+  border-color: #e6d29a;
+  background: linear-gradient(#fffcf0, #fbf3d6);
+}
+
+.badge.warn .lamp {
+  background: radial-gradient(circle at 35% 35%, #fff1b3, #d4a72c 65%);
+  box-shadow: 0 0 3px rgba(191, 135, 0, 0.5);
+}
+
+.badge.fail {
+  color: var(--sp-red-text);
+  border-color: #f1b5b9;
+  background: linear-gradient(#fff8f8, #ffebe9);
+}
+
+.badge.fail .lamp {
+  background: radial-gradient(circle at 35% 35%, #ffc1c0, #cf222e 65%);
+  box-shadow: 0 0 3px rgba(207, 34, 46, 0.5);
+}
+
+
+
+
+/* ==========================================================================
+   13. TABS
+   ========================================================================== */
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--sp-line-card);
+}
+
+.tab {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 5px 14px;
+  margin-bottom: -1px;
+  color: var(--sp-text-muted);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-bottom-color: var(--sp-line-card);
+  border-radius: var(--sp-r-ctrl) var(--sp-r-ctrl) 0 0;
+  box-shadow: var(--sp-highlight);
+  cursor: pointer;
+}
+
+.tab:hover { color: var(--sp-text); }
+
+/* The open tab joins the panel beneath it */
+.tab.on {
+  position: relative;
+  z-index: 1;
+  color: var(--sp-text);
+  font-weight: 600;
+  background: var(--sp-panel);
+  border-color: var(--sp-line-card);
+  border-bottom-color: var(--sp-panel);
+}
+
+.tab-panel {
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-card);
+  border-top: 0;
+  border-radius: 0 0 var(--sp-r-card) var(--sp-r-card);
+  padding: 14px;
+}
+
+
+
+
+/* ==========================================================================
+   14. MENUS and DIALOGS (the only things with a real drop shadow)
+   ========================================================================== */
+
+.menu {
+  min-width: 180px;
+  padding: 4px;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-float-shadow);
+}
+
+.menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--sp-text);
+  cursor: pointer;
+}
+
+/* Platinum nod: menu items highlight in solid blue */
+.menu button:hover,
+.menu button:focus-visible {
+  color: #ffffff;
+  background: var(--sp-accent);
+  outline: none;
+}
+
+.menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(20, 30, 40, 0.25);
+}
+
+.dialog {
+  width: min(480px, 100%);
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-dialog);
+  box-shadow: var(--sp-dialog-shadow);
+  overflow: hidden;
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  background: linear-gradient(#f9fafb, var(--sp-chrome));
+  border-bottom: 1px solid var(--sp-line);
+}
+
+.dialog-head .grooves { flex: 1; }
+
+.dialog-head h2 {
+  margin: 0;
+  font-size: var(--sp-size);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dialog-body { padding: 16px; }
+
+.dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px 14px;
+}
+
+
+
+
+/* ==========================================================================
+   15. STATUS BAR
+   ========================================================================== */
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 12px;
+  font-size: var(--sp-size-tiny);
+  color: #4f5964;
+  background: linear-gradient(#eef1f4, var(--sp-ground));
+  border-top: 1px solid var(--sp-line);
+  box-shadow: var(--sp-highlight);
+}
+
+
+
+
+/* ==========================================================================
+   16. PRINT — strip the finish so calc sheets print clean
+   ========================================================================== */
+
+@media print {
+
+  body,
+  .app {
+    background: #ffffff;
+  }
+
+  .titlebar,
+  .side,
+  .status,
+  .toolbar,
+  .ring,
+  .menu,
+  .backdrop {
+    display: none !important;
+  }
+
+  .card,
+  .well,
+  .inp,
+  .btn,
+  .badge,
+  .meter,
+  .table th,
+  .tab-panel {
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  .card {
+    border-color: #999999;
+    break-inside: avoid;
+  }
+
+  .meter span {
+    background: #555555 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
+
+/* ==========================================================================
+
+   TODO — rules specific to this tool
+
+   Built on the --sp-* tokens above. Where the theme already has a class
+   (.btn, .seg, .badge, .well, .menu-sep, .dialog-head, .ring ...) the
+   markup uses it directly; what follows is only what the theme does not
+   cover: the resizable sidebars, the task list, chips and the calendar.
+
+   ========================================================================== */
+
+
+/* ----- Reset (the theme assumes none) ----- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  overflow: hidden;
+}
+
+button {
+  font-family: inherit;
+}
+
+
+/* ----- Shell: a fixed-height window, only the panels scroll ----- */
+
+.app {
+  height: 100vh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.workspace {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+
+/* ----- Title bar extras ----- */
+
+.brand a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.brand a:hover {
+  color: var(--sp-accent-text);
+}
+
+/* Same width as the toggle on the left, so the name sits centred */
+.titlebar-balance {
+  width: 30px;
+  flex-shrink: 0;
+}
+
+
+/* ----- Shared small pieces ----- */
+
+/* Etched divider: dark line with a white line beneath */
+.sep {
+  height: 0;
+  margin: 6px 4px;
+  border-top: 1px solid var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+/* Swatch / dot variants */
+.hollow {
+  background: transparent;
+  border: 1px solid var(--sp-text-muted);
+  box-sizing: border-box;
+}
+
+.grey  { background: var(--sp-text-muted); }
+.amber { background: var(--sp-amber); }
+
+/* Small sunken counter plate */
+.proj-row-count,
+.phase-group-count {
+  flex-shrink: 0;
+  min-width: 22px;
+  padding: 0 6px;
+  text-align: center;
+  font-size: var(--sp-size-tiny);
+  line-height: 18px;
+  color: var(--sp-text-muted);
+  background: var(--sp-chrome);
+  border: 1px solid var(--sp-line);
+  border-radius: 3px;
+  box-shadow: var(--sp-sunken);
+}
+
+.empty {
+  padding: 40px 0;
+  text-align: center;
+  font-size: var(--sp-size-small);
+  color: var(--sp-text-muted);
+}
+
+
+/* ==========================================================================
+   LEFT SIDEBAR (projects)
+   ========================================================================== */
+
+.panel-left {
+  width: 300px;
+  flex-shrink: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  overflow: hidden;
+  background: var(--sp-chrome);
+  border-right: 1px solid var(--sp-line);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.7);
+  transition: width 0.2s ease;
+}
+
+.panel-left.collapsed {
+  width: 0 !important;
+  padding: 0;
+  border-right: 0;
+  box-shadow: none;
+}
+
+/* The project list is a sunken well */
+.proj-list-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line);
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+}
+
+.side-foot {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.side-foot-new {
+  position: relative;
+}
+
+.side-foot-data {
+  display: flex;
+  gap: 6px;
+}
+
+
+/* ----- Rows (projects and phases) ----- */
+
+.proj-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 3px;
+}
+
+.proj-row:hover {
+  background: var(--sp-selection-hov);
+}
+
+.proj-row.active {
+  background: var(--sp-selection);
+}
+
+.proj-row.active .proj-row-name {
+  font-weight: 600;
+}
+
+.proj-row.drag-over-top    { box-shadow: 0 -2px 0 var(--sp-accent); }
+.proj-row.drag-over-bottom { box-shadow: 0  2px 0 var(--sp-accent); }
+.proj-row.dragging-proj    { opacity: 0.4; }
+
+.proj-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.proj-row-name {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: default;
+  font-size: var(--sp-size);
+  color: var(--sp-text);
+  background: transparent;
+  border: 0;
+  outline: none;
+}
+
+.proj-row .badge {
+  margin-left: 0;
+}
+
+.proj-drag-handle {
+  flex-shrink: 0;
+  padding: 0 2px;
+  font-size: 12px;
+  line-height: 1;
+  color: transparent;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;   /* pointer-event drag: stop touch scrolling hijacking it */
+  transition: color 0.12s;
+}
+
+.proj-row:hover .proj-drag-handle {
+  color: var(--sp-line-ctrl);
+}
+
+/* Small section label inside the sidebar lists */
+.proj-list-panel .panel-label,
+.panel-secondary .panel-label {
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+.proj-num-badge {
+  flex-shrink: 0;
+  padding: 0 6px;
+  font-family: var(--sp-font-mono);
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--sp-text-muted);
+  background: var(--sp-chrome);
+  border: 1px solid var(--sp-line);
+  border-radius: 3px;
+}
+
+
+/* ----- Resizers ----- */
+
+.panel-main-resizer,
+.panel-secondary-resizer {
+  position: relative;
+  z-index: 10;
+  width: 4px;
+  flex-shrink: 0;
+  cursor: col-resize;
+  background: transparent;
+  transition: background 0.15s;
+}
+
+.panel-main-resizer:hover,
+.panel-main-resizer.dragging,
+.panel-secondary-resizer:hover,
+.panel-secondary-resizer.dragging {
+  background: var(--sp-accent);
+}
+
+.panel-main-resizer.collapsed {
+  width: 0;
+}
+
+
+/* ==========================================================================
+   RIGHT PANEL
+   ========================================================================== */
+
+.panel-right {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--sp-ground);
+}
+
+.panel-right-body {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+}
+
+.panel-right-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+/* Phases sidebar */
+.panel-secondary {
+  width: 180px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px;
+  overflow-y: auto;
+  background: var(--sp-chrome);
+  border-right: 1px solid var(--sp-line);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.7);
+}
+
+
+/* ----- Toolbar above the list ----- */
+
+.panel-right-top {
+  position: relative;
+  flex-shrink: 0;
+  padding: 8px 16px;
+  background: var(--sp-ground);
+  border-bottom: 1px solid var(--sp-line);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+.list-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.panel-label {
+  font-size: var(--sp-size);
+  font-weight: 600;
+  color: var(--sp-text);
+}
+
+.list-filters {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+.filter-sort-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ctl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ctl-label {
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+.new-task-trigger {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+/* Compact controls in the toolbar */
+.list-top .seg button,
+.list-top .btn {
+  min-height: 26px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+/* Small switch, used for the active / all toggles in the sidebars */
+.seg.sm button {
+  min-height: 22px;
+  padding: 0 8px;
+  font-size: 11px;
+}
+
+/* Person dropdown: a raised control with a chevron */
+.person-select {
+  min-height: 26px;
+  max-width: 160px;
+  padding: 2px 24px 2px 10px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: inherit;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text);
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: var(--sp-raised);
+  background-color: transparent;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%),
+    var(--sp-face);
+  background-position:
+    calc(100% - 13px) center,
+    calc(100% - 9px) center,
+    0 0;
+  background-size: 4px 4px, 4px 4px, 100% 100%;
+  background-repeat: no-repeat;
+}
+
+.person-select:hover {
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%),
+    var(--sp-face-hover);
+}
+
+/* A person is chosen: held down, like the chosen switch */
+.person-select.active {
+  font-weight: 600;
+  color: var(--sp-accent-text);
+  background-color: var(--sp-pressed);
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  box-shadow: var(--sp-held);
+}
+
+.person-select option {
+  font-family: var(--sp-font);
+  font-size: var(--sp-size-small);
+  color: var(--sp-text);
+  background: var(--sp-well);
+}
+
+
+/* ==========================================================================
+   TASK LIST — one sunken well, hairline rows
+   ========================================================================== */
+
+.todo-list {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line);
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+}
+
+.todo-item {
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1px solid var(--sp-line-row);
+}
+
+.todo-item.is-last {
+  border-bottom: 0;
+}
+
+.todo-item:hover {
+  background: var(--sp-selection-hov);
+}
+
+.todo-item.done {
+  opacity: 0.6;
+}
+
+.todo-item.done .todo-text {
+  text-decoration: line-through;
+  color: var(--sp-text-muted);
+}
+
+.todo-item.dragging {
+  opacity: 0.35;
+}
+
+.todo-item-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+}
+
+.todo-text {
+  flex: 1;
+  font-size: var(--sp-size);
+  color: var(--sp-text);
+  word-break: break-word;
+  outline: none;
+  border-radius: 3px;
+}
+
+.todo-text:focus {
+  box-shadow: 0 0 0 2px var(--sp-selection);
+  background: var(--sp-selection);
+}
+
+.seq {
+  width: 18px;
+  flex-shrink: 0;
+  text-align: right;
+  font-family: var(--sp-font-mono);
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-line-ctrl);
+  user-select: none;
+}
+
+
+/* ----- Checkbox: a sunken box, green when ticked ----- */
+
+.check-btn {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-field);
+  border-radius: 3px;
+  box-shadow: var(--sp-sunken);
+}
+
+.check-btn:hover {
+  border-color: var(--sp-green-line);
+}
+
+.check-btn.checked {
+  background: linear-gradient(var(--sp-green-top), var(--sp-green));
+  border-color: var(--sp-green-line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.check-btn.checked::after {
+  content: '';
+  display: block;
+  width: 4px;
+  height: 7px;
+  border: 1.5px solid #ffffff;
+  border-top: 0;
+  border-left: 0;
+  transform: rotate(45deg) translateY(-1px);
+}
+
+
+/* ----- Drag handle and notes toggle ----- */
+
+.task-drag-handle {
+  flex-shrink: 0;
+  padding: 2px 3px;
+  font-size: 14px;
+  line-height: 1;
+  color: transparent;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;   /* pointer-event drag: stop touch scrolling hijacking it */
+  background: none;
+  border: 0;
+  transition: color 0.12s;
+}
+
+.todo-item:not(.dated) .todo-item-row:hover .task-drag-handle {
+  color: var(--sp-line-ctrl);
+}
+
+.task-drag-handle:active          { cursor: grabbing; }
+.todo-item.dated .task-drag-handle { visibility: hidden; cursor: default; }
+
+.task-drop-line {
+  position: relative;
+  z-index: 2;
+  height: 2px;
+  margin: 0 8px;
+  border-radius: 1px;
+  background: var(--sp-accent);
+  pointer-events: none;
+}
+
+.notes-btn {
+  position: relative;
+  flex-shrink: 0;
+  padding: 2px 4px;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--sp-line-ctrl);
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.notes-btn:hover {
+  color: var(--sp-accent);
+}
+
+.notes-btn.has-notes {
+  color: var(--sp-text-muted);
+}
+
+.notes-btn.has-notes::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--sp-accent);
+}
+
+
+/* ----- Notes panel: opens beneath the row ----- */
+
+.notes-panel {
+  max-height: 0;
+  overflow: hidden;
+  padding: 0 12px 0 42px;   /* indent to line up under the task text */
+  background: var(--sp-panel);
+  border-top: 0 solid var(--sp-line-soft);   /* no rule while collapsed */
+  transition: max-height 0.2s ease, padding 0.2s ease;
+}
+
+.notes-panel.open {
+  max-height: 400px;
+  padding: 8px 12px 10px 42px;
+  border-top-width: 1px;
+}
+
+.notes-textarea {
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 8px;
+  resize: none;
+  overflow-y: hidden;
+  font: inherit;
+  font-size: var(--sp-size-small);
+  line-height: 1.6;
+  color: var(--sp-text);
+  outline: none;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-field);
+  border-radius: var(--sp-r-field);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+}
+
+.notes-textarea:focus {
+  border-color: var(--sp-accent);
+  box-shadow: var(--sp-sunken), var(--sp-focus);
+}
+
+.notes-textarea::placeholder {
+  color: var(--sp-text-muted);
+  opacity: 0.6;
+}
+
+.task-delete-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--sp-line-soft);
+}
+
+
+/* ==========================================================================
+   CHIPS — small raised plates (project, phase, person, date)
+   ========================================================================== */
+
+.proj-badge,
+.proj-assign,
+.person-chip,
+.deadline-chip,
+.sub-proj-chip {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+  color: var(--sp-text-muted);
+  cursor: pointer;
+  user-select: none;
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line);
+  border-radius: 4px;
+  box-shadow: var(--sp-highlight), 0 1px 1px rgba(20, 30, 40, 0.06);
+}
+
+.proj-badge:hover,
+.proj-assign:hover,
+.person-chip:hover,
+.deadline-chip:hover,
+.sub-proj-chip:hover {
+  color: var(--sp-text);
+  background: var(--sp-face-hover);
+}
+
+.proj-badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.deadline-chip {
+  justify-content: center;
+}
+
+/* Nothing assigned yet: an outline waiting to be filled */
+.person-chip.empty {
+  opacity: 0.55;
+  background: transparent;
+  border-style: dashed;
+  box-shadow: none;
+}
+
+.person-chip.empty:hover {
+  opacity: 1;
+}
+
+.person-chip-icon {
+  font-family: var(--sp-font);
+  font-size: 11px;
+  line-height: 1;
+  opacity: 0.65;
+}
+
+.person-chip.empty .person-chip-icon { display: none; }
+.person-chip:hover .person-chip-icon { opacity: 1; }
+
+/* Overdue = fail tint, due today = warn tint (same as .badge) */
+.todo-item.overdue .deadline-chip {
+  color: var(--sp-red-text);
+  border-color: #f1b5b9;
+  background: linear-gradient(#fff8f8, #ffebe9);
+}
+
+.todo-item.due-today .deadline-chip {
+  color: var(--sp-amber-text);
+  border-color: #e6d29a;
+  background: linear-gradient(#fffcf0, #fbf3d6);
+}
+
+
+/* ==========================================================================
+   FIELDS — sunken, used by every text box and dropdown
+   ========================================================================== */
+
+.new-proj-input,
+.proj-select,
+.sub-proj-input,
+.person-editor input {
+  width: 100%;
+  min-height: 30px;
+  padding: 4px 8px;
+  font: inherit;
+  font-size: var(--sp-size);
+  color: var(--sp-text);
+  outline: none;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-field);
+  border-radius: var(--sp-r-field);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+}
+
+.new-proj-input:focus,
+.proj-select:focus,
+.sub-proj-input:focus,
+.person-editor input:focus {
+  border-color: var(--sp-accent);
+  box-shadow: var(--sp-sunken), var(--sp-focus);
+}
+
+.new-proj-input::placeholder,
+.sub-proj-input::placeholder {
+  color: var(--sp-text-muted);
+  opacity: 0.7;
+}
+
+.proj-select {
+  cursor: pointer;
+}
+
+
+/* ==========================================================================
+   POPOVERS — new-task and project forms are small dialogs
+   ========================================================================== */
+
+.popover,
+.proj-popover {
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-dialog);
+  box-shadow: var(--sp-dialog-shadow);
+}
+
+.popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 100;
+  width: 320px;
+}
+
+.proj-popover {
+  position: fixed;
+  z-index: 200;
+  width: 260px;
+}
+
+.popover.open,
+.proj-popover.open {
+  display: flex;
+}
+
+.popover-section,
+.proj-popover-section {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+.popover-label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+}
+
+/* Matches the theme's .dialog-foot */
+.popover-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px 14px;
+}
+
+
+/* ----- Mini calendar (in the new-task popover and the deadline editor) ----- */
+
+.cal {
+  user-select: none;
+}
+
+.cal-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.cal-title {
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+}
+
+.cal-arrow {
+  min-width: 26px;
+  padding: 0 6px;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.cal-dow {
+  padding: 2px 0;
+  text-align: center;
+  font-size: 11px;
+  color: var(--sp-text-muted);
+}
+
+.cal-day {
+  padding: 4px 2px;
+  text-align: center;
+  font-size: var(--sp-size-small);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: 3px;
+}
+
+.cal-day:hover {
+  background: var(--sp-selection-hov);
+  border-color: var(--sp-line-soft);
+}
+
+.cal-day.today {
+  font-weight: 600;
+  border-color: var(--sp-ring);
+}
+
+.cal-day.selected {
+  color: #ffffff;
+  background: var(--sp-accent);
+  border-color: var(--sp-accent);
+}
+
+.cal-day.other-month {
+  color: var(--sp-line);
+  cursor: default;
+}
+
+.cal-day.other-month:hover {
+  background: none;
+  border-color: transparent;
+}
+
+.cal-shortcuts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 8px;
+}
+
+/* A text link, not a button */
+.cal-clear {
+  margin-left: auto;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-accent);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.cal-clear:hover {
+  color: var(--sp-accent-text);
+  text-decoration: underline;
+}
+
+
+/* ==========================================================================
+   MENUS — pickers, person editor, deadline editor
+   ========================================================================== */
+
+.proj-picker,
+.person-editor,
+.deadline-editor {
+  position: fixed;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-float-shadow);
+}
+
+.proj-picker    { z-index: 150; min-width: 160px; padding: 4px; }
+.person-editor  { z-index: 200; width: 220px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.deadline-editor { z-index: 200; width: 230px; padding: 12px 14px; }
+
+.deadline-editor-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--sp-line-soft);
+}
+
+/* Menu rows highlight in solid blue (Platinum nod) */
+.proj-picker-item,
+.person-editor-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  font-size: var(--sp-size-small);
+  color: var(--sp-text);
+  cursor: pointer;
+  border-radius: 3px;
+}
+
+.person-editor-row {
+  justify-content: space-between;
+}
+
+.proj-picker-item:hover,
+.person-editor-row:hover {
+  color: #ffffff;
+  background: var(--sp-accent);
+}
+
+.proj-picker-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.pick-check,
+.person-editor-row .ck {
+  margin-left: auto;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-accent);
+}
+
+.proj-picker-item:hover .pick-check,
+.person-editor-row:hover .ck {
+  color: #ffffff;
+}
+
+.person-editor-row .ck           { opacity: 0; }
+.person-editor-row.current .ck   { opacity: 1; }
+.person-editor-row.clear         { font-size: var(--sp-size-tiny); color: var(--sp-text-muted); }
+.person-editor-row.clear:hover   { color: #ffffff; }
+
+.person-editor-suggest {
+  max-height: 140px;
+  margin-top: 2px;
+  padding-top: 4px;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  border-top: 1px solid var(--sp-line-soft);
+}
+
+.person-editor-suggest:empty {
+  display: none;
+}
+
+
+/* ==========================================================================
+   GROUPED VIEW and DELETE ZONES
+   ========================================================================== */
+
+.phase-group {
+  margin-bottom: 16px;
+}
+
+/* Heading with an etched line beneath, as on the theme's cards */
+.phase-group-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 0 2px 6px;
+  border-bottom: 1px solid var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+.phase-group-bar {
+  flex-shrink: 0;
+  width: 20px;
+  height: 3px;
+  border-radius: 3px;
+}
+
+.phase-group-title {
+  flex: 1;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+}
+
+.proj-delete-zone,
+.sub-proj-delete-zone {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 20px;
+  padding-top: 12px;
+  border-top: 1px solid var(--sp-line-soft);
+  box-shadow: 0 -1px 0 #ffffff;
+}
+
+.delete-zone-hint {
+  flex: 1;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+/* Second click on a delete button: the red stays on */
+.btn.danger.confirm {
+  color: #ffffff;
+  background: linear-gradient(#e5534b, var(--sp-red));
+  border-color: var(--sp-red-text);
+}
+
+
+/* ==========================================================================
+   CALENDAR VIEW — flat wells, today wears the ring
+   ========================================================================== */
+
+.cv-header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.cv-title {
+  font-size: var(--sp-size);
+  font-weight: 600;
+}
+
+.cv-nav {
+  display: flex;
+  gap: 6px;
+}
+
+.cv-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  grid-template-rows: auto;
+  grid-auto-rows: 1fr;
+  gap: 4px;
+}
+
+.cv-dow {
+  padding: 4px 0;
+  text-align: center;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-label);
+}
+
+.cv-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  overflow: hidden;
+  cursor: pointer;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line);
+  border-radius: 4px;
+  box-shadow: var(--sp-sunken);
+}
+
+.cv-day:hover {
+  background: var(--sp-selection-hov);
+}
+
+.cv-day.other-month {
+  opacity: 0.55;
+  cursor: default;
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+.cv-day.other-month:hover {
+  background: var(--sp-chrome);
+}
+
+.cv-day.is-today {
+  outline: 1.5px solid var(--sp-ring);
+  outline-offset: 1px;
+}
+
+.cv-day-num {
+  flex-shrink: 0;
+  font-size: var(--sp-size-tiny);
+  line-height: 1;
+  color: var(--sp-text-muted);
+}
+
+.cv-day.is-today .cv-day-num {
+  font-weight: 600;
+  color: var(--sp-accent-text);
+}
+
+.cv-tasks {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cv-task-pill {
+  padding: 1px 5px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  line-height: 1.5;
+  border-radius: 3px;
+}
+
+.cv-more {
+  font-size: 11px;
+  color: var(--sp-text-muted);
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ── Title bar ── -->
+  <header class="titlebar">
+
+    <button class="icon-btn" id="sidebar-toggle" title="Toggle sidebar" aria-label="Toggle sidebar">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+        <rect x="2" y="3" width="12" height="10" rx="1.5"/>
+        <path d="M6 3v10"/>
+      </svg>
+    </button>
+
+    <div class="spacer"></div>
+    <div class="grooves" aria-hidden="true"></div>
+    <div class="brand"><a href="index.html">Todo</a><span class="ver" id="app-version"></span></div>
+    <div class="grooves" aria-hidden="true"></div>
+    <div class="spacer"></div>
+
+    <span class="titlebar-balance" aria-hidden="true"></span>
+
+  </header>
+
+  <div class="workspace">
+
+    <!-- ── Left panel ── -->
+    <div class="panel-left">
+
+      <div class="proj-list-panel" id="proj-list"></div>
+
+      <div class="side-foot">
+
+        <div class="side-foot-new">
+          <button class="btn sm" id="btn-add-proj" title="Add project">New project</button>
+
+          <div class="proj-popover" id="proj-popover">
+            <div class="dialog-head">
+              <div class="grooves" aria-hidden="true"></div>
+              <h2 id="proj-popover-title">New project</h2>
+              <div class="grooves" aria-hidden="true"></div>
+            </div>
+            <div class="proj-popover-section">
+              <span class="popover-label">Project name</span>
+              <input class="new-proj-input" id="proj-name-input" type="text" placeholder="e.g. Bridge Inspection" autocomplete="off"/>
+            </div>
+            <div class="proj-popover-section">
+              <span class="popover-label">Project number</span>
+              <input class="new-proj-input" id="proj-num-input" type="text" placeholder="e.g. 24-0312" autocomplete="off"/>
+            </div>
+            <div class="popover-actions">
+              <button class="btn" id="proj-cancel">Cancel</button>
+              <span class="ring"><button class="btn primary" id="proj-confirm">Add project</button></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="side-foot-data">
+          <button class="btn sm" id="btn-export" title="Export all data as JSON">Export</button>
+          <button class="btn sm" id="btn-import" title="Import from JSON backup">Import</button>
+          <input type="file" id="import-file" accept=".json" style="display:none"/>
+        </div>
+
+      </div>
+
+    </div>
+    <div class="panel-main-resizer" id="main-resizer"></div>
+
+    <!-- ── Right panel ── -->
+    <div class="panel-right">
+
+      <div class="panel-right-top">
+        <div class="list-top">
+
+          <span class="panel-label" id="list-label">All tasks</span>
+
+          <div class="list-filters">
+            <span class="filter-sort-group" id="filter-sort-group">
+
+              <span class="ctl" id="show-filter-wrap">
+                <span class="ctl-label">Show</span>
+                <div class="seg" role="group" aria-label="Show tasks">
+                  <button class="filter-pill on" data-filter="open" aria-pressed="true">Active</button>
+                  <button class="filter-pill" data-filter="done" aria-pressed="false">Done</button>
+                  <button class="filter-pill" data-filter="all" aria-pressed="false">All</button>
+                </div>
+              </span>
+
+              <span class="ctl" id="person-filter-wrap" style="display:none;">
+                <span class="ctl-label">Person</span>
+                <select class="person-select" id="person-select" aria-label="Filter by person"></select>
+              </span>
+
+            </span>
+          </div>
+
+          <div class="new-task-trigger" id="task-trigger-wrap">
+
+            <div class="ctl">
+              <span class="ctl-label">View</span>
+              <div class="seg" role="group" aria-label="View">
+                <button class="view-btn on" data-view="list" aria-pressed="true">List</button>
+                <button class="view-btn" id="grouped-view-btn" data-view="grouped" aria-pressed="false" style="display:none;">Grouped</button>
+                <button class="view-btn" data-view="calendar" aria-pressed="false">Calendar</button>
+              </div>
+            </div>
+
+            <button class="btn primary" id="btn-open-popover" title="Add task">New task</button>
+
+            <!-- New-task popover -->
+            <div class="popover" id="popover">
+              <div class="dialog-head">
+                <div class="grooves" aria-hidden="true"></div>
+                <h2>New task</h2>
+                <div class="grooves" aria-hidden="true"></div>
+              </div>
+              <div class="popover-section">
+                <span class="popover-label">Task</span>
+                <input class="new-proj-input" id="popover-task-input" type="text" placeholder="Task description…" autocomplete="off"/>
+              </div>
+              <div class="popover-section" id="popover-proj-section">
+                <span class="popover-label">Project</span>
+                <select class="proj-select" id="popover-proj-select">
+                  <option value="">Inbox</option>
+                </select>
+              </div>
+              <div class="popover-section" id="popover-phase-section" style="display:none;">
+                <span class="popover-label">Phase</span>
+                <select class="proj-select" id="popover-phase-select">
+                  <option value="">Inbox</option>
+                </select>
+              </div>
+              <div class="popover-section">
+                <span class="popover-label">Deadline</span>
+                <div class="cal" id="cal"></div>
+                <div class="cal-shortcuts">
+                  <button class="btn sm" id="cal-today" type="button">Today</button>
+                  <button class="btn sm" id="cal-friday" type="button">Friday</button>
+                  <button class="cal-clear" id="cal-clear" type="button">Clear date</button>
+                </div>
+              </div>
+              <div class="popover-section">
+                <span class="popover-label">Person</span>
+                <input class="new-proj-input" id="popover-person-input" type="text" placeholder="e.g. Sarah, or who's doing it…" autocomplete="off" list="person-suggestions"/>
+                <datalist id="person-suggestions"></datalist>
+              </div>
+              <div class="popover-actions">
+                <button class="btn" id="popover-cancel">Cancel</button>
+                <span class="ring"><button class="btn primary" id="popover-add">Add task</button></span>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-right-body">
+        <div class="panel-secondary" id="secondary-nav" style="display:none;"></div>
+        <div class="panel-secondary-resizer" id="secondary-resizer" style="display:none;"></div>
+        <div class="panel-right-scroll">
+          <div class="todo-list" id="list"></div>
+          <div id="grouped-view" style="display:none;"></div>
+          <div id="cal-view" style="display:none;"></div>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- ── Status bar ── -->
+  <footer class="status">
+    <span id="status-counts"></span>
+    <span id="status-saved">Stored in this browser</span>
+  </footer>
+
+</div>
+
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+// App version
+//
+// Single source of truth — bump this integer on each published build.
+// Written into the header and the document title at startup.
+// ─────────────────────────────────────────────────────────────────────────────
+const APP_VERSION = 3;
+
+
+// ─────────────────────────────────────────────────────────────────────────────
+// State
+// ─────────────────────────────────────────────────────────────────────────────
+const STORE_ITEMS    = 'todo_items_v5';
+const STORE_PROJECTS = 'todo_projects_v2';
+
+const SWATCH_COLORS = ['#59636e','#0969da','#1f883d','#9a6700','#8250df','#cf222e','#1b7c83','#bc4c00'];
+
+let items    = [];
+let projects = [];
+let filter   = 'open';
+let view     = 'list';    // 'list' | 'calendar'
+let projectFilter = null;
+let subProjectFilter = null;
+let personFilter = null;     // null or a person name (matched case-insensitive)
+let projectsView = 'active'; // 'active' | 'all'
+let phasesView   = 'active'; // 'active' | 'all'
+let calViewYear, calViewMonth; // for calendar view navigation
+let deleteConfirmPending = false;
+let deleteSubProjConfirmPending = false;
+let pendingDeleteId = null;
+const notesOpen = new Set(); // ids of tasks with notes panel open
+
+// Calendar state
+let calYear, calMonth, selectedDate = null; // selectedDate: 'YYYY-MM-DD' or null
+
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+// Friday of the current week (Mon-Sun week). If today is Sat/Sun, returns
+// the *following* Friday so the shortcut always lands in the future-or-today.
+function fridayOfThisWeekStr() {
+  const d = new Date(); d.setHours(0,0,0,0);
+  const dow = d.getDay(); // 0=Sun, 1=Mon, ..., 5=Fri, 6=Sat
+  let offset;
+  if (dow === 0)        offset = 5;   // Sun  → next Fri (+5)
+  else if (dow <= 5)    offset = 5 - dow; // Mon..Fri → this Fri (Fri = 0)
+  else                  offset = 6;   // Sat → next Fri (+6)
+  const fri = new Date(d); fri.setDate(d.getDate() + offset);
+  return `${fri.getFullYear()}-${String(fri.getMonth()+1).padStart(2,'0')}-${String(fri.getDate()).padStart(2,'0')}`;
+}
+
+function isThisWeek(ds) {
+  if (!ds) return false;
+  const d = new Date(); d.setHours(0,0,0,0);
+  const daysUntilSunday = d.getDay() === 0 ? 0 : 7 - d.getDay();
+  const sun = new Date(d); sun.setDate(d.getDate() + daysUntilSunday);
+  const sunStr = `${sun.getFullYear()}-${String(sun.getMonth()+1).padStart(2,'0')}-${String(sun.getDate()).padStart(2,'0')}`;
+  return ds <= sunStr;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Persistence
+// ─────────────────────────────────────────────────────────────────────────────
+// Bring a loaded or imported item set up to the current shape.
+// Back-fills sortOrder for any item that doesn't have one yet, so manual
+// ordering is stable regardless of where the data came from.
+function normaliseItems(list) {
+
+  let maxOrder = list.reduce((m, i) => Math.max(m, i.sortOrder || 0), 0);
+
+  list.forEach(i => {
+    if (i.sortOrder == null) {
+      maxOrder += 1000;
+      i.sortOrder = maxOrder;
+    }
+  });
+
+  return list;
+}
+
+function load() {
+  try {
+    const ri = localStorage.getItem(STORE_ITEMS);
+    const rp = localStorage.getItem(STORE_PROJECTS);
+    if (ri) items    = JSON.parse(ri);
+    if (rp) projects = JSON.parse(rp);
+    normaliseItems(items);
+  } catch {}
+}
+function save() {
+  try {
+    localStorage.setItem(STORE_ITEMS,    JSON.stringify(items));
+    localStorage.setItem(STORE_PROJECTS, JSON.stringify(projects));
+    markSaved();
+  } catch {}
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+
+// Reassign evenly-spaced sortOrders to undated items to keep fractions healthy
+function renormaliseSortOrders() {
+  const undated = items.filter(i => !i.deadline).sort((a, b) => a.sortOrder - b.sortOrder);
+  undated.forEach((it, idx) => { it.sortOrder = (idx + 1) * 1000; });
+}
+
+// Fractional-index reorder: move item `id` so it lands between `beforeId` and `afterId`
+// Pass null for beforeId/afterId to mean start/end of the undated list
+function reorderItem(id, beforeId, afterId) {
+  const undated = items.filter(i => !i.deadline).sort((a, b) => a.sortOrder - b.sortOrder);
+  const before  = beforeId ? undated.find(i => i.id === beforeId) : null;
+  const after   = afterId  ? undated.find(i => i.id === afterId)  : null;
+  const lo = before ? before.sortOrder : 0;
+  const hi = after  ? after.sortOrder  : (undated[undated.length - 1]?.sortOrder || 0) + 2000;
+  const it = items.find(i => i.id === id);
+  if (!it) return;
+  it.sortOrder = (lo + hi) / 2;
+  // If the gap becomes too small, renormalise
+  if (hi - lo < 0.01) renormaliseSortOrders();
+  save();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Task list drag-to-reorder (pointer events, file:// safe)
+// ─────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// Sidebar row drag-to-reorder (pointer events, file:// safe)
+//
+// Used for both the project list and the phase list. `rowEl` is the row,
+// `getSiblings` returns the sibling rows in display order, and `onDrop`
+// receives (targetRowEl, placeBefore) once the pointer is released.
+// ─────────────────────────────────────────────────────────────────────────────
+function makeRowDraggable(rowEl, getSiblings, onDrop) {
+
+  rowEl.addEventListener('pointerdown', e => {
+    if (!e.target.closest('.proj-drag-handle')) return;
+    e.preventDefault();
+
+    let target = null;
+    let before = false;
+    let moved  = false;
+
+    const clearMarks = () => getSiblings().forEach(r => r.classList.remove('drag-over-top', 'drag-over-bottom'));
+
+    const onMove = ev => {
+      moved = true;
+      clearMarks();
+      target = null;
+
+      for (const r of getSiblings()) {
+        if (r === rowEl) continue;
+        const rect = r.getBoundingClientRect();
+        if (ev.clientY >= rect.top && ev.clientY <= rect.bottom) {
+          target = r;
+          before = ev.clientY < rect.top + rect.height / 2;
+          r.classList.add(before ? 'drag-over-top' : 'drag-over-bottom');
+          break;
+        }
+      }
+    };
+
+    const onUp = () => {
+      document.removeEventListener('pointermove',   onMove);
+      document.removeEventListener('pointerup',     onUp);
+      document.removeEventListener('pointercancel', onUp);
+      rowEl.classList.remove('dragging-proj');
+      clearMarks();
+      if (moved && target) onDrop(target, before);
+    };
+
+    rowEl.classList.add('dragging-proj');
+    document.addEventListener('pointermove',   onMove);
+    document.addEventListener('pointerup',     onUp);
+    document.addEventListener('pointercancel', onUp);
+  });
+}
+
+// Move the element with `id` in `list` to sit before/after `targetId`
+function moveInList(list, id, targetId, before) {
+  const srcIdx = list.findIndex(x => x.id === id);
+  if (srcIdx < 0 || id === targetId) return;
+  const [moved] = list.splice(srcIdx, 1);
+  const tgtIdx  = list.findIndex(x => x.id === targetId);
+  list.splice(before ? tgtIdx : tgtIdx + 1, 0, moved);
+}
+
+// `rootEl` is the container that receives pointerdown events. The drag itself
+// is scoped to the `.todo-list` the grabbed item sits in, so this works for
+// the flat list and for each group in the grouped view alike.
+function initTaskDrag(rootEl) {
+  let dragId    = null;
+  let dragEl    = null;
+  let listEl    = null;   // the .todo-list being reordered
+  let dropLine  = null;
+  let dropBeforeId = null;
+  let dropAfterId  = null;
+  let hasDragged   = false;
+
+  function getUndatedItems() {
+    return [...listEl.querySelectorAll('.todo-item:not(.dated)')];
+  }
+
+  function removeLine() {
+    if (dropLine) { dropLine.remove(); dropLine = null; }
+  }
+
+  function insertLine(referenceEl, position) {
+    removeLine();
+    dropLine = document.createElement('div');
+    dropLine.className = 'task-drop-line';
+    if (position === 'before') listEl.insertBefore(dropLine, referenceEl);
+    else                        referenceEl.after(dropLine);
+  }
+
+  function cleanup() {
+    if (dragEl) dragEl.classList.remove('dragging');
+    removeLine();
+    dragId = dragEl = listEl = null;
+    dropBeforeId = dropAfterId = null;
+    hasDragged = false;
+    document.removeEventListener('pointermove',   onMove);
+    document.removeEventListener('pointerup',     onUp);
+    document.removeEventListener('pointercancel', cleanup);
+  }
+
+  function onMove(e) {
+    if (!dragId) return;
+    hasDragged = true;
+    const undated = getUndatedItems().filter(el => el.dataset.id !== dragId);
+    if (!undated.length) { removeLine(); return; }
+
+    let target = null, position = 'after';
+    for (const el of undated) {
+      const rect = el.getBoundingClientRect();
+      if (e.clientY < rect.top + rect.height / 2) {
+        target = el; position = 'before'; break;
+      }
+      target = el; position = 'after';
+    }
+
+    if (!target) { removeLine(); return; }
+    insertLine(target, position);
+
+    const idx = undated.indexOf(target);
+    if (position === 'before') {
+      dropAfterId  = target.dataset.id;
+      dropBeforeId = idx > 0 ? undated[idx - 1].dataset.id : null;
+    } else {
+      dropBeforeId = target.dataset.id;
+      dropAfterId  = idx < undated.length - 1 ? undated[idx + 1].dataset.id : null;
+    }
+  }
+
+  function onUp() {
+    if (hasDragged && dragId) {
+      reorderItem(dragId, dropBeforeId, dropAfterId);
+      cleanup();
+      render();
+    } else {
+      cleanup();
+    }
+  }
+
+  rootEl.addEventListener('pointerdown', e => {
+    const handle = e.target.closest('.task-drag-handle');
+    if (!handle) return;
+    const item = handle.closest('.todo-item');
+    if (!item || item.classList.contains('dated')) return;
+
+    dragId = item.dataset.id;
+    dragEl = item;
+    listEl = item.closest('.todo-list');
+    dragEl.classList.add('dragging');
+
+    handle.setPointerCapture(e.pointerId);
+    document.addEventListener('pointermove',   onMove);
+    document.addEventListener('pointerup',     onUp);
+    document.addEventListener('pointercancel', cleanup);
+    e.preventDefault();
+  });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Mutations
+// ─────────────────────────────────────────────────────────────────────────────
+function addItem(text, projectId, deadline, phaseId, person) {
+  if (!text.trim()) return;
+  // New tasks go to the end of the manual (undated) order
+  const maxOrder = items.filter(i => !i.deadline).reduce((m, i) => Math.max(m, i.sortOrder || 0), 0);
+  items.push({ id: uid(), text: text.trim(), done: false, projectId: projectId||null, deadline: deadline||null, notes: '', subProjectId: phaseId||null, person: (person||'').trim() || null, sortOrder: maxOrder + 1000 });
+  save(); render();
+}
+function updateNotes(id, notes) {
+  const it = items.find(i => i.id === id);
+  if (!it) return;
+
+  const hadNotes = !!it.notes;
+  it.notes = notes;
+  save();
+
+  // Only re-render when the "has notes" indicator needs to change
+  if (hadNotes !== !!notes) render();
+}
+function updatePerson(id, person) {
+  const it = items.find(i => i.id === id);
+  if (it) {
+    const p = (person || '').trim();
+    it.person = p || null;
+    save(); render();
+  }
+}
+function knownPeople() {
+  const set = new Map(); // lowercase → original casing
+  items.forEach(i => {
+    if (i.person && i.person.trim()) {
+      const k = i.person.trim().toLowerCase();
+      if (!set.has(k)) set.set(k, i.person.trim());
+    }
+  });
+  return [...set.values()].sort((a, b) => a.localeCompare(b));
+}
+
+function renderPersonSelect(peopleList) {
+  const wrap = document.getElementById('person-filter-wrap');
+  const sel  = document.getElementById('person-select');
+  if (!wrap || !sel) return;
+
+  if (peopleList.length === 0) {
+    wrap.style.display = 'none';
+    return;
+  }
+  wrap.style.display = 'inline-flex';
+
+  // Preserve the active personFilter even when the active selection
+  // (visually) shows the chosen person. Compose options: "all" + the people.
+  sel.innerHTML = '';
+  const optAll = document.createElement('option');
+  optAll.value = '';
+  optAll.textContent = 'All';
+  sel.appendChild(optAll);
+  peopleList.forEach(p => {
+    const o = document.createElement('option');
+    o.value = p;
+    o.textContent = p;
+    sel.appendChild(o);
+  });
+
+  // Match casing-insensitive
+  if (personFilter) {
+    const match = peopleList.find(p => p.toLowerCase() === personFilter.toLowerCase());
+    sel.value = match || '';
+    sel.classList.toggle('active', !!match);
+  } else {
+    sel.value = '';
+    sel.classList.remove('active');
+  }
+}
+function toggleDone(id) {
+  const it = items.find(i => i.id === id);
+  if (it) { it.done = !it.done; save(); render(); }
+}
+function deleteItem(id) {
+  items = items.filter(i => i.id !== id); save(); render();
+}
+function updateText(id, text) {
+  const it = items.find(i => i.id === id);
+  if (!it) return;
+
+  if (text) {
+    it.text = text;
+    save();
+  } else {
+    // Empty text isn't allowed — put the previous text back on screen
+    render();
+  }
+}
+function updateProject(id, projectId) {
+  const it = items.find(i => i.id === id);
+  if (it) { it.projectId = projectId || null; save(); render(); }
+}
+function updateDeadline(id, deadline) {
+  const it = items.find(i => i.id === id);
+  if (it) { it.deadline = deadline; save(); render(); }
+}
+
+function setProjectFilter(id) {
+  if (projectFilter === id) return;
+  projectFilter = id;
+  subProjectFilter = null;
+  render();
+}
+function addSubProject(projId, name) {
+  if (!name.trim()) return;
+  const p = projects.find(p => p.id === projId);
+  if (!p) return;
+  if (!p.subProjects) p.subProjects = [];
+  p.subProjects.push({ id: uid(), name: name.trim() });
+  save(); render();
+}
+function deleteSubProject(projId, subId) {
+  const p = projects.find(p => p.id === projId);
+  if (p && p.subProjects) p.subProjects = p.subProjects.filter(s => s.id !== subId);
+  items.forEach(i => { if (i.subProjectId === subId) i.subProjectId = null; });
+  if (subProjectFilter === subId) subProjectFilter = null;
+  deleteSubProjConfirmPending = false;
+  save(); render();
+}
+function updateTaskSubProject(itemId, subId) {
+  const it = items.find(i => i.id === itemId);
+  if (it) { it.subProjectId = subId || null; save(); render(); }
+}
+function addProject(name, number) {
+  if (!name.trim()) return;
+  const color = SWATCH_COLORS[projects.length % SWATCH_COLORS.length];
+  projects.push({ id: uid(), name: name.trim(), number: (number||'').trim(), color });
+  save(); render();
+}
+function deleteProject(id) {
+  projects = projects.filter(p => p.id !== id);
+  items.forEach(it => { if (it.projectId === id) it.projectId = null; });
+  projectFilter = null;
+  save(); render();
+}
+function renameProject(id, name) {
+  const p = projects.find(p => p.id === id);
+  if (p && name.trim()) { p.name = name.trim(); save(); render(); }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Calendar
+// ─────────────────────────────────────────────────────────────────────────────
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DOWS   = ['M','T','W','T','F','S','S'];
+
+function initCal() {
+  const now = new Date();
+  calYear  = now.getFullYear();
+  calMonth = now.getMonth();
+}
+
+function renderCal(targetId) {
+  const wrap = document.getElementById(targetId || 'cal');
+  if (!wrap) return;
+
+  const today = todayStr();
+  const firstDay = new Date(calYear, calMonth, 1);
+  // Monday-start: 0=Mon…6=Sun
+  let startDow = firstDay.getDay(); // 0=Sun
+  startDow = (startDow + 6) % 7;   // shift so Mon=0
+  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+  const prevDays    = new Date(calYear, calMonth, 0).getDate();
+
+  let html = `<div class="cal-nav">
+    <button class="btn sm cal-arrow" id="cal-prev">&#8249;</button>
+    <span class="cal-title">${MONTHS[calMonth]} ${calYear}</span>
+    <button class="btn sm cal-arrow" id="cal-next">&#8250;</button>
+  </div><div class="cal-grid">`;
+
+  DOWS.forEach(d => { html += `<div class="cal-dow">${d}</div>`; });
+
+  // prev month padding
+  for (let i = startDow - 1; i >= 0; i--) {
+    html += `<div class="cal-day other-month">${prevDays - i}</div>`;
+  }
+  // current month
+  for (let d = 1; d <= daysInMonth; d++) {
+    const ds = `${calYear}-${String(calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    let cls = 'cal-day';
+    if (ds === today) cls += ' today';
+    if (ds === selectedDate) cls += ' selected';
+    html += `<div class="${cls}" data-date="${ds}">${d}</div>`;
+  }
+  // next month padding
+  const total = startDow + daysInMonth;
+  const rem   = total % 7 === 0 ? 0 : 7 - (total % 7);
+  for (let d = 1; d <= rem; d++) {
+    html += `<div class="cal-day other-month">${d}</div>`;
+  }
+
+  html += '</div>';
+  wrap.innerHTML = html;
+
+  wrap.querySelectorAll('.cal-day[data-date]').forEach(el => {
+    el.addEventListener('click', () => {
+      selectedDate = el.dataset.date === selectedDate ? null : el.dataset.date;
+      renderCal(targetId);
+    });
+  });
+  document.getElementById('cal-prev').addEventListener('click', e => {
+    e.stopPropagation();
+    calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; }
+    renderCal(targetId);
+  });
+  document.getElementById('cal-next').addEventListener('click', e => {
+    e.stopPropagation();
+    calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; }
+    renderCal(targetId);
+  });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Popover
+// ─────────────────────────────────────────────────────────────────────────────
+function openPopover() {
+  closeDeadlineEditor();   // see openDeadlineEditor — shared calendar state
+  selectedDate = null;
+  initCal();
+  renderCal('cal');
+  renderProjSelect();
+  const sel = document.getElementById('popover-proj-select');
+  sel.value = (projectFilter && !['inbox','this-week'].includes(projectFilter) && !projectFilter.startsWith('date:')) ? projectFilter : '';
+  document.getElementById('popover-task-input').value = '';
+  // pre-fill person from active person filter
+  const personInput = document.getElementById('popover-person-input');
+  personInput.value = personFilter || '';
+  // populate datalist
+  const dl = document.getElementById('person-suggestions');
+  dl.innerHTML = '';
+  knownPeople().forEach(p => {
+    const o = document.createElement('option');
+    o.value = p;
+    dl.appendChild(o);
+  });
+  const projSection = document.getElementById('popover-proj-section');
+  if (projSection) projSection.style.display = '';
+  renderPhaseSelect(sel.value);
+  document.getElementById('popover').classList.add('open');
+  setTimeout(() => document.getElementById('popover-task-input').focus(), 50);
+}
+
+function renderPhaseSelect(projId) {
+  const section = document.getElementById('popover-phase-section');
+  const sel = document.getElementById('popover-phase-select');
+  const proj = projects.find(p => p.id === projId);
+  const subs = proj?.phasesEnabled ? (proj.subProjects || []) : [];
+  if (subs.length === 0) {
+    section.style.display = 'none';
+    sel.value = '';
+    return;
+  }
+  sel.innerHTML = '<option value="">Inbox</option>';
+  subs.forEach(s => {
+    const o = document.createElement('option');
+    o.value = s.id;
+    o.textContent = s.name;
+    sel.appendChild(o);
+  });
+  // pre-select active phase filter ('' = inbox)
+  if (subProjectFilter === '__inbox__' || !subProjectFilter) sel.value = '';
+  else sel.value = subs.find(s => s.id === subProjectFilter) ? subProjectFilter : '';
+  section.style.display = '';
+}
+
+function closePopover() {
+  document.getElementById('popover').classList.remove('open');
+}
+
+function renderProjSelect() {
+  const sel = document.getElementById('popover-proj-select');
+  sel.innerHTML = '<option value="">Inbox</option>';
+  projects.forEach(p => {
+    const o = document.createElement('option');
+    o.value = p.id;
+    o.textContent = p.name;
+    sel.appendChild(o);
+  });
+}
+
+function commitTask() {
+  const text = document.getElementById('popover-task-input').value.trim();
+  if (!text) { document.getElementById('popover-task-input').focus(); return; }
+  const projId  = document.getElementById('popover-proj-select').value || null;
+  const phaseId = document.getElementById('popover-phase-select').value || null;
+  const deadline = selectedDate || null;
+  const person   = document.getElementById('popover-person-input').value || null;
+  addItem(text, projId, deadline, phaseId, person);
+  closePopover();
+}
+
+// Inline deadline editor: open a small popover anchored to the chip
+let deadlineEditorId = null;
+
+function openDeadlineEditor(itemId, anchorEl) {
+  // Close any existing editor, and the new-task popover — both calendars
+  // share selectedDate / calYear / calMonth, so only one may be open.
+  closeDeadlineEditor();
+  closePopover();
+  deadlineEditorId = itemId;
+  const it = items.find(i => i.id === itemId);
+  selectedDate = it ? it.deadline : null;
+
+  const now = new Date();
+  calYear  = now.getFullYear();
+  calMonth = now.getMonth();
+  if (selectedDate) {
+    const parts = selectedDate.split('-');
+    calYear  = parseInt(parts[0]);
+    calMonth = parseInt(parts[1]) - 1;
+  }
+
+  const ed = document.createElement('div');
+  ed.id = 'deadline-editor';
+  ed.className = 'deadline-editor';
+
+  const lbl = document.createElement('span');
+  lbl.className = 'popover-label';
+  lbl.textContent = 'Deadline';
+  lbl.style.marginBottom = '8px';
+  lbl.style.display = 'block';
+
+  const calDiv = document.createElement('div');
+  calDiv.id = 'inline-cal';
+
+  // Shortcut row: Today | Friday | clear date
+  const shortcuts = document.createElement('div');
+  shortcuts.className = 'cal-shortcuts';
+
+  const todayBtn = document.createElement('button');
+  todayBtn.type = 'button';
+  todayBtn.className = 'btn sm';
+  todayBtn.textContent = 'Today';
+  todayBtn.addEventListener('click', () => {
+    selectedDate = todayStr();
+    const [y, m] = selectedDate.split('-');
+    calYear = parseInt(y); calMonth = parseInt(m) - 1;
+    renderInline();
+  });
+
+  const fridayBtn = document.createElement('button');
+  fridayBtn.type = 'button';
+  fridayBtn.className = 'btn sm';
+  fridayBtn.textContent = 'Friday';
+  fridayBtn.addEventListener('click', () => {
+    selectedDate = fridayOfThisWeekStr();
+    const [y, m] = selectedDate.split('-');
+    calYear = parseInt(y); calMonth = parseInt(m) - 1;
+    renderInline();
+  });
+
+  const clr = document.createElement('button');
+  clr.type = 'button';
+  clr.className = 'cal-clear';
+  clr.textContent = 'Clear date';
+  clr.addEventListener('click', () => {
+    updateDeadline(itemId, null);
+    closeDeadlineEditor();
+  });
+
+  shortcuts.append(todayBtn, fridayBtn, clr);
+
+  const row = document.createElement('div');
+  row.className = 'deadline-editor-foot';
+  const done = document.createElement('button');
+  done.className = 'btn primary sm';
+  done.textContent = 'Done';
+  done.addEventListener('click', () => {
+    updateDeadline(itemId, selectedDate);
+    closeDeadlineEditor();
+  });
+  row.appendChild(done);
+
+  ed.appendChild(lbl);
+  ed.appendChild(calDiv);
+  ed.appendChild(shortcuts);
+  ed.appendChild(row);
+  document.body.appendChild(ed);
+
+  // position near anchor
+  const rect = anchorEl.getBoundingClientRect();
+  let top  = rect.bottom + 4;
+  let left = rect.left;
+  if (left + 230 > window.innerWidth - 10) left = window.innerWidth - 240;
+  if (top + 320 > window.innerHeight - 10) top = rect.top - 324;
+  ed.style.top  = top  + 'px';
+  ed.style.left = left + 'px';
+
+  // render inline calendar using the same global calYear/calMonth/selectedDate
+  function renderInline() {
+    const wrap = document.getElementById('inline-cal');
+    if (!wrap) return;
+    const today = todayStr();
+    const firstDay = new Date(calYear, calMonth, 1);
+    let startDow = (firstDay.getDay() + 6) % 7;
+    const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+    const prevDays    = new Date(calYear, calMonth, 0).getDate();
+
+    let html = `<div class="cal-nav">
+      <button class="btn sm cal-arrow" id="ic-prev">&#8249;</button>
+      <span class="cal-title">${MONTHS[calMonth]} ${calYear}</span>
+      <button class="btn sm cal-arrow" id="ic-next">&#8250;</button>
+    </div><div class="cal-grid">`;
+    DOWS.forEach(d => { html += `<div class="cal-dow">${d}</div>`; });
+    for (let i = startDow - 1; i >= 0; i--) html += `<div class="cal-day other-month">${prevDays - i}</div>`;
+    for (let d = 1; d <= daysInMonth; d++) {
+      const ds = `${calYear}-${String(calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      let cls = 'cal-day';
+      if (ds === today) cls += ' today';
+      if (ds === selectedDate) cls += ' selected';
+      html += `<div class="${cls}" data-date="${ds}">${d}</div>`;
+    }
+    const total = startDow + daysInMonth;
+    const rem = total % 7 === 0 ? 0 : 7 - (total % 7);
+    for (let d = 1; d <= rem; d++) html += `<div class="cal-day other-month">${d}</div>`;
+    html += '</div>';
+    wrap.innerHTML = html;
+
+    wrap.querySelectorAll('.cal-day[data-date]').forEach(el => {
+      el.addEventListener('click', () => {
+        selectedDate = el.dataset.date === selectedDate ? null : el.dataset.date;
+        renderInline();
+      });
+    });
+    document.getElementById('ic-prev').addEventListener('click', e => {
+      e.stopPropagation();
+      calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; }
+      renderInline();
+    });
+    document.getElementById('ic-next').addEventListener('click', e => {
+      e.stopPropagation();
+      calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; }
+      renderInline();
+    });
+  }
+  renderInline();
+}
+
+function closeDeadlineEditor() {
+  const ed = document.getElementById('deadline-editor');
+  if (ed) ed.remove();
+  deadlineEditorId = null;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Formatting helpers
+// ─────────────────────────────────────────────────────────────────────────────
+function formatDeadline(ds) {
+  if (!ds) return null;
+  const today = todayStr();
+  if (ds === today) return 'today';
+  const d = new Date(ds + 'T00:00:00');
+  const now = new Date(); now.setHours(0,0,0,0);
+  const diff = Math.round((d - now) / 86400000);
+  const sameYear = d.getFullYear() === now.getFullYear();
+  if (diff === 1)  return 'tomorrow';
+  if (diff === -1) return 'yesterday';
+  if (diff > 1 && diff < 7 && sameYear) return d.toLocaleDateString('en-GB', { weekday: 'short' });
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) });
+}
+
+function isOverdue(ds) {
+  if (!ds) return false;
+  return ds < todayStr();
+}
+
+function openPersonEditor(itemId, anchorEl) {
+  document.querySelectorAll('.person-editor').forEach(el => el.remove());
+  document.querySelectorAll('.proj-picker').forEach(el => el.remove());
+
+  const item = items.find(i => i.id === itemId);
+  if (!item) return;
+
+  const ed = document.createElement('div');
+  ed.className = 'person-editor';
+
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.placeholder = 'Person name…';
+  input.value = item.person || '';
+  input.autocomplete = 'off';
+  input.spellcheck = false;
+  ed.appendChild(input);
+
+  const suggest = document.createElement('div');
+  suggest.className = 'person-editor-suggest';
+  ed.appendChild(suggest);
+
+  function renderSuggest() {
+    const all = knownPeople();
+    const q = input.value.trim().toLowerCase();
+    const matches = q
+      ? all.filter(p => p.toLowerCase().includes(q) && p.toLowerCase() !== q)
+      : all;
+
+    suggest.innerHTML = '';
+
+    // "clear" row when there's a current person
+    if (item.person) {
+      const clear = document.createElement('div');
+      clear.className = 'person-editor-row clear';
+      clear.textContent = '— clear person —';
+      clear.addEventListener('mousedown', e => {
+        e.preventDefault();
+        updatePerson(itemId, null);
+        ed.remove();
+      });
+      suggest.appendChild(clear);
+    }
+
+    matches.slice(0, 8).forEach(p => {
+      const r = document.createElement('div');
+      r.className = 'person-editor-row' + (p.toLowerCase() === (item.person||'').toLowerCase() ? ' current' : '');
+      const name = document.createElement('span');
+      name.textContent = p;
+      const ck = document.createElement('span');
+      ck.className = 'ck';
+      ck.textContent = '✓';
+      r.append(name, ck);
+      r.addEventListener('mousedown', e => {
+        e.preventDefault();
+        updatePerson(itemId, p);
+        ed.remove();
+      });
+      suggest.appendChild(r);
+    });
+  }
+
+  function commit() {
+    const v = input.value.trim();
+    updatePerson(itemId, v || null);
+    ed.remove();
+  }
+
+  input.addEventListener('input', renderSuggest);
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); commit(); }
+    if (e.key === 'Escape') { ed.remove(); }
+  });
+  input.addEventListener('blur', () => {
+    // small delay so suggestion clicks register first
+    setTimeout(() => { if (document.body.contains(ed)) commit(); }, 200);
+  });
+
+  document.body.appendChild(ed);
+
+  // position near anchor
+  const rect = anchorEl.getBoundingClientRect();
+  let top  = rect.bottom + 4;
+  let left = rect.left;
+  if (left + 220 > window.innerWidth - 10) left = window.innerWidth - 230;
+  ed.style.top = top + 'px';
+  ed.style.left = left + 'px';
+
+  // reposition if it would overflow vertically
+  setTimeout(() => {
+    const h = ed.offsetHeight;
+    if (top + h > window.innerHeight - 10) {
+      const t = rect.top - h - 4;
+      if (t > 10) ed.style.top = t + 'px';
+    }
+  }, 0);
+
+  renderSuggest();
+  setTimeout(() => { input.focus(); input.select(); }, 30);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Inline project picker
+// ─────────────────────────────────────────────────────────────────────────────
+function openProjectPicker(itemId, anchorEl, currentProjectId) {
+  document.querySelectorAll('.proj-picker').forEach(el => el.remove());
+
+  const item = items.find(i => i.id === itemId);
+  const picker = document.createElement('div');
+  picker.className = 'proj-picker';
+
+  // Inbox option
+  const inboxRow = document.createElement('div');
+  inboxRow.className = 'proj-picker-item' + (!item.projectId ? ' current' : '');
+  const inboxDot = document.createElement('span');
+  inboxDot.className = 'proj-picker-dot';
+  inboxDot.classList.add('hollow');
+  const inboxCheck = document.createElement('span');
+  inboxCheck.className = 'pick-check';
+  inboxCheck.style.opacity = (!item.projectId ? '1' : '0');
+  inboxCheck.textContent = '✓';
+  inboxRow.appendChild(inboxDot);
+  inboxRow.appendChild(document.createTextNode('Inbox'));
+  inboxRow.appendChild(inboxCheck);
+  inboxRow.addEventListener('click', e => { e.stopPropagation(); updateProject(itemId, null); picker.remove(); });
+  picker.appendChild(inboxRow);
+
+  // Divider
+  const div = document.createElement('div');
+  div.className = 'menu-sep';
+  picker.appendChild(div);
+
+  // Project options
+  projects.forEach(p => {
+    const row = document.createElement('div');
+    row.className = 'proj-picker-item';
+    const dot = document.createElement('span');
+    dot.className = 'proj-picker-dot';
+    dot.style.background = p.color;
+    const check = document.createElement('span');
+    check.className = 'pick-check';
+  check.style.opacity = (item.projectId === p.id ? '1' : '0');
+    check.textContent = '✓';
+    row.appendChild(dot);
+    row.appendChild(document.createTextNode(p.name));
+    row.appendChild(check);
+    row.addEventListener('click', e => {
+      e.stopPropagation();
+      updateProject(itemId, p.id);
+      picker.remove();
+    });
+    picker.appendChild(row);
+  });
+
+  document.body.appendChild(picker);
+  const rect = anchorEl.getBoundingClientRect();
+  let top = rect.bottom + 4;
+  let left = rect.left;
+  if (left + 180 > window.innerWidth - 10) left = window.innerWidth - 190;
+  if (top + picker.offsetHeight > window.innerHeight - 10) top = rect.top - picker.offsetHeight - 4;
+  picker.style.top  = top  + 'px';
+  picker.style.left = left + 'px';
+
+  setTimeout(() => {
+    document.addEventListener('click', function handler(e) {
+      if (!picker.contains(e.target)) { picker.remove(); document.removeEventListener('click', handler); }
+    });
+  }, 0);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Calendar view
+// ─────────────────────────────────────────────────────────────────────────────
+const CV_MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const CV_DOWS   = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+
+function initCalView() {
+  const now = new Date();
+  calViewYear  = now.getFullYear();
+  calViewMonth = now.getMonth();
+}
+
+function renderGroupedView(visItems, activeProj) {
+  const el = document.getElementById('grouped-view');
+  el.innerHTML = '';
+
+  let groups;
+
+  if (activeProj) {
+    // Within a project — group by phase
+    const subs = activeProj.subProjects || [];
+    groups = [
+      { id: '__inbox__', name: 'Inbox', color: null, tasks: visItems.filter(i => !i.subProjectId) },
+      ...subs.map(s => ({ id: s.id, name: s.name, color: activeProj.color, tasks: visItems.filter(i => i.subProjectId === s.id) })),
+    ].filter(g => g.tasks.length > 0);
+  } else {
+    // Top-level — group by project
+    groups = [
+      { id: '__inbox__', name: 'Inbox', color: '#59636e', tasks: visItems.filter(i => !i.projectId) },
+      ...projects.map(p => ({ id: p.id, name: p.name, color: p.color, tasks: visItems.filter(i => i.projectId === p.id) })),
+    ].filter(g => g.tasks.length > 0);
+  }
+
+  groups.forEach(g => {
+    const group = document.createElement('div');
+    group.className = 'phase-group';
+
+    const hdr = document.createElement('div');
+    hdr.className = 'phase-group-header';
+
+    if (g.color) {
+      const bar = document.createElement('div');
+      bar.className = 'phase-group-bar';
+      bar.style.background = g.color;
+      hdr.appendChild(bar);
+    }
+
+    const title = document.createElement('span');
+    title.className = 'phase-group-title';
+    title.textContent = g.name;
+
+    const cnt = document.createElement('span');
+    cnt.className = 'phase-group-count';
+    cnt.textContent = g.tasks.length;
+
+    hdr.append(title, cnt);
+    group.appendChild(hdr);
+
+    const taskList = document.createElement('div');
+    taskList.className = 'todo-list';
+    g.tasks.forEach((item, idx) => {
+      const row = buildTaskRow(item, idx);
+      if (idx === g.tasks.length - 1) row.classList.add('is-last');
+      taskList.appendChild(row);
+    });
+    group.appendChild(taskList);
+    el.appendChild(group);
+  });
+
+  if (groups.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'empty';
+    empty.textContent = 'No tasks';
+    el.appendChild(empty);
+  }
+}
+
+function renderCalView() {
+  const wrap = document.getElementById('cal-view');
+  if (!wrap) return;
+
+  const today = todayStr();
+  const firstDay = new Date(calViewYear, calViewMonth, 1);
+  let startDow = firstDay.getDay(); // 0=Sun
+  startDow = (startDow + 6) % 7;   // Mon=0
+  const daysInMonth = new Date(calViewYear, calViewMonth + 1, 0).getDate();
+  const prevDays    = new Date(calViewYear, calViewMonth, 0).getDate();
+
+  // Build date→tasks map — apply same filters as list view
+  let calItems = filter === 'open' ? items.filter(i => !i.done)
+    : filter === 'done' ? items.filter(i => i.done)
+    : items;
+  if (projectFilter === 'inbox')          calItems = calItems.filter(i => !i.projectId);
+  else if (projectFilter === 'this-week') calItems = calItems.filter(i => isThisWeek(i.deadline));
+  else if (projectFilter && !projectFilter.startsWith('date:')) calItems = calItems.filter(i => i.projectId === projectFilter);
+
+  // Phase filter — same rules as the list view
+  if (subProjectFilter === '__inbox__')     calItems = calItems.filter(i => !i.subProjectId);
+  else if (subProjectFilter === '__week__') calItems = calItems.filter(i => isThisWeek(i.deadline));
+  else if (subProjectFilter)                calItems = calItems.filter(i => i.subProjectId === subProjectFilter);
+
+  if (personFilter) {
+    const pf = personFilter.toLowerCase();
+    calItems = calItems.filter(i => (i.person || '').toLowerCase() === pf);
+  }
+
+  const dateMap = {};
+  calItems.forEach(item => {
+    if (!item.deadline) return;
+    if (!dateMap[item.deadline]) dateMap[item.deadline] = [];
+    dateMap[item.deadline].push(item);
+  });
+
+  // Header
+  const hdr = document.createElement('div');
+  hdr.className = 'cv-header';
+  const title = document.createElement('span');
+  title.className = 'cv-title';
+  title.textContent = `${CV_MONTHS[calViewMonth]} ${calViewYear}`;
+  const nav = document.createElement('div');
+  nav.className = 'cv-nav';
+  const prev = document.createElement('button');
+  prev.className = 'btn sm cal-arrow';
+  prev.textContent = '‹';
+  prev.addEventListener('click', () => {
+    calViewMonth--; if (calViewMonth < 0) { calViewMonth = 11; calViewYear--; }
+    renderCalView();
+  });
+  const next = document.createElement('button');
+  next.className = 'btn sm cal-arrow';
+  next.textContent = '›';
+  next.addEventListener('click', () => {
+    calViewMonth++; if (calViewMonth > 11) { calViewMonth = 0; calViewYear++; }
+    renderCalView();
+  });
+  const todayBtn = document.createElement('button');
+  todayBtn.className = 'btn sm';
+  todayBtn.textContent = 'Today';
+  todayBtn.addEventListener('click', () => {
+    initCalView(); renderCalView();
+  });
+  nav.append(prev, todayBtn, next);
+  hdr.append(title, nav);
+
+  // Grid
+  const grid = document.createElement('div');
+  grid.className = 'cv-grid';
+
+  // Day-of-week headers
+  CV_DOWS.forEach(d => {
+    const dow = document.createElement('div');
+    dow.className = 'cv-dow';
+    dow.textContent = d;
+    grid.appendChild(dow);
+  });
+
+  // Prev month padding
+  for (let i = startDow - 1; i >= 0; i--) {
+    const cell = document.createElement('div');
+    cell.className = 'cv-day other-month';
+    const num = document.createElement('span');
+    num.className = 'cv-day-num';
+    num.textContent = prevDays - i;
+    cell.appendChild(num);
+    grid.appendChild(cell);
+  }
+
+  // Current month days
+  for (let d = 1; d <= daysInMonth; d++) {
+    const ds = `${calViewYear}-${String(calViewMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const dayTasks = (dateMap[ds] || []);
+
+    const cell = document.createElement('div');
+    cell.className = 'cv-day' + (ds === today ? ' is-today' : '');
+    cell.addEventListener('click', () => {
+      view = 'list';
+      projectFilter = 'date:' + ds;
+      setSegState(document.querySelectorAll('.view-btn'), b => b.dataset.view === 'list');
+      document.getElementById('filter-sort-group').style.display = 'flex';
+      render();
+    });
+
+    const num = document.createElement('span');
+    num.className = 'cv-day-num';
+    num.textContent = d;
+    cell.appendChild(num);
+
+    const taskWrap = document.createElement('div');
+    taskWrap.className = 'cv-tasks';
+
+    const maxShow = 3;
+    dayTasks.slice(0, maxShow).forEach(item => {
+      const proj = projects.find(p => p.id === item.projectId);
+      const pill = document.createElement('div');
+      pill.className = 'cv-task-pill';
+      const bg = proj ? proj.color + '22' : '#59636e22';
+      const border = proj ? proj.color + '66' : '#59636e66';
+      const txt = proj ? proj.color : '#59636e';
+      pill.style.cssText = `background:${bg};border:1px solid ${border};color:${txt};` + (item.done ? 'opacity:0.4;text-decoration:line-through;' : '');
+      pill.textContent = item.text;
+      pill.title = item.text;
+      taskWrap.appendChild(pill);
+    });
+    if (dayTasks.length > maxShow) {
+      const more = document.createElement('span');
+      more.className = 'cv-more';
+      more.textContent = `+${dayTasks.length - maxShow} more`;
+      taskWrap.appendChild(more);
+    }
+
+    cell.appendChild(taskWrap);
+    grid.appendChild(cell);
+  }
+
+  // Next month padding
+  const total = startDow + daysInMonth;
+  const rem   = total % 7 === 0 ? 0 : 7 - (total % 7);
+  for (let d = 1; d <= rem; d++) {
+    const cell = document.createElement('div');
+    cell.className = 'cv-day other-month';
+    const num = document.createElement('span');
+    num.className = 'cv-day-num';
+    num.textContent = d;
+    cell.appendChild(num);
+    grid.appendChild(cell);
+  }
+
+  wrap.innerHTML = '';
+  wrap.appendChild(hdr);
+  wrap.appendChild(grid);
+}
+
+function openSubProjEditPopover(projId, subId, anchorEl) {
+  document.querySelectorAll('.sub-proj-edit-pop').forEach(el => el.remove());
+  const p = projects.find(p => p.id === projId);
+  const sub = p?.subProjects?.find(s => s.id === subId);
+  if (!sub) return;
+
+  const pop = document.createElement('div');
+  pop.className = 'sub-proj-edit-pop proj-popover open';
+  pop.style.width = '220px';
+
+  const head = document.createElement('div');
+  head.className = 'dialog-head';
+  head.innerHTML = '<div class="grooves" aria-hidden="true"></div><h2>Edit phase</h2><div class="grooves" aria-hidden="true"></div>';
+  pop.appendChild(head);
+
+  const sec = document.createElement('div');
+  sec.className = 'proj-popover-section';
+  const lbl = document.createElement('span');
+  lbl.className = 'popover-label';
+  lbl.textContent = 'Phase name';
+  const inp = document.createElement('input');
+  inp.className = 'new-proj-input';
+  inp.value = sub.name;
+  inp.style.width = '100%';
+  sec.append(lbl, inp);
+  pop.appendChild(sec);
+
+  const actions = document.createElement('div');
+  actions.className = 'popover-actions';
+  const cancel = document.createElement('button');
+  cancel.className = 'btn';
+  cancel.textContent = 'Cancel';
+  cancel.addEventListener('click', () => pop.remove());
+  const confirm = document.createElement('button');
+  confirm.className = 'btn primary';
+  confirm.textContent = 'Update';
+  const commit = () => {
+    const name = inp.value.trim();
+    if (!name) { inp.focus(); return; }
+    if (p.subProjects) { const s = p.subProjects.find(s => s.id === subId); if (s) s.name = name; }
+    save(); render(); pop.remove();
+  };
+  confirm.addEventListener('click', commit);
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') pop.remove(); });
+  const ring = document.createElement('span');
+  ring.className = 'ring';
+  ring.appendChild(confirm);
+  actions.append(cancel, ring);
+  pop.appendChild(actions);
+
+  document.body.appendChild(pop);
+  const rect = anchorEl.getBoundingClientRect();
+  let top = rect.top - pop.offsetHeight - 6;
+  let left = rect.left;
+  if (top < 10) top = rect.bottom + 6;
+  if (left + 220 > window.innerWidth - 10) left = window.innerWidth - 230;
+  setTimeout(() => {
+    const h = pop.offsetHeight;
+    let t = rect.top - h - 6;
+    if (t < 10) t = rect.bottom + 6;
+    pop.style.top = t + 'px';
+    pop.style.left = left + 'px';
+    inp.focus(); inp.select();
+  }, 10);
+
+  setTimeout(() => {
+    document.addEventListener('click', function h(e) {
+      if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', h); }
+    });
+  }, 0);
+}
+
+function openSubProjPicker(itemId, projId, anchorEl) {
+  document.querySelectorAll('.proj-picker').forEach(el => el.remove());
+  const p = projects.find(p => p.id === projId);
+  const subs = p?.subProjects || [];
+  if (!subs.length) return;
+
+  const picker = document.createElement('div');
+  picker.className = 'proj-picker';
+
+  // None/clear option
+  const noneRow = document.createElement('div');
+  noneRow.className = 'proj-picker-item';
+  const noneCheck = document.createElement('span');
+  noneCheck.className = 'pick-check';
+  noneCheck.style.opacity = (!items.find(i=>i.id===itemId)?.subProjectId ? '1' : '0');
+  noneCheck.textContent = '✓';
+  noneRow.appendChild(document.createTextNode('None'));
+  noneRow.appendChild(noneCheck);
+  noneRow.addEventListener('click', e => { e.stopPropagation(); updateTaskSubProject(itemId, null); picker.remove(); });
+  picker.appendChild(noneRow);
+
+  const divEl = document.createElement('div');
+  divEl.className = 'menu-sep';
+  picker.appendChild(divEl);
+
+  subs.forEach(sub => {
+    const row = document.createElement('div');
+    row.className = 'proj-picker-item';
+    const check = document.createElement('span');
+    const curSub = items.find(i => i.id === itemId)?.subProjectId;
+    check.className = 'pick-check';
+  check.style.opacity = (curSub === sub.id ? '1' : '0');
+    check.textContent = '✓';
+    row.appendChild(document.createTextNode(sub.name));
+    row.appendChild(check);
+    row.addEventListener('click', e => { e.stopPropagation(); updateTaskSubProject(itemId, sub.id); picker.remove(); });
+    picker.appendChild(row);
+  });
+
+  document.body.appendChild(picker);
+  const rect = anchorEl.getBoundingClientRect();
+  let top = rect.bottom + 4, left = rect.left;
+  if (left + 180 > window.innerWidth - 10) left = window.innerWidth - 190;
+  if (top + picker.offsetHeight > window.innerHeight - 10) top = rect.top - picker.offsetHeight - 4;
+  picker.style.top = top + 'px'; picker.style.left = left + 'px';
+
+  setTimeout(() => {
+    document.addEventListener('click', function h(e) { if (!picker.contains(e.target)) { picker.remove(); document.removeEventListener('click', h); } });
+  }, 0);
+}
+
+// Small segmented switch (used for the active / all toggles in the sidebars)
+function makePillToggle(value, opts, onChange) {
+
+  const wrap = document.createElement('div');
+  wrap.className = 'seg sm';
+  wrap.setAttribute('role', 'group');
+
+  opts.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.textContent = opt;
+    btn.className   = value === opt ? 'on' : '';
+    btn.setAttribute('aria-pressed', value === opt ? 'true' : 'false');
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      onChange(opt);
+    });
+    wrap.appendChild(btn);
+  });
+
+  return wrap;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Render
+// ─────────────────────────────────────────────────────────────────────────────
+  function buildTaskRow(item, idx) {
+    const proj = projects.find(p => p.id === item.projectId) || null;
+    const overdue = !item.done && isOverdue(item.deadline);
+
+    const dueToday = !item.done && item.deadline === todayStr();
+    const div = document.createElement('div');
+    div.className = 'todo-item' + (item.done ? ' done' : '') + (overdue ? ' overdue' : '') + (dueToday ? ' due-today' : '') + (item.deadline ? ' dated' : '');
+    div.dataset.id = item.id;
+
+    // drag handle — always present for layout stability; hidden/inert on dated items
+    const dragHandle = document.createElement('button');
+    dragHandle.className = 'task-drag-handle';
+    dragHandle.textContent = '⠿';
+    dragHandle.title = item.deadline ? '' : 'Drag to reorder';
+    dragHandle.tabIndex = -1;
+
+    const seq = document.createElement('span');
+    seq.className = 'seq';
+    seq.textContent = String(idx + 1).padStart(2,'0');
+
+    const chk = document.createElement('button');
+    chk.className = 'check-btn' + (item.done ? ' checked' : '');
+    chk.addEventListener('click', () => toggleDone(item.id));
+
+    const txt = document.createElement('span');
+    txt.className = 'todo-text';
+    txt.textContent = item.text;
+    txt.contentEditable = 'true';
+    txt.spellcheck = false;
+    txt.addEventListener('blur', () => updateText(item.id, txt.textContent.trim()));
+    txt.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); txt.blur(); } });
+
+    // ── Right-side meta columns (always present, always aligned) ──
+    const meta = document.createElement('div');
+    meta.style.cssText = 'display:flex;align-items:center;gap:6px;flex-shrink:0;margin-left:auto;';
+
+    // project badge / assign chip — fixed min-width so dates align regardless
+    const projSlot = document.createElement('div');
+    projSlot.style.cssText = 'min-width:110px;display:flex;justify-content:flex-end;';
+
+    if (proj) {
+      const badge = document.createElement('span');
+      badge.className = 'proj-badge';
+      badge.title = 'Click to move to another project';
+      badge.style.cursor = 'pointer';
+      const dot = document.createElement('span');
+      dot.className = 'proj-badge-dot';
+      dot.style.background = proj.color;
+      badge.appendChild(dot);
+      badge.appendChild(document.createTextNode(proj.name));
+      badge.addEventListener('click', e => { e.stopPropagation(); openProjectPicker(item.id, badge, proj.id); });
+      projSlot.appendChild(badge);
+    } else if (projects.length) {
+      const assign = document.createElement('span');
+      assign.className = 'proj-badge';
+      assign.title = 'Assign to project';
+      assign.style.cursor = 'pointer';
+      const dot = document.createElement('span');
+      dot.className = 'proj-badge-dot';
+      dot.classList.add('hollow');
+      assign.appendChild(dot);
+      assign.appendChild(document.createTextNode('Inbox'));
+      assign.addEventListener('click', e => { e.stopPropagation(); openProjectPicker(item.id, assign); });
+      projSlot.appendChild(assign);
+    }
+
+    // deadline chip
+    const chip = document.createElement('span');
+    chip.className = 'deadline-chip';
+    chip.textContent = item.deadline ? formatDeadline(item.deadline) : '+ date';
+    chip.style.cssText = 'opacity:' + (item.deadline ? '1' : '0.4') + ';width:80px;flex-shrink:0;text-align:center;';
+    chip.addEventListener('click', e => {
+      e.stopPropagation();
+      openDeadlineEditor(item.id, chip);
+    });
+
+    // notes toggle button
+    const notesBtn = document.createElement('button');
+    notesBtn.className = 'notes-btn' + (item.notes ? ' has-notes' : '');
+    notesBtn.textContent = '☰';
+    notesBtn.title = item.notes ? 'Notes (click to expand)' : 'Add notes';
+    notesBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      if (notesOpen.has(item.id)) notesOpen.delete(item.id);
+      else notesOpen.add(item.id);
+      render();
+    });
+
+    const itemProj = projects.find(p => p.id === item.projectId);
+    const itemSubs = itemProj?.subProjects || [];
+    const itemSub  = itemSubs.find(s => s.id === item.subProjectId);
+
+    meta.append(projSlot);
+    if (itemSubs.length > 0 && itemProj?.phasesEnabled) {
+      const subBadge = document.createElement('span');
+      subBadge.className = 'sub-proj-chip';
+      subBadge.style.cssText = 'opacity:' + (itemSub ? '1' : '0.55') + ';';
+      subBadge.title = 'Change phase';
+      subBadge.textContent = itemSub ? itemSub.name : '+ phase';
+      subBadge.addEventListener('click', e => {
+        e.stopPropagation();
+        openSubProjPicker(item.id, item.projectId, subBadge);
+      });
+      meta.appendChild(subBadge);
+    }
+
+    // person chip
+    const personChip = document.createElement('span');
+    personChip.className = 'person-chip' + (item.person ? '' : ' empty');
+    personChip.title = item.person ? 'Click to change person' : 'Assign a person';
+    const personIcon = document.createElement('span');
+    personIcon.className = 'person-chip-icon';
+    personIcon.textContent = '◔';
+    personChip.appendChild(personIcon);
+    personChip.appendChild(document.createTextNode(item.person || '+ person'));
+    personChip.addEventListener('click', e => {
+      e.stopPropagation();
+      openPersonEditor(item.id, personChip);
+    });
+    meta.appendChild(personChip);
+
+    meta.append(chip, notesBtn);
+
+    // wrap main row
+    const row = document.createElement('div');
+    row.className = 'todo-item-row';
+    row.append(dragHandle, seq, chk, txt, meta);
+
+    // notes panel (always rendered; delete button lives here)
+    const isOpen = notesOpen.has(item.id) || pendingDeleteId === item.id;
+    const notesPanel = document.createElement('div');
+    notesPanel.className = 'notes-panel' + (isOpen ? ' open' : '');
+
+    const notesArea = document.createElement('textarea');
+    notesArea.className = 'notes-textarea';
+    notesArea.placeholder = 'Add notes, links, or details…';
+    notesArea.value = item.notes || '';
+    notesArea.rows = 2;
+    const LINE_H = Math.round(13 * 1.6); // ~21px per line
+    const MAX_H  = LINE_H * 10;
+
+    function resizeNotes() {
+      const border = notesArea.offsetHeight - notesArea.clientHeight;   // top + bottom border
+      notesArea.style.height = 'auto';
+      const full = notesArea.scrollHeight + border;
+      notesArea.style.height = Math.min(full, MAX_H) + 'px';
+      notesArea.style.overflowY = full > MAX_H ? 'auto' : 'hidden';
+    }
+
+    notesArea.addEventListener('blur', () => updateNotes(item.id, notesArea.value));
+    notesArea.addEventListener('keydown', e => { if (e.key === 'Escape') notesArea.blur(); });
+    notesArea.addEventListener('input', resizeNotes);
+    // set correct height when panel opens
+    if (isOpen) setTimeout(resizeNotes, 0);
+
+    // delete button row at bottom of notes panel
+    const isPending = pendingDeleteId === item.id;
+    const delRow = document.createElement('div');
+    delRow.className = 'task-delete-row';
+    const del = document.createElement('button');
+    del.className = 'btn sm danger' + (isPending ? ' confirm' : '');
+    del.textContent = isPending ? 'Confirm delete' : 'Delete task';
+    del.addEventListener('click', e => {
+      e.stopPropagation();
+      if (pendingDeleteId === item.id) {
+        pendingDeleteId = null;
+        notesOpen.delete(item.id);
+        deleteItem(item.id);
+      } else {
+        pendingDeleteId = item.id;
+        notesOpen.add(item.id);
+        render();
+      }
+    });
+    delRow.appendChild(del);
+
+    notesPanel.append(notesArea, delRow);
+    div.append(row, notesPanel);
+    return div;
+  }
+
+function render() {
+  // ── Derived filter state (used throughout render) ──
+  const dateFilter = projectFilter && projectFilter.startsWith('date:') ? projectFilter.slice(5) : null;
+  const activeProj = projectFilter && !['inbox','this-week'].includes(projectFilter) && !dateFilter
+    ? projects.find(p => p.id === projectFilter) : null;
+
+  // ── View switching ──
+  const listEl2 = document.getElementById('list');
+  const calViewEl = document.getElementById('cal-view');
+  const groupedViewEl = document.getElementById('grouped-view');
+  const filterSortGroup = document.getElementById('filter-sort-group');
+  const scrollEl = document.querySelector('.panel-right-scroll');
+
+  // show grouped button when: in all-tasks view, in Due This Week, OR in a phase-enabled project (not a specific phase)
+  const canGroup = !projectFilter || projectFilter === 'this-week' || (activeProj?.phasesEnabled && !subProjectFilter);
+  const groupedBtn = document.getElementById('grouped-view-btn');
+  groupedBtn.style.display = canGroup ? '' : 'none';
+  if (!canGroup && view === 'grouped') { view = 'list'; }
+  setSegState(document.querySelectorAll('.view-btn'), b => b.dataset.view === view);
+
+  const showFilterWrap = document.getElementById('show-filter-wrap');
+  if (view === 'calendar') {
+    listEl2.style.display = 'none';
+    calViewEl.style.display = 'flex';
+    calViewEl.style.flexDirection = 'column';
+    calViewEl.style.height = '100%';
+    groupedViewEl.style.display = 'none';
+    filterSortGroup.style.display = 'flex';
+    if (showFilterWrap) showFilterWrap.style.display = 'none';
+    scrollEl.style.overflow = 'hidden';
+    scrollEl.style.display = 'flex';
+    scrollEl.style.flexDirection = 'column';
+    renderCalView();
+  } else if (view === 'grouped') {
+    listEl2.style.display = 'none';
+    calViewEl.style.display = 'none';
+    groupedViewEl.style.display = 'block';
+    filterSortGroup.style.display = 'flex';
+    if (showFilterWrap) showFilterWrap.style.display = 'flex';
+    scrollEl.style.overflow = 'auto';
+    scrollEl.style.display = 'block';
+  } else {
+    listEl2.style.display = 'flex';
+    calViewEl.style.display = 'none';
+    groupedViewEl.style.display = 'none';
+    filterSortGroup.style.display = 'flex';
+    if (showFilterWrap) showFilterWrap.style.display = 'flex';
+    scrollEl.style.overflow = 'auto';
+    scrollEl.style.display = 'block';
+  }
+
+  updateStatus();
+
+  // ── Project sidebar list ──
+  const projListEl = document.getElementById('proj-list');
+  projListEl.innerHTML = '';
+
+  // "All projects" — always visible, clears filter
+  const allRow = document.createElement('div');
+  allRow.className = 'proj-row' + (!projectFilter ? ' active' : '');
+  allRow.style.cursor = 'pointer';
+  allRow.title = 'Show all tasks';
+  allRow.addEventListener('click', () => { projectFilter = null; render(); });
+  const allSw = document.createElement('div');
+  allSw.className = 'proj-swatch';
+  allSw.classList.add('hollow');
+  const allNm = document.createElement('span');
+  allNm.className = 'proj-row-name';
+  allNm.textContent = 'All Tasks';
+  const allCnt = document.createElement('span');
+  allCnt.className = 'proj-row-count';
+  allCnt.textContent = items.filter(i => !i.done).length;
+  allRow.append(allSw, allNm, allCnt);
+
+  // "Inbox" — tasks with no project
+  const inboxRow = document.createElement('div');
+  inboxRow.className = 'proj-row' + (projectFilter === 'inbox' ? ' active' : '');
+  inboxRow.style.cursor = 'pointer';
+  inboxRow.title = 'Show inbox tasks';
+  inboxRow.addEventListener('click', () => { projectFilter = 'inbox'; render(); });
+  const inboxSw = document.createElement('div');
+  inboxSw.className = 'proj-swatch';
+  inboxSw.classList.add('grey');
+  const inboxNm = document.createElement('span');
+  inboxNm.className = 'proj-row-name';
+  inboxNm.textContent = 'Inbox';
+  const inboxCnt = document.createElement('span');
+  inboxCnt.className = 'proj-row-count';
+  inboxCnt.textContent = items.filter(i => !i.projectId && !i.done).length;
+  inboxRow.append(inboxSw, inboxNm, inboxCnt);
+
+  projListEl.appendChild(inboxRow);
+  projListEl.appendChild(allRow);
+
+  // "Due This Week"
+  const weekRow = document.createElement('div');
+  weekRow.className = 'proj-row' + (projectFilter === 'this-week' ? ' active' : '');
+  weekRow.style.cursor = 'pointer';
+  weekRow.title = 'Tasks due by Sunday, including anything overdue';
+  weekRow.addEventListener('click', () => { projectFilter = 'this-week'; render(); });
+  const weekSw = document.createElement('div');
+  weekSw.className = 'proj-swatch';
+  weekSw.classList.add('amber');
+  const weekNm = document.createElement('span');
+  weekNm.className = 'proj-row-name';
+  weekNm.textContent = 'Due This Week';
+  const weekCnt = document.createElement('span');
+  weekCnt.className = 'proj-row-count';
+  weekCnt.textContent = items.filter(i => !i.done && isThisWeek(i.deadline)).length;
+
+  const overdueCount = items.filter(i => !i.done && isOverdue(i.deadline)).length;
+  weekRow.append(weekSw, weekNm);
+  if (overdueCount > 0) {
+    weekRow.appendChild(makeOverdueBadge(overdueCount));
+  }
+  weekRow.appendChild(weekCnt);
+  projListEl.appendChild(weekRow);
+
+  // ── Divider + Projects header ──
+  if (projects.length) {
+    const div = document.createElement('div');
+    div.className = 'sep';
+    projListEl.appendChild(div);
+    const hdr = document.createElement('div');
+    hdr.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;min-height:22px;';
+    const lbl = document.createElement('div');
+    lbl.className = 'panel-label';
+    lbl.textContent = 'Projects';
+    const activeOpenIds = new Set(items.filter(i => !i.done).map(i => i.projectId));
+    const hasInactiveProjects = projects.some(p => !activeOpenIds.has(p.id));
+    if (hasInactiveProjects) {
+      hdr.append(lbl, makePillToggle(projectsView, ['active','all'], v => { projectsView = v; render(); }));
+    } else {
+      projectsView = 'active';
+      hdr.appendChild(lbl);
+    }
+    projListEl.appendChild(hdr);
+  }
+
+  const activeOpenIds = new Set(items.filter(i => !i.done).map(i => i.projectId));
+  const visibleProjects = projectsView === 'active'
+    ? projects.filter(p => activeOpenIds.has(p.id))
+    : projects;
+
+  visibleProjects.forEach(p => {
+    const row = document.createElement('div');
+    row.className = 'proj-row' + (projectFilter === p.id ? ' active' : '');
+    row.style.cursor = 'pointer';
+    row.dataset.projId = p.id;
+
+    row.addEventListener('click', e => {
+      if (e.target.classList.contains('proj-row-edit')) return;
+      if (e.target.classList.contains('proj-drag-handle')) return;
+      if (document.getSelection().toString()) return;
+      setProjectFilter(p.id);
+    });
+
+    makeRowDraggable(
+      row,
+      () => [...projListEl.querySelectorAll('.proj-row[data-proj-id]')],
+      (targetRow, before) => {
+        moveInList(projects, p.id, targetRow.dataset.projId, before);
+        save(); render();
+      }
+    );
+
+    const handle = document.createElement('span');
+    handle.className = 'proj-drag-handle';
+    handle.textContent = '⠿';
+    handle.title = 'Drag to reorder';
+
+    const sw = document.createElement('div');
+    sw.className = 'proj-swatch';
+    sw.style.background = p.color;
+
+    const nm = document.createElement('span');
+    nm.className = 'proj-row-name';
+    nm.textContent = p.name;
+
+    const cnt = document.createElement('span');
+    cnt.className = 'proj-row-count';
+    cnt.textContent = items.filter(i => i.projectId === p.id && !i.done).length;
+
+    row.append(handle, sw, nm, cnt);
+    projListEl.appendChild(row);
+  });
+
+  const statusLabel = { all:'All tasks', open:'Active tasks', done:'Completed tasks' }[filter];
+  const projLabel =
+    projectFilter === 'inbox'       ? 'Inbox'
+    : projectFilter === 'this-week' ? 'Due This Week'
+    : dateFilter ? (() => { const d = new Date(dateFilter+'T00:00:00'); return d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}); })()
+    : activeProj ? (activeProj.number ? activeProj.name + ' — ' + activeProj.number : activeProj.name)
+    : statusLabel;
+  const personSuffix = personFilter ? ' — ' + personFilter : '';
+  document.getElementById('list-label').textContent = view === 'calendar'
+    ? (activeProj ? (activeProj.number ? activeProj.name + ' — ' + activeProj.number : activeProj.name) + ' — ' : '') + CV_MONTHS[calViewMonth] + ' ' + calViewYear + personSuffix
+    : projLabel + personSuffix;
+
+  // ── Secondary nav (phases — only when project has phases enabled) ──
+  const secNav = document.getElementById('secondary-nav');
+  if (activeProj && activeProj.phasesEnabled) {
+    const subs = activeProj.subProjects || [];
+    secNav.innerHTML = '';
+    secNav.style.display = 'flex';
+    secNav.style.width = secNavWidth + 'px';
+    document.getElementById('secondary-resizer').style.display = '';
+
+    // ── Inbox row (no phase assigned) ──
+    const inboxRow = document.createElement('div');
+    inboxRow.className = 'proj-row' + (subProjectFilter === '__inbox__' ? ' active' : '');
+    inboxRow.style.cursor = 'pointer';
+    inboxRow.addEventListener('click', () => { subProjectFilter = '__inbox__'; render(); });
+    const inboxSw = document.createElement('div');
+    inboxSw.className = 'proj-swatch';
+    inboxSw.classList.add('grey');
+    const inboxNm = document.createElement('span');
+    inboxNm.className = 'proj-row-name';
+    inboxNm.textContent = 'Inbox';
+    const inboxCnt = document.createElement('span');
+    inboxCnt.className = 'proj-row-count';
+    inboxCnt.textContent = items.filter(i => i.projectId === activeProj.id && !i.subProjectId && !i.done).length;
+    inboxRow.append(inboxSw, inboxNm, inboxCnt);
+    secNav.appendChild(inboxRow);
+
+    // ── All Tasks row ──
+    const allRow = document.createElement('div');
+    allRow.className = 'proj-row' + (!subProjectFilter ? ' active' : '');
+    allRow.style.cursor = 'pointer';
+    allRow.addEventListener('click', () => { subProjectFilter = null; render(); });
+    const allSw = document.createElement('div');
+    allSw.className = 'proj-swatch';
+    allSw.classList.add('hollow');
+    const allNm = document.createElement('span');
+    allNm.className = 'proj-row-name';
+    allNm.textContent = 'All Tasks';
+    const allCnt = document.createElement('span');
+    allCnt.className = 'proj-row-count';
+    allCnt.textContent = items.filter(i => i.projectId === activeProj.id && !i.done).length;
+    allRow.append(allSw, allNm, allCnt);
+    secNav.appendChild(allRow);
+
+    // ── Due This Week row ──
+    const projWeekItems = items.filter(i => i.projectId === activeProj.id && !i.done && isThisWeek(i.deadline));
+    const projOverdue   = items.filter(i => i.projectId === activeProj.id && !i.done && isOverdue(i.deadline)).length;
+    const weekRow = document.createElement('div');
+    weekRow.className = 'proj-row' + (subProjectFilter === '__week__' ? ' active' : '');
+    weekRow.style.cursor = 'pointer';
+    weekRow.addEventListener('click', () => { subProjectFilter = '__week__'; render(); });
+    const weekSw = document.createElement('div');
+    weekSw.className = 'proj-swatch';
+    weekSw.classList.add('amber');
+    const weekNm = document.createElement('span');
+    weekNm.className = 'proj-row-name';
+    weekNm.textContent = 'Due This Week';
+    const weekCnt = document.createElement('span');
+    weekCnt.className = 'proj-row-count';
+    weekCnt.textContent = projWeekItems.length;
+    weekRow.append(weekSw, weekNm);
+    if (projOverdue > 0) {
+      weekRow.appendChild(makeOverdueBadge(projOverdue));
+    }
+    weekRow.appendChild(weekCnt);
+    secNav.appendChild(weekRow);
+
+    // ── Phases divider + header ──
+    const phaseDiv = document.createElement('div');
+    phaseDiv.className = 'sep';
+    secNav.appendChild(phaseDiv);
+
+    const phaseHdr = document.createElement('div');
+    phaseHdr.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;min-height:22px;';
+    const phaseLbl = document.createElement('div');
+    phaseLbl.className = 'panel-label';
+    phaseLbl.textContent = 'Phases';
+    const activeSubIds = new Set(items.filter(i => !i.done && i.projectId === activeProj.id).map(i => i.subProjectId));
+    const hasInactivePhases = subs.some(s => !activeSubIds.has(s.id));
+    if (hasInactivePhases) {
+      phaseHdr.append(phaseLbl, makePillToggle(phasesView, ['active','all'], v => { phasesView = v; render(); }));
+    } else {
+      phasesView = 'active';
+      phaseHdr.appendChild(phaseLbl);
+    }
+    secNav.appendChild(phaseHdr);
+
+    // ── Phase rows ──
+    const visibleSubs = phasesView === 'active'
+      ? subs.filter(s => activeSubIds.has(s.id))
+      : subs;
+
+    visibleSubs.forEach(sub => {
+      const row = document.createElement('div');
+      row.className = 'proj-row' + (subProjectFilter === sub.id ? ' active' : '');
+      row.style.cursor = 'pointer';
+      row.dataset.subId = sub.id;
+
+      row.addEventListener('click', e => {
+        if (e.target.classList.contains('proj-drag-handle')) return;
+        subProjectFilter = subProjectFilter === sub.id ? null : sub.id;
+        render();
+      });
+
+      makeRowDraggable(
+        row,
+        () => [...secNav.querySelectorAll('.proj-row[data-sub-id]')],
+        (targetRow, before) => {
+          moveInList(activeProj.subProjects, sub.id, targetRow.dataset.subId, before);
+          save(); render();
+        }
+      );
+
+      const handle = document.createElement('span');
+      handle.className = 'proj-drag-handle';
+      handle.textContent = '⠿';
+      handle.title = 'Drag to reorder';
+
+      const nm = document.createElement('span');
+      nm.className = 'proj-row-name';
+      nm.textContent = sub.name;
+      const cnt = document.createElement('span');
+      cnt.className = 'proj-row-count';
+      cnt.textContent = items.filter(i => i.subProjectId === sub.id && !i.done).length;
+      row.append(handle, nm, cnt);
+      secNav.appendChild(row);
+    });
+
+    // Divider + add input
+    const divEl = document.createElement('div');
+    divEl.className = 'sep';
+    secNav.appendChild(divEl);
+
+    const addWrap = document.createElement('div');
+    addWrap.style.cssText = 'display:flex;justify-content:flex-end;margin-top:2px;';
+
+    const addBtn = document.createElement('button');
+    addBtn.className = 'btn sm';
+    addBtn.textContent = 'New phase';
+    addBtn.addEventListener('click', () => {
+      addBtn.style.display = 'none';
+      const inp = document.createElement('input');
+      inp.className = 'sub-proj-input';
+      inp.style.cssText = 'width:100%;font-size:11px;padding:4px 6px;';
+      inp.placeholder = 'Phase name…';
+      inp.autocomplete = 'off';
+      addWrap.appendChild(inp);
+      inp.focus();
+      const commit = () => {
+        if (inp.value.trim()) addSubProject(activeProj.id, inp.value);
+        else render();
+      };
+      inp.addEventListener('keydown', e => {
+        if (e.key === 'Enter') commit();
+        if (e.key === 'Escape') render();
+      });
+      inp.addEventListener('blur', () => setTimeout(() => { if (document.contains(inp)) commit(); }, 150));
+    });
+
+    addWrap.appendChild(addBtn);
+    secNav.appendChild(addWrap);
+  } else {
+    secNav.style.display = 'none';
+    secNav.innerHTML = '';
+    document.getElementById('secondary-resizer').style.display = 'none';
+    if (!activeProj) subProjectFilter = null;
+  }
+
+  // ── Task list ──
+  let vis = filter === 'all'  ? items
+    : filter === 'open' ? items.filter(i => !i.done)
+    : items.filter(i => i.done);
+  if (projectFilter === 'inbox')          vis = vis.filter(i => !i.projectId);
+  else if (projectFilter === 'this-week') vis = vis.filter(i => isThisWeek(i.deadline));
+  else if (dateFilter)                    vis = vis.filter(i => i.deadline === dateFilter);
+  else if (projectFilter)                 vis = vis.filter(i => i.projectId === projectFilter);
+  if (subProjectFilter === '__inbox__')  vis = vis.filter(i => !i.subProjectId);
+  else if (subProjectFilter === '__week__') vis = vis.filter(i => isThisWeek(i.deadline));
+  else if (subProjectFilter)             vis = vis.filter(i => i.subProjectId === subProjectFilter);
+
+  // ── Populate person-filter dropdown from people who appear in the
+  //    current view (before the person filter itself is applied).
+  //    If the currently-selected personFilter no longer matches anyone in
+  //    the visible set, clear it silently.
+  const peopleInView = new Map(); // lower → display
+  vis.forEach(i => {
+    if (i.person && i.person.trim()) {
+      const k = i.person.trim().toLowerCase();
+      if (!peopleInView.has(k)) peopleInView.set(k, i.person.trim());
+    }
+  });
+  if (personFilter && !peopleInView.has(personFilter.toLowerCase())) {
+    personFilter = null;
+  }
+  renderPersonSelect([...peopleInView.values()].sort((a, b) => a.localeCompare(b)));
+
+  if (personFilter) {
+    const pf = personFilter.toLowerCase();
+    vis = vis.filter(i => (i.person || '').toLowerCase() === pf);
+  }
+
+  // ── Sort ── dated tasks first by date, then undated in manual order
+  {
+    vis = [...vis].sort((a, b) => {
+      const aHas = !!a.deadline, bHas = !!b.deadline;
+      if (aHas && bHas)   return a.deadline.localeCompare(b.deadline);
+      if (aHas && !bHas)  return -1;  // dated → top
+      if (!aHas && bHas)  return 1;   // undated → bottom
+      return (a.sortOrder || 0) - (b.sortOrder || 0); // both undated: manual order
+    });
+  }
+
+  const listEl = document.getElementById('list');
+  listEl.innerHTML = '';
+
+  // Always clean up the delete zone before any early return
+  const existingZoneEarly = document.getElementById('proj-delete-zone');
+  if (existingZoneEarly) existingZoneEarly.remove();
+
+  // No early return here — the grouped view and the delete zones below
+  // must still be refreshed when the list is empty, or they go stale.
+  if (!vis.length) {
+    listEl.innerHTML = '<div class="empty">No tasks</div>';
+  }
+
+  vis.forEach((item, idx) => {
+    const row = buildTaskRow(item, idx);
+    if (idx === vis.length - 1) row.classList.add('is-last');
+    listEl.appendChild(row);
+  });
+
+  if (view === 'grouped' && canGroup) {
+    renderGroupedView(vis, activeProj);
+  }
+
+  // ── Delete project zone (only when filtered to a named project) ──
+  const scroll = document.querySelector('.panel-right-scroll');
+
+  if (activeProj && (!subProjectFilter || subProjectFilter === '__inbox__' || subProjectFilter === '__week__')) {
+    const zone = document.createElement('div');
+    zone.className = 'proj-delete-zone';
+    zone.id = 'proj-delete-zone';
+
+    const hint = document.createElement('span');
+    hint.className = 'delete-zone-hint';
+    hint.textContent = deleteConfirmPending
+      ? 'Tasks will move to inbox. This cannot be undone.'
+      : '';
+
+    const editBtn = document.createElement('button');
+    editBtn.className = 'btn sm';
+    editBtn.textContent = 'Edit project';
+    editBtn.style.marginLeft = '8px';
+    editBtn.addEventListener('click', e => { e.stopPropagation(); openProjPopover(activeProj.id, e.currentTarget); });
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'btn sm danger' + (deleteConfirmPending ? ' confirm' : '');
+    delBtn.textContent = deleteConfirmPending ? 'Confirm delete' : 'Delete project';
+    delBtn.addEventListener('click', () => {
+      if (!deleteConfirmPending) {
+        deleteConfirmPending = true;
+        render();
+      } else {
+        deleteConfirmPending = false;
+        deleteProject(activeProj.id);
+      }
+    });
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.className = 'btn sm';
+    cancelBtn.textContent = 'Cancel';
+    cancelBtn.style.display = deleteConfirmPending ? '' : 'none';
+    cancelBtn.addEventListener('click', () => { deleteConfirmPending = false; render(); });
+
+    const phasesBtn = document.createElement('button');
+    phasesBtn.className = 'btn sm';
+    phasesBtn.textContent = activeProj.phasesEnabled ? 'Disable phases' : 'Enable phases';
+    phasesBtn.addEventListener('click', () => {
+      const p = projects.find(p => p.id === activeProj.id);
+      if (p) {
+        p.phasesEnabled = !p.phasesEnabled;
+        if (!p.phasesEnabled) subProjectFilter = null;
+        save(); render();
+      }
+    });
+
+    zone.append(phasesBtn, editBtn, hint, cancelBtn, delBtn);
+    delBtn.style.marginLeft = 'auto';
+    scroll.appendChild(zone);
+  } else {
+    deleteConfirmPending = false;
+  }
+
+  // ── Sub-project delete zone ──
+  const existingSubZone = document.getElementById('sub-proj-delete-zone');
+  if (existingSubZone) existingSubZone.remove();
+
+  const activeSub = (subProjectFilter && subProjectFilter !== '__inbox__' && subProjectFilter !== '__week__')
+    ? activeProj?.subProjects?.find(s => s.id === subProjectFilter)
+    : null;
+
+  if (activeSub) {
+    const subZone = document.createElement('div');
+    subZone.className = 'sub-proj-delete-zone';
+    subZone.id = 'sub-proj-delete-zone';
+
+    const subHint = document.createElement('span');
+    subHint.className = 'delete-zone-hint';
+    subHint.textContent = deleteSubProjConfirmPending
+      ? 'Tasks will be unassigned. This cannot be undone.'
+      : '';
+
+    const subEditBtn = document.createElement('button');
+    subEditBtn.className = 'btn sm';
+    subEditBtn.textContent = 'Edit phase';
+    subEditBtn.addEventListener('click', e => { e.stopPropagation(); openSubProjEditPopover(activeProj.id, activeSub.id, subEditBtn); });
+
+    const subDelBtn = document.createElement('button');
+    subDelBtn.className = 'btn sm danger' + (deleteSubProjConfirmPending ? ' confirm' : '');
+    subDelBtn.textContent = deleteSubProjConfirmPending ? 'Confirm delete' : 'Delete phase';
+    subDelBtn.addEventListener('click', () => {
+      if (!deleteSubProjConfirmPending) { deleteSubProjConfirmPending = true; render(); }
+      else { deleteSubProjConfirmPending = false; deleteSubProject(activeProj.id, activeSub.id); }
+    });
+
+    const subCancelBtn = document.createElement('button');
+    subCancelBtn.className = 'btn sm';
+    subCancelBtn.textContent = 'Cancel';
+    subCancelBtn.style.display = deleteSubProjConfirmPending ? '' : 'none';
+    subCancelBtn.addEventListener('click', () => { deleteSubProjConfirmPending = false; render(); });
+
+    subZone.append(subEditBtn, subHint, subCancelBtn, subDelBtn);
+    subDelBtn.style.marginLeft = 'auto';
+    scroll.appendChild(subZone);
+  } else {
+    deleteSubProjConfirmPending = false;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Events
+// ─────────────────────────────────────────────────────────────────────────────
+document.getElementById('btn-open-popover').addEventListener('click', e => {
+  e.stopPropagation();
+  const p = document.getElementById('popover');
+  if (p.classList.contains('open')) { closePopover(); } else { openPopover(); }
+});
+
+document.getElementById('popover-proj-select').addEventListener('change', e => {
+  renderPhaseSelect(e.target.value);
+});
+
+document.getElementById('popover-cancel').addEventListener('click', closePopover);
+document.getElementById('popover-add').addEventListener('click', commitTask);
+document.getElementById('cal-clear').addEventListener('click', () => {
+  selectedDate = null; renderCal('cal');
+});
+document.getElementById('cal-today').addEventListener('click', () => {
+  selectedDate = todayStr();
+  const [y, m] = selectedDate.split('-');
+  calYear = parseInt(y); calMonth = parseInt(m) - 1;
+  renderCal('cal');
+});
+document.getElementById('cal-friday').addEventListener('click', () => {
+  selectedDate = fridayOfThisWeekStr();
+  const [y, m] = selectedDate.split('-');
+  calYear = parseInt(y); calMonth = parseInt(m) - 1;
+  renderCal('cal');
+});
+document.getElementById('popover-task-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') commitTask();
+  if (e.key === 'Escape') closePopover();
+});
+document.getElementById('popover-person-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') commitTask();
+  if (e.key === 'Escape') closePopover();
+});
+
+// ── Global shortcut: 'n' opens the new-task popover for the current view ──
+document.addEventListener('keydown', e => {
+  if (e.key !== 'n' && e.key !== 'N') return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return; // don't hijack browser shortcuts
+
+  const tag = (e.target.tagName || '').toLowerCase();
+  const isEditable = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable;
+  if (isEditable) return; // let typing "n" into a field behave normally
+
+  // Don't fire if a popover/editor is already open (e.g. project popover)
+  const popoverOpen = document.getElementById('popover').classList.contains('open');
+  const projPopoverOpen = document.getElementById('proj-popover')?.classList.contains('open');
+  if (popoverOpen || projPopoverOpen) return;
+
+  e.preventDefault();
+  openPopover();
+});
+
+document.querySelectorAll('.view-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    view = btn.dataset.view;
+    setSegState(document.querySelectorAll('.view-btn'), b => b.dataset.view === view);
+    render();
+  });
+});
+
+
+document.querySelectorAll('.filter-pill').forEach(btn => {
+  btn.addEventListener('click', () => {
+    filter = btn.dataset.filter;
+    setSegState(document.querySelectorAll('.filter-pill'), b => b === btn);
+    render();
+  });
+});
+
+document.getElementById('person-select').addEventListener('change', e => {
+  personFilter = e.target.value || null;
+  render();
+});
+
+// ── Export / Import ──────────────────────────────────────────────────────────
+document.getElementById('btn-export').addEventListener('click', () => {
+  const data = { items, projects, exportedAt: new Date().toISOString(), version: 1, appVersion: APP_VERSION };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  const date = new Date().toISOString().slice(0,10);
+  a.href = url; a.download = `todo-backup-${date}.json`; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+document.getElementById('btn-import').addEventListener('click', () => {
+  document.getElementById('import-file').value = '';
+  document.getElementById('import-file').click();
+});
+
+document.getElementById('import-file').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const data = JSON.parse(ev.target.result);
+
+      if (!Array.isArray(data.items) || !Array.isArray(data.projects)) {
+        throw new Error('Invalid backup file');
+      }
+
+      if (!confirm(`Import ${data.items.length} tasks and ${data.projects.length} projects?\n\nThis will replace all current data.`)) return;
+
+      items    = normaliseItems(data.items);
+      projects = data.projects;
+      save();
+      render();
+    } catch (err) {
+      alert('Import failed: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+});
+
+// ── New project popover ──────────────────────────────────────────────────────
+let editingProjectId = null;
+
+function openProjPopover(editId, anchorEl) {
+  editingProjectId = editId || null;
+  const p = editId ? projects.find(p => p.id === editId) : null;
+  document.getElementById('proj-name-input').value = p ? p.name : '';
+  document.getElementById('proj-num-input').value  = p ? (p.number || '') : '';
+  document.getElementById('proj-confirm').textContent = p ? 'Update project' : 'Add project';
+  document.getElementById('proj-popover-title').textContent = p ? 'Edit project' : 'New project';
+
+  const pop = document.getElementById('proj-popover');
+  pop.classList.add('open');
+
+  // position near anchor
+  const anchor = anchorEl || document.getElementById('btn-add-proj');
+  const rect = anchor.getBoundingClientRect();
+  let top  = rect.top - pop.offsetHeight - 6;
+  let left = rect.left;
+  if (top < 10) top = rect.bottom + 6;
+  if (left + 260 > window.innerWidth - 10) left = window.innerWidth - 270;
+  pop.style.top  = top  + 'px';
+  pop.style.left = left + 'px';
+
+  setTimeout(() => {
+    // reposition after render since offsetHeight may be 0 before display
+    const rect2 = anchor.getBoundingClientRect();
+    const h = pop.offsetHeight;
+    let t = rect2.top - h - 6;
+    if (t < 10) t = rect2.bottom + 6;
+    pop.style.top = t + 'px';
+    document.getElementById('proj-name-input').focus();
+  }, 10);
+}
+function closeProjPopover() {
+  document.getElementById('proj-popover').classList.remove('open');
+  editingProjectId = null;
+}
+function commitProject() {
+  const name = document.getElementById('proj-name-input').value.trim();
+  const num  = document.getElementById('proj-num-input').value.trim();
+  if (!name) { document.getElementById('proj-name-input').focus(); return; }
+  if (editingProjectId) {
+    const p = projects.find(p => p.id === editingProjectId);
+    if (p) { p.name = name; p.number = num; save(); render(); }
+  } else {
+    addProject(name, num);
+  }
+  closeProjPopover();
+}
+
+document.getElementById('btn-add-proj').addEventListener('click', e => {
+  e.stopPropagation();
+  const pop = document.getElementById('proj-popover');
+  pop.classList.contains('open') ? closeProjPopover() : openProjPopover(null, e.currentTarget);
+});
+document.getElementById('proj-confirm').addEventListener('click', commitProject);
+document.getElementById('proj-cancel').addEventListener('click', closeProjPopover);
+document.getElementById('proj-name-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); document.getElementById('proj-num-input').focus(); }
+  if (e.key === 'Escape') closeProjPopover();
+});
+document.getElementById('proj-num-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') commitProject();
+  if (e.key === 'Escape') closeProjPopover();
+});
+document.addEventListener('click', e => {
+  const pop = document.getElementById('proj-popover');
+  const wrap = document.getElementById('btn-add-proj').parentElement;
+  const path = e.composedPath ? e.composedPath() : [];
+  if (pop && pop.classList.contains('open') && !path.includes(wrap)) closeProjPopover();
+});
+
+// close popover/deadline editor on outside click
+document.addEventListener('click', e => {
+  const pop = document.getElementById('popover');
+  const wrap = document.getElementById('task-trigger-wrap');
+  const path = e.composedPath ? e.composedPath() : [];
+  if (pop && pop.classList.contains('open') && !path.includes(wrap)) closePopover();
+
+  const ed = document.getElementById('deadline-editor');
+  if (ed && !path.includes(ed)) closeDeadlineEditor();
+
+  // reset pending task delete if clicking outside a todo-item
+  if (pendingDeleteId && !e.target.closest('.todo-item')) {
+    pendingDeleteId = null; render();
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ── Main sidebar collapse toggle ──────────────────────────────────────────────
+const mainResizer = document.getElementById('main-resizer');
+const sidebar = document.querySelector('.panel-left');
+
+let sidebarCollapsed = localStorage.getItem('todo_sidebar_collapsed') === 'true';
+
+function setSidebarCollapsed(collapsed) {
+  sidebarCollapsed = collapsed;
+  localStorage.setItem('todo_sidebar_collapsed', collapsed);
+  sidebar.classList.toggle('collapsed', collapsed);
+  mainResizer.classList.toggle('collapsed', collapsed);
+}
+
+const savedSidebarW = localStorage.getItem('todo_sidebar_width');
+if (savedSidebarW) sidebar.style.width = savedSidebarW + 'px';
+setSidebarCollapsed(sidebarCollapsed);
+
+document.getElementById('sidebar-toggle').addEventListener('click', () => {
+  setSidebarCollapsed(!sidebarCollapsed);
+});
+
+// ── Main sidebar resize ───────────────────────────────────────────────────────
+mainResizer.addEventListener('mousedown', e => {
+  if (sidebarCollapsed) return;
+  e.preventDefault();
+  mainResizer.classList.add('dragging');
+  const startX = e.clientX;
+  const startW = sidebar.offsetWidth;
+  const onMove = e => {
+    const w = Math.max(160, Math.min(400, startW + e.clientX - startX));
+    sidebar.style.width = w + 'px';
+  };
+  const onUp = () => {
+    mainResizer.classList.remove('dragging');
+    localStorage.setItem('todo_sidebar_width', sidebar.offsetWidth);
+    document.removeEventListener('mousemove', onMove);
+    document.removeEventListener('mouseup', onUp);
+  };
+  document.addEventListener('mousemove', onMove);
+  document.addEventListener('mouseup', onUp);
+});
+
+// ── Secondary nav resize ─────────────────────────────────────────────────────
+let secNavWidth = parseInt(localStorage.getItem('todo_secnav_width')) || 180;
+const resizer = document.getElementById('secondary-resizer');
+resizer.addEventListener('mousedown', e => {
+  e.preventDefault();
+  resizer.classList.add('dragging');
+  const startX = e.clientX;
+  const startW = document.getElementById('secondary-nav').offsetWidth;
+  const onMove = e => {
+    const w = Math.max(120, Math.min(320, startW + e.clientX - startX));
+    document.getElementById('secondary-nav').style.width = w + 'px';
+    secNavWidth = w;
+  };
+  const onUp = () => {
+    resizer.classList.remove('dragging');
+    localStorage.setItem('todo_secnav_width', secNavWidth);
+    document.removeEventListener('mousemove', onMove);
+    document.removeEventListener('mouseup', onUp);
+  };
+  document.addEventListener('mousemove', onMove);
+  document.addEventListener('mouseup', onUp);
+});
+
+// ── Show the version in the title bar and the browser tab ────────────────────
+function showVersion() {
+
+  document.getElementById('app-version').textContent = 'v' + APP_VERSION;
+  document.title = 'Todo v' + APP_VERSION;
+}
+
+
+// ── Segmented switch: mark the chosen button (class "on" + aria-pressed) ─────
+function setSegState(buttons, isChosen) {
+
+  buttons.forEach(b => {
+    const on = isChosen(b);
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+
+
+// ── Red lamp badge for overdue counts in the sidebars ────────────────────────
+function makeOverdueBadge(count) {
+
+  const badge = document.createElement('span');
+  badge.className = 'badge fail';
+  badge.title = count + ' overdue';
+
+  const lamp = document.createElement('span');
+  lamp.className = 'lamp';
+
+  badge.append(lamp, document.createTextNode(count));
+  return badge;
+}
+
+
+// ── Status bar ───────────────────────────────────────────────────────────────
+function updateStatus() {
+
+  const open    = items.filter(i => !i.done).length;
+  const overdue = items.filter(i => !i.done && isOverdue(i.deadline)).length;
+
+  document.getElementById('status-counts').textContent =
+    open + ' open' + (overdue ? ', ' + overdue + ' overdue' : '');
+}
+
+function markSaved() {
+
+  const time = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  document.getElementById('status-saved').textContent = 'Saved ' + time;
+}
+
+showVersion();
+
+load();
+initCal();
+initCalView();
+render();
+initTaskDrag(document.querySelector('.panel-right-scroll'));
+</script>
+</body>
+</html>

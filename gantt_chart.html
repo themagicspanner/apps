@@ -1,0 +1,5353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gantt Chart</title>
+<style>
+
+/* ==========================================================================
+
+   SOFT PLATINUM THEME — v1  (Nov 2026)
+
+   Shared look for the Work Tools suite. GitHub light colours and type,
+   with a gently physical finish borrowed from Mac OS 9 "Platinum":
+   raised buttons and panels, sunken wells and fields, a ring round the
+   default button, centred title between faint grooves, striped meters.
+
+   --------------------------------------------------------------------------
+   HOW TO USE
+   --------------------------------------------------------------------------
+
+   The tools are single files with no build step, so this whole file is
+   pasted into the tool's <style> block, at the top, before the tool's own
+   rules. Keep the version line above so it is clear which theme a tool is
+   on. When the theme changes, bump the version and re-paste.
+
+   Everything is driven by the --sp-* variables in section 1. Change a
+   colour there, not in the component rules.
+
+   Class names are plain and readable (.btn, .card, .well ...). When
+   converting an older tool, remove its own rules for those classes so
+   the two sets do not fight.
+
+   Light source: from above. Two recipes are used throughout:
+
+     raised  = white top highlight + soft shadow underneath
+     sunken  = soft inner shadow at the top
+
+   Keep FLAT (do not theme): 3D viewports, canvases, very dense data
+   tables, and printed output (section 16 strips the finish for print).
+
+   --------------------------------------------------------------------------
+   MARKUP CHEAT SHEET
+   --------------------------------------------------------------------------
+
+   App shell
+
+     <div class="app">
+       <header class="titlebar">
+         <button class="icon-btn" aria-label="Toggle sidebar"> svg </button>
+         <div class="spacer"></div>
+         <div class="grooves" aria-hidden="true"></div>
+         <div class="brand">Tool name<span class="ver">v12</span></div>
+         <div class="grooves" aria-hidden="true"></div>
+         <div class="spacer"></div>
+         <button class="btn">Export</button>
+       </header>
+       <div class="body">
+         <nav class="side"> ... </nav>
+         <main class="main"> ... </main>
+       </div>
+       <footer class="status"><span>Saved</span><span>Code ref</span></footer>
+     </div>
+
+   Buttons
+
+     <button class="btn">Reset</button>
+     <button class="btn primary">Calculate</button>
+     <button class="btn danger">Delete</button>
+     <button class="btn sm">New</button>
+     <span class="ring"><button class="btn primary">Calculate</button></span>
+                                            ^ default button (what Enter does)
+
+   Switches (segmented control)
+
+     <div class="seg" role="group" aria-label="Member type">
+       <button class="on" aria-pressed="true">Beam</button>
+       <button aria-pressed="false">Slab</button>
+     </div>
+
+   Sidebar list
+
+     <nav class="side">
+       <div class="side-head"><span>Projects</span><button class="btn sm">New</button></div>
+       <div class="well">
+         <div class="proj">Project name</div>
+         <a class="doc active" href="#">Document</a>
+       </div>
+     </nav>
+
+   Card with fields
+
+     <section class="card">
+       <h3>Section</h3>
+       <div class="card-body">
+         <div class="fields">
+           <div class="field">
+             <label for="b">Width b</label>
+             <div class="inp"><input id="b" value="300"><span class="unit">mm</span></div>
+           </div>
+         </div>
+       </div>
+     </section>
+
+   Results table in a well, with a meter and status badge
+
+     <h3>Results<span class="badge ok"><span class="lamp"></span>All checks pass</span></h3>
+     <div class="well">
+       <table class="table">
+         <tr><td>Bending</td><td class="num">0.79<div class="meter"><span style="width: 79%"></span></div></td></tr>
+       </table>
+     </div>
+
+     Badge / meter states:  ok (green, default) · warn (amber) · fail (red)
+       <span class="badge warn"> ... </span>      <div class="meter fail"> ... </div>
+
+   Tabs
+
+     <div class="tabs" role="tablist">
+       <button class="tab on" role="tab" aria-selected="true">Inputs</button>
+       <button class="tab" role="tab" aria-selected="false">Results</button>
+     </div>
+     <div class="tab-panel"> ... </div>
+
+   Menu (dropdown / popover)
+
+     <div class="menu" role="menu">
+       <button role="menuitem">Open…</button>
+       <div class="menu-sep"></div>
+       <button role="menuitem">Export DXF</button>
+     </div>
+
+   Dialog
+
+     <div class="backdrop">
+       <div class="dialog" role="dialog" aria-labelledby="dlg-title">
+         <div class="dialog-head"><div class="grooves"></div><h2 id="dlg-title">Save as</h2><div class="grooves"></div></div>
+         <div class="dialog-body"> ... </div>
+         <div class="dialog-foot">
+           <button class="btn">Cancel</button>
+           <span class="ring"><button class="btn primary">Save</button></span>
+         </div>
+       </div>
+     </div>
+
+   ========================================================================== */
+
+
+
+
+/* ==========================================================================
+   1. VARIABLES
+   ========================================================================== */
+
+:root {
+
+  /* ----- Type ----- */
+
+  --sp-font:       -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  --sp-font-mono:  ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sp-size:       14px;
+  --sp-size-small: 13px;
+  --sp-size-tiny:  12px;
+
+
+  /* ----- Surfaces (back to front) ----- */
+
+  --sp-ground:     #e4e8ec;   /* behind everything                        */
+  --sp-chrome:     #eceff2;   /* sidebars, title / status bars            */
+  --sp-panel:      #f7f8fa;   /* cards, dialogs                           */
+  --sp-well:       #ffffff;   /* sunken lists, tables, fields             */
+  --sp-pressed:    #dfe4e9;   /* a button or switch that is held down     */
+
+
+  /* ----- Outlines ----- */
+
+  --sp-line:        #c3cad2;  /* panels, wells, bars                      */
+  --sp-line-card:   #c8ced5;  /* cards                                    */
+  --sp-line-ctrl:   #aab2bb;  /* buttons, switches                        */
+  --sp-line-field:  #b4bcc6;  /* text fields                              */
+  --sp-line-soft:   #d5dbe1;  /* etched divider under card headings       */
+  --sp-line-row:    #eef1f4;  /* table rows                               */
+  --sp-ring:        #8f99a4;  /* default-button ring                      */
+
+
+  /* ----- Text ----- */
+
+  --sp-text:        #1f2328;
+  --sp-text-label:  #3d4650;  /* headings in chrome, table headers        */
+  --sp-text-muted:  #59636e;
+
+
+  /* ----- Accents (GitHub) ----- */
+
+  --sp-accent:        #0969da;   /* links, focus, checkboxes              */
+  --sp-accent-text:   #0550ae;   /* the chosen switch, link hover         */
+  --sp-selection:     #d6e7fb;   /* selected list row                     */
+  --sp-selection-hov: #f0f4f8;   /* hovered list row                      */
+
+  --sp-green:         #1f883d;   /* primary action                        */
+  --sp-green-top:     #2c974b;
+  --sp-green-line:    #1a7536;
+  --sp-green-text:    #116329;
+
+  --sp-amber:         #bf8700;
+  --sp-amber-text:    #7d4e00;
+
+  --sp-red:           #cf222e;
+  --sp-red-text:      #a40e26;
+
+
+  /* ----- Depth ----- */
+
+  --sp-highlight:     inset 0 1px 0 #ffffff;
+
+  --sp-raised:        inset 0 1px 0 #ffffff,
+                      0 1px 2px rgba(20, 30, 40, 0.12);
+
+  --sp-sunken:        inset 0 1px 2px rgba(20, 30, 40, 0.10);
+
+  --sp-held:          inset 0 1px 3px rgba(20, 30, 40, 0.16);
+
+  --sp-card-shadow:   inset 0 1px 0 #ffffff,
+                      0 1px 2px rgba(20, 30, 40, 0.06),
+                      0 3px 8px rgba(20, 30, 40, 0.06);
+
+  --sp-float-shadow:  inset 0 1px 0 #ffffff,
+                      0 6px 16px rgba(20, 30, 40, 0.18);
+
+  --sp-dialog-shadow: inset 0 1px 0 #ffffff,
+                      0 12px 32px rgba(20, 30, 40, 0.25);
+
+  --sp-focus:         0 0 0 3px rgba(9, 105, 218, 0.2);
+
+  --sp-face:          linear-gradient(#ffffff, #eef1f4);   /* button face */
+  --sp-face-hover:    linear-gradient(#ffffff, #f4f6f8);
+
+
+  /* ----- Corners ----- */
+
+  --sp-r-ctrl:   5px;   /* buttons, switches, wells */
+  --sp-r-card:   6px;   /* cards, menus             */
+  --sp-r-field:  4px;   /* text fields              */
+  --sp-r-dialog: 8px;
+}
+
+
+
+
+/* ==========================================================================
+   2. BASE
+   ========================================================================== */
+
+body {
+  margin: 0;
+  font-family: var(--sp-font);
+  font-size: var(--sp-size);
+  line-height: 1.45;
+  color: var(--sp-text);
+  background: var(--sp-ground);
+}
+
+a       { color: var(--sp-accent); }
+a:hover { color: var(--sp-accent-text); }
+
+:focus-visible {
+  outline: 2px solid var(--sp-accent);
+  outline-offset: 1px;
+}
+
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+  accent-color: var(--sp-accent);
+}
+
+code, kbd, .mono {
+  font-family: var(--sp-font-mono);
+  font-size: 0.92em;
+}
+
+kbd {
+  padding: 0 5px;
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: 4px;
+  background: var(--sp-face);
+  box-shadow: var(--sp-raised);
+}
+
+
+
+
+/* ==========================================================================
+   3. APP SHELL
+   ========================================================================== */
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--sp-ground);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.main {
+  flex: 999 1 560px;
+  min-width: 0;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.spacer { flex: 1; }
+
+
+
+
+/* ==========================================================================
+   4. TITLE BAR
+   ========================================================================== */
+
+.titlebar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 7px 12px;
+  background: linear-gradient(#f9fafb, var(--sp-chrome));
+  border-bottom: 1px solid var(--sp-line);
+  box-shadow: var(--sp-highlight), 0 1px 3px rgba(20, 30, 40, 0.06);
+}
+
+/* Faint pinstripe grooves either side of the name */
+.grooves {
+  flex: 0 1 140px;
+  min-width: 16px;
+  height: 9px;
+  background: repeating-linear-gradient(
+    to bottom,
+    #cdd3da 0,       #cdd3da 1px,
+    #ffffff 1px,     #ffffff 2px,
+    transparent 2px, transparent 4px
+  );
+}
+
+.brand {
+  font-weight: 600;
+  font-size: var(--sp-size);
+  padding: 0 2px;
+  white-space: nowrap;
+}
+
+.ver {
+  margin-left: 6px;
+  font-weight: 500;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+
+
+
+/* ==========================================================================
+   5. BUTTONS
+   ========================================================================== */
+
+.btn,
+.icon-btn {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  font-weight: 500;
+  color: var(--sp-text);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-ctrl);
+  padding: 4px 14px;
+  min-height: 30px;
+  box-shadow: var(--sp-raised);
+  cursor: pointer;
+}
+
+.btn:hover,
+.icon-btn:hover {
+  background: var(--sp-face-hover);
+}
+
+/* Pressed: darkens and drops 1 px */
+.btn:active,
+.icon-btn:active {
+  transform: translateY(1px);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+.btn:disabled,
+.icon-btn:disabled {
+  color: var(--sp-text-muted);
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
+  background: var(--sp-face);
+  box-shadow: var(--sp-highlight);
+}
+
+.icon-btn {
+  width: 30px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+}
+
+.btn.sm {
+  min-height: 24px;
+  padding: 1px 8px;
+  font-size: var(--sp-size-tiny);
+}
+
+
+/* ----- Primary (green) ----- */
+
+.btn.primary {
+  color: #ffffff;
+  font-weight: 600;
+  background: linear-gradient(var(--sp-green-top), var(--sp-green));
+  border-color: var(--sp-green-line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2),
+              0 1px 2px rgba(20, 30, 40, 0.18);
+}
+
+.btn.primary:hover {
+  background: linear-gradient(#30a050, #22903f);
+}
+
+.btn.primary:active {
+  background: #1c7c38;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+
+/* ----- Danger (red text, red when pressed) ----- */
+
+.btn.danger {
+  color: var(--sp-red-text);
+}
+
+.btn.danger:active {
+  color: #ffffff;
+  background: var(--sp-red);
+  border-color: #a40e26;
+}
+
+
+/* ----- Default-button ring: wrap the button that Enter triggers ----- */
+
+.ring {
+  display: inline-flex;
+  padding: 2px;
+  border: 1.5px solid var(--sp-ring);
+  border-radius: 8px;
+  box-shadow: inset 0 1px 1px rgba(20, 30, 40, 0.08), 0 1px 0 #ffffff;
+}
+
+
+
+
+/* ==========================================================================
+   6. SWITCHES (segmented control) and TOOLBAR
+   ========================================================================== */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.seg {
+  display: inline-flex;
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: 0 1px 2px rgba(20, 30, 40, 0.12);
+}
+
+.seg button {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 4px 14px;
+  min-height: 30px;
+  margin-left: -1px;
+  border: 1px solid var(--sp-line-ctrl);
+  background: var(--sp-face);
+  color: var(--sp-text);
+  box-shadow: var(--sp-highlight);
+  cursor: pointer;
+}
+
+.seg button:first-child { margin-left: 0; border-radius: var(--sp-r-ctrl) 0 0 var(--sp-r-ctrl); }
+.seg button:last-child  { border-radius: 0 var(--sp-r-ctrl) var(--sp-r-ctrl) 0; }
+
+.seg button:hover { background: var(--sp-face-hover); }
+
+/* The chosen option stays held down */
+.seg button.on {
+  color: var(--sp-accent-text);
+  font-weight: 600;
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--sp-size-small);
+}
+
+.check input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+
+
+
+
+/* ==========================================================================
+   7. SIDEBAR and LISTS
+   ========================================================================== */
+
+.side {
+  flex: 1 1 240px;
+  background: var(--sp-chrome);
+  border-right: 1px solid var(--sp-line);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.7);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-label);
+}
+
+.side .well {
+  flex: 1;
+  padding: 4px;
+}
+
+.proj {
+  padding: 8px 8px 2px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-muted);
+}
+
+.doc {
+  display: block;
+  padding: 4px 8px 4px 16px;
+  border-radius: 3px;
+  color: var(--sp-text);
+  text-decoration: none;
+}
+
+.doc:hover  { background: var(--sp-selection-hov); color: var(--sp-text); }
+.doc.active { background: var(--sp-selection); font-weight: 600; }
+
+
+
+
+/* ==========================================================================
+   8. WELLS (sunken white areas for lists and tables)
+   ========================================================================== */
+
+.well {
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line);
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+  overflow: auto;
+}
+
+
+
+
+/* ==========================================================================
+   9. CARDS
+   ========================================================================== */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.card {
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-card);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-card-shadow);
+}
+
+/* Heading with an etched line beneath (dark line + white line) */
+.card h3 {
+  margin: 0 12px;
+  padding: 9px 2px 7px;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+.card-body { padding: 14px; }
+
+
+
+
+/* ==========================================================================
+   10. FIELDS
+   ========================================================================== */
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.field label {
+  display: block;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+/* The box. Holds an <input> or <select>, plus an optional .unit */
+.inp {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 8px;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-field);
+  border-radius: var(--sp-r-field);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+}
+
+.inp:focus-within {
+  border-color: var(--sp-accent);
+  box-shadow: var(--sp-sunken), var(--sp-focus);
+}
+
+.inp input,
+.inp select,
+.inp textarea {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  padding: 4px 0;
+}
+
+.inp textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+
+.unit {
+  margin-left: 6px;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+/* A field that is calculated, not typed */
+.inp.readonly {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+
+
+
+/* ==========================================================================
+   11. TABLES
+   ========================================================================== */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--sp-size-small);
+}
+
+.table th {
+  text-align: left;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-label);
+  padding: 5px 12px;
+  background: linear-gradient(#fbfcfd, #eef1f4);
+  border-bottom: 1px solid #d0d6dc;
+  border-right: 1px solid #e1e5ea;
+  box-shadow: var(--sp-highlight);
+}
+
+.table th:last-child { border-right: 0; }
+
+.table td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--sp-line-row);
+}
+
+.table tr:last-child td { border-bottom: 0; }
+
+.table tbody tr:hover td { background: #f8fafc; }
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dense tables: drop the header bevel so the data stays quiet */
+.table.flat th {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+
+
+
+/* ==========================================================================
+   12. METERS and STATUS BADGES
+   ========================================================================== */
+
+/* Utilisation / progress: a groove with a striped bar in it.
+   Set the bar's width inline:  <span style="width: 79%"></span> */
+
+.meter {
+  height: 9px;
+  margin-top: 3px;
+  padding: 1px;
+  box-sizing: border-box;
+  background: #eef1f4;
+  border: 1px solid var(--sp-line);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 1px rgba(20, 30, 40, 0.08);
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  max-width: 100%;
+  border-radius: 2px;
+  background: repeating-linear-gradient(-45deg, #2ea043 0, #2ea043 5px, #3fb153 5px, #3fb153 10px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.meter.warn span {
+  background: repeating-linear-gradient(-45deg, #bf8700 0, #bf8700 5px, #d4a72c 5px, #d4a72c 10px);
+}
+
+.meter.fail span {
+  background: repeating-linear-gradient(-45deg, #cf222e 0, #cf222e 5px, #e5534b 5px, #e5534b 10px);
+}
+
+
+/* Badge: a status lamp on a small raised plate */
+
+.badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  line-height: 18px;
+  padding: 1px 8px 1px 6px;
+  border: 1px solid #c3d9c8;
+  border-radius: 4px;
+  color: var(--sp-green-text);
+  background: linear-gradient(#f8fbf9, #edf5ef);
+  box-shadow: var(--sp-highlight), 0 1px 1px rgba(20, 30, 40, 0.06);
+  white-space: nowrap;
+}
+
+.lamp {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #c3f7c8, #2ea043 65%);
+  box-shadow: 0 0 3px rgba(46, 160, 67, 0.5);
+}
+
+.badge.warn {
+  color: var(--sp-amber-text);
+  border-color: #e6d29a;
+  background: linear-gradient(#fffcf0, #fbf3d6);
+}
+
+.badge.warn .lamp {
+  background: radial-gradient(circle at 35% 35%, #fff1b3, #d4a72c 65%);
+  box-shadow: 0 0 3px rgba(191, 135, 0, 0.5);
+}
+
+.badge.fail {
+  color: var(--sp-red-text);
+  border-color: #f1b5b9;
+  background: linear-gradient(#fff8f8, #ffebe9);
+}
+
+.badge.fail .lamp {
+  background: radial-gradient(circle at 35% 35%, #ffc1c0, #cf222e 65%);
+  box-shadow: 0 0 3px rgba(207, 34, 46, 0.5);
+}
+
+
+
+
+/* ==========================================================================
+   13. TABS
+   ========================================================================== */
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--sp-line-card);
+}
+
+.tab {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 5px 14px;
+  margin-bottom: -1px;
+  color: var(--sp-text-muted);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-bottom-color: var(--sp-line-card);
+  border-radius: var(--sp-r-ctrl) var(--sp-r-ctrl) 0 0;
+  box-shadow: var(--sp-highlight);
+  cursor: pointer;
+}
+
+.tab:hover { color: var(--sp-text); }
+
+/* The open tab joins the panel beneath it */
+.tab.on {
+  position: relative;
+  z-index: 1;
+  color: var(--sp-text);
+  font-weight: 600;
+  background: var(--sp-panel);
+  border-color: var(--sp-line-card);
+  border-bottom-color: var(--sp-panel);
+}
+
+.tab-panel {
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-card);
+  border-top: 0;
+  border-radius: 0 0 var(--sp-r-card) var(--sp-r-card);
+  padding: 14px;
+}
+
+
+
+
+/* ==========================================================================
+   14. MENUS and DIALOGS (the only things with a real drop shadow)
+   ========================================================================== */
+
+.menu {
+  min-width: 180px;
+  padding: 4px;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-float-shadow);
+}
+
+.menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--sp-text);
+  cursor: pointer;
+}
+
+/* Platinum nod: menu items highlight in solid blue */
+.menu button:hover,
+.menu button:focus-visible {
+  color: #ffffff;
+  background: var(--sp-accent);
+  outline: none;
+}
+
+.menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(20, 30, 40, 0.25);
+}
+
+.dialog {
+  width: min(480px, 100%);
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-dialog);
+  box-shadow: var(--sp-dialog-shadow);
+  overflow: hidden;
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  background: linear-gradient(#f9fafb, var(--sp-chrome));
+  border-bottom: 1px solid var(--sp-line);
+}
+
+.dialog-head .grooves { flex: 1; }
+
+.dialog-head h2 {
+  margin: 0;
+  font-size: var(--sp-size);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dialog-body { padding: 16px; }
+
+.dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px 14px;
+}
+
+
+
+
+/* ==========================================================================
+   15. STATUS BAR
+   ========================================================================== */
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 12px;
+  font-size: var(--sp-size-tiny);
+  color: #4f5964;
+  background: linear-gradient(#eef1f4, var(--sp-ground));
+  border-top: 1px solid var(--sp-line);
+  box-shadow: var(--sp-highlight);
+}
+
+
+
+
+/* ==========================================================================
+   16. PRINT — strip the finish so calc sheets print clean
+   ========================================================================== */
+
+@media print {
+
+  body,
+  .app {
+    background: #ffffff;
+  }
+
+  .titlebar,
+  .side,
+  .status,
+  .toolbar,
+  .ring,
+  .menu,
+  .backdrop {
+    display: none !important;
+  }
+
+  .card,
+  .well,
+  .inp,
+  .btn,
+  .badge,
+  .meter,
+  .table th,
+  .tab-panel {
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  .card {
+    border-color: #999999;
+    break-inside: avoid;
+  }
+
+  .meter span {
+    background: #555555 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
+
+
+  /* ==========================================================================
+
+     GANTT CHART — app rules
+
+     Everything below sits on top of the Soft Platinum theme above.
+     Colours come from the --sp-* variables wherever possible.
+
+     ========================================================================== */
+
+
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+
+
+
+  /* ── App shell ─────────────────────────────────────────────────────────── */
+
+  html,
+  body {
+    overflow: hidden;
+  }
+
+  .app-shell {
+    position: fixed;
+    inset: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .app-body {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .app-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .app-main .page {
+    flex: 1;
+    min-width: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 16px 20px;
+    background: var(--sp-ground);
+  }
+
+  .titlebar {
+    flex-shrink: 0;
+    min-height: 40px;
+  }
+
+
+
+
+  /* ── Project sidebar (theme .side, fixed width, collapsible) ───────────── */
+
+  .proj-sidebar {
+    flex: 0 0 220px;
+    width: 220px;
+    min-height: 0;
+    overflow: hidden;
+    transition: flex-basis 0.2s ease, width 0.2s ease, padding 0.2s ease;
+  }
+
+  .proj-sidebar.collapsed {
+    flex-basis: 0;
+    width: 0;
+    padding-left: 0;
+    padding-right: 0;
+    border-right: none;
+  }
+
+  .psb-list {
+    min-height: 0;
+  }
+
+  .psb-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-left: 8px;
+    cursor: pointer;
+  }
+
+  .psb-item-name {
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: var(--sp-size-small);
+  }
+
+  .psb-item-actions {
+    display: none;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  .psb-item:hover .psb-item-actions {
+    display: flex;
+  }
+
+  .psb-item-actions button {
+    background: none;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    color: var(--sp-text-muted);
+    cursor: pointer;
+    font-size: 11px;
+    line-height: 1;
+    padding: 2px 5px;
+  }
+
+  .psb-item-actions button:hover {
+    color: var(--sp-accent);
+    background: var(--sp-well);
+    border-color: var(--sp-line);
+  }
+
+  .psb-empty {
+    padding: 16px 8px;
+    font-size: var(--sp-size-tiny);
+    color: var(--sp-text-muted);
+  }
+
+  .psb-footer {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .psb-footer .btn {
+    flex: 1;
+  }
+
+
+
+
+  /* ── Secondary toolbar ─────────────────────────────────────────────────── */
+
+  .sec-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+    padding: 6px 12px;
+    background: var(--sp-chrome);
+    border-bottom: 1px solid var(--sp-line);
+    box-shadow: var(--sp-highlight);
+  }
+
+  .sec-toolbar-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .sec-toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  /* Etched vertical divider */
+  .sec-toolbar-divider {
+    width: 1px;
+    height: 20px;
+    margin: 0 4px;
+    background: var(--sp-line);
+    box-shadow: 1px 0 0 #ffffff;
+  }
+
+  .sec-toolbar-proj-name {
+    font-size: var(--sp-size-small);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 280px;
+  }
+
+  .mono-btn {
+    font-family: var(--sp-font-mono);
+  }
+
+  /* Saved badge fades in briefly after each autosave */
+  .saved-badge {
+    margin-left: 4px;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .saved-badge.show {
+    opacity: 1;
+  }
+
+
+
+
+  /* ── Toggle buttons and small switches ─────────────────────────────────── */
+
+  /* A .btn that stays held down while its option is on (deps, slim) */
+  .btn.on {
+    color: var(--sp-accent-text);
+    font-weight: 600;
+    background: var(--sp-pressed);
+    box-shadow: var(--sp-held);
+  }
+
+  .seg.sm button {
+    min-height: 24px;
+    padding: 1px 10px;
+    font-size: var(--sp-size-tiny);
+  }
+
+
+
+
+  /* ── Cards ─────────────────────────────────────────────────────────────── */
+
+  .app-main .page .card {
+    margin-bottom: 16px;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .card h3 .card-title {
+    cursor: pointer;
+  }
+
+  .card-tools {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 40px 0;
+    color: var(--sp-text-muted);
+    font-size: var(--sp-size-small);
+  }
+
+
+
+
+  /* ── Task table (in a well, flat theme header) ─────────────────────────── */
+
+  .task-table th {
+    padding: 6px 8px;
+    white-space: nowrap;
+  }
+
+  .task-table td {
+    padding: 3px 8px;
+    height: 34px;
+    max-height: 34px;
+    vertical-align: middle;
+  }
+
+  .task-table input[type="text"],
+  .task-table input[type="date"],
+  .task-table input[type="number"] {
+    width: 100%;
+    padding: 3px 5px;
+    font: inherit;
+    font-size: 12px;
+    color: var(--sp-text);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--sp-r-field);
+    transition: border-color 0.1s;
+  }
+
+  .task-table input[type="text"]:hover,
+  .task-table input[type="date"]:hover,
+  .task-table input[type="number"]:hover {
+    border-color: var(--sp-line-row);
+  }
+
+  .task-table input:focus {
+    outline: none;
+    background: var(--sp-well);
+    border-color: var(--sp-accent);
+    box-shadow: var(--sp-sunken), var(--sp-focus);
+  }
+
+  /* Group rows */
+  .task-table tbody tr.group-hdr-row td {
+    background: var(--sp-panel);
+    border-bottom: 1px solid var(--sp-line-soft);
+  }
+
+  .task-table tbody tr.group-hdr-row:hover td {
+    background: #eff2f5;
+  }
+
+  .group-hdr-inner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .group-hdr-name {
+    flex: 1;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--sp-text-label);
+  }
+
+  .task-table input.group-hdr-name {
+    font-weight: 700;
+    color: var(--sp-text-label);
+  }
+
+  /* Group progress: a meter groove, filled in the group's own colour */
+  .group-meter {
+    width: 80px;
+    margin-top: 0;
+  }
+
+  /* Drag-to-reorder markers */
+  .task-drag-handle {
+    touch-action: none;
+  }
+
+  .task-drag-handle:hover {
+    color: var(--sp-text-muted) !important;
+  }
+
+  tr.drag-over-top td    { border-top: 2px solid var(--sp-accent); }
+  tr.drag-over-bottom td { border-bottom: 2px solid var(--sp-accent); }
+  tr.dragging-row        { opacity: 0.4; }
+
+  tr.drag-over-into td {
+    background: var(--sp-selection) !important;
+    box-shadow: inset 0 -2px 0 var(--sp-accent);
+  }
+
+  /* Small in-row controls */
+  .indent-btn {
+    background: none;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    color: var(--sp-text-muted);
+    cursor: pointer;
+    font-size: 12px;
+    line-height: 1;
+    padding: 2px 4px;
+  }
+
+  .indent-btn:hover:not(:disabled) {
+    color: var(--sp-accent);
+    background: var(--sp-face);
+    border-color: var(--sp-line-ctrl);
+    box-shadow: var(--sp-raised);
+  }
+
+  .indent-btn:disabled {
+    color: var(--sp-line);
+    cursor: default;
+  }
+
+  .del-btn {
+    background: none;
+    border: none;
+    border-radius: 3px;
+    color: #afb8c1;
+    cursor: pointer;
+    font-size: 14px;
+    line-height: 1;
+    padding: 2px 4px;
+    transition: color 0.1s;
+  }
+
+  .del-btn:hover {
+    color: var(--sp-red);
+  }
+
+  .col-btn {
+    width: 24px;
+    height: 22px;
+    padding: 0;
+    border: 1px solid var(--sp-line-ctrl);
+    border-radius: 3px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 1px 1px rgba(20, 30, 40, 0.10);
+    cursor: pointer;
+  }
+
+  .col-btn:hover {
+    border-color: var(--sp-text-muted);
+  }
+
+  .group-picker-btn {
+    width: 24px;
+    height: 22px;
+    padding: 0;
+    font-size: 11px;
+    line-height: 1;
+    color: var(--sp-text-muted);
+    background: var(--sp-face);
+    border: 1px solid var(--sp-line-ctrl);
+    border-radius: 3px;
+    box-shadow: var(--sp-raised);
+    cursor: pointer;
+  }
+
+  .group-picker-btn:hover {
+    background: var(--sp-face-hover);
+  }
+
+  .group-picker-btn.assigned {
+    font-weight: 700;
+  }
+
+  /* Progress slider: a thin groove, filled by setSliderFill() */
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--sp-line);
+    outline: none;
+    cursor: pointer;
+    vertical-align: middle;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 0;
+    height: 0;
+  }
+
+  input[type="range"]::-moz-range-thumb {
+    width: 0;
+    height: 0;
+    border: none;
+    background: transparent;
+  }
+
+  input[type="range"]:hover {
+    height: 6px;
+  }
+
+
+
+
+  /* ── Gantt chart (kept flat — dense, canvas-like view) ─────────────────── */
+
+  .gantt-wrap {
+    overflow-x: auto;
+  }
+
+  .gantt-container {
+    position: relative;
+    display: inline-block;
+    min-width: 100%;
+  }
+
+  .dep-svg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    overflow: visible;
+  }
+
+  .gantt-grid {
+    display: grid;
+    min-width: 600px;
+  }
+
+  .gantt-month-header {
+    background: #f6f8fa;
+    border-bottom: 1px solid #d0d7de;
+    border-right: 1px solid #d8dee4;
+    padding: 4px 2px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #57606a;
+    text-align: center;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .gantt-month-header.today-month {
+    background: #ddf4ff;
+    color: #0969da;
+  }
+
+  .gantt-task-label {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    padding: 0 10px;
+    display: flex;
+    align-items: center;
+    border-right: 2px solid #d0d7de;
+    border-bottom: 1px solid #f6f8fa;
+    height: 36px;
+    background: #fff;
+    font-size: 12px;
+    color: #1f2328;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .gantt-task-label.indented {
+    padding-left: 22px;
+  }
+
+  .gantt-task-label .task-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 8px;
+    flex-shrink: 0;
+  }
+
+  .gantt-task-label span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .gantt-group-label {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    padding: 0 10px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    border-right: 2px solid #d0d7de;
+    border-bottom: 1px solid #d0d7de;
+    height: 32px;
+    background: #f6f8fa;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: #57606a;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .gantt-cell {
+    height: 36px;
+    border-bottom: 1px solid #f6f8fa;
+    border-right: 1px solid #f6f8fa;
+    background: #fff;
+    position: relative;
+  }
+
+  .gantt-cell.today-col { background: #fff8f8; }
+  .gantt-cell.weekend   { background: #fafaf8; }
+
+  .gantt-group-cell {
+    height: 32px;
+    border-bottom: 1px solid #d0d7de;
+    border-right: 1px solid #eaeef2;
+    background: #f6f8fa;
+    position: relative;
+  }
+
+  .gantt-group-cell.today-col { background: #fdf5f5; }
+
+  .gantt-month-bar-label {
+    position: sticky;
+    left: 0;
+    z-index: 3;
+    background: #1f2328;
+    border-right: 2px solid #d0d7de;
+  }
+
+  .gantt-month-bar-cell {
+    background: #1f2328;
+    color: #f0f0eb;
+    font-family: var(--sp-font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 0 8px;
+    display: flex;
+    align-items: center;
+    border-right: 2px solid #57606a;
+    border-bottom: 1px solid #57606a;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .gantt-bar {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    height: 18px;
+    border-radius: 2px;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    padding: 0 6px;
+    font-size: 10px;
+    font-weight: 600;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+    cursor: grab;
+  }
+
+  .gantt-bar.drag-resize { cursor: ew-resize; }
+
+  .ghost-bar { pointer-events: none; }
+
+  .gantt-wrap.dragging                { cursor: grabbing !important; user-select: none; }
+  .gantt-wrap.dragging *              { cursor: inherit !important; }
+  .gantt-wrap.col-resizing            { cursor: col-resize !important; user-select: none; }
+  .gantt-wrap.col-resizing *          { cursor: inherit !important; }
+
+  #gantt-resize-preview {
+    position: absolute;
+    top: 0;
+    width: 2px;
+    background: var(--sp-accent);
+    opacity: 0.7;
+    pointer-events: none;
+    z-index: 200;
+  }
+
+  .gantt-vdrag-handle {
+    flex-shrink: 0;
+    padding-right: 4px;
+    font-size: 13px;
+    line-height: 1;
+    color: #afb8c1;
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+  }
+
+  .gantt-vdrag-handle:hover {
+    color: #6e7781;
+  }
+
+  .task-num {
+    flex-shrink: 0;
+    min-width: 32px;
+    padding-right: 10px;
+    text-align: right;
+    font-family: var(--sp-font-mono);
+    font-size: 9px;
+    color: #8c959f;
+  }
+
+
+
+
+  /* ── Colour picker (floating) ──────────────────────────────────────────── */
+
+  .col-popover {
+    position: fixed;
+    z-index: 9999;
+    width: 126px;
+    padding: 8px;
+    background: var(--sp-well);
+    border: 1px solid var(--sp-line-ctrl);
+    border-radius: var(--sp-r-card);
+    box-shadow: var(--sp-float-shadow);
+  }
+
+  .col-swatch-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 5px;
+  }
+
+  .col-swatch {
+    width: 16px;
+    height: 16px;
+    border-radius: 3px;
+    border: 2px solid transparent;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    cursor: pointer;
+    transition: transform 0.1s, border-color 0.1s;
+  }
+
+  .col-swatch:hover    { transform: scale(1.2); }
+  .col-swatch.selected { border-color: var(--sp-text-label); }
+
+
+
+
+  /* ── Group picker (theme .menu) ────────────────────────────────────────── */
+
+  .group-menu {
+    position: fixed;
+    z-index: 9999;
+    max-height: 280px;
+    overflow-y: auto;
+  }
+
+  .group-menu button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+  }
+
+  .group-menu .gp-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .group-menu .gp-num {
+    font-size: 10px;
+    color: var(--sp-text-muted);
+  }
+
+  .group-menu .gp-none {
+    font-style: italic;
+    color: var(--sp-text-muted);
+  }
+
+  /* Muted text turns white with the rest of a highlighted item */
+  .group-menu button:hover .gp-num,
+  .group-menu button:hover .gp-none {
+    color: inherit;
+  }
+
+
+
+
+  /* ── Task / group edit popovers (floating panels) ──────────────────────── */
+
+  .task-edit-pop {
+    position: fixed;
+    z-index: 4000;
+    min-width: 290px;
+    padding: 0 14px 12px;
+    background: var(--sp-panel);
+    border: 1px solid var(--sp-line-ctrl);
+    border-radius: var(--sp-r-card);
+    box-shadow: var(--sp-float-shadow);
+  }
+
+  /* Title with an etched line beneath, like a card heading */
+  .task-edit-pop .tep-title {
+    margin: 0 -2px 10px;
+    padding: 9px 2px 7px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: var(--sp-size-small);
+    font-weight: 600;
+    border-bottom: 1px solid var(--sp-line-soft);
+    box-shadow: 0 1px 0 #ffffff;
+  }
+
+  .task-edit-pop .tep-row {
+    display: grid;
+    grid-template-columns: 96px 1fr;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 7px;
+  }
+
+  .task-edit-pop .tep-lbl {
+    font-size: var(--sp-size-tiny);
+    font-weight: 600;
+    color: var(--sp-text-label);
+  }
+
+  /* Sunken fields, as the theme's .inp */
+  .task-edit-pop input[type="text"],
+  .task-edit-pop input[type="date"],
+  .task-edit-pop input[type="number"],
+  .task-edit-pop select {
+    width: 100%;
+    min-height: 28px;
+    padding: 3px 7px;
+    font: inherit;
+    font-size: var(--sp-size-small);
+    color: var(--sp-text);
+    background: var(--sp-well);
+    border: 1px solid var(--sp-line-field);
+    border-radius: var(--sp-r-field);
+    box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+  }
+
+  .task-edit-pop input:focus,
+  .task-edit-pop select:focus {
+    outline: none;
+    border-color: var(--sp-accent);
+    box-shadow: var(--sp-sunken), var(--sp-focus);
+  }
+
+  .task-edit-pop .tep-calc {
+    padding: 4px 0;
+    font-family: var(--sp-font-mono);
+    font-size: 12px;
+    color: var(--sp-text-muted);
+  }
+
+  .tep-foot {
+    margin-top: 12px;
+    padding-top: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 1px solid var(--sp-line-soft);
+    box-shadow: inset 0 1px 0 #ffffff;
+  }
+
+  .tep-foot-right {
+    display: flex;
+    gap: 6px;
+  }
+
+
+
+
+  /* ── Dialogs (theme .backdrop / .dialog) ───────────────────────────────── */
+
+  /* Above popovers and menus */
+  .backdrop {
+    z-index: 99999;
+  }
+
+  .dialog {
+    width: min(400px, 100%);
+  }
+
+  .dialog-msg {
+    margin: 0;
+    line-height: 1.5;
+    white-space: pre-line;
+  }
+
+  .dialog-body .inp {
+    margin-top: 12px;
+  }
+
+  /* No empty well before the first task is added */
+  .gantt-wrap:empty {
+    display: none;
+  }
+
+
+</style>
+</head>
+<body>
+
+
+<div class="app app-shell">
+
+
+  <!-- ── Title bar (full width) ── -->
+
+  <header class="titlebar">
+    <div class="spacer"></div>
+    <div class="grooves" aria-hidden="true"></div>
+    <div class="brand">Gantt Chart<span class="ver" id="app-version"></span></div>
+    <div class="grooves" aria-hidden="true"></div>
+    <div class="spacer"></div>
+  </header>
+
+
+  <!-- ── Body: sidebar + main ── -->
+
+  <div class="app-body">
+
+
+    <!-- ── Project sidebar ── -->
+
+    <nav class="side proj-sidebar" id="proj-sidebar">
+
+      <div class="side-head">
+        <span>Projects</span>
+        <button class="btn sm" id="psb-collapse-btn" onclick="toggleSidebar()" title="Collapse">◀</button>
+      </div>
+
+      <div class="well psb-list" id="psb-list"></div>
+
+      <div class="psb-footer">
+        <button class="btn sm" onclick="newProject()">+ New</button>
+        <button class="btn sm" onclick="document.getElementById('import-file').click()">⬆ Import</button>
+        <input type="file" id="import-file" accept=".json" style="display:none" onchange="importProject(event)">
+      </div>
+
+    </nav>
+
+
+    <!-- ── Main content ── -->
+
+    <div class="app-main" id="app-main">
+
+
+      <!-- ── Secondary toolbar ── -->
+
+      <div class="sec-toolbar">
+
+        <div class="sec-toolbar-left">
+          <button class="btn sm mono-btn" id="top-bar-toggle" onclick="toggleSidebar()" title="Toggle sidebar">◀▶</button>
+          <div class="sec-toolbar-divider"></div>
+          <span id="proj-name-display" class="sec-toolbar-proj-name">Untitled</span>
+          <span class="badge saved-badge" id="saved-badge"><span class="lamp"></span>Saved</span>
+        </div>
+
+        <div class="sec-toolbar-right">
+          <button class="btn sm" onclick="addTask()">+ Task</button>
+          <button class="btn sm" onclick="addMilestone()">◆ Milestone</button>
+          <button class="btn sm" onclick="addGroup()">+ Group</button>
+          <button class="btn sm" onclick="compactSchedule()" title="Move all tasks to earliest possible dates">↤ Compact</button>
+
+          <div class="sec-toolbar-divider"></div>
+
+          <button class="btn sm mono-btn" id="btn-undo" onclick="undo()" disabled title="Undo (Ctrl+Z)">↩ 0</button>
+          <button class="btn sm mono-btn" id="btn-redo" onclick="redo()" disabled title="Redo (Ctrl+Y)">↪ 0</button>
+
+          <div class="sec-toolbar-divider"></div>
+
+          <button class="btn sm" onclick="saveProjectAs()">Save As…</button>
+        </div>
+
+      </div>
+
+
+      <div class="page">
+
+
+        <!-- ── Task editor ── -->
+
+        <section class="card" id="tasks-card">
+
+          <h3>
+            <span class="card-title" onclick="toggleTasksCard()" title="Click to collapse">Tasks</span>
+            <div class="card-tools">
+              <button class="btn sm" id="tasks-collapse-btn" onclick="toggleTasksCard()" title="Collapse task editor">▲</button>
+            </div>
+          </h3>
+
+          <div class="card-body" id="tasks-body">
+            <div class="well">
+              <table class="table flat task-table" id="task-table">
+                <thead>
+                  <tr>
+                    <th style="width:28px"></th>
+                    <th style="width:30px">#</th>
+                    <th>Task Name</th>
+                    <th style="width:120px">Start</th>
+                    <th style="width:80px">Days</th>
+                    <th style="width:110px">End (calc.)</th>
+                    <th style="width:120px">Progress</th>
+                    <th style="width:70px">Preds</th>
+                    <th style="width:90px">Group</th>
+                    <th style="width:40px">Colour</th>
+                    <th style="width:32px"></th>
+                  </tr>
+                </thead>
+                <tbody id="task-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+        </section>
+
+
+        <!-- ── Gantt chart ── -->
+
+        <section class="card">
+
+          <h3>
+            <span>Gantt Chart</span>
+            <div class="card-tools">
+              <button class="btn sm on" id="dep-toggle" onclick="toggleDeps()" title="Toggle dependency arrows">Deps</button>
+              <button class="btn sm" id="compact-toggle" onclick="toggleCompact()" title="Slim row height">Slim</button>
+
+              <div class="seg sm" role="group" aria-label="Time scale">
+                <button class="on" id="view-day"   onclick="setView('day')">Day</button>
+                <button id="view-week"  onclick="setView('week')">Week</button>
+                <button id="view-month" onclick="setView('month')">Month</button>
+              </div>
+            </div>
+          </h3>
+
+          <div class="card-body">
+            <div class="empty-state" id="gantt-empty">Use + Task in the toolbar to add tasks</div>
+            <div class="well gantt-wrap" id="gantt-wrap"></div>
+          </div>
+
+        </section>
+
+
+      </div><!-- .page -->
+    </div><!-- .app-main -->
+  </div><!-- .app-body -->
+</div><!-- .app-shell -->
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+function toggleTasksCard() {
+  const body = document.getElementById('tasks-body');
+  const btn  = document.getElementById('tasks-collapse-btn');
+  if (!body) return;
+  const collapsed = body.style.display === 'none';
+  body.style.display = collapsed ? '' : 'none';
+  if (btn) btn.textContent = collapsed ? '▲' : '▼';
+  try { localStorage.setItem('gantt_tasks_collapsed', collapsed ? '0' : '1'); } catch(e) {}
+}
+
+// Restore tasks card collapse state on load
+function restoreTasksCard() {
+  try {
+    if (localStorage.getItem('gantt_tasks_collapsed') === '1') {
+      const body = document.getElementById('tasks-body');
+      const btn  = document.getElementById('tasks-collapse-btn');
+      if (body) body.style.display = 'none';
+      if (btn)  btn.textContent = '▼';
+    }
+  } catch(e) {}
+}
+
+// ── Project sidebar ────────────────────────────────────────────────────────
+let _sidebarCollapsed = localStorage.getItem('gantt_sidebar_collapsed') === '1';
+
+function toggleSidebar() {
+  _sidebarCollapsed = !_sidebarCollapsed;
+  try { localStorage.setItem('gantt_sidebar_collapsed', _sidebarCollapsed ? '1' : '0'); } catch(e) {}
+  applySidebarState();
+}
+
+function applySidebarState() {
+  const sb  = document.getElementById('proj-sidebar');
+  const btn = document.getElementById('psb-collapse-btn');
+  if (sb)  sb.classList.toggle('collapsed', _sidebarCollapsed);
+  if (btn) btn.textContent = _sidebarCollapsed ? '▶' : '◀';
+}
+
+function refreshProjectList() {
+  const list = document.getElementById('psb-list');
+  if (!list) return;
+  const all   = getAllProjects();
+  const names = Object.keys(all).filter(n => n !== DRAFT_KEY).sort();
+  list.innerHTML = '';
+
+  // Unsaved draft indicator
+  if (!currentProjectName) {
+    const draftEl = document.createElement('div');
+    draftEl.className = 'doc psb-item active';
+    draftEl.innerHTML = '<span class="psb-item-name" style="font-style:italic;color:var(--sp-text-muted)">Unsaved draft</span>';
+    list.appendChild(draftEl);
+  }
+
+  if (!names.length) {
+    if (!currentProjectName) {
+      const empty = document.createElement('div');
+      empty.className = 'psb-empty';
+      empty.textContent = 'No saved projects';
+      list.appendChild(empty);
+    }
+    return;
+  }
+
+  names.forEach(name => {
+    const item = document.createElement('div');
+    item.className = 'doc psb-item' + (name === currentProjectName ? ' active' : '');
+
+    // Clicking anywhere on the row (except action buttons) switches project
+    item.addEventListener('click', (e) => {
+      if (e.target.closest('.psb-item-actions')) return;
+      if (name === currentProjectName) return;
+      // Save current work first (only if named, to avoid saveProjectAs prompt)
+      if (currentProjectName) {
+        const all2 = getAllProjects();
+        all2[currentProjectName] = { tasks, groups, nextId, nextGroupId, viewMode };
+        setAllProjects(all2);
+      }
+      loadProject(name);
+    });
+
+    const nameEl = document.createElement('span');
+    nameEl.className = 'psb-item-name';
+    nameEl.textContent = name;
+    nameEl.title = name;
+
+    const renameBtn = document.createElement('button');
+    renameBtn.title = 'Rename';
+    renameBtn.textContent = '✎';
+    renameBtn.addEventListener('click', (e) => { e.stopPropagation(); renameProject(name); });
+
+    const exportBtn = document.createElement('button');
+    exportBtn.title = 'Export';
+    exportBtn.textContent = '⎙';
+    exportBtn.addEventListener('click', (e) => { e.stopPropagation(); exportNamedProject(name); });
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.title = 'Delete';
+    deleteBtn.textContent = '×';
+    deleteBtn.addEventListener('click', (e) => { e.stopPropagation(); deleteNamedProject(name); });
+
+    const actions = document.createElement('div');
+    actions.className = 'psb-item-actions';
+    actions.appendChild(renameBtn);
+    actions.appendChild(exportBtn);
+    actions.appendChild(deleteBtn);
+
+    item.appendChild(nameEl);
+    item.appendChild(actions);
+    list.appendChild(item);
+  });
+}
+
+function renameProject(oldName) {
+  fxPrompt('Rename project:', oldName, newName => {
+    const trimmed = (newName || '').trim();
+    if (!trimmed || trimmed === oldName) return;
+    const all = getAllProjects();
+    if (all[trimmed]) { fxAlert(`A project named "${trimmed}" already exists.`); return; }
+    if (!all[oldName]) return;
+    // Move the entry to the new key, preserving insertion order isn't critical (list is sorted)
+    all[trimmed] = all[oldName];
+    delete all[oldName];
+    setAllProjects(all);
+    if (currentProjectName === oldName) {
+      currentProjectName = trimmed;
+      localStorage.setItem(ACTIVE_KEY, trimmed);
+      updateProjectUI();
+    }
+    refreshProjectList();
+  });
+}
+
+function exportNamedProject(name) {
+  const all = getAllProjects();
+  const p   = all[name];
+  if (!p) return;
+  const json = JSON.stringify({ ...p, name }, null, 2);
+  const blob = new Blob([json], { type: 'application/json' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url; a.download = name.replace(/[^a-z0-9_-]/gi,'_').toLowerCase() + '.json';
+  a.click(); URL.revokeObjectURL(url);
+}
+
+function deleteNamedProject(name) {
+  fxConfirm(`Delete "${name}"?`, () => {
+    const all = getAllProjects();
+    delete all[name];
+    setAllProjects(all);
+    if (currentProjectName === name) {
+      currentProjectName = null;
+      tasks = []; groups = [];
+      nextId = 1; nextGroupId = 1;
+      collapsedGroups.clear(); clearUndo();
+      updateProjectUI();
+      renderTable(true);
+      renderGantt(true);
+    }
+    refreshProjectList();
+  }, { okLabel: 'Delete', danger: true });
+}
+
+function refreshProjectSelect() { refreshProjectList(); } // alias for legacy calls
+
+// ── Undo / Redo ────────────────────────────────────────────────────────────
+const UNDO_LIMIT = 50;
+let undoStack = [];
+let redoStack = [];
+
+function snapshot() {
+  return {
+    tasks:         JSON.parse(JSON.stringify(tasks)),
+    groups:        JSON.parse(JSON.stringify(groups)),
+    nextId, nextGroupId
+  };
+}
+
+function pushUndo() {
+  undoStack.push(snapshot());
+  if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+  redoStack = [];
+  updateUndoUI();
+}
+
+function applySnap(snap) {
+  tasks          = snap.tasks;
+  groups         = snap.groups;
+  nextId         = snap.nextId;
+  nextGroupId    = snap.nextGroupId;
+}
+
+function undo() {
+  if (!undoStack.length) return;
+  redoStack.push(snapshot());
+  applySnap(undoStack.pop());
+  updateUndoUI();
+  renderTable(true);
+  renderGantt(true);
+  autoSave();
+}
+
+function redo() {
+  if (!redoStack.length) return;
+  undoStack.push(snapshot());
+  applySnap(redoStack.pop());
+  updateUndoUI();
+  renderTable(true);
+  renderGantt(true);
+  autoSave();
+}
+
+function clearUndo() {
+  undoStack = []; redoStack = [];
+  updateUndoUI();
+}
+
+function updateUndoUI() {
+  const u = document.getElementById('btn-undo');
+  const r = document.getElementById('btn-redo');
+  if (u) { u.textContent = `↩ ${undoStack.length}`; u.disabled = !undoStack.length; }
+  if (r) { r.textContent = `↪ ${redoStack.length}`; r.disabled = !redoStack.length; }
+}
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key === 'z') { e.shiftKey ? redo() : undo(); e.preventDefault(); }
+  if (mod && e.key === 'y') { redo(); e.preventDefault(); }
+});
+
+let tasks = [];
+let groups = [];
+let viewMode = 'day';
+let compactMode = localStorage.getItem('gantt_compact') === '1';
+
+function toggleCompact() {
+  compactMode = !compactMode;
+  try { localStorage.setItem('gantt_compact', compactMode ? '1' : '0'); } catch(e) {}
+  const btn = document.getElementById('compact-toggle');
+  if (btn) btn.classList.toggle('on', compactMode);
+  renderGantt(true);
+}
+let nextId = 1;
+let nextGroupId = 1;
+let currentProjectName = null;
+let collapsedGroups = new Set();
+let showDeps = true;
+
+function toggleDeps() {
+  showDeps = !showDeps;
+  const btn = document.getElementById('dep-toggle');
+  if (btn) btn.classList.toggle('on', showDeps);
+  renderGantt();
+} // group ids that are collapsed in the Gantt
+
+const STORAGE_KEY = 'gantt_projects';
+const COLOURS = [
+  '#cc1111','#1565c0','#27ae60','#e67e22','#8e44ad',
+  '#0891b2','#f1c40f','#6d4c41','#2c3e50','#7f8c8d'
+];
+const GROUP_COLOURS = ['#2c3e50','#1a5276','#145a32','#6e2f1a','#4a235a','#1b4f72'];
+
+// ════════════════════════════════════════════════════════════════════════
+//  MODEL — structure, dependencies and scheduling
+// ════════════════════════════════════════════════════════════════════════
+//
+//  tasks[]   { id, type?, name, start, end, duration, date?, progress,
+//              color, groupId, deps[] }
+//
+//  groups[]  { id, name, color, parentId, deps[] }
+//
+//  dep       { kind: 'task' | 'group', id, type: 'FS' | 'SS' }
+//
+//  Dependencies are stored by id, so reordering or deleting never has to
+//  renumber them. Task numbers (1, 2 …) and group numbers (G1, G2 …) are
+//  display-only: normaliseOrder() keeps both arrays in on-screen order, so
+//  a task's number is simply its index + 1.
+
+const APP_VERSION    = 2;     // shown in the header
+const SCHEMA_VERSION = 2;     // saved-file format
+
+
+// ── Lookups ────────────────────────────────────────────────────────────────
+
+function findTask(id)  { return tasks.find(t => t.id === id)  || null; }
+function findGroup(id) { return groups.find(g => g.id === id) || null; }
+
+function taskNumber(t)  { return tasks.indexOf(t)  + 1; }
+function groupNumber(g) { return groups.indexOf(g) + 1; }
+
+function childGroups(parentId) {
+  return groups.filter(g => (g.parentId ?? null) === parentId);
+}
+
+function directTasks(groupId) {
+  return tasks.filter(t => (t.groupId ?? null) === groupId);
+}
+
+// Every group id in the subtree rooted at groupId, including itself
+function subtreeGroupIds(groupId) {
+  const ids = new Set();
+
+  const walk = id => {
+    if (ids.has(id)) return;
+    ids.add(id);
+    childGroups(id).forEach(c => walk(c.id));
+  };
+
+  walk(groupId);
+  return ids;
+}
+
+// Ancestor group ids, nearest first
+function ancestorGroupIds(groupId) {
+  const out = [];
+  let g = findGroup(groupId);
+
+  while (g && g.parentId != null && !out.includes(g.parentId)) {
+    out.push(g.parentId);
+    g = findGroup(g.parentId);
+  }
+
+  return out;
+}
+
+// Every task inside a group, at any depth
+function getGroupSubtasks(groupId) {
+  const ids = subtreeGroupIds(groupId);
+  return tasks.filter(t => ids.has(t.groupId));
+}
+
+function groupDepth(groupId) { return ancestorGroupIds(groupId).length; }
+
+function taskDepth(t) {
+  return t.groupId == null ? 0 : groupDepth(t.groupId) + 1;
+}
+
+function groupHasChildren(groupId) {
+  return directTasks(groupId).length > 0 || childGroups(groupId).length > 0;
+}
+
+// Earliest start and latest end of everything inside a group
+function groupSpan(groupId) {
+  const sub    = getGroupSubtasks(groupId);
+  const starts = sub.map(t => parseDate(t.start)).filter(Boolean);
+  const ends   = sub.map(t => parseDate(t.end)).filter(Boolean);
+
+  if (!starts.length || !ends.length) return null;
+
+  return {
+    start: new Date(Math.min(...starts)),
+    end:   new Date(Math.max(...ends)),
+  };
+}
+
+// Group summary for the table — dates, working days, progress
+function groupStats(groupId) {
+  const span = groupSpan(groupId);
+  if (!span) return null;
+
+  let wd = 0;
+  const d = new Date(span.start);
+  while (d <= span.end) {
+    if (!isWeekend(d)) wd++;
+    d.setDate(d.getDate() + 1);
+  }
+
+  // Duration-weighted progress across real tasks (milestones excluded)
+  const work     = getGroupSubtasks(groupId).filter(t => t.type !== 'milestone');
+  const totalDur = work.reduce((s, t) => s + (t.duration || 0), 0);
+  const pct      = totalDur
+    ? Math.round(work.reduce((s, t) => s + (t.progress || 0) * (t.duration || 0), 0) / totalDur)
+    : 0;
+
+  return {
+    start:    formatDate(span.start),
+    end:      formatDate(span.end),
+    duration: wd,
+    pct,
+  };
+}
+
+// Label for messages: "task 4 (Name)" or "G2 (Name)"
+function itemLabel(kind, id) {
+  if (kind === 'task') {
+    const t = findTask(id);
+    return t ? `task ${taskNumber(t)} (${t.name})` : 'a deleted task';
+  }
+  const g = findGroup(id);
+  return g ? `G${groupNumber(g)} (${g.name})` : 'a deleted group';
+}
+
+
+// ── Display order ──────────────────────────────────────────────────────────
+//
+//  Depth-first: each group is followed by its own tasks, then its
+//  subgroups. Ungrouped tasks come last.
+
+function normaliseOrder() {
+  const orderedGroups = [];
+  const orderedTasks  = [];
+  const seenGroups    = new Set();
+  const seenTasks     = new Set();
+
+  const pushTask = t => {
+    if (seenTasks.has(t.id)) return;
+    seenTasks.add(t.id);
+    orderedTasks.push(t);
+  };
+
+  const walkGroup = g => {
+    if (seenGroups.has(g.id)) return;
+    seenGroups.add(g.id);
+    orderedGroups.push(g);
+    directTasks(g.id).forEach(pushTask);
+    childGroups(g.id).forEach(walkGroup);
+  };
+
+  childGroups(null).forEach(walkGroup);
+  directTasks(null).forEach(pushTask);
+
+  // Safety net — anything unreachable is lifted to the top level
+  groups.forEach(g => {
+    if (!seenGroups.has(g.id)) { g.parentId = null; walkGroup(g); }
+  });
+  tasks.forEach(t => {
+    if (!seenTasks.has(t.id)) { t.groupId = null; pushTask(t); }
+  });
+
+  groups.splice(0, groups.length, ...orderedGroups);
+  tasks.splice(0, tasks.length, ...orderedTasks);
+}
+
+// Visible rows, honouring collapsed groups
+function displayRows() {
+  const rows = [];
+
+  const walk = (g, depth) => {
+    const collapsed = collapsedGroups.has(g.id);
+    rows.push({ type: 'group', data: g, depth, collapsed });
+    if (collapsed) return;
+
+    directTasks(g.id).forEach(t => rows.push({ type: 'task', data: t, depth: depth + 1 }));
+    childGroups(g.id).forEach(c => walk(c, depth + 1));
+  };
+
+  childGroups(null).forEach(g => walk(g, 0));
+  directTasks(null).forEach(t => rows.push({ type: 'task', data: t, depth: 0, ungrouped: true }));
+
+  return rows;
+}
+
+
+// ── Model repair ───────────────────────────────────────────────────────────
+//
+//  Removes anything that can't be valid: references to deleted items,
+//  self-references, duplicates, broken parent links and parent loops.
+
+function repairModel() {
+  const groupIds = new Set(groups.map(g => g.id));
+  const taskIds  = new Set(tasks.map(t => t.id));
+
+  groups.forEach(g => {
+    if (!groupIds.has(g.parentId) || g.parentId === g.id) g.parentId = null;
+    if (!Array.isArray(g.deps)) g.deps = [];
+  });
+
+  // Break any loops in the parent chain
+  groups.forEach(g => {
+    const seen = new Set([g.id]);
+    let p = findGroup(g.parentId);
+    while (p) {
+      if (seen.has(p.id)) { g.parentId = null; break; }
+      seen.add(p.id);
+      p = findGroup(p.parentId);
+    }
+  });
+
+  tasks.forEach(t => {
+    if (!groupIds.has(t.groupId)) t.groupId = null;
+    if (!Array.isArray(t.deps)) t.deps = [];
+  });
+
+  const clean = (deps, selfKind, selfId) => {
+    const seen = new Set();
+
+    return deps.filter(d => {
+      if (!d || (d.kind !== 'task' && d.kind !== 'group')) return false;
+
+      const exists = d.kind === 'task' ? taskIds.has(d.id) : groupIds.has(d.id);
+      if (!exists) return false;
+      if (d.kind === selfKind && d.id === selfId) return false;
+
+      const key = d.kind + ':' + d.id;
+      if (seen.has(key)) return false;
+      seen.add(key);
+
+      d.type = d.type === 'SS' ? 'SS' : 'FS';
+      return true;
+    });
+  };
+
+  tasks.forEach(t  => { t.deps = clean(t.deps, 'task',  t.id); });
+  groups.forEach(g => { g.deps = clean(g.deps, 'group', g.id); });
+}
+
+
+// ── Dependency text  (display ⇄ storage) ───────────────────────────────────
+//
+//  Display:  "3, 5SS, G2, G1SS"   (plain = finish-to-start, SS = start-to-start)
+
+function depLabel(dep) {
+  const item = dep.kind === 'task' ? findTask(dep.id) : findGroup(dep.id);
+  if (!item) return '';
+
+  const num = dep.kind === 'task' ? String(taskNumber(item)) : 'G' + groupNumber(item);
+  return num + (dep.type === 'SS' ? 'SS' : '');
+}
+
+function fmtDeps(deps) {
+  return (deps || []).map(depLabel).filter(Boolean).join(', ');
+}
+
+function parseDeps(str) {
+  const deps   = [];
+  const errors = [];
+
+  (str || '').split(',').map(s => s.trim()).filter(Boolean).forEach(token => {
+    const m = token.toUpperCase().replace(/\s+/g, '').match(/^(G?)(\d+)(SS|FS)?$/);
+    if (!m) {
+      errors.push(`"${token}" isn't a recognised reference (use e.g. 3, 5SS, G2)`);
+      return;
+    }
+
+    const isGroup = m[1] === 'G';
+    const num     = parseInt(m[2], 10);
+    const type    = m[3] === 'SS' ? 'SS' : 'FS';
+    const item    = isGroup ? groups[num - 1] : tasks[num - 1];
+
+    if (!item) {
+      errors.push(`${isGroup ? 'G' + num : 'Task ' + num} doesn't exist`);
+      return;
+    }
+
+    deps.push({ kind: isGroup ? 'group' : 'task', id: item.id, type });
+  });
+
+  return { deps, errors };
+}
+
+// Rules that are clearer to report directly than as a loop
+function depRelationError(ownerKind, ownerId, dep) {
+  const owner = itemLabel(ownerKind, ownerId);
+  const pred  = itemLabel(dep.kind, dep.id);
+
+  if (dep.kind === ownerKind && dep.id === ownerId) {
+    return `${owner} can't depend on itself`;
+  }
+
+  if (ownerKind === 'task') {
+    const t = findTask(ownerId);
+    if (dep.kind === 'group' && t && t.groupId != null) {
+      const chain = [t.groupId, ...ancestorGroupIds(t.groupId)];
+      if (chain.includes(dep.id)) return `${owner} is inside ${pred}, so it can't depend on it`;
+    }
+    return null;
+  }
+
+  // Owner is a group
+  const inside = subtreeGroupIds(ownerId);
+
+  if (dep.kind === 'task') {
+    const t = findTask(dep.id);
+    if (t && inside.has(t.groupId)) return `${pred} is inside ${owner}, so ${owner} can't depend on it`;
+  } else {
+    if (inside.has(dep.id))                          return `${pred} is inside ${owner}, so ${owner} can't depend on it`;
+    if (ancestorGroupIds(ownerId).includes(dep.id))  return `${owner} is inside ${pred}, so it can't depend on it`;
+  }
+
+  return null;
+}
+
+
+// ── Dependency graph ───────────────────────────────────────────────────────
+//
+//  Nodes
+//    T<id>    a task
+//    Gs<id>   a group's start constraint (applies to everything inside)
+//    Ge<id>   a group's span (worked out from everything inside)
+//
+//  Edges point from "must be known first" to "depends on it":
+//    pred task      → successor        T → T / T → Gs
+//    pred group     → successor        Ge → T / Ge → Gs
+//    group start    → its contents     Gs(parent) → Gs(child), Gs → T
+//    contents       → group span       T → Ge, Ge(child) → Ge(parent)
+
+function buildDepGraph() {
+  const edges = new Map();
+  const nodes = [];
+
+  const add  = n => { if (!edges.has(n)) { edges.set(n, []); nodes.push(n); } };
+  const link = (a, b) => { add(a); add(b); edges.get(a).push(b); };
+
+  groups.forEach(g => { add('Gs' + g.id); add('Ge' + g.id); });
+  tasks.forEach(t => add('T' + t.id));
+
+  const source = d => d.kind === 'task' ? 'T' + d.id : 'Ge' + d.id;
+
+  groups.forEach(g => {
+    if (g.parentId != null) {
+      link('Gs' + g.parentId, 'Gs' + g.id);
+      link('Ge' + g.id,       'Ge' + g.parentId);
+    }
+    (g.deps || []).forEach(d => link(source(d), 'Gs' + g.id));
+  });
+
+  tasks.forEach(t => {
+    if (t.groupId != null) {
+      link('Gs' + t.groupId, 'T' + t.id);
+      link('T' + t.id,       'Ge' + t.groupId);
+    }
+    (t.deps || []).forEach(d => link(source(d), 'T' + t.id));
+  });
+
+  return { nodes, edges };
+}
+
+function parseNode(node) {
+  const m = node.match(/^(Gs|Ge|T)(\d+)$/);
+  return { kind: m[1], id: parseInt(m[2], 10) };
+}
+
+// Returns a list of nodes forming a loop, or null
+function findCycle() {
+  const { nodes, edges } = buildDepGraph();
+  const state = new Map();     // 1 = on the current path, 2 = finished
+  const path  = [];
+  let cycle   = null;
+
+  const visit = n => {
+    state.set(n, 1);
+    path.push(n);
+
+    for (const m of edges.get(n)) {
+      if (cycle) return;
+      if (state.get(m) === 1) {
+        cycle = path.slice(path.indexOf(m)).concat(m);
+        return;
+      }
+      if (!state.has(m)) visit(m);
+    }
+
+    path.pop();
+    state.set(n, 2);
+  };
+
+  for (const n of nodes) {
+    if (cycle) break;
+    if (!state.has(n)) visit(n);
+  }
+
+  return cycle;
+}
+
+function describeCycle(cycle) {
+  const labels = cycle.map(n => {
+    const { kind, id } = parseNode(n);
+    if (kind === 'T') {
+      const t = findTask(id);
+      return t ? `task ${taskNumber(t)}` : 'task ?';
+    }
+    const g = findGroup(id);
+    return g ? `G${groupNumber(g)}` : 'G?';
+  });
+
+  // The last node repeats the first, closing the loop
+  const path = labels.slice(0, -1);
+
+  // Cut detours through a group's contents ("G4 → task 6 → G4" reads as "G4")
+  const out = [];
+  path.forEach(l => {
+    const seen = out.indexOf(l);
+    if (seen !== -1) out.length = seen + 1;
+    else out.push(l);
+  });
+
+  return [...out, out[0]].join(' → ');
+}
+
+// Topological order of the graph, or null if it contains a loop
+function topoOrder() {
+  const { nodes, edges } = buildDepGraph();
+  const indeg = new Map(nodes.map(n => [n, 0]));
+
+  edges.forEach(list => list.forEach(b => indeg.set(b, indeg.get(b) + 1)));
+
+  const queue = nodes.filter(n => indeg.get(n) === 0);
+  const order = [];
+
+  while (queue.length) {
+    const n = queue.shift();
+    order.push(n);
+
+    edges.get(n).forEach(b => {
+      indeg.set(b, indeg.get(b) - 1);
+      if (indeg.get(b) === 0) queue.push(b);
+    });
+  }
+
+  return order.length === nodes.length ? order : null;
+}
+
+
+// ── Scheduling ─────────────────────────────────────────────────────────────
+//
+//  One pass in dependency order — every value is worked out after
+//  everything it depends on, so the result never depends on list order.
+//
+//  mode 'push'  move tasks later only (after an edit)
+//  mode 'pull'  move constrained tasks to their earliest allowed date
+//               (Compact). Tasks with no constraint at any level stay put.
+
+function fsEnforced(pred, depType, successorType) {
+  if (depType === 'SS') return parseDate(pred.start);
+
+  if (pred.type === 'milestone') {
+    const d = parseDate(pred.date || pred.start);
+    return successorType === 'milestone' ? d : nextWorkingDay(d);
+  }
+
+  if (successorType === 'milestone') return parseDate(pred.end);
+
+  const e = parseDate(pred.end);
+  return e ? nextWorkingDay(e) : null;
+}
+
+function latestOf(dates) {
+  const valid = dates.filter(Boolean);
+  return valid.length ? new Date(Math.max(...valid)) : null;
+}
+
+function setTaskStart(t, date) {
+  const s = formatDate(snapToWorkingDay(date));
+  t.start = s;
+  t.end   = computeEnd(s, t.duration);
+  if (t.type === 'milestone') t.date = s;
+}
+
+function schedule(mode = 'push') {
+  const order = topoOrder();
+  if (!order) return false;
+
+  const taskById     = new Map(tasks.map(t => [t.id, t]));
+  const groupById    = new Map(groups.map(g => [g.id, g]));
+  const tasksByGroup = new Map();
+  const kidsByGroup  = new Map();
+
+  tasks.forEach(t => {
+    if (t.groupId == null) return;
+    if (!tasksByGroup.has(t.groupId)) tasksByGroup.set(t.groupId, []);
+    tasksByGroup.get(t.groupId).push(t);
+  });
+
+  groups.forEach(g => {
+    if (g.parentId == null) return;
+    if (!kidsByGroup.has(g.parentId)) kidsByGroup.set(g.parentId, []);
+    kidsByGroup.get(g.parentId).push(g);
+  });
+
+  const floors = new Map();   // group id → earliest start for everything inside
+  const spans  = new Map();   // group id → { start, end } of its contents
+
+  // Earliest start a dependency imposes on a successor of the given type
+  const constraintFrom = (dep, successorType) => {
+    if (dep.kind === 'task') {
+      const pred = taskById.get(dep.id);
+      return pred ? fsEnforced(pred, dep.type, successorType) : null;
+    }
+
+    const span = spans.get(dep.id);
+    if (!span) return null;                          // empty group imposes nothing
+
+    if (dep.type === 'SS') return new Date(span.start);
+    return successorType === 'milestone' ? new Date(span.end) : nextWorkingDay(span.end);
+  };
+
+  order.forEach(node => {
+    const { kind, id } = parseNode(node);
+
+    if (kind === 'Gs') {
+      const g         = groupById.get(id);
+      const own       = (g.deps || []).map(d => constraintFrom(d, 'task'));
+      const inherited = g.parentId != null ? floors.get(g.parentId) : null;
+      floors.set(id, latestOf([inherited, ...own]));
+      return;
+    }
+
+    if (kind === 'T') {
+      const t         = taskById.get(id);
+      const own       = (t.deps || []).map(d => constraintFrom(d, t.type));
+      const inherited = t.groupId != null ? floors.get(t.groupId) : null;
+      const required  = latestOf([inherited, ...own]);
+
+      if (!required) return;                         // unconstrained — an anchor
+
+      const current = parseDate(t.start);
+      if (mode === 'pull' || !current || required > current) setTaskStart(t, required);
+      return;
+    }
+
+    // kind === 'Ge' — span of direct tasks plus child group spans
+    const starts = [];
+    const ends   = [];
+
+    (tasksByGroup.get(id) || []).forEach(t => {
+      const s = parseDate(t.start), e = parseDate(t.end);
+      if (s) starts.push(s);
+      if (e) ends.push(e);
+    });
+
+    (kidsByGroup.get(id) || []).forEach(c => {
+      const sp = spans.get(c.id);
+      if (sp) { starts.push(sp.start); ends.push(sp.end); }
+    });
+
+    spans.set(id, starts.length && ends.length
+      ? { start: new Date(Math.min(...starts)), end: new Date(Math.max(...ends)) }
+      : null);
+  });
+
+  return true;
+}
+
+function propagateDeps() { schedule('push'); }
+
+
+// ── Commit — the single path for every structural change ───────────────────
+//
+//  Runs the change, repairs the model, and rejects it (restoring the
+//  previous state) if it would create a dependency loop. Successful changes
+//  get one undo step, are rescheduled, re-rendered and saved.
+
+function commit(mutate) {
+  const before = snapshot();
+
+  if (mutate() === false) {
+    applySnap(before);
+    return false;
+  }
+
+  repairModel();
+
+  const cycle = findCycle();
+  if (cycle) {
+    applySnap(before);
+    renderTable(true);
+    renderGantt(true);
+    refreshPopovers();
+    fxAlert('That change would create a dependency loop:\n\n'
+          + describeCycle(cycle)
+          + '\n\nNothing has been changed.');
+    return false;
+  }
+
+  undoStack.push(before);
+  if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+  redoStack = [];
+  updateUndoUI();
+
+  normaliseOrder();
+  schedule('push');
+
+  renderTable(true);
+  renderGantt(true);
+  autoSave();
+  return true;
+}
+
+// Text edits (names) — one undo step per edit, taken when editing starts
+let _editSnap = null;
+
+function beginEdit() {
+  _editSnap = snapshot();
+}
+
+function endEdit() {
+  if (_editSnap) {
+    undoStack.push(_editSnap);
+    if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+    redoStack = [];
+    updateUndoUI();
+    _editSnap = null;
+  }
+  autoSave();
+}
+
+function refreshPopovers() {
+  if (typeof window.rebuildTep === 'function') window.rebuildTep();
+  if (typeof window.rebuildGep === 'function') window.rebuildGep();
+}
+
+
+// ── Dependencies — editing ─────────────────────────────────────────────────
+
+function setDeps(ownerKind, ownerId, text) {
+  const { deps, errors } = parseDeps(text);
+
+  const relationErrors = deps
+    .map(d => depRelationError(ownerKind, ownerId, d))
+    .filter(Boolean);
+
+  const problems = [...errors, ...relationErrors];
+
+  if (problems.length) {
+    fxAlert(problems.join('\n'));
+    renderTable(true);          // put the field back to its saved value
+    refreshPopovers();
+    return false;
+  }
+
+  return commit(() => {
+    const owner = ownerKind === 'task' ? findTask(ownerId) : findGroup(ownerId);
+    if (!owner) return false;
+    owner.deps = deps;
+  });
+}
+
+
+// ── Groups ─────────────────────────────────────────────────────────────────
+
+function addGroup(name, color, parentId = null) {
+  let newId = null;
+
+  commit(() => {
+    newId = nextGroupId++;
+    groups.push({
+      id:       newId,
+      name:     name || `Group ${newId}`,
+      color:    color || GROUP_COLOURS[groups.length % GROUP_COLOURS.length],
+      parentId: parentId,
+      deps:     [],
+    });
+  });
+
+  return newId;
+}
+
+// Deleting a group lifts its tasks and subgroups up one level
+function removeGroup(id) {
+  commit(() => {
+    const g = findGroup(id);
+    if (!g) return false;
+
+    const newParent = g.parentId ?? null;
+    const kids      = childGroups(id);
+    const idx       = groups.indexOf(g);
+
+    groups.splice(idx, 1);
+    kids.forEach(k => groups.splice(groups.indexOf(k), 1));
+    groups.splice(idx, 0, ...kids);                // subgroups take its place
+
+    kids.forEach(k => { k.parentId = newParent; });
+    directTasks(id).forEach(t => { t.groupId = newParent; });
+
+    collapsedGroups.delete(id);
+  });
+}
+
+function updateGroup(id, field, value) {
+  const g = findGroup(id);
+  if (!g) return;
+
+  if (field === 'name') {
+    g.name = value;                                // live typing — no re-render of the table
+    renderGantt();
+    autoSave();
+    return;
+  }
+
+  commit(() => { g[field] = value; });
+}
+
+// Swap with the neighbouring group at the same level
+function moveGroup(id, dir) {
+  commit(() => {
+    const g = findGroup(id);
+    if (!g) return false;
+
+    const sibs = childGroups(g.parentId ?? null);
+    const i    = sibs.indexOf(g);
+    const j    = i + dir;
+    if (j < 0 || j >= sibs.length) return false;
+
+    const a = groups.indexOf(g);
+    const b = groups.indexOf(sibs[j]);
+    [groups[a], groups[b]] = [groups[b], groups[a]];
+  });
+}
+
+// Make the group a child of the group directly above it (same level)
+function indentGroup(id) {
+  commit(() => {
+    const g = findGroup(id);
+    if (!g) return false;
+
+    const sibs = childGroups(g.parentId ?? null);
+    const i    = sibs.indexOf(g);
+    if (i <= 0) return false;
+
+    g.parentId = sibs[i - 1].id;                   // becomes its last child
+    collapsedGroups.delete(sibs[i - 1].id);        // show the result
+  });
+}
+
+// Move the group up one level, directly below its old parent
+function outdentGroup(id) {
+  commit(() => {
+    const g = findGroup(id);
+    if (!g || g.parentId == null) return false;
+
+    const parent = findGroup(g.parentId);
+    g.parentId   = parent ? (parent.parentId ?? null) : null;
+
+    groups.splice(groups.indexOf(g), 1);
+
+    const parentSubtree = parent ? subtreeGroupIds(parent.id) : new Set();
+    let last = parent ? groups.indexOf(parent) : groups.length - 1;
+    groups.forEach((x, k) => { if (parentSubtree.has(x.id)) last = Math.max(last, k); });
+
+    groups.splice(last + 1, 0, g);
+  });
+}
+
+// Used by the group popover's parent dropdown
+function setGroupParent(id, parentValue) {
+  const newParent = parentValue === '' || parentValue == null ? null : parseInt(parentValue, 10);
+
+  commit(() => {
+    const g = findGroup(id);
+    if (!g) return false;
+    if (newParent != null && subtreeGroupIds(id).has(newParent)) return false;
+    if ((g.parentId ?? null) === newParent) return false;
+
+    g.parentId = newParent;
+    groups.splice(groups.indexOf(g), 1);
+    groups.push(g);                                // last child of its new parent
+    if (newParent != null) collapsedGroups.delete(newParent);
+  });
+}
+
+function toggleGroupCollapse(groupId) {
+  if (collapsedGroups.has(groupId)) collapsedGroups.delete(groupId);
+  else collapsedGroups.add(groupId);
+  renderTable(true);
+  renderGantt(true);
+}
+
+
+// ── Tasks ──────────────────────────────────────────────────────────────────
+
+function addTask(name = '', start = '', duration = 10, progress = 0, color = null, deps = [], groupId = null) {
+  let newId = null;
+
+  commit(() => {
+    newId = nextId++;
+    const taskStart    = start || formatDate(snapToWorkingDay(new Date()));
+    const taskDuration = Math.max(1, parseInt(duration) || 10);
+
+    tasks.push({
+      id:       newId,
+      name:     name || `Task ${newId}`,
+      start:    taskStart,
+      duration: taskDuration,
+      end:      computeEnd(taskStart, taskDuration),
+      progress: progress || 0,
+      color:    color || COLOURS[tasks.length % COLOURS.length],
+      deps:     deps || [],
+      groupId:  groupId ?? null,
+    });
+  });
+
+  return newId;
+}
+
+function addMilestone(name, date, deps, groupId) {
+  let newId = null;
+
+  commit(() => {
+    newId = nextId++;
+    const mDate = date || formatDate(snapToWorkingDay(new Date()));
+
+    tasks.push({
+      id:       newId,
+      type:     'milestone',
+      name:     name || `Milestone ${newId}`,
+      date:     mDate,
+      start:    mDate,
+      end:      mDate,
+      duration: 0,
+      progress: 0,
+      color:    '#1f2328',
+      deps:     deps || [],
+      groupId:  groupId ?? null,
+    });
+  });
+
+  return newId;
+}
+
+// Dependencies on the task are dropped by repairModel()
+function removeTask(id) {
+  commit(() => {
+    const before = tasks.length;
+    tasks = tasks.filter(t => t.id !== id);
+    if (tasks.length === before) return false;
+  });
+}
+
+function updateTask(id, field, value) {
+  const t = findTask(id);
+  if (!t) return;
+
+  if (field === 'name') {
+    t.name = value;                                // live typing — undo is handled by beginEdit/endEdit
+    renderGantt();
+    autoSave();
+    return;
+  }
+
+  if (field === 'deps') {
+    setDeps('task', id, value);
+    return;
+  }
+
+  commit(() => {
+    if (field === 'date') {
+      const d = parseDate(value);
+      if (!d) return false;
+      t.date = t.start = t.end = formatDate(snapToWorkingDay(d));
+
+    } else if (field === 'progress') {
+      t.progress = Math.max(0, Math.min(100, parseInt(value) || 0));
+
+    } else if (field === 'duration') {
+      t.duration = Math.max(1, parseInt(value) || 1);
+      t.end      = computeEnd(t.start, t.duration);
+
+    } else if (field === 'start') {
+      const d = parseDate(value);
+      if (!d) return false;
+      t.start = formatDate(snapToWorkingDay(d));
+      t.end   = computeEnd(t.start, t.duration);
+
+    } else if (field === 'groupId') {
+      t.groupId = value === '' || value == null ? null : parseInt(value, 10);
+      if (t.groupId != null) collapsedGroups.delete(t.groupId);
+
+    } else {
+      t[field] = value;
+    }
+  });
+}
+
+// Move a task in the list.
+//   target = { refTaskId, after }  — next to another task, joining its group
+//   target = { intoGroupId }       — first task in a group
+function moveTaskTo(taskId, target) {
+  return commit(() => {
+    const t = findTask(taskId);
+    if (!t) return false;
+
+    const beforeKey = tasks.map(x => x.id).join(',') + '|' + t.groupId;
+
+    tasks.splice(tasks.indexOf(t), 1);
+
+    if (target.intoGroupId !== undefined) {
+      t.groupId = target.intoGroupId;
+      const first = tasks.findIndex(x => x.groupId === target.intoGroupId);
+      tasks.splice(first === -1 ? tasks.length : first, 0, t);
+      if (target.intoGroupId != null) collapsedGroups.delete(target.intoGroupId);
+    } else {
+      const ref = findTask(target.refTaskId);
+      if (!ref) return false;
+      t.groupId = ref.groupId ?? null;
+      tasks.splice(tasks.indexOf(ref) + (target.after ? 1 : 0), 0, t);
+    }
+
+    normaliseOrder();
+    const afterKey = tasks.map(x => x.id).join(',') + '|' + t.groupId;
+    if (afterKey === beforeKey) return false;      // nothing actually moved
+  });
+}
+
+
+// ── Compact ────────────────────────────────────────────────────────────────
+
+function compactSchedule() {
+  if (!tasks.length) return;
+  commit(() => { schedule('pull'); });
+}
+
+
+// ── Loading saved projects ─────────────────────────────────────────────────
+//
+//  Accepts every saved format. Old projects stored dependencies by list
+//  position ({ n: 3 } or just 3); these are converted to ids using the
+//  arrays exactly as they were saved.
+
+function loadModel(p) {
+  const rawTasks  = Array.isArray(p.tasks)  ? p.tasks  : [];
+  const rawGroups = Array.isArray(p.groups) ? p.groups : [];
+
+  // Make sure every item has a numeric id
+  let maxTask  = rawTasks.reduce((m, t) => Math.max(m, Number.isFinite(t.id) ? t.id : 0), 0);
+  let maxGroup = rawGroups.reduce((m, g) => Math.max(m, Number.isFinite(g.id) ? g.id : 0), 0);
+  rawTasks.forEach(t  => { if (!Number.isFinite(t.id)) t.id = ++maxTask; });
+  rawGroups.forEach(g => { if (!Number.isFinite(g.id)) g.id = ++maxGroup; });
+
+  const convert = (dep, legacyKind) => {
+    if (dep == null) return null;
+    if (typeof dep === 'number') dep = { n: dep };
+    if (typeof dep !== 'object') return null;
+
+    const type = dep.type === 'SS' ? 'SS' : 'FS';
+
+    if ((dep.kind === 'task' || dep.kind === 'group') && dep.id != null) {
+      return { kind: dep.kind, id: dep.id, type };
+    }
+
+    if (typeof dep.n === 'number') {
+      const list = legacyKind === 'group' ? rawGroups : rawTasks;
+      const item = list[dep.n - 1];
+      return item ? { kind: legacyKind, id: item.id, type } : null;
+    }
+
+    return null;
+  };
+
+  groups = rawGroups.map(g => ({
+    id:       g.id,
+    name:     g.name ?? `Group ${g.id}`,
+    color:    g.color || GROUP_COLOURS[0],
+    parentId: g.parentId ?? null,
+    deps:     (Array.isArray(g.deps) ? g.deps : []).map(d => convert(d, 'group')).filter(Boolean),
+  }));
+
+  tasks = rawTasks.map(t => ({
+    ...t,
+    groupId: t.groupId ?? null,
+    deps:    (Array.isArray(t.deps) ? t.deps : []).map(d => convert(d, 'task')).filter(Boolean),
+    end:     computeEnd(t.start || '', t.duration != null ? t.duration : 5),
+  }));
+
+  nextId      = Math.max(p.nextId      || 1, maxTask  + 1);
+  nextGroupId = Math.max(p.nextGroupId || 1, maxGroup + 1);
+
+  repairModel();
+  const dropped = removeCyclicDeps();
+  normaliseOrder();
+  schedule('push');
+
+  if (dropped) {
+    setTimeout(() => fxAlert(`${dropped} circular ${dropped === 1 ? 'dependency was' : 'dependencies were'} removed while loading this project.`), 0);
+  }
+}
+
+// Re-adds dependencies one at a time, skipping any that would close a loop
+function removeCyclicDeps() {
+  if (!findCycle()) return 0;
+
+  const owners = [...tasks, ...groups];
+  const saved  = owners.map(o => o.deps);
+  owners.forEach(o => { o.deps = []; });
+
+  let dropped = 0;
+  owners.forEach((o, i) => {
+    saved[i].forEach(d => {
+      o.deps.push(d);
+      if (findCycle()) { o.deps.pop(); dropped++; }
+    });
+  });
+
+  return dropped;
+}
+
+function serialiseModel() {
+  return { schema: SCHEMA_VERSION, tasks, groups, nextId, nextGroupId, viewMode };
+}
+
+
+function getAllProjects() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch { return {}; }
+}
+function setAllProjects(data) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+const ACTIVE_KEY  = 'gantt_active_project';
+const DRAFT_KEY   = '__draft__';  // storage key for unnamed work-in-progress
+let _autoSaveTimer = null;
+let _bulkLoading   = false;
+
+function autoSave() {
+  if (_bulkLoading) return;
+  clearTimeout(_autoSaveTimer);
+  _autoSaveTimer = setTimeout(() => {
+    const key = currentProjectName || DRAFT_KEY;
+    const all = getAllProjects();
+    all[key] = { ...serialiseModel(), isDraft: !currentProjectName };
+    setAllProjects(all);
+    // Only update ACTIVE_KEY for named projects — never let draft work overwrite it.
+    // This ensures reloading always returns to the last named project.
+    if (currentProjectName) {
+      localStorage.setItem(ACTIVE_KEY, currentProjectName);
+    }
+    flashSaved();
+  }, 600);
+}
+
+function saveProject() {
+  if (!currentProjectName) { saveProjectAs(); return; }
+  clearTimeout(_autoSaveTimer);
+  const all = getAllProjects();
+  all[currentProjectName] = serialiseModel();
+  delete all[DRAFT_KEY]; // promote from draft to named
+  setAllProjects(all);
+  localStorage.setItem(ACTIVE_KEY, currentProjectName);
+  flashSaved();
+  refreshProjectSelect();
+}
+
+function saveProjectAs() {
+  fxPrompt('Project name:', currentProjectName || '', val => {
+    if (!val || !val.trim()) return;
+    currentProjectName = val.trim();
+    saveProject();
+    updateProjectUI();
+  });
+}
+
+function newProject() {
+  fxConfirm('Start a new project? Your current work is already saved.', () => {
+    const all = getAllProjects();
+    delete all[DRAFT_KEY];
+    setAllProjects(all);
+    tasks = []; groups = []; nextId = 1; nextGroupId = 1; viewMode = 'day';
+    currentProjectName = null;
+    localStorage.removeItem(ACTIVE_KEY);
+    setView('day');
+    updateProjectUI();
+    renderTable(true);
+    renderGantt(true);
+  });
+}
+
+function loadProject(name) {
+  const all = getAllProjects();
+  const p = all[name];
+  if (!p) return;
+  _bulkLoading = true;
+  collapsedGroups.clear();
+  loadModel(p);                         // converts any older save format
+  viewMode = p.viewMode || 'week';
+  currentProjectName = (name === DRAFT_KEY) ? null : name;
+  if (name !== DRAFT_KEY) localStorage.setItem(ACTIVE_KEY, name);
+  _bulkLoading = false;
+  clearUndo();
+  // Update toggle buttons safely
+  const wBtn = document.getElementById('view-week');
+  const dBtn = document.getElementById('view-day');
+  const mBtn = document.getElementById('view-month');
+  if (wBtn) wBtn.classList.toggle('on', viewMode === 'week');
+  if (dBtn) dBtn.classList.toggle('on', viewMode === 'day');
+  if (mBtn) mBtn.classList.toggle('on', viewMode === 'month');
+  updateProjectUI();
+  renderTable(true);
+  renderGantt(true);
+}
+
+function onProjectSelect(name) {
+  if (!name) return;
+  // Flush current state immediately before switching
+  if (currentProjectName) {
+    const all = getAllProjects();
+    all[currentProjectName] = serialiseModel();
+    setAllProjects(all);
+  }
+  loadProject(name);
+}
+
+function exportProject() {
+  const name = currentProjectName || 'untitled-project';
+  const data = { ...serialiseModel(), name };
+  const json = JSON.stringify(data, null, 2);
+  const blob = new Blob([json], { type: 'application/json' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = name.replace(/[^a-z0-9_-]/gi, '_').toLowerCase() + '.json';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importProject(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const p = JSON.parse(e.target.result);
+      if (!p || !Array.isArray(p.tasks)) { fxAlert('Invalid project file.'); return; }
+
+      const importedName = p.name || file.name.replace(/\.json$/i, '');
+      fxPrompt('Import as project name:', importedName, targetName => {
+        if (!targetName || !targetName.trim()) return;
+        _bulkLoading = true;
+        collapsedGroups.clear();
+        loadModel(p);                   // converts any older save format
+        viewMode = p.viewMode || 'day';
+        currentProjectName = targetName.trim();
+        _bulkLoading = false;
+        clearUndo();
+        const all = getAllProjects();
+        all[currentProjectName] = serialiseModel();
+        setAllProjects(all);
+        localStorage.setItem(ACTIVE_KEY, currentProjectName);
+        updateProjectUI();
+        renderTable(true);
+        renderGantt(true);
+        flashSaved();
+      });
+    } catch(err) {
+      fxAlert('Failed to import: ' + err.message);
+    }
+    event.target.value = '';
+  };
+  reader.readAsText(file);
+}
+
+function deleteProject() {
+  if (!currentProjectName) return;
+  fxConfirm(`Delete "${currentProjectName}"?`, () => {
+    const all = getAllProjects();
+    delete all[currentProjectName];
+    setAllProjects(all);
+    currentProjectName = null;
+    updateProjectUI();
+    refreshProjectList();
+  }, { okLabel: 'Delete', danger: true });
+}
+
+
+function updateProjectUI() {
+  const nameEl = document.getElementById('proj-name-display');
+  if (nameEl) nameEl.innerHTML = currentProjectName
+    ? escHtml(currentProjectName)
+    : 'Untitled <span style="font-size:10px;color:#8c959f;font-weight:400">— unsaved</span>';
+  refreshProjectList();
+}
+
+function flashSaved() {
+  const b = document.getElementById('saved-badge');
+  if (!b) return;
+  // Keep the lamp; only the label changes
+  b.innerHTML = '<span class="lamp"></span>' + (currentProjectName ? 'Auto-saved' : 'Saved');
+  b.classList.add('show');
+  setTimeout(() => b.classList.remove('show'), 1800);
+}
+
+// ── Render table ──────────────────────────────────────────────────────────
+let _tableTimer = null;
+function renderTable(immediate) {
+  if (immediate) { clearTimeout(_tableTimer); _tableTimer = null; _doRenderTable(); return; }
+  if (_dragState) return; // don't rebuild while dragging
+  clearTimeout(_tableTimer);
+  _tableTimer = setTimeout(() => { _tableTimer = null; _doRenderTable(); }, 80);
+}
+function _doRenderTable() {
+  const tbody = document.getElementById('task-body');
+  tbody.innerHTML = '';
+
+  const MONO   = 'font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+  const INDENT = 16;      // px per level
+
+  const smallBtn = disabled =>
+    `background:none;border:none;color:${disabled ? '#d0d7de' : '#8c959f'};` +
+    `cursor:${disabled ? 'default' : 'pointer'};font-size:9px;line-height:1;padding:1px 3px;border-radius:1px`;
+
+
+  // ── Task / milestone row ─────────────────────────────────────────────────
+
+  function renderTaskRow(t, depth) {
+    const tr = document.createElement('tr');
+    tr.dataset.taskId = t.id;
+
+    const num         = taskNumber(t);
+    const isMilestone = t.type === 'milestone';
+    const group       = t.groupId != null ? findGroup(t.groupId) : null;
+
+    const grip = `<td class="task-drag-handle" title="Drag to reorder" style="padding:2px 6px;cursor:grab;color:#afb8c1;font-size:14px;text-align:center;user-select:none">⠿</td>`;
+
+    const nameInput = `
+      <input type="text" value="${escHtml(t.name)}"
+        onfocus="beginEdit()"
+        oninput="updateTask(${t.id},'name',this.value)"
+        onchange="endEdit()">`;
+
+    const predsInput = `
+      <td><input type="text" value="${fmtDeps(t.deps)}"
+        title="Predecessors: 3 = finish-to-start on task 3, 3SS = start-to-start, G2 = after group 2 finishes"
+        style="${MONO};font-size:11px;color:#57606a"
+        onchange="updateTask(${t.id},'deps',this.value)"></td>`;
+
+    const groupCell = `
+      <td style="padding:0"><div style="display:flex;justify-content:center;align-items:center;height:100%">
+        <button class="group-picker-btn${group ? ' assigned' : ''}"
+          ${group ? `style="color:${group.color}"` : ''}
+          title="${group ? escHtml(`G${groupNumber(group)} ${group.name}`) : 'Assign group'}"
+          onclick="openGroupPicker(event,${t.id})">▾</button>
+      </div></td>`;
+
+    const deleteCell = `<td><button class="del-btn" onclick="confirmRemoveTask(${t.id})">✕</button></td>`;
+
+    if (isMilestone) {
+      tr.style.background = '#fafaff';
+      tr.innerHTML = `
+        ${grip}
+        <td style="${MONO};color:#8c959f;font-size:11px">${num}</td>
+        <td>
+          <div style="display:flex;align-items:center;gap:6px;padding-left:${depth * INDENT}px">
+            <span style="flex-shrink:0">◆</span>
+            ${nameInput}
+          </div>
+        </td>
+        <td><input type="date" value="${t.date || t.start}" onchange="updateTask(${t.id},'date',this.value)"></td>
+        <td style="color:#afb8c1;text-align:center;font-size:11px">—</td>
+        <td style="color:#afb8c1;text-align:center;font-size:11px">—</td>
+        <td style="color:#afb8c1;text-align:center;font-size:11px">—</td>
+        ${predsInput}
+        ${groupCell}
+        <td style="text-align:center;vertical-align:middle;padding:0"><span style="display:flex;align-items:center;justify-content:center;height:100%;color:#afb8c1;font-size:12px">◆</span></td>
+        ${deleteCell}
+      `;
+    } else {
+      tr.innerHTML = `
+        ${grip}
+        <td style="${MONO};color:#8c959f;font-size:11px">${num}</td>
+        <td>
+          <div style="display:flex;align-items:center;gap:0;padding-left:${depth * INDENT}px">
+            ${nameInput}
+          </div>
+        </td>
+        <td><input type="date" value="${t.start}" onchange="updateTask(${t.id},'start',this.value)"></td>
+        <td>
+          <div style="display:flex;align-items:center;gap:4px;">
+            <input type="number" min="1" value="${t.duration}" style="width:48px" onchange="updateTask(${t.id},'duration',this.value)">
+            <span style="${MONO};font-size:10px;color:#8c959f">wd</span>
+          </div>
+        </td>
+        <td style="${MONO};font-size:11px;color:#57606a;padding-left:10px">${fmtDisplay(t.end)}</td>
+        <td>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <input type="range" min="0" max="100" step="5" value="${t.progress}"
+              style="width:80px"
+              oninput="setSliderFill(this);this.nextElementSibling.textContent=this.value+'%'"
+              onchange="updateTask(${t.id},'progress',this.value)">
+            <span style="${MONO};font-size:11px;color:#6e7781;min-width:28px">${t.progress}%</span>
+          </div>
+        </td>
+        ${predsInput}
+        ${groupCell}
+        <td style="text-align:center;padding:0"><div style="display:flex;justify-content:center;align-items:center;height:100%">
+          <button class="col-btn" style="background:${t.color}" onclick="openColourPicker(event,${t.id},'task')"></button>
+        </div></td>
+        ${deleteCell}
+      `;
+    }
+
+    tbody.appendChild(tr);
+  }
+
+
+  // ── Group row ────────────────────────────────────────────────────────────
+
+  function renderGroupRow(g, depth, collapsed) {
+    const tr = document.createElement('tr');
+    tr.className       = 'group-hdr-row';
+    tr.dataset.groupId = g.id;
+
+    const gs        = groupStats(g.id);
+    const sibs      = childGroups(g.parentId ?? null);
+    const sibIdx    = sibs.indexOf(g);
+    const isFirst   = sibIdx === 0;
+    const isLast    = sibIdx === sibs.length - 1;
+    const canIndent = sibIdx > 0;
+    const canOut    = g.parentId != null;
+    const hasKids   = groupHasChildren(g.id);
+    const count     = getGroupSubtasks(g.id).length;
+
+    tr.innerHTML = `
+      <td style="padding:2px 4px;white-space:nowrap">
+        <div style="display:flex;flex-direction:column;gap:1px">
+          <button onclick="moveGroup(${g.id},-1)" ${isFirst ? 'disabled' : ''} style="${smallBtn(isFirst)}" title="Move up">▲</button>
+          <button onclick="moveGroup(${g.id},1)"  ${isLast  ? 'disabled' : ''} style="${smallBtn(isLast)}"  title="Move down">▼</button>
+        </div>
+      </td>
+      <td style="${MONO};font-size:10px;color:#8c959f;text-align:right;padding-right:4px">G${groupNumber(g)}</td>
+      <td>
+        <div class="group-hdr-inner" style="padding-left:${depth * INDENT}px">
+          ${hasKids
+            ? `<button onclick="toggleGroupCollapse(${g.id})" title="${collapsed ? 'Expand' : 'Collapse'}" style="background:none;border:none;color:#6e7781;cursor:pointer;font-size:9px;padding:0 4px 0 0;line-height:1;flex-shrink:0;width:14px">${collapsed ? '▶' : '▼'}</button>`
+            : '<span style="display:inline-block;width:14px;flex-shrink:0"></span>'}
+          <input type="text" value="${escHtml(g.name)}" class="group-hdr-name"
+            style="border:1px solid transparent;border-radius:2px;padding:2px 4px;flex:1"
+            onfocus="beginEdit()"
+            oninput="updateGroup(${g.id},'name',this.value)"
+            onchange="endEdit()">
+        </div>
+      </td>
+      <td style="${MONO};font-size:11px;color:#57606a;padding-left:8px">${gs ? fmtDisplay(gs.start) : '—'}</td>
+      <td style="${MONO};font-size:11px;color:#57606a;padding-left:8px">${gs ? gs.duration + ' wd' : '—'}</td>
+      <td style="${MONO};font-size:11px;color:#57606a;padding-left:10px">${gs ? fmtDisplay(gs.end) : '—'}</td>
+      <td>
+        ${gs ? `<div style="display:flex;align-items:center;gap:6px">
+          <div class="meter group-meter">
+            <span style="width:${gs.pct}%;background:${g.color}"></span>
+          </div>
+          <span style="${MONO};font-size:11px;color:#57606a">${gs.pct}%</span>
+        </div>` : `<span style="${MONO};font-size:10px;color:#8c959f">${count} tasks</span>`}
+      </td>
+      <td><input type="text" value="${fmtDeps(g.deps)}"
+        title="Group predecessors — nothing in this group starts before these finish (SS: start)"
+        style="${MONO};font-size:11px;color:#57606a;background:transparent"
+        onchange="setDeps('group',${g.id},this.value)"></td>
+      <td style="padding:0">
+        <div style="display:flex;justify-content:center;align-items:center;gap:2px;height:100%">
+          <button class="indent-btn" onclick="outdentGroup(${g.id})" ${canOut ? '' : 'disabled'} title="Outdent — move up a level">⇤</button>
+          <button class="indent-btn" onclick="indentGroup(${g.id})"  ${canIndent ? '' : 'disabled'} title="Indent — put inside the group above">⇥</button>
+        </div>
+      </td>
+      <td style="text-align:center;padding:0"><div style="display:flex;justify-content:center;align-items:center;height:100%">
+        <button class="col-btn" style="background:${g.color}" onclick="openColourPicker(event,${g.id},'group')"></button>
+      </div></td>
+      <td><button class="del-btn" title="Delete group" onclick="confirmRemoveGroup(${g.id})">✕</button></td>
+    `;
+
+    tbody.appendChild(tr);
+  }
+
+
+  // ── Rows in display order ────────────────────────────────────────────────
+
+  let ungroupedHeaderDone = false;
+
+  displayRows().forEach(row => {
+    if (row.type === 'group') {
+      renderGroupRow(row.data, row.depth, row.collapsed);
+      return;
+    }
+
+    if (row.ungrouped && groups.length && !ungroupedHeaderDone) {
+      const utr = document.createElement('tr');
+      utr.className = 'group-hdr-row';
+      utr.innerHTML = `<td colspan="11">
+        <div class="group-hdr-inner"><span class="group-hdr-name" style="color:#8c959f">Ungrouped</span></div>
+      </td>`;
+      tbody.appendChild(utr);
+      ungroupedHeaderDone = true;
+    }
+
+    renderTaskRow(row.data, row.depth);
+  });
+
+  document.querySelectorAll('#task-table input[type="range"]').forEach(setSliderFill);
+  initTableDrag();
+}
+
+// ── Stats ──────────────────────────────────────────────────────────────────
+function updateStats() { /* stats bar removed — no-op */ }
+
+// ── Gantt rendering ────────────────────────────────────────────────────────
+function setView(mode) {
+  viewMode = mode;
+  document.getElementById('view-week').classList.toggle('on', mode==='week');
+  document.getElementById('view-day').classList.toggle('on', mode==='day');
+  document.getElementById('view-month').classList.toggle('on', mode==='month');
+  renderGantt(true);
+  autoSave();
+}
+
+let _ganttTimer = null;
+function renderGantt(immediate) {
+  if (_dragState) return; // don't rebuild during drag
+  if (immediate) { clearTimeout(_ganttTimer); _ganttTimer = null; _doRenderGantt(); return; }
+  clearTimeout(_ganttTimer);
+  _ganttTimer = setTimeout(_doRenderGantt, 80);
+}
+function _doRenderGantt() {
+  try {
+    _renderGantt();
+  } catch(e) {
+    console.error('renderGantt failed:', e);
+    const wrap = document.getElementById('gantt-wrap');
+    if (wrap) wrap.innerHTML = '';
+    const emptyEl = document.getElementById('gantt-empty');
+    if (emptyEl) {
+      emptyEl.textContent = 'Chart error — check console (F12)';
+      emptyEl.style.display = 'block';
+    }
+  }
+}
+function _renderGantt() {
+  const wrap = document.getElementById('gantt-wrap');
+  const emptyEl = document.getElementById('gantt-empty');
+
+  if (tasks.length === 0) {
+    wrap.innerHTML = '';
+    emptyEl.style.display = 'block';
+    return;
+  }
+  emptyEl.style.display = 'none';
+
+  const starts = tasks.map(t => parseDate(t.start)).filter(Boolean);
+  const ends   = tasks.map(t => parseDate(t.end)).filter(Boolean);
+  if (!starts.length) return;
+
+  let chartStart = new Date(Math.min(...starts));
+  let chartEnd   = new Date(Math.max(...ends));
+  const today    = new Date(); today.setHours(0,0,0,0);
+
+  if (viewMode === 'week') {
+    chartStart = startOfWeek(chartStart);
+    chartEnd   = addDays(endOfWeek(chartEnd), 7);
+  } else if (viewMode === 'day') {
+    chartEnd   = addDays(chartEnd, 3);
+  } else {
+    chartStart = startOfMonth(chartStart);
+    chartEnd   = endOfMonth(addDays(chartEnd, 30));
+  }
+
+  const cols  = viewMode === 'week' ? buildWeekCols(chartStart, chartEnd)
+              : viewMode === 'day'  ? buildDayCols(chartStart, chartEnd)
+              :                       buildMonthCols(chartStart, chartEnd);
+  const colW  = viewMode === 'week'  ? Math.max(28, Math.min(50,  Math.floor(800/cols.length)))
+              : viewMode === 'day'   ? Math.max(24, Math.min(40,  Math.floor(900/cols.length)))
+              :                        Math.max(50, Math.min(120, Math.floor(800/cols.length)));
+  const labelW = _ganttLabelW;
+  const taskH   = compactMode ? 22 : 36;
+  const groupH  = compactMode ? 20 : 32;
+  const monthBarH = viewMode === 'day' ? 22 : 0;
+  const hdrH    = taskH + monthBarH; // SVG row-zero height
+
+  // ── Build ordered rows (depth-first tree order) ──────────────────────────
+  const rows = displayRows().map(r => ({ ...r, rowH: r.type === 'group' ? groupH : taskH }));
+  const INDENT = 14;   // px per level in the label column
+
+  // x position of the start of a date (column-aware, any view)
+  const xAt = d => {
+    for (let i = 0; i < cols.length; i++) {
+      const c = cols[i];
+      if (d >= c.date && d < c.end) return labelW + i * colW + (d - c.date) / (c.end - c.date) * colW;
+    }
+    return d < cols[0].date ? labelW : labelW + cols.length * colW;
+  };
+
+  // ── Build grid ────────────────────────────────────────────────────────────
+  const grid = document.createElement('div');
+  grid.className = 'gantt-grid';
+  grid.style.gridTemplateColumns = `${labelW}px repeat(${cols.length}, ${colW}px)`;
+
+  // ── Month bar row (day view only) ─────────────────────────────────────────
+  if (viewMode === 'day') {
+    const mLabel = document.createElement('div');
+    mLabel.className = 'gantt-month-bar-label';
+    mLabel.style.height = monthBarH + 'px';
+    grid.appendChild(mLabel);
+
+    // Group consecutive cols by month
+    let ci = 0;
+    let colNum = 2; // 1-based grid column (col 1 = label)
+    while (ci < cols.length) {
+      const m = cols[ci].date.getMonth(), y = cols[ci].date.getFullYear();
+      let span = 0;
+      while (ci + span < cols.length && cols[ci + span].date.getMonth() === m) span++;
+      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      const mCell = document.createElement('div');
+      mCell.className = 'gantt-month-bar-cell';
+      mCell.style.height = monthBarH + 'px';
+      mCell.style.gridColumn = `${colNum} / span ${span}`;
+      mCell.textContent = months[m] + ' ' + y;
+      grid.appendChild(mCell);
+      colNum += span; ci += span;
+    }
+  }
+
+  // ── Day / week / month header row ─────────────────────────────────────────
+  const hdrLabel = document.createElement('div');
+  hdrLabel.className = 'gantt-header-cell task-col';
+  hdrLabel.style.height = taskH + 'px';
+  hdrLabel.textContent = '';
+  grid.appendChild(hdrLabel);
+  cols.forEach((col) => {
+    const cell = document.createElement('div');
+    cell.className = 'gantt-month-header' + (col.isToday ? ' today-month' : '');
+    cell.style.height = taskH + 'px';
+    cell.style.overflow = 'hidden';
+    if (viewMode === 'day') {
+      const [dayLetter, dateNum] = col.label.split('\n');
+      const isToday = col.isToday;
+      cell.style.display = 'flex';
+      cell.style.flexDirection = 'column';
+      cell.style.alignItems = 'center';
+      cell.style.justifyContent = 'center';
+      cell.style.gap = compactMode ? '0' : '1px';
+      cell.innerHTML =
+        `<span style="font-size:9px;color:${isToday?'#0969da':'#8c959f'};line-height:1;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:0.05em">${dayLetter}</span>` +
+        `<span style="font-size:10px;font-weight:${isToday?'700':'400'};color:${isToday?'#0969da':'#1f2328'};line-height:1;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">${dateNum}</span>`;
+    } else {
+      cell.textContent = col.label;
+    }
+    grid.appendChild(cell);
+  });
+
+  // Track bar positions for dependency arrows: taskId → { x1, x2, y }
+  const barPos = {};
+  // Track group summary extents: groupId → { minX1, maxX2, y }
+  const groupPos = {};
+
+  // Pre-compute cumulative Y offsets for each row
+  let cumY = hdrH;
+  const rowYs = rows.map(r => { const y = cumY; cumY += r.rowH; return y; });
+
+  rows.forEach((row, ri) => {
+    const rowY  = rowYs[ri];
+    const rH    = row.rowH;
+    const barCY = rowY + rH / 2;
+
+    if (row.type === 'group') {
+      const g           = row.data;
+      const depth       = row.depth || 0;
+      const collapsed   = row.collapsed;
+      const hasChildren = groupHasChildren(g.id);
+
+      const label = document.createElement('div');
+      label.className        = 'gantt-group-label';
+      label.style.height     = rH + 'px';
+      label.style.paddingLeft = (10 + depth * INDENT) + 'px';
+      label.style.userSelect = 'none';
+      label.style.cursor     = 'pointer';
+
+      const arrow = hasChildren ? (collapsed ? '▶' : '▼') : '';
+      label.innerHTML =
+        `<span class="gantt-collapse" style="font-size:9px;color:#6e7781;margin-right:5px;flex-shrink:0;width:10px;cursor:pointer">${arrow}</span>` +
+        `<span class="task-num" style="min-width:22px">G${groupNumber(g)}</span>` +
+        `<span style="width:8px;height:8px;border-radius:2px;background:${g.color};margin-right:7px;flex-shrink:0;display:inline-block"></span>` +
+        `<span style="overflow:hidden;text-overflow:ellipsis">${escHtml(g.name)}</span>`;
+      label.title = `G${groupNumber(g)} ${g.name} — click to edit`;
+
+      label.addEventListener('click', e => {
+        e.stopPropagation();
+        if (e.target.closest('.gantt-collapse')) {
+          if (hasChildren) toggleGroupCollapse(g.id);
+          return;
+        }
+        openGroupEditPop(g.id, label);
+      });
+
+      grid.appendChild(label);
+      // Group cells
+      cols.forEach((col, ci) => {
+        const cell = document.createElement('div');
+        cell.className = 'gantt-group-cell' + (col.isToday ? ' today-col' : '');
+        cell.style.height = rH + 'px';
+        grid.appendChild(cell);
+      });
+      // Summary bar position, from the group's real span
+      const span = groupSpan(g.id);
+      if (span) {
+        groupPos[g.id] = {
+          x1: xAt(span.start),
+          x2: xAt(addDays(span.end, 1)),     // end of the last day
+          y:  barCY,
+          barH: 5,
+          color: g.color,
+        };
+      }
+
+    } else {
+      const task  = row.data;
+      const depth = row.depth || 0;
+      const tStart = parseDate(task.start);
+      const tEnd   = parseDate(task.end);
+      const inGroup = task.groupId != null;
+      const isMilestone = task.type === 'milestone';
+
+      const label = document.createElement('div');
+      label.className = 'gantt-task-label' + (inGroup ? ' indented' : '');
+      label.style.height = rH + 'px';
+      label.style.paddingLeft = (10 + depth * INDENT) + 'px';
+      label.style.cursor = 'pointer';
+      label.style.fontSize = compactMode ? '10px' : '11px';
+      const taskNum = taskNumber(task);
+      if (isMilestone) {
+        label.innerHTML = `<span class="gantt-vdrag-handle">⠿</span><span class="task-num">${taskNum}</span><span style="font-size:11px;color:#1f2328;margin-right:4px;flex-shrink:0">◆</span><span>${escHtml(task.name)}</span>`;
+      } else {
+        label.innerHTML = `<span class="gantt-vdrag-handle">⠿</span><span class="task-num">${taskNum}</span><span class="task-dot" style="background:${task.color}"></span><span>${escHtml(task.name)}</span>`;
+      }
+      label.title = `#${taskNum} ${task.name} — click to edit`;
+      label.addEventListener('click', (e) => { e.stopPropagation(); openTaskEditPop(task.id, label); });
+      grid.appendChild(label);
+
+      cols.forEach((col, ci) => {
+        const cell = document.createElement('div');
+        cell.className = 'gantt-cell' + (col.isToday ? ' today-col' : '') + (col.isWeekend ? ' weekend' : '');
+        cell.style.height = rH + 'px';
+        cell.style.gridColumn = ci + 2;
+
+        if (!isMilestone && (ci === 0 || !colOverlaps(cols[ci-1], tStart, tEnd))) {
+          // Use exclusive end (day after last working day) for pixel calculations
+          // so the last day column is fully included in the bar
+          const tEndExcl = addDays(tEnd, 1);
+          const startCI = cols.findIndex(c => colOverlaps(c, tStart, tEndExcl));
+          if (startCI === ci && tStart && tEnd) {
+            const barStart = Math.max(0, (tStart - col.date) / (col.end - col.date));
+            const endCI    = cols.reduce((last, c, i) => colOverlaps(c, tStart, tEndExcl) ? i : last, -1);
+            const endCol   = cols[endCI];
+            const totalPx  = (endCI - ci) * colW + colW * Math.min(1, (tEndExcl - endCol.date) / (endCol.end - endCol.date));
+            const startPx  = barStart * colW;
+            const width    = Math.max(4, totalPx - startPx);
+
+            const absX1 = labelW + ci * colW + startPx;
+            const absX2 = absX1 + width;
+            barPos[task.id] = { x1: absX1, x2: absX2, y: barCY, barH: 9 }; // barH = half of 18px bar
+
+
+            const bar = document.createElement('div');
+            bar.className = 'gantt-bar';
+            bar.style.left       = startPx + 'px';
+            bar.style.width      = width + 'px';
+            bar.style.background = task.color;
+            if (task.progress > 0 && task.progress <= 100) {
+              const prog = document.createElement('div');
+              prog.style.cssText = `position:absolute;top:0;left:0;height:100%;width:${task.progress}%;background:rgba(255,255,255,0.25);border-radius:2px 0 0 2px;`;
+              bar.appendChild(prog);
+            }
+            bar.title = `${task.name} | ${task.start} → ${task.end} | ${task.progress}% complete`;
+            cell.appendChild(bar);
+          }
+        }
+        grid.appendChild(cell);
+      });
+    }
+  });
+
+  // ── SVG overlay ───────────────────────────────────────────────────────────
+  const totalH = hdrH + rows.reduce((s, r) => s + r.rowH, 0);
+  const svgW   = labelW + cols.length * colW;
+  const ns     = 'http://www.w3.org/2000/svg';
+  const svg    = document.createElementNS(ns, 'svg');
+  svg.setAttribute('width', svgW);
+  svg.setAttribute('height', totalH);
+  svg.classList.add('dep-svg');
+
+  // Arrowhead marker
+  const STEP = 8; const AH = 6;
+  const defs   = document.createElementNS(ns, 'defs');
+
+  // Grey arrowhead for task deps
+  const marker = document.createElementNS(ns, 'marker');
+  marker.setAttribute('id', 'arrowhead');
+  marker.setAttribute('markerWidth', AH); marker.setAttribute('markerHeight', AH);
+  marker.setAttribute('refX', AH - 1); marker.setAttribute('refY', AH / 2);
+  marker.setAttribute('orient', 'auto');
+  const poly = document.createElementNS(ns, 'polygon');
+  poly.setAttribute('points', `0 0, ${AH} ${AH/2}, 0 ${AH}`);
+  poly.setAttribute('fill', '#57606a');
+  marker.appendChild(poly); defs.appendChild(marker);
+
+  svg.appendChild(defs);
+
+  // Draw group summary bars
+  Object.values(groupPos).forEach(gp => {
+    const rect = document.createElementNS(ns, 'rect');
+    rect.setAttribute('x', gp.x1);
+    rect.setAttribute('y', gp.y - gp.barH);
+    rect.setAttribute('width', Math.max(2, gp.x2 - gp.x1));
+    rect.setAttribute('height', gp.barH * 2);
+    rect.setAttribute('fill', gp.color);
+    rect.setAttribute('rx', 1);
+    svg.appendChild(rect);
+  });
+
+  // Draw milestone diamonds in SVG overlay
+  rows.forEach((row, ri) => {
+    if (row.type !== 'task' || row.data.type !== 'milestone') return;
+    const task   = row.data;
+    const rowY   = rowYs[ri];
+    const barCY  = rowY + row.rowH / 2;
+    const mDate  = parseDate(task.date || task.start);
+    if (!mDate) return;
+
+    // Find pixel x position of the milestone date
+    const mColIdx = cols.findIndex(c => mDate >= c.date && mDate < c.end);
+    if (mColIdx === -1) return;
+    const mCol  = cols[mColIdx];
+    const cx    = labelW + (mColIdx + 1) * colW; // right edge = end of day
+    const cy    = barCY;
+    const d     = 9; // half-size of diamond
+
+    // Store in barPos for arrow attachment
+    // x1 = center (entry from top), x2 = right tip (exit to right)
+    barPos[task.id] = { x1: cx, x2: cx + d, y: cy, barH: d, isMilestone: true };
+
+
+    // Diamond polygon
+    const diamond = document.createElementNS(ns, 'polygon');
+    diamond.setAttribute('points', `${cx},${cy-d} ${cx+d},${cy} ${cx},${cy+d} ${cx-d},${cy}`);
+    diamond.setAttribute('fill', '#1f2328');
+    diamond.setAttribute('stroke', '#fff');
+    diamond.setAttribute('stroke-width', '1.5');
+    const tt = document.createElementNS(ns, 'title');
+    tt.textContent = task.name + ' — ' + fmtDisplay(task.date || task.start);
+    diamond.appendChild(tt);
+    svg.appendChild(diamond);
+  });
+
+  // Draw dependency arrows (task-to-task)
+  // SS arrowhead marker (blue, solid)
+  if (showDeps) {
+  const markerSS = document.createElementNS(ns, 'marker');
+  markerSS.setAttribute('id', 'arrowhead-ss');
+  markerSS.setAttribute('markerWidth', AH); markerSS.setAttribute('markerHeight', AH);
+  markerSS.setAttribute('refX', AH - 1); markerSS.setAttribute('refY', AH / 2);
+  markerSS.setAttribute('orient', 'auto');
+  const polySS = document.createElementNS(ns, 'polygon');
+  polySS.setAttribute('points', `0 0, ${AH} ${AH/2}, 0 ${AH}`);
+  polySS.setAttribute('fill', '#1565c0');
+  markerSS.appendChild(polySS); defs.appendChild(markerSS);
+
+  // Where an arrow attaches. A hidden task (inside a collapsed group)
+  // attaches to the nearest visible group bar above it.
+  const nearestVisibleGroup = gid => {
+    let id = gid;
+    while (id != null) {
+      if (groupPos[id]) return groupPos[id];
+      const g = findGroup(id);
+      id = g ? (g.parentId ?? null) : null;
+    }
+    return null;
+  };
+
+  const anchorFor = (kind, id) => {
+    if (kind === 'task') {
+      if (barPos[id]) return barPos[id];
+      const t = findTask(id);
+      return t ? nearestVisibleGroup(t.groupId) : null;
+    }
+    return nearestVisibleGroup(id);
+  };
+
+  const drawn = new Set();
+
+  const drawArrow = (from, to, type) => {
+    const isFS   = type !== 'SS';
+    const entryY = to.y - (to.barH || 9);       // top surface of the successor
+    let d;
+
+    if (isFS) {
+      // FS: out of the predecessor's right end → down into the successor's start
+      const x1 = from.x2, y1 = from.y, x2 = to.x1;
+      const exitX = Math.max(x1 + STEP, x2 + STEP);
+      d = `M ${x1} ${y1} H ${exitX} V ${entryY - 4} H ${x2} V ${entryY}`;
+    } else {
+      // SS: out of the predecessor's left end → down into the successor's start
+      const x1 = from.x1, y1 = from.y, x2 = to.x1;
+      const exitX = Math.min(x1 - STEP, x2 - STEP);
+      d = `M ${x1} ${y1} H ${exitX} V ${entryY - 4} H ${x2} V ${entryY}`;
+    }
+
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', d);
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', isFS ? '#6e7781' : '#1565c0');
+    path.setAttribute('stroke-width', isFS ? '1.5' : '2');
+    if (isFS) path.setAttribute('stroke-dasharray', '4 3');
+    path.setAttribute('marker-end', isFS ? 'url(#arrowhead)' : 'url(#arrowhead-ss)');
+    svg.appendChild(path);
+  };
+
+  const drawDepsOf = (owner, ownerKind) => {
+    (owner.deps || []).forEach(dep => {
+      const from = anchorFor(dep.kind, dep.id);
+      const to   = anchorFor(ownerKind, owner.id);
+      if (!from || !to || from === to) return;
+
+      const key = `${from.x1},${from.y}>${to.x1},${to.y}:${dep.type}`;
+      if (drawn.has(key)) return;               // collapsed groups can merge arrows
+      drawn.add(key);
+
+      drawArrow(from, to, dep.type);
+    });
+  };
+
+  tasks.forEach(t  => drawDepsOf(t, 'task'));
+  groups.forEach(g => drawDepsOf(g, 'group'));
+  } // end if (showDeps)
+
+  // Draw today line
+  const todayCol = cols.find(c => today >= c.date && today < c.end);
+  if (todayCol) {
+    const ci = cols.indexOf(todayCol);
+    const frac = (today - todayCol.date) / (todayCol.end - todayCol.date);
+    const todayX = labelW + ci * colW + frac * colW;
+    const line = document.createElementNS(ns, 'line');
+    line.setAttribute('x1', todayX); line.setAttribute('x2', todayX);
+    line.setAttribute('y1', 0);      line.setAttribute('y2', totalH);
+    line.setAttribute('stroke', '#0969da');
+    line.setAttribute('stroke-width', '1.5');
+    line.setAttribute('stroke-dasharray', '4 3');
+    svg.appendChild(line);
+  }
+  const container = document.createElement('div');
+  container.className = 'gantt-container';
+  container.appendChild(grid);
+  container.appendChild(svg);
+  wrap.innerHTML = '';
+  wrap.appendChild(container);
+
+  // Expose vars for drag system
+  _ganttCols   = cols;
+  _ganttColW   = colW;
+  _ganttLabelW = labelW;
+  _ganttHdrH   = hdrH;
+  _ganttBarPos = barPos;
+  _ganttSvg    = svg;
+
+  // Store ordered row list for vertical reorder drag
+  _ganttRowOrder = [];
+  let _cumY = hdrH;
+  rows.forEach(row => {
+    _ganttRowOrder.push({ type: row.type, id: row.data.id, y: _cumY, rowH: row.rowH, depth: row.depth || 0 });
+    _cumY += row.rowH;
+  });
+
+  initGanttDrag();
+}
+
+// ── Gantt drag state ───────────────────────────────────────────────────────
+let _dragState   = null;
+let _ganttRowOrder = []; // ordered rows for vertical reorder drag
+let _ganttCols   = [];
+let _ganttColW   = 0;
+let _ganttLabelW = parseInt(localStorage.getItem('gantt_label_w') || '220', 10);
+let _ganttHdrH   = 36;
+let _ganttBarPos = {};
+let _ganttSvg    = null;
+let _ghostEl     = null;
+
+// Convert SVG x coordinate to the nearest working-day date
+function svgXToDate(x) {
+  const chartX = x - _ganttLabelW;
+  if (chartX < 0 || !_ganttCols.length) return null;
+  const ci    = Math.min(Math.floor(chartX / _ganttColW), _ganttCols.length - 1);
+  const frac  = (chartX - ci * _ganttColW) / _ganttColW;
+  const col   = _ganttCols[ci];
+  const ms    = col.date.getTime() + frac * (col.end.getTime() - col.date.getTime());
+  return snapToWorkingDay(new Date(ms));
+}
+
+// Convert a date to SVG x (right edge of that day)
+function dateToSvgX(d) {
+  if (!d || !_ganttCols.length) return _ganttLabelW;
+  for (let i = 0; i < _ganttCols.length; i++) {
+    const col = _ganttCols[i];
+    if (d >= col.date && d < col.end) {
+      const frac = (d - col.date) / (col.end - col.date);
+      return _ganttLabelW + i * _ganttColW + frac * _ganttColW;
+    }
+  }
+  // Beyond range
+  if (d < _ganttCols[0].date) return _ganttLabelW;
+  return _ganttLabelW + _ganttCols.length * _ganttColW;
+}
+
+function _getChartX(e, wrap) {
+  const rect = wrap.getBoundingClientRect();
+  return e.clientX - rect.left + wrap.scrollLeft;
+}
+
+// Attach drag listeners once to gantt-wrap after first render
+function initGanttDrag() {
+  // Attach once to gantt-wrap (stable element that persists across renders)
+  const wrap = document.getElementById('gantt-wrap');
+  if (!wrap || wrap._dragInit) return;
+  wrap._dragInit = true;
+
+  const RESIZE_EDGE = 6; // px either side of label right edge triggers resize
+  let _colResizing = false;
+  let _resizeStartX = 0;
+  let _resizeStartW = 0;
+  let _previewEl = null;
+
+  function getWrapX(e) {
+    return e.clientX - wrap.getBoundingClientRect().left;
+  }
+
+  function nearLabelEdge(wrapX) {
+    return Math.abs(wrapX - _ganttLabelW) <= RESIZE_EDGE;
+  }
+
+  // Column resize: pointerdown on label right edge
+  wrap.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    const wrapX = getWrapX(e);
+    if (!nearLabelEdge(wrapX)) return; // handled by bar drag listener
+    e.preventDefault();
+    e.stopPropagation();
+    wrap.setPointerCapture(e.pointerId);
+    wrap.classList.add('col-resizing');
+    _colResizing = true;
+    _resizeStartX = e.clientX;
+    _resizeStartW = _ganttLabelW;
+
+    // Preview line
+    _previewEl = document.createElement('div');
+    _previewEl.id = 'gantt-resize-preview';
+    _previewEl.style.left = _ganttLabelW + 'px';
+    _previewEl.style.height = (wrap.scrollHeight || 400) + 'px';
+    wrap.appendChild(_previewEl);
+  }, true); // capture so it runs before bar drag
+
+  wrap.addEventListener('pointermove', e => {
+    if (_colResizing) {
+      const newW = Math.max(80, _resizeStartW + (e.clientX - _resizeStartX));
+      if (_previewEl) _previewEl.style.left = newW + 'px';
+      return;
+    }
+    // Cursor hint for label edge
+    if (!_dragState) {
+      wrap.style.cursor = nearLabelEdge(getWrapX(e)) ? 'col-resize' : '';
+    }
+  });
+
+  // Vertical reorder — drag a task by its ⠿ handle:
+  //   onto the top / bottom half of a task  → before / after it, joining its group
+  //   onto a group row                      → first task inside that group
+  let _vDrag    = null;
+  let _vPending = null;
+  const V_THRESHOLD = 6;
+  const V_INDENT    = 14;
+
+  wrap.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || _colResizing || _dragState) return;
+    if (getWrapX(e) > _ganttLabelW - 4) return;
+    if (!e.target.closest('.gantt-vdrag-handle')) return;
+
+    const rect   = wrap.getBoundingClientRect();
+    const chartY = e.clientY - rect.top + (wrap.scrollTop || 0);
+    const row    = _ganttRowOrder.find(r => r.type === 'task' && chartY >= r.y && chartY < r.y + r.rowH);
+    if (!row) return;
+
+    _vPending = { taskId: row.id, startX: e.clientX, startY: e.clientY, pointerId: e.pointerId };
+  }, true);
+
+  // Work out where a drop at chartY would put the task
+  const vTargetAt = chartY => {
+    const rows = _ganttRowOrder;
+    if (!rows.length) return null;
+
+    let row = rows.find(r => chartY >= r.y && chartY < r.y + r.rowH);
+
+    if (!row) {
+      const last = rows[rows.length - 1];
+      if (chartY < last.y + last.rowH) return null;
+      row = last;
+      if (row.type === 'task') return { target: { refTaskId: row.id, after: true }, lineY: row.y + row.rowH, depth: row.depth };
+      return { target: { intoGroupId: row.id }, lineY: row.y + row.rowH, depth: row.depth + 1 };
+    }
+
+    if (row.type === 'group') {
+      return { target: { intoGroupId: row.id }, lineY: row.y + row.rowH, depth: row.depth + 1 };
+    }
+
+    const after = chartY >= row.y + row.rowH / 2;
+    return { target: { refTaskId: row.id, after }, lineY: after ? row.y + row.rowH : row.y, depth: row.depth };
+  };
+
+  wrap.addEventListener('pointermove', e => {
+    // Promote a pending press to a drag once it has moved far enough vertically
+    if (_vPending && !_vDrag) {
+      const dy = Math.abs(e.clientY - _vPending.startY);
+      const dx = Math.abs(e.clientX - _vPending.startX);
+
+      if (dy > V_THRESHOLD && dy > dx) {
+        wrap.setPointerCapture(_vPending.pointerId);
+        const t = findTask(_vPending.taskId);
+
+        const ghost = document.createElement('div');
+        ghost.style.cssText = `position:fixed;pointer-events:none;z-index:9000;background:#fff;border:1px solid #0969da;border-radius:3px;padding:4px 10px;font-size:12px;color:#1f2328;box-shadow:0 2px 8px rgba(0,0,0,.18);white-space:nowrap;opacity:0.92`;
+        ghost.textContent = t ? `${taskNumber(t)}  ${t.name}` : '';
+        document.body.appendChild(ghost);
+
+        const dropLine = document.createElement('div');
+        dropLine.style.cssText = `position:fixed;height:2px;background:#0969da;pointer-events:none;z-index:8999;display:none`;
+        document.body.appendChild(dropLine);
+
+        _vDrag    = { taskId: _vPending.taskId, ghost, dropLine, target: null };
+        _vPending = null;
+      } else if (dx > V_THRESHOLD) {
+        _vPending = null;
+      }
+      return;
+    }
+
+    if (!_vDrag) return;
+
+    const { ghost, dropLine } = _vDrag;
+    ghost.style.left = (e.clientX + 12) + 'px';
+    ghost.style.top  = (e.clientY - 10) + 'px';
+
+    const wrapRect = wrap.getBoundingClientRect();
+    const chartY   = e.clientY - wrapRect.top + (wrap.scrollTop || 0);
+    const hit      = vTargetAt(chartY);
+
+    _vDrag.target = hit ? hit.target : null;
+
+    if (!hit) { dropLine.style.display = 'none'; return; }
+
+    const offset = 10 + hit.depth * V_INDENT;
+    dropLine.style.top     = (wrapRect.top + hit.lineY - (wrap.scrollTop || 0) - 1) + 'px';
+    dropLine.style.left    = (wrapRect.left + offset) + 'px';
+    dropLine.style.width   = Math.max(20, _ganttLabelW - offset) + 'px';
+    dropLine.style.display = '';
+  });
+
+  wrap.addEventListener('pointerup', () => {
+    _vPending = null;
+    if (!_vDrag) return;
+
+    const { taskId, ghost, dropLine, target } = _vDrag;
+    ghost.remove();
+    dropLine.remove();
+    _vDrag = null;
+
+    if (target && target.refTaskId !== taskId) moveTaskTo(taskId, target);
+  });
+
+  // Bar drag: pointerdown on a Gantt bar
+  wrap.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || _colResizing) return;
+    const chartX = _getChartX(e, wrap);
+    const rect   = wrap.getBoundingClientRect();
+    const chartY = e.clientY - rect.top + (wrap.scrollTop || 0);
+
+    // Hit-test against barPos
+    const RESIZE_ZONE = 10;
+    let hit = null, mode = 'move';
+    for (const [idStr, bp] of Object.entries(_ganttBarPos)) {
+      const id = parseInt(idStr);
+      if (chartX >= bp.x1 - 2 && chartX <= bp.x2 + 2 &&
+          Math.abs(chartY - bp.y) <= (bp.barH || 9)) {
+        hit = id;
+        mode = (!bp.isMilestone && chartX >= bp.x2 - RESIZE_ZONE) ? 'resize' : 'move';
+        break;
+      }
+    }
+    if (!hit) return;
+
+    const t = tasks.find(x => x.id === hit);
+    if (!t) return;
+
+    e.preventDefault();
+    wrap.setPointerCapture(e.pointerId);
+    wrap.classList.add('dragging');
+
+    _dragState = {
+      taskId:     hit,
+      mode,
+      origStart:  t.start,
+      origEnd:    t.end,
+      origDate:   t.date,
+      origDur:    t.duration,
+      startX:     chartX,
+      isMilestone: t.type === 'milestone'
+    };
+
+    // Create ghost element
+    const ns = 'http://www.w3.org/2000/svg';
+    _ghostEl = null;
+    if (_ganttSvg) {
+      if (_dragState.isMilestone) {
+        const bp = _ganttBarPos[hit];
+        if (bp) {
+          _ghostEl = document.createElementNS(ns, 'polygon');
+          _ghostEl.setAttribute('fill', 'rgba(0,0,0,0.3)');
+          _ghostEl.setAttribute('stroke', '#1f2328');
+          _ghostEl.setAttribute('stroke-width', '1.5');
+          _ghostEl.classList.add('ghost-bar');
+          _ganttSvg.appendChild(_ghostEl);
+        }
+      } else {
+        _ghostEl = document.createElementNS(ns, 'rect');
+        _ghostEl.setAttribute('height', '18');
+        _ghostEl.setAttribute('rx', '2');
+        _ghostEl.setAttribute('fill', 'rgba(100,100,100,0.3)');
+        _ghostEl.setAttribute('stroke', '#57606a');
+        _ghostEl.setAttribute('stroke-width', '1.5');
+        _ghostEl.setAttribute('stroke-dasharray', '5 3');
+        _ghostEl.classList.add('ghost-bar');
+        _ganttSvg.appendChild(_ghostEl);
+      }
+    }
+  });
+
+  wrap.addEventListener('pointerup', e => {
+    if (_colResizing) {
+      const newW = Math.max(80, _resizeStartW + (e.clientX - _resizeStartX));
+      if (_previewEl) { _previewEl.remove(); _previewEl = null; }
+      wrap.classList.remove('col-resizing');
+      _colResizing = false;
+      _ganttLabelW = newW;
+      try { localStorage.setItem('gantt_label_w', newW); } catch(e2) {}
+      renderGantt(true);
+      return;
+    }
+  });
+
+  wrap.addEventListener('pointermove', e => {
+    if (!_dragState) return;
+    const chartX = _getChartX(e, wrap);
+    const dx     = chartX - _dragState.startX;
+
+    if (_dragState.isMilestone) {
+      // Milestone: move only
+      const origDate = parseDate(_dragState.origDate || _dragState.origStart);
+      const newDate  = snapToWorkingDay(new Date(origDate.getTime() + dx / _ganttColW * (_ganttCols[0]?.end - _ganttCols[0]?.date || 86400000)));
+      const cx = dateToSvgX(newDate) + _ganttColW; // end-of-day position
+      const d  = 9;
+      const bp = _ganttBarPos[_dragState.taskId];
+      if (_ghostEl && bp) {
+        const cy = bp.y;
+        _ghostEl.setAttribute('points', `${cx},${cy-d} ${cx+d},${cy} ${cx},${cy+d} ${cx-d},${cy}`);
+      }
+    } else {
+      const origStart  = parseDate(_dragState.origStart);
+      const origEnd    = parseDate(_dragState.origEnd);
+      const dayMs      = _ganttCols[0] ? (_ganttCols[0].end - _dragState.origStart < 0 ? 86400000 : _ganttColW > 0 ? (_ganttCols[0].end - _ganttCols[0].date) : 86400000) : 86400000;
+      const pxPerMs    = _ganttColW / ((_ganttCols[0]?.end?.getTime?.() - _ganttCols[0]?.date?.getTime?.()) || 86400000);
+
+      let newStartDate, newEndDate;
+      if (_dragState.mode === 'move') {
+        newStartDate = snapToWorkingDay(new Date(origStart.getTime() + dx / pxPerMs));
+        newEndDate   = addWorkingDays(newStartDate, _dragState.origDur);
+      } else {
+        newStartDate = origStart;
+        const rawEnd = new Date(origEnd.getTime() + dx / pxPerMs);
+        const newDur = Math.max(1, Math.round(countWorkingDays(newStartDate, snapToWorkingDay(rawEnd))));
+        newEndDate   = addWorkingDays(newStartDate, newDur);
+      }
+
+      const x1 = dateToSvgX(newStartDate);
+      const x2 = dateToSvgX(newEndDate) + _ganttColW;
+      const bp = _ganttBarPos[_dragState.taskId];
+      if (_ghostEl && bp) {
+        _ghostEl.setAttribute('x', x1);
+        _ghostEl.setAttribute('y', bp.y - 9);
+        _ghostEl.setAttribute('width', Math.max(4, x2 - x1));
+        _ghostEl.setAttribute('height', '18');
+      }
+    }
+  });
+
+  wrap.addEventListener('pointerup', e => {
+    if (!_dragState) return;
+    const chartX = _getChartX(e, wrap);
+    const dx     = chartX - _dragState.startX;
+
+    if (_ghostEl) { _ghostEl.remove(); _ghostEl = null; }
+    wrap.classList.remove('dragging');
+
+    const t    = findTask(_dragState.taskId);
+    const drag = _dragState;
+    _dragState = null;                     // allow re-rendering again
+
+    if (!t || Math.abs(dx) <= 3) {
+      renderGantt(true);
+      return;
+    }
+
+    const msPerPx = ((_ganttCols[0]?.end - _ganttCols[0]?.date) || 86400000) / _ganttColW;
+    const shift   = dx * msPerPx;
+
+    commit(() => {
+      if (drag.isMilestone) {
+        const origDate = parseDate(drag.origDate || drag.origStart);
+        const newDate  = snapToWorkingDay(new Date(origDate.getTime() + shift));
+        t.date = t.start = t.end = formatDate(newDate);
+
+      } else if (drag.mode === 'move') {
+        const origStart = parseDate(drag.origStart);
+        const newStart  = snapToWorkingDay(new Date(origStart.getTime() + shift));
+        t.start = formatDate(newStart);
+        t.end   = computeEnd(t.start, t.duration);
+
+      } else {                             // resize
+        const origEnd = parseDate(drag.origEnd);
+        const rawEnd  = new Date(origEnd.getTime() + shift);
+        t.duration = Math.max(1, countWorkingDays(parseDate(t.start), snapToWorkingDay(rawEnd)));
+        t.end      = computeEnd(t.start, t.duration);
+      }
+    });
+  });
+
+  wrap.addEventListener('pointercancel', () => {
+    if (_ghostEl) { _ghostEl.remove(); _ghostEl = null; }
+    const wrap2 = document.getElementById('gantt-wrap');
+    if (wrap2) wrap2.classList.remove('dragging');
+    _dragState = null;
+    _vPending = null;
+    if (_vDrag) { _vDrag.ghost?.remove(); _vDrag.dropLine?.remove(); _vDrag = null; }
+    renderGantt(true);
+  });
+
+  // Cursor hints (move vs resize zone)
+  wrap.addEventListener('pointermove', e => {
+    if (_dragState) return;
+    const chartX = _getChartX(e, wrap);
+    const rect   = wrap.getBoundingClientRect();
+    const chartY = e.clientY - rect.top + (wrap.scrollTop || 0);
+    const RESIZE_ZONE = 10;
+    for (const [idStr, bp] of Object.entries(_ganttBarPos)) {
+      if (chartX >= bp.x1 - 2 && chartX <= bp.x2 + 2 &&
+          Math.abs(chartY - bp.y) <= (bp.barH || 9)) {
+        wrap.style.cursor = (!bp.isMilestone && chartX >= bp.x2 - RESIZE_ZONE) ? 'ew-resize' : 'grab';
+        return;
+      }
+    }
+    wrap.style.cursor = '';
+  });
+}
+
+// Helper: count working days between two dates (inclusive start, exclusive end)
+function countWorkingDays(start, end) {
+  if (!start || !end || end <= start) return 1;
+  let count = 0, d = new Date(start);
+  while (d < end) {
+    if (!isWeekend(d)) count++;
+    d.setDate(d.getDate() + 1);
+  }
+  return Math.max(1, count);
+}
+
+// ── Column builders ────────────────────────────────────────────────────────
+function buildWeekCols(start, end) {
+  const cols = [];
+  const today = new Date(); today.setHours(0,0,0,0);
+  let d = new Date(start);
+  while (d < end) {
+    const wEnd = addDays(d, 7);
+    const isToday = today >= d && today < wEnd;
+    cols.push({
+      date: new Date(d),
+      end: new Date(wEnd),
+      label: fmtWeek(d),
+      isToday,
+      isWeekend: false
+    });
+    d = wEnd;
+  }
+  return cols;
+}
+
+function buildMonthCols(start, end) {
+  const cols = [];
+  const today = new Date(); today.setHours(0,0,0,0);
+  let d = new Date(start.getFullYear(), start.getMonth(), 1);
+  while (d < end) {
+    const mEnd = new Date(d.getFullYear(), d.getMonth()+1, 1);
+    const isToday = today >= d && today < mEnd;
+    cols.push({
+      date: new Date(d),
+      end: new Date(mEnd),
+      label: fmtMonth(d),
+      isToday,
+      isWeekend: false
+    });
+    d = mEnd;
+  }
+  return cols;
+}
+
+function buildDayCols(start, end) {
+  const cols = [];
+  const today = new Date(); today.setHours(0,0,0,0);
+  let d = new Date(start);
+  while (d < end) {
+    const dEnd = addDays(d, 1);
+    const weekend = isWeekend(d);
+    cols.push({
+      date: new Date(d),
+      end:  new Date(dEnd),
+      label: fmtDay(d),
+      isToday: d.getTime() === today.getTime(),
+      isWeekend: weekend
+    });
+    d = dEnd;
+  }
+  return cols;
+}
+
+
+function colOverlaps(col, start, end) {
+  if (!start || !end) return false;
+  return start < col.end && end > col.date;
+}
+function colContains(col, start, end) { return colOverlaps(col, start, end); }
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+function parseDate(s) {
+  if (!s) return null;
+  const d = new Date(s + 'T00:00:00');
+  return isNaN(d) ? null : d;
+}
+function formatDate(d) {
+  const y  = d.getFullYear();
+  const m  = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${dd}`;
+}
+function addDays(d, n) {
+  const r = new Date(d); r.setDate(r.getDate()+n); return r;
+}
+function isWeekend(d) { return d.getDay() === 0 || d.getDay() === 6; }
+function nextWorkingDay(d) {
+  // Returns the first working day strictly after d
+  const r = addDays(d, 1);
+  while (isWeekend(r)) r.setDate(r.getDate() + 1);
+  return r;
+}
+function snapToWorkingDay(d) {
+  // Move forward to working day if on a weekend
+  const r = new Date(d);
+  while (isWeekend(r)) r.setDate(r.getDate() + 1);
+  return r;
+}
+function addWorkingDays(d, n) {
+  // Returns the date that is n working days after (and including) d
+  // e.g. addWorkingDays(Monday, 5) = Friday
+  let r = snapToWorkingDay(new Date(d));
+  let remaining = Math.max(1, n) - 1;
+  while (remaining > 0) {
+    r.setDate(r.getDate() + 1);
+    if (!isWeekend(r)) remaining--;
+  }
+  return r;
+}
+function computeEnd(startStr, duration) {
+  const d = parseDate(startStr);
+  if (!d) return startStr;
+  const n = parseInt(duration) || 0;
+  if (n <= 0) return formatDate(snapToWorkingDay(d)); // milestone / zero-duration
+  return formatDate(addWorkingDays(d, n));
+}
+function startOfWeek(d) {
+  const r = new Date(d); const day = r.getDay();
+  r.setDate(r.getDate() - (day === 0 ? 6 : day - 1)); return r;
+}
+function endOfWeek(d) { return addDays(startOfWeek(d), 7); }
+function startOfMonth(d) { return new Date(d.getFullYear(), d.getMonth(), 1); }
+function endOfMonth(d)   { return new Date(d.getFullYear(), d.getMonth()+1, 1); }
+
+function fmtDisplay(s) {
+  if (!s) return '';
+  const [y, m, d] = s.split('-');
+  return `${d}-${m}-${y}`;
+}
+function fmtDay(d) {
+  const days = ['S','M','T','W','T','F','S'];
+  return days[d.getDay()] + '\n' + d.getDate();
+}
+function fmtWeek(d) {
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return `${d.getDate()} ${months[d.getMonth()]}`;
+}
+function fmtMonth(d) {
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return `${months[d.getMonth()]} ${d.getFullYear()}`;
+}
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Slider fill ────────────────────────────────────────────────────────────
+function setSliderFill(el) {
+  const pct = ((el.value - el.min) / (el.max - el.min)) * 100;
+  el.style.background = `linear-gradient(to right,#0969da ${pct}%,#d0d7de ${pct}%)`;
+}
+
+function confirmRemoveTask(id) {
+  const t = tasks.find(x => x.id === id);
+  fxConfirm(`Delete '${t ? t.name : 'task'}'?`, () => removeTask(id), { okLabel: 'Delete', danger: true });
+}
+function confirmRemoveGroup(id) {
+  const g = groups.find(x => x.id === id);
+  fxConfirm(`Delete group '${g ? g.name : 'group'}'?\n\nIts tasks and subgroups will move up a level. Dependencies on this group are removed.`, () => removeGroup(id), { okLabel: 'Delete', danger: true });
+}
+
+// ── Colour picker popover ──────────────────────────────────────────────────
+const PALETTE = [
+  '#cc1111','#e67e22','#f1c40f',
+  '#27ae60','#1565c0','#0891b2',
+  '#8e44ad','#2c3e50','#7f8c8d','#6d4c41',
+];
+let _colPopover = null;
+
+function openColourPicker(e, id, type) {
+  e.stopPropagation();
+  closeColourPicker();
+  const btn = e.currentTarget;
+  const rect = btn.getBoundingClientRect();
+  const current = type === 'task'
+    ? (tasks.find(t => t.id === id) || {}).color || '#0969da'
+    : (groups.find(g => g.id === id) || {}).color || '#0969da';
+
+  const pop = document.createElement('div');
+  pop.className = 'col-popover';
+  pop.style.visibility = 'hidden';
+  document.body.appendChild(pop);
+
+  const grid = document.createElement('div');
+  grid.className = 'col-swatch-grid';
+  PALETTE.forEach(hex => {
+    const sw = document.createElement('div');
+    sw.className = 'col-swatch' + (hex.toLowerCase() === current.toLowerCase() ? ' selected' : '');
+    sw.style.background = hex; sw.title = hex;
+    sw.onclick = () => { applyColour(id, type, hex); closeColourPicker(); };
+    grid.appendChild(sw);
+  });
+  pop.appendChild(grid);
+  _colPopover = pop;
+
+  const popW = pop.offsetWidth || 176, popH = pop.offsetHeight || 100;
+  const vw = document.documentElement.clientWidth, vh = window.innerHeight;
+  let left = rect.left, top = rect.bottom + 4;
+  if (left + popW > vw - 8) left = vw - popW - 8;
+  if (top + popH > vh - 8) top = rect.top - popH - 4;
+  pop.style.top = Math.max(4,top) + 'px';
+  pop.style.left = Math.max(4,left) + 'px';
+  pop.style.visibility = '';
+  setTimeout(() => document.addEventListener('click', closeColourPicker, { once: true }), 0);
+}
+function closeColourPicker() { if (_colPopover) { _colPopover.remove(); _colPopover = null; } }
+function applyColour(id, type, hex) {
+  if (type === 'task') updateTask(id, 'color', hex);
+  else                 updateGroup(id, 'color', hex);
+  refreshPopovers();
+}
+
+// ── Edit popovers (tasks and groups) ───────────────────────────────────────
+//
+//  Each field change is committed as it happens (so the chart updates live).
+//  Cancel restores the whole project to how it was when the popover opened
+//  and removes the undo steps made while it was open.
+
+let _tepEl = null, _tepSnap = null, _tepUndoLen = 0;
+let _gepEl = null, _gepSnap = null, _gepUndoLen = 0;
+
+function positionPopover(pop, anchorEl) {
+  const rect = anchorEl.getBoundingClientRect();
+  const popW = pop.offsetWidth  || 300;
+  const popH = pop.offsetHeight || 320;
+  const vw   = document.documentElement.clientWidth;
+  const vh   = window.innerHeight;
+
+  let left = rect.right + 8;
+  if (left + popW > vw - 8) left = rect.left - popW - 8;
+
+  let top = rect.top + (rect.height - popH) / 2;
+  top = Math.max(8, Math.min(top, vh - popH - 8));
+
+  pop.style.top  = top + 'px';
+  pop.style.left = Math.max(4, left) + 'px';
+}
+
+// Group options for a <select>, indented as a tree
+function groupOptionsHtml(selectedId, excludeIds = new Set(), noneLabel = '— none —') {
+  return `<option value="">${noneLabel}</option>` +
+    groups
+      .filter(g => !excludeIds.has(g.id))
+      .map(g => {
+        const pad = '&nbsp;&nbsp;&nbsp;'.repeat(groupDepth(g.id));
+        return `<option value="${g.id}" ${selectedId === g.id ? 'selected' : ''}>${pad}G${groupNumber(g)}  ${escHtml(g.name)}</option>`;
+      })
+      .join('');
+}
+
+function popoverFooter(deleteJs, cancelJs, applyJs) {
+  return `
+    <div class="tep-foot">
+      <button class="btn sm danger" onclick="${deleteJs}">Delete</button>
+      <div class="tep-foot-right">
+        <button class="btn sm"         onclick="${cancelJs}">Cancel</button>
+        <button class="btn sm primary" onclick="${applyJs}">Apply</button>
+      </div>
+    </div>`;
+}
+
+
+// ── Task popover ───────────────────────────────────────────────────────────
+
+function openTaskEditPop(taskId, anchorEl) {
+  closeTaskEditPop();
+  closeGroupEditPop();
+
+  const t = findTask(taskId);
+  if (!t) return;
+
+  const isMilestone = t.type === 'milestone';
+  _tepSnap    = snapshot();
+  _tepUndoLen = undoStack.length;
+
+  const pop = document.createElement('div');
+  pop.className = 'task-edit-pop';
+
+  function rebuild() {
+    const tc = findTask(taskId);
+    if (!tc) { closeTaskEditPop(); return; }
+
+    const MONO = 'font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+
+    pop.innerHTML = `
+      <div class="tep-title"><span>#${taskNumber(tc)} ${isMilestone ? '◆ Milestone' : 'Task'}</span></div>
+
+      <div class="tep-row"><span class="tep-lbl">Name</span>
+        <input type="text" value="${escHtml(tc.name)}" id="tep-name"
+          onfocus="beginEdit()"
+          oninput="updateTask(${taskId},'name',this.value)"
+          onchange="endEdit()"></div>
+
+      ${isMilestone ? `
+      <div class="tep-row"><span class="tep-lbl">Date</span>
+        <input type="date" value="${tc.date || tc.start}"
+          onchange="updateTask(${taskId},'date',this.value);rebuildTep()"></div>` : `
+
+      <div class="tep-row"><span class="tep-lbl">Start</span>
+        <input type="date" value="${tc.start}"
+          onchange="updateTask(${taskId},'start',this.value);rebuildTep()"></div>
+
+      <div class="tep-row"><span class="tep-lbl">Duration</span>
+        <input type="number" min="1" value="${tc.duration}"
+          onchange="updateTask(${taskId},'duration',this.value);rebuildTep()"></div>
+
+      <div class="tep-row"><span class="tep-lbl">End (calc)</span>
+        <span class="tep-calc">${fmtDisplay(tc.end)}</span></div>
+
+      <div class="tep-row"><span class="tep-lbl">Progress</span>
+        <div style="display:flex;align-items:center;gap:8px">
+          <input type="range" min="0" max="100" step="5" value="${tc.progress}"
+            style="flex:1;background:linear-gradient(to right,#0969da ${tc.progress}%,#d0d7de ${tc.progress}%)"
+            oninput="setSliderFill(this);document.getElementById('tep-prog-val').textContent=this.value+'%'"
+            onchange="updateTask(${taskId},'progress',this.value)">
+          <span id="tep-prog-val" style="${MONO};font-size:11px;color:#57606a;min-width:34px;text-align:right">${tc.progress}%</span>
+        </div></div>`}
+
+      <div class="tep-row"><span class="tep-lbl">Preds</span>
+        <input type="text" value="${fmtDeps(tc.deps)}" placeholder="e.g. 2, 3SS, G1"
+          onchange="setDeps('task',${taskId},this.value);rebuildTep()"></div>
+
+      <div class="tep-row"><span class="tep-lbl">Group</span>
+        <select onchange="updateTask(${taskId},'groupId',this.value);rebuildTep()">${groupOptionsHtml(tc.groupId)}</select></div>
+
+      ${isMilestone ? '' : `
+      <div class="tep-row"><span class="tep-lbl">Colour</span>
+        <button class="col-btn" style="background:${tc.color};width:32px;height:26px"
+          onclick="openColourPicker(event,${taskId},'task')"></button></div>`}
+
+      ${popoverFooter(
+        `fxConfirm('Delete this ${isMilestone ? 'milestone' : 'task'}?',()=>{closeTaskEditPop();removeTask(${taskId})},{okLabel:'Delete',danger:true})`,
+        `cancelTaskEditPop()`,
+        `closeTaskEditPop()`)}
+    `;
+  }
+
+  rebuild();
+  pop.style.visibility = 'hidden';
+  document.body.appendChild(pop);
+  _tepEl = pop;
+  positionPopover(pop, anchorEl);
+  pop.style.visibility = '';
+
+  window.rebuildTep = () => { if (_tepEl) rebuild(); };
+  pop.querySelector('#tep-name')?.focus();
+}
+
+function cancelTaskEditPop() {
+  if (_tepSnap) {
+    applySnap(_tepSnap);
+    undoStack.length = Math.min(undoStack.length, _tepUndoLen);
+    redoStack = [];
+    updateUndoUI();
+    autoSave();
+  }
+  closeTaskEditPop();
+  renderTable(true);
+  renderGantt(true);
+}
+
+function closeTaskEditPop() {
+  _tepSnap = null;
+  if (_tepEl) { _tepEl.remove(); _tepEl = null; }
+  window.rebuildTep = null;
+}
+
+
+// ── Group popover ──────────────────────────────────────────────────────────
+
+function openGroupEditPop(groupId, anchorEl) {
+  closeTaskEditPop();
+  closeGroupEditPop();
+
+  const g = findGroup(groupId);
+  if (!g) return;
+
+  _gepSnap    = snapshot();
+  _gepUndoLen = undoStack.length;
+
+  const pop = document.createElement('div');
+  pop.className = 'task-edit-pop';
+
+  function rebuild() {
+    const gc = findGroup(groupId);
+    if (!gc) { closeGroupEditPop(); return; }
+
+    const stats = groupStats(groupId);
+    const count = getGroupSubtasks(groupId).length;
+
+    pop.innerHTML = `
+      <div class="tep-title"><span>G${groupNumber(gc)} Group</span></div>
+
+      <div class="tep-row"><span class="tep-lbl">Name</span>
+        <input type="text" value="${escHtml(gc.name)}" id="gep-name"
+          onfocus="beginEdit()"
+          oninput="updateGroup(${groupId},'name',this.value)"
+          onchange="endEdit();renderTable(true)"></div>
+
+      <div class="tep-row"><span class="tep-lbl">Inside</span>
+        <select onchange="setGroupParent(${groupId},this.value);rebuildGep()">
+          ${groupOptionsHtml(gc.parentId ?? null, subtreeGroupIds(groupId), '— top level —')}
+        </select></div>
+
+      <div class="tep-row"><span class="tep-lbl">Preds</span>
+        <input type="text" value="${fmtDeps(gc.deps)}" placeholder="e.g. G1, 4"
+          title="Nothing in this group starts before these finish (SS: start)"
+          onchange="setDeps('group',${groupId},this.value);rebuildGep()"></div>
+
+      <div class="tep-row"><span class="tep-lbl">Span</span>
+        <span class="tep-calc">${stats
+          ? `${fmtDisplay(stats.start)} → ${fmtDisplay(stats.end)} · ${stats.duration} wd · ${stats.pct}%`
+          : 'empty'}</span></div>
+
+      <div class="tep-row"><span class="tep-lbl">Contains</span>
+        <span class="tep-calc">${count} task${count === 1 ? '' : 's'}, ${childGroups(groupId).length} subgroup${childGroups(groupId).length === 1 ? '' : 's'}</span></div>
+
+      <div class="tep-row"><span class="tep-lbl">Colour</span>
+        <button class="col-btn" style="background:${gc.color};width:32px;height:26px"
+          onclick="openColourPicker(event,${groupId},'group')"></button></div>
+
+      ${popoverFooter(
+        `closeGroupEditPop();confirmRemoveGroup(${groupId})`,
+        `cancelGroupEditPop()`,
+        `closeGroupEditPop()`)}
+    `;
+  }
+
+  rebuild();
+  pop.style.visibility = 'hidden';
+  document.body.appendChild(pop);
+  _gepEl = pop;
+  positionPopover(pop, anchorEl);
+  pop.style.visibility = '';
+
+  window.rebuildGep = () => { if (_gepEl) rebuild(); };
+  pop.querySelector('#gep-name')?.focus();
+}
+
+function cancelGroupEditPop() {
+  if (_gepSnap) {
+    applySnap(_gepSnap);
+    undoStack.length = Math.min(undoStack.length, _gepUndoLen);
+    redoStack = [];
+    updateUndoUI();
+    autoSave();
+  }
+  closeGroupEditPop();
+  renderTable(true);
+  renderGantt(true);
+}
+
+function closeGroupEditPop() {
+  _gepSnap = null;
+  if (_gepEl) { _gepEl.remove(); _gepEl = null; }
+  window.rebuildGep = null;
+}
+
+// ── Custom dialog replacements ─────────────────────────────────────────────
+function fxAlert(msg)                       { _fxDialog({ msg, type: 'alert' }); }
+function fxConfirm(msg, onOk, opts = {})     { _fxDialog({ msg, type: 'confirm', onOk, ...opts }); }
+function fxPrompt(msg, defaultVal, onOk)     { _fxDialog({ msg, type: 'prompt', defaultVal: defaultVal || '', onOk }); }
+
+const DIALOG_TITLES = { alert: 'Notice', confirm: 'Confirm', prompt: 'Name' };
+
+//  Builds a Soft Platinum dialog:
+//
+//    .backdrop
+//      .dialog
+//        .dialog-head   grooves · title · grooves
+//        .dialog-body   message (+ text field for prompts)
+//        .dialog-foot   [Cancel]  (( OK ))   ← ring marks the Enter button
+//
+function _fxDialog({ msg, type, onOk, defaultVal, okLabel = 'OK', danger = false }) {
+
+  const backdrop = document.createElement('div');
+  backdrop.className = 'backdrop';
+
+  backdrop.innerHTML = `
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="fx-dlg-title">
+      <div class="dialog-head">
+        <div class="grooves" aria-hidden="true"></div>
+        <h2 id="fx-dlg-title">${DIALOG_TITLES[type]}</h2>
+        <div class="grooves" aria-hidden="true"></div>
+      </div>
+      <div class="dialog-body">
+        <p class="dialog-msg"></p>
+        ${type === 'prompt' ? '<div class="inp"><input type="text"></div>' : ''}
+      </div>
+      <div class="dialog-foot">
+        ${type !== 'alert' ? '<button class="btn" data-role="cancel">Cancel</button>' : ''}
+        <span class="ring"><button class="btn ${danger ? 'danger' : 'primary'}" data-role="ok"></button></span>
+      </div>
+    </div>`;
+
+  // Message and labels go in as text, never as HTML
+  backdrop.querySelector('.dialog-msg').textContent = msg;
+
+  const okBtn     = backdrop.querySelector('[data-role="ok"]');
+  const cancelBtn = backdrop.querySelector('[data-role="cancel"]');
+  const inp       = backdrop.querySelector('.inp input');
+
+  okBtn.textContent = okLabel;
+
+  const close = () => backdrop.remove();
+
+  okBtn.onclick = () => {
+    close();
+    if (onOk) onOk(inp ? inp.value : true);
+  };
+
+  if (cancelBtn) cancelBtn.onclick = close;
+
+  // Enter → OK, Escape → Cancel (Escape on an alert just closes it)
+  backdrop.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target === inp) { e.preventDefault(); okBtn.click(); }
+    if (e.key === 'Escape')                    { e.preventDefault(); close(); }
+  });
+
+  document.body.appendChild(backdrop);
+
+  if (inp) {
+    inp.value = defaultVal || '';
+    inp.focus();
+    inp.select();
+  } else {
+    okBtn.focus();
+  }
+}
+
+// ── Task table row drag-to-reorder ─────────────────────────────────────────
+//
+//  Drag a task by its ⠿ handle:
+//    onto the top / bottom half of a task  → before / after it, joining its group
+//    onto a group row                      → first task inside that group
+
+function initTableDrag() {
+  const tbody = document.getElementById('task-body');
+  if (!tbody || tbody._dragInit) return;          // attach once — tbody survives re-renders
+  tbody._dragInit = true;
+
+  let dragId = null;
+  let target = null;
+
+  const clearMarks = () => {
+    tbody.querySelectorAll('.drag-over-top, .drag-over-bottom, .drag-over-into, .dragging-row')
+      .forEach(el => el.classList.remove('drag-over-top', 'drag-over-bottom', 'drag-over-into', 'dragging-row'));
+  };
+
+  tbody.addEventListener('pointerdown', e => {
+    const handle = e.target.closest('.task-drag-handle');
+    if (!handle) return;
+
+    const tr = handle.closest('tr[data-task-id]');
+    if (!tr) return;
+
+    e.preventDefault();
+    tbody.setPointerCapture(e.pointerId);
+    dragId = parseInt(tr.dataset.taskId, 10);
+    target = null;
+    tr.classList.add('dragging-row');
+  });
+
+  tbody.addEventListener('pointermove', e => {
+    if (dragId == null) return;
+
+    clearMarks();
+    const own = tbody.querySelector(`tr[data-task-id="${dragId}"]`);
+    if (own) own.classList.add('dragging-row');
+
+    target = null;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const tr = el && el.closest('#task-body tr');
+    if (!tr || tr === own) return;
+
+    if (tr.dataset.groupId) {
+      target = { intoGroupId: parseInt(tr.dataset.groupId, 10) };
+      tr.classList.add('drag-over-into');
+      return;
+    }
+
+    if (tr.dataset.taskId) {
+      const rect  = tr.getBoundingClientRect();
+      const after = e.clientY >= rect.top + rect.height / 2;
+      target = { refTaskId: parseInt(tr.dataset.taskId, 10), after };
+      tr.classList.add(after ? 'drag-over-bottom' : 'drag-over-top');
+    }
+  });
+
+  const finish = () => {
+    if (dragId == null) return;
+    clearMarks();
+
+    const id = dragId, tgt = target;
+    dragId = null;
+    target = null;
+
+    if (tgt) moveTaskTo(id, tgt);
+  };
+
+  tbody.addEventListener('pointerup', finish);
+  tbody.addEventListener('pointercancel', () => { clearMarks(); dragId = null; target = null; });
+}
+
+// ── Group picker (task → group assignment) ────────────────────────────────
+let _pickerMenu = null;
+
+function openGroupPicker(e, taskId) {
+  e.stopPropagation();
+  closeGroupPicker();
+
+  const rect = e.currentTarget.getBoundingClientRect();
+
+  const menu = document.createElement('div');
+  menu.className  = 'menu group-menu';
+  menu.setAttribute('role', 'menu');
+  menu.style.top  = (rect.bottom + 4) + 'px';
+  menu.style.left = Math.max(4, rect.left) + 'px';
+
+  const addItem = (html, onPick, depth = 0) => {
+    const item = document.createElement('button');
+    item.setAttribute('role', 'menuitem');
+    item.style.paddingLeft = (10 + depth * 14) + 'px';
+    item.innerHTML = html;
+    item.onclick = () => { onPick(); closeGroupPicker(); };
+    menu.appendChild(item);
+  };
+
+  addItem('<span class="gp-none">— no group —</span>', () => updateTask(taskId, 'groupId', ''));
+
+  if (groups.length) {
+    const sep = document.createElement('div');
+    sep.className = 'menu-sep';
+    menu.appendChild(sep);
+  }
+
+  // groups[] is kept in display order, so this lists them as a tree
+  groups.forEach(g => {
+    addItem(
+      `<span class="gp-dot" style="background:${g.color}"></span>` +
+      `<span class="gp-num">G${groupNumber(g)}</span>` +
+      escHtml(g.name),
+      () => updateTask(taskId, 'groupId', g.id),
+      groupDepth(g.id)
+    );
+  });
+
+  document.body.appendChild(menu);
+  _pickerMenu = menu;
+
+  // Keep it on screen
+  const r = menu.getBoundingClientRect();
+  if (r.right  > window.innerWidth  - 8) menu.style.left = Math.max(4, window.innerWidth - r.width - 8) + 'px';
+  if (r.bottom > window.innerHeight - 8) menu.style.top  = Math.max(4, rect.top - r.height - 4) + 'px';
+
+  setTimeout(() => document.addEventListener('click', closeGroupPicker, { once: true }), 0);
+}
+
+function closeGroupPicker() {
+  if (_pickerMenu) { _pickerMenu.remove(); _pickerMenu = null; }
+}
+
+// ── Sample data ────────────────────────────────────────────────────────────
+
+function loadSample() {
+  clearUndo();
+  collapsedGroups.clear();
+  currentProjectName = null;
+
+  const base  = new Date();
+  base.setDate(base.getDate() - 14);
+  const start = formatDate(snapToWorkingDay(base));
+
+  const fs = id => ({ kind: 'task',  id, type: 'FS' });
+  const gf = id => ({ kind: 'group', id, type: 'FS' });
+
+  const task = (id, name, duration, progress, color, groupId, deps = []) => ({
+    id, name, start, duration,
+    end: computeEnd(start, duration),
+    progress, color, groupId, deps,
+  });
+
+  groups = [
+    { id: 1, name: 'Design & Approvals', color: GROUP_COLOURS[0], parentId: null, deps: [] },
+    { id: 2, name: 'Design',             color: GROUP_COLOURS[1], parentId: 1,    deps: [] },
+    { id: 3, name: 'Approvals',          color: GROUP_COLOURS[4], parentId: 1,    deps: [] },
+    { id: 4, name: 'Construction',       color: GROUP_COLOURS[2], parentId: null, deps: [gf(1)] },
+  ];
+
+  tasks = [
+    task(1, 'Site investigation',       15, 100, COLOURS[0], 2),
+    task(2, 'Concept design',           20,  80, COLOURS[1], 2, [fs(1)]),
+    task(3, 'Detailed design',          30,   0, COLOURS[3], 2, [fs(2)]),
+    task(4, 'Planning application',     40,  30, COLOURS[2], 3, [fs(2)]),
+    { id: 5, type: 'milestone', name: 'Planning consent', date: start, start, end: start,
+      duration: 0, progress: 0, color: '#1f2328', groupId: 3, deps: [fs(4)] },
+    task(6, 'Procurement',              25,   0, COLOURS[4], 4),
+    task(7, 'Construction works',       50,   0, COLOURS[0], 4, [fs(6)]),
+    task(8, 'Commissioning & handover', 15,   0, COLOURS[1], 4, [fs(7)]),
+  ];
+
+  nextId      = 9;
+  nextGroupId = 5;
+
+  repairModel();
+  normaliseOrder();
+  schedule('push');
+
+  updateProjectUI();
+  updateUndoUI();
+  renderTable(true);
+  renderGantt(true);
+}
+
+// ── Init ───────────────────────────────────────────────────────────────────
+(function() {
+  const ver = document.getElementById('app-version');
+  if (ver) ver.textContent = 'v' + APP_VERSION;
+
+  const lastKey = localStorage.getItem(ACTIVE_KEY);
+  const all     = getAllProjects();
+
+  if (lastKey && lastKey !== DRAFT_KEY && all[lastKey]) {
+    loadProject(lastKey);
+  } else if (all[DRAFT_KEY]) {
+    loadProject(DRAFT_KEY);
+  } else if (Object.keys(all).filter(k => k !== DRAFT_KEY).length > 0) {
+    updateProjectUI();
+    updateUndoUI();
+    renderTable(true);
+    renderGantt(true);
+  } else {
+    loadSample();
+  }
+  restoreTasksCard();
+  applySidebarState();
+  // Show the slim toggle held down if it was left on
+  const slimBtn = document.getElementById('compact-toggle');
+  if (slimBtn) slimBtn.classList.toggle('on', compactMode);
+})();
+</script>
+</body>
+</html>

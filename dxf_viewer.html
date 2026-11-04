@@ -1,0 +1,6427 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DXF Viewer</title>
+
+<style>
+
+/* ==========================================================================
+
+   SOFT PLATINUM THEME — v1  (Nov 2026)
+
+   Shared look for the Work Tools suite. GitHub light colours and type,
+   with a gently physical finish borrowed from Mac OS 9 "Platinum":
+   raised buttons and panels, sunken wells and fields, a ring round the
+   default button, centred title between faint grooves, striped meters.
+
+   --------------------------------------------------------------------------
+   HOW TO USE
+   --------------------------------------------------------------------------
+
+   The tools are single files with no build step, so this whole file is
+   pasted into the tool's <style> block, at the top, before the tool's own
+   rules. Keep the version line above so it is clear which theme a tool is
+   on. When the theme changes, bump the version and re-paste.
+
+   Everything is driven by the --sp-* variables in section 1. Change a
+   colour there, not in the component rules.
+
+   Class names are plain and readable (.btn, .card, .well ...). When
+   converting an older tool, remove its own rules for those classes so
+   the two sets do not fight.
+
+   Light source: from above. Two recipes are used throughout:
+
+     raised  = white top highlight + soft shadow underneath
+     sunken  = soft inner shadow at the top
+
+   Keep FLAT (do not theme): 3D viewports, canvases, very dense data
+   tables, and printed output (section 16 strips the finish for print).
+
+   --------------------------------------------------------------------------
+   MARKUP CHEAT SHEET
+   --------------------------------------------------------------------------
+
+   App shell
+
+     <div class="app">
+       <header class="titlebar">
+         <button class="icon-btn" aria-label="Toggle sidebar"> svg </button>
+         <div class="spacer"></div>
+         <div class="grooves" aria-hidden="true"></div>
+         <div class="brand">Tool name<span class="ver">v12</span></div>
+         <div class="grooves" aria-hidden="true"></div>
+         <div class="spacer"></div>
+         <button class="btn">Export</button>
+       </header>
+       <div class="body">
+         <nav class="side"> ... </nav>
+         <main class="main"> ... </main>
+       </div>
+       <footer class="status"><span>Saved</span><span>Code ref</span></footer>
+     </div>
+
+   Buttons
+
+     <button class="btn">Reset</button>
+     <button class="btn primary">Calculate</button>
+     <button class="btn danger">Delete</button>
+     <button class="btn sm">New</button>
+     <span class="ring"><button class="btn primary">Calculate</button></span>
+                                            ^ default button (what Enter does)
+
+   Switches (segmented control)
+
+     <div class="seg" role="group" aria-label="Member type">
+       <button class="on" aria-pressed="true">Beam</button>
+       <button aria-pressed="false">Slab</button>
+     </div>
+
+   Sidebar list
+
+     <nav class="side">
+       <div class="side-head"><span>Projects</span><button class="btn sm">New</button></div>
+       <div class="well">
+         <div class="proj">Project name</div>
+         <a class="doc active" href="#">Document</a>
+       </div>
+     </nav>
+
+   Card with fields
+
+     <section class="card">
+       <h3>Section</h3>
+       <div class="card-body">
+         <div class="fields">
+           <div class="field">
+             <label for="b">Width b</label>
+             <div class="inp"><input id="b" value="300"><span class="unit">mm</span></div>
+           </div>
+         </div>
+       </div>
+     </section>
+
+   Results table in a well, with a meter and status badge
+
+     <h3>Results<span class="badge ok"><span class="lamp"></span>All checks pass</span></h3>
+     <div class="well">
+       <table class="table">
+         <tr><td>Bending</td><td class="num">0.79<div class="meter"><span style="width: 79%"></span></div></td></tr>
+       </table>
+     </div>
+
+     Badge / meter states:  ok (green, default) · warn (amber) · fail (red)
+       <span class="badge warn"> ... </span>      <div class="meter fail"> ... </div>
+
+   Tabs
+
+     <div class="tabs" role="tablist">
+       <button class="tab on" role="tab" aria-selected="true">Inputs</button>
+       <button class="tab" role="tab" aria-selected="false">Results</button>
+     </div>
+     <div class="tab-panel"> ... </div>
+
+   Menu (dropdown / popover)
+
+     <div class="menu" role="menu">
+       <button role="menuitem">Open…</button>
+       <div class="menu-sep"></div>
+       <button role="menuitem">Export DXF</button>
+     </div>
+
+   Dialog
+
+     <div class="backdrop">
+       <div class="dialog" role="dialog" aria-labelledby="dlg-title">
+         <div class="dialog-head"><div class="grooves"></div><h2 id="dlg-title">Save as</h2><div class="grooves"></div></div>
+         <div class="dialog-body"> ... </div>
+         <div class="dialog-foot">
+           <button class="btn">Cancel</button>
+           <span class="ring"><button class="btn primary">Save</button></span>
+         </div>
+       </div>
+     </div>
+
+   ========================================================================== */
+
+
+
+
+/* ==========================================================================
+   1. VARIABLES
+   ========================================================================== */
+
+:root {
+
+  /* ----- Type ----- */
+
+  --sp-font:       -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  --sp-font-mono:  ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sp-size:       14px;
+  --sp-size-small: 13px;
+  --sp-size-tiny:  12px;
+
+
+  /* ----- Surfaces (back to front) ----- */
+
+  --sp-ground:     #e4e8ec;   /* behind everything                        */
+  --sp-chrome:     #eceff2;   /* sidebars, title / status bars            */
+  --sp-panel:      #f7f8fa;   /* cards, dialogs                           */
+  --sp-well:       #ffffff;   /* sunken lists, tables, fields             */
+  --sp-pressed:    #dfe4e9;   /* a button or switch that is held down     */
+
+
+  /* ----- Outlines ----- */
+
+  --sp-line:        #c3cad2;  /* panels, wells, bars                      */
+  --sp-line-card:   #c8ced5;  /* cards                                    */
+  --sp-line-ctrl:   #aab2bb;  /* buttons, switches                        */
+  --sp-line-field:  #b4bcc6;  /* text fields                              */
+  --sp-line-soft:   #d5dbe1;  /* etched divider under card headings       */
+  --sp-line-row:    #eef1f4;  /* table rows                               */
+  --sp-ring:        #8f99a4;  /* default-button ring                      */
+
+
+  /* ----- Text ----- */
+
+  --sp-text:        #1f2328;
+  --sp-text-label:  #3d4650;  /* headings in chrome, table headers        */
+  --sp-text-muted:  #59636e;
+
+
+  /* ----- Accents (GitHub) ----- */
+
+  --sp-accent:        #0969da;   /* links, focus, checkboxes              */
+  --sp-accent-text:   #0550ae;   /* the chosen switch, link hover         */
+  --sp-selection:     #d6e7fb;   /* selected list row                     */
+  --sp-selection-hov: #f0f4f8;   /* hovered list row                      */
+
+  --sp-green:         #1f883d;   /* primary action                        */
+  --sp-green-top:     #2c974b;
+  --sp-green-line:    #1a7536;
+  --sp-green-text:    #116329;
+
+  --sp-amber:         #bf8700;
+  --sp-amber-text:    #7d4e00;
+
+  --sp-red:           #cf222e;
+  --sp-red-text:      #a40e26;
+
+
+  /* ----- Depth ----- */
+
+  --sp-highlight:     inset 0 1px 0 #ffffff;
+
+  --sp-raised:        inset 0 1px 0 #ffffff,
+                      0 1px 2px rgba(20, 30, 40, 0.12);
+
+  --sp-sunken:        inset 0 1px 2px rgba(20, 30, 40, 0.10);
+
+  --sp-held:          inset 0 1px 3px rgba(20, 30, 40, 0.16);
+
+  --sp-card-shadow:   inset 0 1px 0 #ffffff,
+                      0 1px 2px rgba(20, 30, 40, 0.06),
+                      0 3px 8px rgba(20, 30, 40, 0.06);
+
+  --sp-float-shadow:  inset 0 1px 0 #ffffff,
+                      0 6px 16px rgba(20, 30, 40, 0.18);
+
+  --sp-dialog-shadow: inset 0 1px 0 #ffffff,
+                      0 12px 32px rgba(20, 30, 40, 0.25);
+
+  --sp-focus:         0 0 0 3px rgba(9, 105, 218, 0.2);
+
+  --sp-face:          linear-gradient(#ffffff, #eef1f4);   /* button face */
+  --sp-face-hover:    linear-gradient(#ffffff, #f4f6f8);
+
+
+  /* ----- Corners ----- */
+
+  --sp-r-ctrl:   5px;   /* buttons, switches, wells */
+  --sp-r-card:   6px;   /* cards, menus             */
+  --sp-r-field:  4px;   /* text fields              */
+  --sp-r-dialog: 8px;
+}
+
+
+
+
+/* ==========================================================================
+   2. BASE
+   ========================================================================== */
+
+body {
+  margin: 0;
+  font-family: var(--sp-font);
+  font-size: var(--sp-size);
+  line-height: 1.45;
+  color: var(--sp-text);
+  background: var(--sp-ground);
+}
+
+a       { color: var(--sp-accent); }
+a:hover { color: var(--sp-accent-text); }
+
+:focus-visible {
+  outline: 2px solid var(--sp-accent);
+  outline-offset: 1px;
+}
+
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+  accent-color: var(--sp-accent);
+}
+
+code, kbd, .mono {
+  font-family: var(--sp-font-mono);
+  font-size: 0.92em;
+}
+
+kbd {
+  padding: 0 5px;
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: 4px;
+  background: var(--sp-face);
+  box-shadow: var(--sp-raised);
+}
+
+
+
+
+/* ==========================================================================
+   3. APP SHELL
+   ========================================================================== */
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--sp-ground);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.main {
+  flex: 999 1 560px;
+  min-width: 0;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.spacer { flex: 1; }
+
+
+
+
+/* ==========================================================================
+   4. TITLE BAR
+   ========================================================================== */
+
+.titlebar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 7px 12px;
+  background: linear-gradient(#f9fafb, var(--sp-chrome));
+  border-bottom: 1px solid var(--sp-line);
+  box-shadow: var(--sp-highlight), 0 1px 3px rgba(20, 30, 40, 0.06);
+}
+
+/* Faint pinstripe grooves either side of the name */
+.grooves {
+  flex: 0 1 140px;
+  min-width: 16px;
+  height: 9px;
+  background: repeating-linear-gradient(
+    to bottom,
+    #cdd3da 0,       #cdd3da 1px,
+    #ffffff 1px,     #ffffff 2px,
+    transparent 2px, transparent 4px
+  );
+}
+
+.brand {
+  font-weight: 600;
+  font-size: var(--sp-size);
+  padding: 0 2px;
+  white-space: nowrap;
+}
+
+.ver {
+  margin-left: 6px;
+  font-weight: 500;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+
+
+
+/* ==========================================================================
+   5. BUTTONS
+   ========================================================================== */
+
+.btn,
+.icon-btn {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  font-weight: 500;
+  color: var(--sp-text);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-ctrl);
+  padding: 4px 14px;
+  min-height: 30px;
+  box-shadow: var(--sp-raised);
+  cursor: pointer;
+}
+
+.btn:hover,
+.icon-btn:hover {
+  background: var(--sp-face-hover);
+}
+
+/* Pressed: darkens and drops 1 px */
+.btn:active,
+.icon-btn:active {
+  transform: translateY(1px);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+.btn:disabled,
+.icon-btn:disabled {
+  color: var(--sp-text-muted);
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
+  background: var(--sp-face);
+  box-shadow: var(--sp-highlight);
+}
+
+.icon-btn {
+  width: 30px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+}
+
+.btn.sm {
+  min-height: 24px;
+  padding: 1px 8px;
+  font-size: var(--sp-size-tiny);
+}
+
+
+/* ----- Primary (green) ----- */
+
+.btn.primary {
+  color: #ffffff;
+  font-weight: 600;
+  background: linear-gradient(var(--sp-green-top), var(--sp-green));
+  border-color: var(--sp-green-line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2),
+              0 1px 2px rgba(20, 30, 40, 0.18);
+}
+
+.btn.primary:hover {
+  background: linear-gradient(#30a050, #22903f);
+}
+
+.btn.primary:active {
+  background: #1c7c38;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+
+/* ----- Danger (red text, red when pressed) ----- */
+
+.btn.danger {
+  color: var(--sp-red-text);
+}
+
+.btn.danger:active {
+  color: #ffffff;
+  background: var(--sp-red);
+  border-color: #a40e26;
+}
+
+
+/* ----- Default-button ring: wrap the button that Enter triggers ----- */
+
+.ring {
+  display: inline-flex;
+  padding: 2px;
+  border: 1.5px solid var(--sp-ring);
+  border-radius: 8px;
+  box-shadow: inset 0 1px 1px rgba(20, 30, 40, 0.08), 0 1px 0 #ffffff;
+}
+
+
+
+
+/* ==========================================================================
+   6. SWITCHES (segmented control) and TOOLBAR
+   ========================================================================== */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.seg {
+  display: inline-flex;
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: 0 1px 2px rgba(20, 30, 40, 0.12);
+}
+
+.seg button {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 4px 14px;
+  min-height: 30px;
+  margin-left: -1px;
+  border: 1px solid var(--sp-line-ctrl);
+  background: var(--sp-face);
+  color: var(--sp-text);
+  box-shadow: var(--sp-highlight);
+  cursor: pointer;
+}
+
+.seg button:first-child { margin-left: 0; border-radius: var(--sp-r-ctrl) 0 0 var(--sp-r-ctrl); }
+.seg button:last-child  { border-radius: 0 var(--sp-r-ctrl) var(--sp-r-ctrl) 0; }
+
+.seg button:hover { background: var(--sp-face-hover); }
+
+/* The chosen option stays held down */
+.seg button.on {
+  color: var(--sp-accent-text);
+  font-weight: 600;
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--sp-size-small);
+}
+
+.check input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+
+
+
+
+/* ==========================================================================
+   7. SIDEBAR and LISTS
+   ========================================================================== */
+
+.side {
+  flex: 1 1 240px;
+  background: var(--sp-chrome);
+  border-right: 1px solid var(--sp-line);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.7);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-label);
+}
+
+.side .well {
+  flex: 1;
+  padding: 4px;
+}
+
+.proj {
+  padding: 8px 8px 2px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-muted);
+}
+
+.doc {
+  display: block;
+  padding: 4px 8px 4px 16px;
+  border-radius: 3px;
+  color: var(--sp-text);
+  text-decoration: none;
+}
+
+.doc:hover  { background: var(--sp-selection-hov); color: var(--sp-text); }
+.doc.active { background: var(--sp-selection); font-weight: 600; }
+
+
+
+
+/* ==========================================================================
+   8. WELLS (sunken white areas for lists and tables)
+   ========================================================================== */
+
+.well {
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line);
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+  overflow: auto;
+}
+
+
+
+
+/* ==========================================================================
+   9. CARDS
+   ========================================================================== */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.card {
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-card);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-card-shadow);
+}
+
+/* Heading with an etched line beneath (dark line + white line) */
+.card h3 {
+  margin: 0 12px;
+  padding: 9px 2px 7px;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+.card-body { padding: 14px; }
+
+
+
+
+/* ==========================================================================
+   10. FIELDS
+   ========================================================================== */
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.field label {
+  display: block;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+/* The box. Holds an <input> or <select>, plus an optional .unit */
+.inp {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 8px;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-field);
+  border-radius: var(--sp-r-field);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+}
+
+.inp:focus-within {
+  border-color: var(--sp-accent);
+  box-shadow: var(--sp-sunken), var(--sp-focus);
+}
+
+.inp input,
+.inp select,
+.inp textarea {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  padding: 4px 0;
+}
+
+.inp textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+
+.unit {
+  margin-left: 6px;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+/* A field that is calculated, not typed */
+.inp.readonly {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+
+
+
+/* ==========================================================================
+   11. TABLES
+   ========================================================================== */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--sp-size-small);
+}
+
+.table th {
+  text-align: left;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-label);
+  padding: 5px 12px;
+  background: linear-gradient(#fbfcfd, #eef1f4);
+  border-bottom: 1px solid #d0d6dc;
+  border-right: 1px solid #e1e5ea;
+  box-shadow: var(--sp-highlight);
+}
+
+.table th:last-child { border-right: 0; }
+
+.table td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--sp-line-row);
+}
+
+.table tr:last-child td { border-bottom: 0; }
+
+.table tbody tr:hover td { background: #f8fafc; }
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dense tables: drop the header bevel so the data stays quiet */
+.table.flat th {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+
+
+
+/* ==========================================================================
+   12. METERS and STATUS BADGES
+   ========================================================================== */
+
+/* Utilisation / progress: a groove with a striped bar in it.
+   Set the bar's width inline:  <span style="width: 79%"></span> */
+
+.meter {
+  height: 9px;
+  margin-top: 3px;
+  padding: 1px;
+  box-sizing: border-box;
+  background: #eef1f4;
+  border: 1px solid var(--sp-line);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 1px rgba(20, 30, 40, 0.08);
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  max-width: 100%;
+  border-radius: 2px;
+  background: repeating-linear-gradient(-45deg, #2ea043 0, #2ea043 5px, #3fb153 5px, #3fb153 10px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.meter.warn span {
+  background: repeating-linear-gradient(-45deg, #bf8700 0, #bf8700 5px, #d4a72c 5px, #d4a72c 10px);
+}
+
+.meter.fail span {
+  background: repeating-linear-gradient(-45deg, #cf222e 0, #cf222e 5px, #e5534b 5px, #e5534b 10px);
+}
+
+
+/* Badge: a status lamp on a small raised plate */
+
+.badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  line-height: 18px;
+  padding: 1px 8px 1px 6px;
+  border: 1px solid #c3d9c8;
+  border-radius: 4px;
+  color: var(--sp-green-text);
+  background: linear-gradient(#f8fbf9, #edf5ef);
+  box-shadow: var(--sp-highlight), 0 1px 1px rgba(20, 30, 40, 0.06);
+  white-space: nowrap;
+}
+
+.lamp {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #c3f7c8, #2ea043 65%);
+  box-shadow: 0 0 3px rgba(46, 160, 67, 0.5);
+}
+
+.badge.warn {
+  color: var(--sp-amber-text);
+  border-color: #e6d29a;
+  background: linear-gradient(#fffcf0, #fbf3d6);
+}
+
+.badge.warn .lamp {
+  background: radial-gradient(circle at 35% 35%, #fff1b3, #d4a72c 65%);
+  box-shadow: 0 0 3px rgba(191, 135, 0, 0.5);
+}
+
+.badge.fail {
+  color: var(--sp-red-text);
+  border-color: #f1b5b9;
+  background: linear-gradient(#fff8f8, #ffebe9);
+}
+
+.badge.fail .lamp {
+  background: radial-gradient(circle at 35% 35%, #ffc1c0, #cf222e 65%);
+  box-shadow: 0 0 3px rgba(207, 34, 46, 0.5);
+}
+
+
+
+
+/* ==========================================================================
+   13. TABS
+   ========================================================================== */
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--sp-line-card);
+}
+
+.tab {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 5px 14px;
+  margin-bottom: -1px;
+  color: var(--sp-text-muted);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-bottom-color: var(--sp-line-card);
+  border-radius: var(--sp-r-ctrl) var(--sp-r-ctrl) 0 0;
+  box-shadow: var(--sp-highlight);
+  cursor: pointer;
+}
+
+.tab:hover { color: var(--sp-text); }
+
+/* The open tab joins the panel beneath it */
+.tab.on {
+  position: relative;
+  z-index: 1;
+  color: var(--sp-text);
+  font-weight: 600;
+  background: var(--sp-panel);
+  border-color: var(--sp-line-card);
+  border-bottom-color: var(--sp-panel);
+}
+
+.tab-panel {
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-card);
+  border-top: 0;
+  border-radius: 0 0 var(--sp-r-card) var(--sp-r-card);
+  padding: 14px;
+}
+
+
+
+
+/* ==========================================================================
+   14. MENUS and DIALOGS (the only things with a real drop shadow)
+   ========================================================================== */
+
+.menu {
+  min-width: 180px;
+  padding: 4px;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-float-shadow);
+}
+
+.menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--sp-text);
+  cursor: pointer;
+}
+
+/* Platinum nod: menu items highlight in solid blue */
+.menu button:hover,
+.menu button:focus-visible {
+  color: #ffffff;
+  background: var(--sp-accent);
+  outline: none;
+}
+
+.menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(20, 30, 40, 0.25);
+}
+
+.dialog {
+  width: min(480px, 100%);
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-dialog);
+  box-shadow: var(--sp-dialog-shadow);
+  overflow: hidden;
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  background: linear-gradient(#f9fafb, var(--sp-chrome));
+  border-bottom: 1px solid var(--sp-line);
+}
+
+.dialog-head .grooves { flex: 1; }
+
+.dialog-head h2 {
+  margin: 0;
+  font-size: var(--sp-size);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dialog-body { padding: 16px; }
+
+.dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px 14px;
+}
+
+
+
+
+/* ==========================================================================
+   15. STATUS BAR
+   ========================================================================== */
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 12px;
+  font-size: var(--sp-size-tiny);
+  color: #4f5964;
+  background: linear-gradient(#eef1f4, var(--sp-ground));
+  border-top: 1px solid var(--sp-line);
+  box-shadow: var(--sp-highlight);
+}
+
+
+
+
+/* ==========================================================================
+   16. PRINT — strip the finish so calc sheets print clean
+   ========================================================================== */
+
+@media print {
+
+  body,
+  .app {
+    background: #ffffff;
+  }
+
+  .titlebar,
+  .side,
+  .status,
+  .toolbar,
+  .ring,
+  .menu,
+  .backdrop {
+    display: none !important;
+  }
+
+  .card,
+  .well,
+  .inp,
+  .btn,
+  .badge,
+  .meter,
+  .table th,
+  .tab-panel {
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  .card {
+    border-color: #999999;
+    break-inside: avoid;
+  }
+
+  .meter span {
+    background: #555555 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
+
+
+/* ==========================================================================
+
+   DXF VIEWER — tool-specific rules
+
+   Everything below builds on the Soft Platinum theme above and only uses
+   its --sp-* variables. The 3D viewport itself is kept flat.
+
+   ========================================================================== */
+
+
+/* ---------- Page: a fixed-height app, no page scrolling ---------- */
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
+.app {
+  height: 100vh;
+  min-height: 0;
+}
+
+.body {
+  flex-wrap: nowrap;
+}
+
+.hidden { display: none !important; }
+
+.muted { color: var(--sp-text-muted); }
+
+
+/* ---------- Title bar: equal-width sides keep the name centred ---------- */
+
+.tb-side {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tb-side.right {
+  justify-content: flex-end;
+}
+
+.file-name {
+  color: var(--sp-text-muted);
+  font-size: var(--sp-size-small);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.icon-btn svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  fill: none;
+}
+
+.icon-btn.help {
+  font-weight: 600;
+}
+
+
+/* ---------- Tool strip under the title bar ---------- */
+
+.toolstrip {
+  padding: 6px 12px;
+  background: var(--sp-chrome);
+  border-bottom: 1px solid var(--sp-line);
+  box-shadow: var(--sp-highlight);
+}
+
+.toolstrip .group-label {
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-label);
+}
+
+.toolstrip .divider {
+  width: 2px;
+  height: 22px;
+  border-left: 1px solid var(--sp-line);
+  border-right: 1px solid #ffffff;
+}
+
+/* A plain button that stays held down while its mode is on */
+.btn.active {
+  color: var(--sp-accent-text);
+  font-weight: 600;
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+/* Smaller switch for use inside sidebar cards */
+.seg.sm button {
+  min-height: 24px;
+  padding: 1px 10px;
+  font-size: var(--sp-size-tiny);
+}
+
+
+/* ---------- Sidebar: cards that fold open and shut ---------- */
+
+.side {
+  flex: 0 0 310px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.app.sidebar-hidden .side {
+  display: none;
+}
+
+.side > .card {
+  flex: none;
+}
+
+.card > summary {
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  margin: 0 12px;
+  padding: 8px 2px 7px;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.card > summary::-webkit-details-marker { display: none; }
+
+/* Disclosure triangle, as on Platinum */
+.card > summary::before {
+  content: "";
+  width: 0;
+  height: 0;
+  border-left: 5px solid var(--sp-text-label);
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  transition: transform 0.1s;
+}
+
+.card[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+/* Etched line under the heading only when the card is open */
+.card[open] > summary {
+  border-bottom: 1px solid var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+.card > summary .count {
+  margin-left: auto;
+  font-weight: 400;
+  color: var(--sp-text-muted);
+  font-size: var(--sp-size-tiny);
+}
+
+.side .card-body {
+  padding: 10px 12px 12px;
+  font-size: var(--sp-size-small);
+}
+
+
+/* ---------- Key / value lists ---------- */
+
+.kv {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 3px 8px;
+  line-height: 18px;
+}
+
+.kv .k { color: var(--sp-text-muted); }
+
+.kv .v {
+  font-family: var(--sp-font-mono);
+  font-size: var(--sp-size-tiny);
+  word-break: break-word;
+}
+
+.kv .v.text {
+  font-family: var(--sp-font);
+  font-size: var(--sp-size-small);
+}
+
+.subhead {
+  margin: 12px 0 4px 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--sp-text-label);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.count-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--sp-size-tiny);
+}
+
+.side .well .count-table td {
+  padding: 2px 8px;
+  border-bottom: 1px solid var(--sp-line-row);
+}
+
+.side .well .count-table tr:last-child td { border-bottom: 0; }
+
+.count-table td:last-child {
+  text-align: right;
+  font-family: var(--sp-font-mono);
+  color: var(--sp-text-muted);
+}
+
+/* Amber notice, using the theme's warning badge colours */
+.notice {
+  margin-top: 10px;
+  padding: 6px 8px;
+  border: 1px solid #e6d29a;
+  border-radius: var(--sp-r-field);
+  color: var(--sp-amber-text);
+  background: linear-gradient(#fffcf0, #fbf3d6);
+  box-shadow: var(--sp-highlight);
+  line-height: 17px;
+}
+
+.notice b { font-weight: 600; }
+
+.notice .muted { color: #6f5b2a; }
+
+.footnote {
+  margin-top: 8px;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+
+/* ---------- Layers ---------- */
+
+.layer-tools {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.layer-tools .inp {
+  flex: 1;
+  min-width: 0;
+  min-height: 26px;
+}
+
+.layer-tools .inp input {
+  width: 100%;
+}
+
+.layer-list {
+  max-height: 320px;
+}
+
+.layer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--sp-line-row);
+}
+
+.layer-row:last-child { border-bottom: none; }
+.layer-row:hover      { background: var(--sp-selection-hov); }
+
+.layer-row input {
+  margin: 0;
+  width: 14px;
+  height: 14px;
+}
+
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid rgba(31, 35, 40, 0.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  flex: none;
+}
+
+.layer-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layer-row.hidden-layer .layer-name { color: var(--sp-text-muted); }
+
+.layer-tag {
+  font-size: 10px;
+  color: var(--sp-amber-text);
+  border: 1px solid #e6d29a;
+  border-radius: 8px;
+  padding: 0 5px;
+  background: #fffcf0;
+}
+
+.layer-count {
+  font-family: var(--sp-font-mono);
+  font-size: 11px;
+  color: var(--sp-text-muted);
+}
+
+
+/* ---------- Display and section controls ---------- */
+
+.check-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 8px;
+}
+
+.check { cursor: pointer; }
+
+.card-sep {
+  height: 1px;
+  margin: 10px 0;
+  background: var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.row .lbl {
+  width: 56px;
+  flex: none;
+  color: var(--sp-text-muted);
+}
+
+.row input[type=range] { flex: 1; }
+
+.row .inp {
+  width: 150px;
+  min-height: 26px;
+}
+
+.row .inp input {
+  font-family: var(--sp-font-mono);
+  font-size: var(--sp-size-tiny);
+}
+
+
+/* =========================================================
+   Viewport (kept flat, as the theme asks)
+   ========================================================= */
+
+.viewport {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #f6f8fa;
+}
+
+#canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  outline: none;
+}
+
+.viewport.measuring #canvas { cursor: crosshair; }
+
+
+/* ---------- Empty state ---------- */
+
+.empty-state {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.empty-card {
+  pointer-events: auto;
+  max-width: 420px;
+  text-align: center;
+}
+
+.empty-card h3 {
+  justify-content: center;
+}
+
+.empty-card p {
+  margin: 0 0 16px 0;
+  color: var(--sp-text-muted);
+  font-size: var(--sp-size-small);
+}
+
+
+/* ---------- Drag and drop ---------- */
+
+.drop-overlay {
+  position: absolute;
+  inset: 12px;
+  border: 2px dashed var(--sp-accent);
+  border-radius: var(--sp-r-card);
+  background: rgba(214, 231, 251, 0.75);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  color: var(--sp-accent-text);
+  pointer-events: none;
+  z-index: 20;
+}
+
+.viewport.dragging .drop-overlay { display: flex; }
+
+
+/* ---------- Loading and error dialogs (inside the viewport) ---------- */
+
+.loading {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(20, 30, 40, 0.15);
+}
+
+.loading .dialog {
+  width: min(420px, 100%);
+}
+
+.loading-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dialog-body .error-text {
+  line-height: 20px;
+}
+
+.spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--sp-line);
+  border-top-color: var(--sp-accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  flex: none;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+
+/* ---------- Help panel (floats like a menu) ---------- */
+
+.popover {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 320px;
+  z-index: 25;
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-float-shadow);
+  overflow: hidden;
+  font-size: var(--sp-size-small);
+  line-height: 19px;
+}
+
+.popover .dialog-body {
+  padding: 12px 14px;
+}
+
+.popover table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.popover td {
+  padding: 2px 0;
+  vertical-align: top;
+}
+
+.popover td:first-child {
+  color: var(--sp-text-muted);
+  width: 120px;
+}
+
+
+/* ---------- Snap marker and measure label ---------- */
+
+.snap-marker {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  pointer-events: none;
+  z-index: 10;
+  border: 2px solid #bf3989;
+}
+
+.snap-marker.end { border-radius: 0; }
+.snap-marker.mid { border-radius: 0; transform: rotate(45deg); }
+.snap-marker.on  { border-radius: 50%; border-color: #8250df; }
+
+.measure-label {
+  position: absolute;
+  transform: translate(-50%, -130%);
+  background: var(--sp-text);
+  color: #ffffff;
+  font-family: var(--sp-font-mono);
+  font-size: var(--sp-size-tiny);
+  padding: 2px 6px;
+  border-radius: 4px;
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 11;
+}
+
+
+/* ---------- Status bar ---------- */
+
+.status {
+  justify-content: flex-start;
+  align-items: center;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.status .grow { flex: 1; }
+
+.status .coords {
+  font-family: var(--sp-font-mono);
+  color: var(--sp-text);
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="app" id="app">
+
+
+  <!-- =========================================================
+       Title bar
+       ========================================================= -->
+
+  <header class="titlebar">
+
+    <div class="tb-side">
+
+      <button id="btnSidebar" class="icon-btn" title="Show / hide the side panel" aria-label="Toggle sidebar">
+        <svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><line x1="6" y1="2.5" x2="6" y2="13.5"/></svg>
+      </button>
+
+      <button id="btnOpen" class="btn primary">Open DXF&hellip;</button>
+      <input id="fileInput" type="file" accept=".dxf,.DXF" hidden>
+
+      <span id="fileName" class="file-name"></span>
+
+    </div>
+
+    <div class="grooves" aria-hidden="true"></div>
+    <div class="brand">DXF Viewer<span class="ver" id="appVersion"></span></div>
+    <div class="grooves" aria-hidden="true"></div>
+
+    <div class="tb-side right">
+      <button id="btnHelp" class="icon-btn help" title="Controls and shortcuts" aria-label="Help">?</button>
+    </div>
+
+  </header>
+
+
+  <!-- =========================================================
+       Tool strip
+       ========================================================= -->
+
+  <div class="toolstrip">
+    <div class="toolbar">
+
+      <span class="group-label">View</span>
+
+      <div class="seg" id="viewButtons" role="group" aria-label="Standard views">
+        <button data-view="top"   title="Plan view (1)">Top</button>
+        <button data-view="front" title="Front: looking north, +Y (2)">Front</button>
+        <button data-view="right" title="Right: looking west, -X (3)">Right</button>
+        <button data-view="back"  title="Back: looking south, -Y">Back</button>
+        <button data-view="left"  title="Left: looking east, +X">Left</button>
+        <button data-view="iso"   title="Isometric (4). Press again to step round SW / SE / NE / NW" id="btnIso">Iso SW</button>
+      </div>
+
+      <button id="btnFit" class="btn" title="Zoom to extents of visible layers (Z)">Fit</button>
+
+      <div class="seg" id="projectionSwitch" role="group" aria-label="Projection" title="Perspective / orthographic (P)">
+        <button data-projection="perspective" class="on" aria-pressed="true">Perspective</button>
+        <button data-projection="orthographic" aria-pressed="false">Orthographic</button>
+      </div>
+
+      <span class="divider" aria-hidden="true"></span>
+
+      <span class="group-label">Tools</span>
+
+      <button id="btnMeasure" class="btn" title="Measure between two points (M)">Measure</button>
+      <button id="btnSection" class="btn" title="Section plane (S)">Section</button>
+
+    </div>
+  </div>
+
+
+  <div class="body">
+
+    <!-- =========================================================
+         Sidebar
+         ========================================================= -->
+
+    <nav class="side">
+
+      <details class="card" open>
+        <summary>Drawing</summary>
+        <div class="card-body" id="fileInfo">
+          <span class="muted">No file loaded.</span>
+        </div>
+      </details>
+
+      <details class="card" open>
+        <summary>Layers <span class="count" id="layerBadge"></span></summary>
+        <div class="card-body">
+
+          <div class="layer-tools">
+            <div class="inp">
+              <input id="layerFilter" placeholder="Filter layers" spellcheck="false">
+            </div>
+            <button id="layersAll"  class="btn sm" title="Show all layers">All</button>
+            <button id="layersNone" class="btn sm" title="Hide all layers">None</button>
+          </div>
+
+          <div id="layerList" class="well layer-list">
+            <div class="layer-row"><span class="muted">No layers.</span></div>
+          </div>
+
+          <div class="footnote">Double-click a layer name to isolate it.</div>
+
+        </div>
+      </details>
+
+      <details class="card" open>
+        <summary>Display</summary>
+        <div class="card-body">
+
+          <div class="check-grid">
+            <label class="check"><input type="checkbox" data-kind="line"  checked> Lines</label>
+            <label class="check"><input type="checkbox" data-kind="face"  checked> Faces</label>
+            <label class="check"><input type="checkbox" data-kind="edge"  checked> Face edges</label>
+            <label class="check"><input type="checkbox" data-kind="text"  checked> Text</label>
+            <label class="check"><input type="checkbox" data-kind="point" checked> Points</label>
+            <label class="check"><input type="checkbox" data-kind="fill hatch hatchdot" checked> Hatches</label>
+          </div>
+
+          <div class="card-sep"></div>
+
+          <label class="check"><input type="checkbox" id="darkViewport"> Dark viewport</label>
+
+        </div>
+      </details>
+
+      <details class="card" id="panelSection">
+        <summary>Section</summary>
+        <div class="card-body">
+
+          <label class="check">
+            <input type="checkbox" id="sectionOn"> Cut the model with a plane
+          </label>
+
+          <div class="row">
+            <span class="lbl">Normal</span>
+            <div class="seg sm" id="sectionAxis" role="group" aria-label="Section plane normal">
+              <button data-axis="x">X</button>
+              <button data-axis="y">Y</button>
+              <button data-axis="z" class="on">Z</button>
+            </div>
+            <button id="sectionFlip" class="btn sm" title="Keep the other side">Flip</button>
+          </div>
+
+          <div class="row">
+            <span class="lbl">Position</span>
+            <input type="range" id="sectionSlider" min="0" max="1000" value="500">
+          </div>
+
+          <div class="row">
+            <label class="lbl" for="sectionLevel">Level</label>
+            <div class="inp">
+              <input type="number" id="sectionLevel" step="any">
+              <span class="unit" id="sectionUnits"></span>
+            </div>
+          </div>
+
+          <div class="footnote" id="sectionKeep"></div>
+
+        </div>
+      </details>
+
+      <details class="card" open>
+        <summary>Selection</summary>
+        <div class="card-body" id="selectionInfo">
+          <span class="muted">Click an object to see its properties.</span>
+        </div>
+      </details>
+
+    </nav>
+
+
+    <!-- =========================================================
+         Viewport
+         ========================================================= -->
+
+    <main class="viewport" id="viewport">
+
+      <canvas id="canvas" tabindex="0"></canvas>
+
+      <div class="empty-state" id="emptyState">
+        <section class="card empty-card">
+          <h3>Open a DXF</h3>
+          <div class="card-body">
+            <p>Drop a file anywhere here, or use the button. ASCII DXF, R12 to 2018.</p>
+            <span class="ring"><button class="btn primary" id="btnOpen2">Open DXF&hellip;</button></span>
+          </div>
+        </section>
+      </div>
+
+      <div class="drop-overlay">Drop the DXF to open it</div>
+
+      <div class="loading hidden" id="loading">
+        <div class="dialog" id="loadingCard" role="dialog"></div>
+      </div>
+
+      <div class="snap-marker hidden" id="snapMarker"></div>
+      <div class="measure-label hidden" id="measureLabel"></div>
+
+      <div class="popover hidden" id="helpPopover">
+
+        <div class="dialog-head">
+          <div class="grooves"></div>
+          <h2>Controls</h2>
+          <div class="grooves"></div>
+        </div>
+
+        <div class="dialog-body">
+          <table>
+            <tr><td>Orbit</td>              <td>Left drag</td></tr>
+            <tr><td>Pan</td>                <td>Middle or right drag</td></tr>
+            <tr><td>Zoom</td>               <td>Wheel (zooms to cursor)</td></tr>
+            <tr><td>Orbit centre</td>       <td>Double-click on the model</td></tr>
+            <tr><td>Select</td>             <td>Click an object</td></tr>
+            <tr><td>Zoom extents</td>       <td><kbd>Z</kbd> or <kbd>F</kbd></td></tr>
+            <tr><td>Views</td>              <td><kbd>1</kbd> Top &nbsp;<kbd>2</kbd> Front &nbsp;<kbd>3</kbd> Right &nbsp;<kbd>4</kbd> Iso</td></tr>
+            <tr><td>Perspective / ortho</td><td><kbd>P</kbd></td></tr>
+            <tr><td>Measure</td>            <td><kbd>M</kbd>, then click two points. Snaps to vertices and midpoints.</td></tr>
+            <tr><td>Section</td>            <td><kbd>S</kbd></td></tr>
+            <tr><td>Cancel / clear</td>     <td><kbd>Esc</kbd></td></tr>
+          </table>
+
+          <div class="subhead">Not drawn</div>
+          <div class="muted">
+            3D solids, regions and surfaces (ACIS data) can't be read in a browser.
+            Convert them to meshes before exporting, e.g. <kbd>MESHSMOOTH</kbd> or
+            <kbd>CONVTOMESH</kbd>. Civil 3D objects need <kbd>EXPORTTOAUTOCAD</kbd> first.
+            Gradient hatches are drawn as a solid fill in their average colour.
+          </div>
+        </div>
+
+      </div>
+
+    </main>
+
+  </div>
+
+
+  <!-- =========================================================
+       Status bar
+       ========================================================= -->
+
+  <footer class="status">
+    <span id="statusHint">Ready</span>
+    <span class="grow"></span>
+    <span class="coords" id="statusCoords"></span>
+    <span id="statusStats"></span>
+  </footer>
+
+</div>
+
+
+  <!-- =========================================================
+       three.js from the CDN
+       ========================================================= -->
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+
+  <script type="module">
+
+  import * as THREE from 'three';
+  import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+
+  // =====================================================================
+  // 1. Constants
+  // =====================================================================
+
+  const APP_VERSION = 3;
+
+  const ARC_STEP        = Math.PI / 32;   // max angle per segment: 64 segments on a full circle
+  const MAX_BLOCK_DEPTH = 24;             // nested block limit
+  const MAX_ARRAY_COUNT = 10000;          // limit on MINSERT rows x columns
+  const SNAP_PIXELS     = 12;             // vertex snap radius in screen pixels
+  const PICK_PIXELS     = 6;              // line pick tolerance in screen pixels
+
+  // Arial proportions, used to size text from DXF cap heights
+  const CAP_HEIGHT = 0.716;               // cap height as a fraction of the em
+  const DESCENT    = 0.212;               // descender depth as a fraction of the em
+
+  const DXF_VERSIONS = {
+    AC1006: 'R10',  AC1009: 'R11 / R12',  AC1012: 'R13',   AC1014: 'R14',
+    AC1015: '2000', AC1018: '2004',       AC1021: '2007',  AC1024: '2010',
+    AC1027: '2013', AC1032: '2018'
+  };
+
+  const UNITS = {
+    0: 'Unitless', 1: 'Inches', 2: 'Feet', 3: 'Miles', 4: 'Millimetres',
+    5: 'Centimetres', 6: 'Metres', 7: 'Kilometres', 8: 'Microinches',
+    9: 'Mils', 10: 'Yards', 11: 'Angstroms', 12: 'Nanometres',
+    13: 'Microns', 14: 'Decimetres'
+  };
+
+  const UNIT_SHORT = { 1: 'in', 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm', 7: 'km', 10: 'yd', 14: 'dm' };
+
+  // Notes for entity types this version does not draw
+  const SKIP_NOTES = {
+    '3DSOLID': 'ACIS solid. Convert to a mesh (CONVTOMESH / MESHSMOOTH) before exporting.',
+    'BODY':    'ACIS body. Convert to a mesh before exporting.',
+    'REGION':  'ACIS region. Convert to a mesh or explode before exporting.',
+    'SURFACE': 'ACIS surface. Convert to a mesh before exporting.',
+    'PLANESURFACE': 'ACIS surface. Convert to a mesh before exporting.',
+    'EXTRUDEDSURFACE': 'ACIS surface. Convert to a mesh before exporting.',
+    'LOFTEDSURFACE': 'ACIS surface. Convert to a mesh before exporting.',
+    'REVOLVEDSURFACE': 'ACIS surface. Convert to a mesh before exporting.',
+    'SWEPTSURFACE': 'ACIS surface. Convert to a mesh before exporting.',
+    'NURBSURFACE': 'ACIS surface. Convert to a mesh before exporting.',
+    'ACAD_PROXY_ENTITY': 'Proxy object (often Civil 3D). Use EXPORTTOAUTOCAD first.',
+    'MPOLYGON': 'Not drawn in this version.',
+    'XLINE':   'Infinite construction line, not drawn.',
+    'RAY':     'Semi-infinite construction line, not drawn.',
+    'IMAGE':   'Raster images are not drawn.',
+    'WIPEOUT': 'Wipeouts are not drawn.',
+    'OLE2FRAME': 'OLE objects are not drawn.',
+    'MLINE':   'Not drawn in this version. Explode to lines first.',
+    'ACAD_TABLE': 'Not drawn in this version. Explode first.',
+    'VIEWPORT': 'Viewports are a paper-space object.'
+  };
+
+
+  // =====================================================================
+  // 2. AutoCAD Colour Index (ACI) palette
+  // =====================================================================
+
+  const ACI = buildAciPalette();
+
+  function buildAciPalette() {
+
+    const palette = new Array(256).fill(0);
+
+    const fixed = {
+      1: [255, 0, 0],     2: [255, 255, 0],   3: [0, 255, 0],
+      4: [0, 255, 255],   5: [0, 0, 255],     6: [255, 0, 255],
+      7: [255, 255, 255], 8: [128, 128, 128], 9: [192, 192, 192]
+    };
+
+    for (const k in fixed) {
+      palette[k] = rgbToInt(fixed[k]);
+    }
+
+    // 10 to 249: 24 hues in 15 degree steps, 5 value levels, full and half saturation
+    const levels = [255, 204, 153, 127, 76];
+
+    for (let i = 10; i <= 249; i++) {
+      const hue        = Math.floor((i - 10) / 10) * 15;
+      const step       = (i - 10) % 10;
+      const value      = levels[Math.floor(step / 2)];
+      const saturation = (step % 2 === 0) ? 1 : 0.5;
+
+      palette[i] = rgbToInt(hsvToRgb(hue, saturation, value));
+    }
+
+    // 250 to 255: greys
+    const greys = [51, 91, 132, 173, 214, 255];
+
+    for (let i = 0; i < 6; i++) {
+      palette[250 + i] = rgbToInt([greys[i], greys[i], greys[i]]);
+    }
+
+    return palette;
+  }
+
+  function hsvToRgb(h, s, v) {
+
+    const c = v * s;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = v - c;
+
+    let r = 0, g = 0, b = 0;
+
+    if      (h < 60)  { r = c; g = x; }
+    else if (h < 120) { r = x; g = c; }
+    else if (h < 180) { g = c; b = x; }
+    else if (h < 240) { g = x; b = c; }
+    else if (h < 300) { r = x; b = c; }
+    else              { r = c; b = x; }
+
+    return [Math.floor(r + m), Math.floor(g + m), Math.floor(b + m)];
+  }
+
+  function rgbToInt(rgb) {
+    return (rgb[0] << 16) | (rgb[1] << 8) | rgb[2];
+  }
+
+  function intToHex(n) {
+    return '#' + n.toString(16).padStart(6, '0');
+  }
+
+  // Resolved colours are stored as 0xRRGGBB, or FOREGROUND for ACI 7
+  // (white on a dark background, black on a light one).
+  const FOREGROUND = -1;
+
+  function aciToColour(index) {
+
+    const n = Math.abs(index);
+
+    if (n === 7 || n < 1 || n > 255) {
+      return FOREGROUND;
+    }
+
+    return ACI[n];
+  }
+
+
+  // =====================================================================
+  // 3. Small maths helpers
+  // =====================================================================
+
+  const deg = (d) => d * Math.PI / 180;
+
+  function normalise(v) {
+    const len = Math.hypot(v[0], v[1], v[2]);
+    return len > 1e-12 ? [v[0] / len, v[1] / len, v[2] / len] : [0, 0, 1];
+  }
+
+  function cross(a, b) {
+    return [
+      a[1] * b[2] - a[2] * b[1],
+      a[2] * b[0] - a[0] * b[2],
+      a[0] * b[1] - a[1] * b[0]
+    ];
+  }
+
+  function samePoint(a, b) {
+    return a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+  }
+
+  // Multiply two matrices where either may be null (null = identity)
+  function mul(a, b) {
+    if (!a) return b;
+    if (!b) return a;
+    return new THREE.Matrix4().multiplyMatrices(a, b);
+  }
+
+  // Transform a point by a THREE.Matrix4 (or null) in double precision
+  function xf(m, p) {
+
+    if (!m) return [p[0], p[1], p[2]];
+
+    const e = m.elements;
+    const x = p[0], y = p[1], z = p[2];
+
+    return [
+      e[0] * x + e[4] * y + e[8]  * z + e[12],
+      e[1] * x + e[5] * y + e[9]  * z + e[13],
+      e[2] * x + e[6] * y + e[10] * z + e[14]
+    ];
+  }
+
+  /**
+   * Object Coordinate System for an extrusion direction, using AutoCAD's
+   * "arbitrary axis algorithm". Returns null when the OCS is the WCS.
+   */
+  function ocsMatrix(extrusion) {
+
+    const n = normalise(extrusion || [0, 0, 1]);
+
+    if (Math.abs(n[0]) < 1e-12 && Math.abs(n[1]) < 1e-12 && n[2] > 0) {
+      return null;
+    }
+
+    let ax;
+
+    if (Math.abs(n[0]) < 1 / 64 && Math.abs(n[1]) < 1 / 64) {
+      ax = normalise(cross([0, 1, 0], n));
+    } else {
+      ax = normalise(cross([0, 0, 1], n));
+    }
+
+    const ay = normalise(cross(n, ax));
+
+    return new THREE.Matrix4().makeBasis(
+      new THREE.Vector3(...ax),
+      new THREE.Vector3(...ay),
+      new THREE.Vector3(...n)
+    );
+  }
+
+  /** Points along a circular arc. Angles in radians, sweep positive = anticlockwise. */
+  function arcPoints(cx, cy, z, r, start, sweep) {
+
+    const n   = Math.max(2, Math.ceil(Math.abs(sweep) / ARC_STEP));
+    const pts = [];
+
+    for (let k = 0; k <= n; k++) {
+      const a = start + sweep * k / n;
+      pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a), z]);
+    }
+
+    return pts;
+  }
+
+  /**
+   * Points for a polyline bulge segment from p1 to p2.
+   * Returns the points after p1, ending exactly on p2.
+   */
+  function bulgePoints(p1, p2, bulge, z) {
+
+    if (!bulge || Math.abs(bulge) < 1e-9) {
+      return [[p2[0], p2[1], z]];
+    }
+
+    const dx    = p2[0] - p1[0];
+    const dy    = p2[1] - p1[1];
+    const chord = Math.hypot(dx, dy);
+
+    if (chord < 1e-12) {
+      return [[p2[0], p2[1], z]];
+    }
+
+    const theta = 4 * Math.atan(bulge);
+
+    // Signed distance from the chord midpoint to the arc centre (left normal positive)
+    const h  = (chord / 2) * (1 - bulge * bulge) / (2 * bulge);
+    const cx = (p1[0] + p2[0]) / 2 - h * dy / chord;
+    const cy = (p1[1] + p2[1]) / 2 + h * dx / chord;
+
+    const r     = Math.hypot(p1[0] - cx, p1[1] - cy);
+    const start = Math.atan2(p1[1] - cy, p1[0] - cx);
+
+    const pts = arcPoints(cx, cy, z, r, start, theta).slice(1);
+    pts[pts.length - 1] = [p2[0], p2[1], z];
+
+    return pts;
+  }
+
+  /** Evaluate a NURBS curve with de Boor's algorithm. Returns null if the data is inconsistent. */
+  function nurbsPoints(degree, knots, ctrl, weights) {
+
+    const n = ctrl.length;
+    const p = degree;
+
+    if (p < 1 || n <= p || knots.length !== n + p + 1) {
+      return null;
+    }
+
+    const u0 = knots[p];
+    const u1 = knots[n];
+
+    if (!(u1 > u0)) {
+      return null;
+    }
+
+    const samples = Math.min(2000, Math.max(24, n * 10));
+    const out     = [];
+    const d       = new Array(p + 1);
+
+    for (let k = 0; k <= samples; k++) {
+
+      const u = u0 + (u1 - u0) * k / samples;
+
+      // Knot span containing u
+      let s = p;
+      while (s < n - 1 && u >= knots[s + 1]) s++;
+
+      // Homogeneous control points for this span
+      for (let j = 0; j <= p; j++) {
+        const cp = ctrl[s - p + j];
+        const w  = weights.length === n ? weights[s - p + j] : 1;
+        d[j] = [cp[0] * w, cp[1] * w, cp[2] * w, w];
+      }
+
+      for (let r = 1; r <= p; r++) {
+        for (let j = p; j >= r; j--) {
+
+          const i     = s - p + j;
+          const denom = knots[i + p + 1 - r] - knots[i];
+          const alpha = denom !== 0 ? (u - knots[i]) / denom : 0;
+
+          for (let c = 0; c < 4; c++) {
+            d[j][c] = (1 - alpha) * d[j - 1][c] + alpha * d[j][c];
+          }
+        }
+      }
+
+      const w = d[p][3] || 1;
+      out.push([d[p][0] / w, d[p][1] / w, d[p][2] / w]);
+    }
+
+    return out;
+  }
+
+
+  // =====================================================================
+  // 4. Text: special codes, MTEXT formatting, glyph atlas
+  // =====================================================================
+
+  function decodeSpecialCodes(s) {
+    return s
+      .replace(/%%%/g, '%')
+      .replace(/%%[dD]/g, '°')
+      .replace(/%%[pP]/g, '±')
+      .replace(/%%[cC]/g, '⌀')
+      .replace(/%%[uUoOkK]/g, '')
+      .replace(/%%(\d{3})/g, (m, n) => String.fromCharCode(parseInt(n, 10)))
+      .replace(/\\U\+([0-9A-Fa-f]{4})/g, (m, h) => String.fromCharCode(parseInt(h, 16)));
+  }
+
+  /** Strip MTEXT inline formatting codes, leaving plain text with \n line breaks. */
+  function stripMText(raw) {
+
+    let s = raw;
+
+    // Protect escaped characters
+    s = s.replace(/\\\\/g, '\u0002').replace(/\\\{/g, '\u0003').replace(/\\\}/g, '\u0004');
+
+    s = s.replace(/\\P/g, '\n');                                   // paragraph break
+    s = s.replace(/\\S([^;]*?)[\^#\/]([^;]*?);/g, '$1/$2');        // stacked fractions
+    s = s.replace(/\\[ACcFfHQTWp][^;]*;/g, '');                    // codes with arguments
+    s = s.replace(/\\[LlOoKkNX]/g, '');                            // toggles
+    s = s.replace(/\\~/g, ' ');                                    // non-breaking space
+    s = s.replace(/[{}]/g, '');                                    // grouping braces
+
+    s = s.replace(/\u0002/g, '\\').replace(/\u0003/g, '{').replace(/\u0004/g, '}');
+
+    return s;
+  }
+
+  /**
+   * One texture holding every glyph we draw. Text then becomes two
+   * triangles per character, all sharing this texture, so thousands of
+   * labels cost a single draw call per layer and colour.
+   */
+  const ATLAS = buildGlyphAtlas();
+
+  function buildGlyphAtlas() {
+
+    const CELL = 64;
+    const GRID = 16;
+    const EM   = 48;
+    const PAD  = 4;
+    const BASE = 50;
+
+    const chars = [];
+    for (let c = 32; c <= 126; c++)  chars.push(String.fromCharCode(c));
+    for (let c = 160; c <= 255; c++) chars.push(String.fromCharCode(c));
+
+    const extras = '⌀–—‘’“”•€ΔδφΦστμΩ√≤≥≈∞…←→↑↓';
+    for (const ch of extras) chars.push(ch);
+
+    const canvas  = document.createElement('canvas');
+    canvas.width  = CELL * GRID;
+    canvas.height = CELL * GRID;
+
+    const ctx = canvas.getContext('2d');
+    ctx.font         = EM + 'px Arial, "Helvetica Neue", Helvetica, "Liberation Sans", sans-serif';
+    ctx.fillStyle    = '#ffffff';
+    ctx.textBaseline = 'alphabetic';
+
+    const glyphs = new Map();
+    const size   = CELL * GRID;
+
+    chars.slice(0, GRID * GRID).forEach((ch, index) => {
+
+      const cx = index % GRID;
+      const cy = Math.floor(index / GRID);
+
+      ctx.fillText(ch, cx * CELL + PAD, cy * CELL + BASE);
+
+      glyphs.set(ch, {
+        advance: ctx.measureText(ch).width / EM,
+        u0: (cx * CELL) / size,
+        u1: ((cx + 1) * CELL) / size,
+        v1: 1 - (cy * CELL) / size,          // top
+        v0: 1 - ((cy + 1) * CELL) / size     // bottom
+      });
+    });
+
+    return {
+      canvas,
+      glyphs,
+      fallback: glyphs.get('?'),
+
+      // Quad extents relative to the pen position, in em units
+      left:   -PAD / EM,
+      right:  (CELL - PAD) / EM,
+      top:    BASE / EM,
+      bottom: -(CELL - BASE) / EM,
+
+      glyph(ch) {
+        return this.glyphs.get(ch) || this.fallback;
+      },
+
+      /** Width of a string in em units */
+      measure(str) {
+        let w = 0;
+        for (const ch of str) w += this.glyph(ch).advance;
+        return w;
+      }
+    };
+  }
+
+
+  // =====================================================================
+  // 5. DXF reader
+  // =====================================================================
+  //
+  // An ASCII DXF is a flat list of (group code, value) line pairs. Code 0
+  // starts a new record (SECTION, LINE, VERTEX...), so we split the file
+  // into records first, then walk the sections.
+
+  let G_CODES  = null;   // Int32Array of group codes for the file being parsed
+  let G_VALUES = null;   // matching array of value strings
+
+  const num = (v) => parseFloat(v);
+  const int = (v) => parseInt(v, 10);
+
+  function parseDxf(text) {
+
+    if (text.charCodeAt(0) === 0xFEFF) {
+      text = text.slice(1);
+    }
+
+    const lines = text.split(/\r\n|\n|\r/);
+    const count = Math.floor(lines.length / 2);
+
+    const codes  = new Int32Array(count);
+    const values = new Array(count);
+
+    for (let i = 0; i < count; i++) {
+
+      const code = parseInt(lines[2 * i], 10);
+
+      if (Number.isNaN(code)) {
+        if (lines[2 * i].trim() === '' && i > count - 3) break;    // trailing blank lines
+        throw new Error('This does not look like an ASCII DXF (bad group code on line ' + (2 * i + 1) + ').');
+      }
+
+      codes[i]  = code;
+      values[i] = lines[2 * i + 1];
+    }
+
+    G_CODES  = codes;
+    G_VALUES = values;
+
+
+    // ---- Split into records at each code 0 ----
+
+    const records = [];
+    let type  = null;
+    let start = 0;
+
+    for (let i = 0; i < count; i++) {
+      if (codes[i] === 0) {
+        if (type !== null) records.push({ type, s: start, e: i });
+        type  = (values[i] || '').trim();
+        start = i + 1;
+      }
+    }
+
+    if (type !== null) {
+      records.push({ type, s: start, e: count });
+    }
+
+
+    // ---- Walk the sections ----
+
+    const doc = {
+      header:     {},
+      layers:     new Map(),     // UPPERCASE name -> layer
+      blocks:     new Map(),     // UPPERCASE name -> block
+      entities:   []
+    };
+
+    const entityRecords = [];
+    let section = null;
+    let block   = null;
+
+    for (const r of records) {
+
+      if (r.type === 'SECTION') {
+        section = (firstValue(r, 2) || '').trim().toUpperCase();
+        if (section === 'HEADER') parseHeader(r, doc);
+        continue;
+      }
+
+      if (r.type === 'ENDSEC') { section = null; continue; }
+      if (r.type === 'EOF')    { break; }
+
+      if (section === 'TABLES') {
+        if (r.type === 'LAYER') parseLayer(r, doc);
+        continue;
+      }
+
+      if (section === 'BLOCKS') {
+
+        if (r.type === 'BLOCK') {
+          block = parseBlockHeader(r);
+          doc.blocks.set(block.name.toUpperCase(), block);
+          continue;
+        }
+
+        if (r.type === 'ENDBLK') {
+          block = null;
+          continue;
+        }
+
+        if (block) block.records.push(r);
+        continue;
+      }
+
+      if (section === 'ENTITIES') {
+        entityRecords.push(r);
+      }
+    }
+
+
+    // ---- Turn records into entity objects ----
+
+    doc.entities = parseEntityList(entityRecords);
+
+    for (const b of doc.blocks.values()) {
+      b.entities = parseEntityList(b.records);
+      b.records  = null;
+    }
+
+    G_CODES  = null;
+    G_VALUES = null;
+
+    return doc;
+  }
+
+  function firstValue(record, code) {
+    for (let i = record.s; i < record.e; i++) {
+      if (G_CODES[i] === code) return G_VALUES[i];
+    }
+    return null;
+  }
+
+  function parseHeader(record, doc) {
+
+    let name = null;
+
+    for (let i = record.s; i < record.e; i++) {
+
+      const code = G_CODES[i];
+      const v    = G_VALUES[i].trim();
+
+      if (code === 9) {
+        name = v;
+        doc.header[name] = {};
+      } else if (name) {
+        doc.header[name][code] = v;
+      }
+    }
+  }
+
+  function parseLayer(record, doc) {
+
+    const layer = { name: '0', aci: 7, rgb: null, off: false, frozen: false };
+
+    for (let i = record.s; i < record.e; i++) {
+
+      const code = G_CODES[i];
+      const v    = G_VALUES[i];
+
+      switch (code) {
+        case 2:   layer.name = v.trim(); break;
+        case 62: {
+          const c = int(v);
+          layer.off = c < 0;
+          layer.aci = Math.abs(c) || 7;
+          break;
+        }
+        case 70:  layer.frozen = (int(v) & 1) !== 0; break;
+        case 420: layer.rgb = int(v) & 0xFFFFFF; break;
+      }
+    }
+
+    doc.layers.set(layer.name.toUpperCase(), layer);
+  }
+
+  function parseBlockHeader(record) {
+
+    const block = { name: '', flags: 0, base: [0, 0, 0], records: [], entities: [] };
+
+    for (let i = record.s; i < record.e; i++) {
+
+      const code = G_CODES[i];
+      const v    = G_VALUES[i];
+
+      switch (code) {
+        case 2:  block.name    = v.trim(); break;
+        case 70: block.flags   = int(v);   break;
+        case 10: block.base[0] = num(v);   break;
+        case 20: block.base[1] = num(v);   break;
+        case 30: block.base[2] = num(v);   break;
+      }
+    }
+
+    return block;
+  }
+
+  /** Parse a list of records, gathering POLYLINE vertices and INSERT attributes. */
+  function parseEntityList(records) {
+
+    const out = [];
+    let k = 0;
+
+    while (k < records.length) {
+
+      const r = records[k];
+      k++;
+
+      if (r.type === 'VERTEX' || r.type === 'SEQEND' || r.type === 'ATTDEF') {
+        continue;
+      }
+
+      const e = parseEntity(r);
+
+      if (r.type === 'POLYLINE') {
+        e.vertices = [];
+        while (k < records.length && records[k].type === 'VERTEX') {
+          e.vertices.push(parseEntity(records[k]));
+          k++;
+        }
+        if (k < records.length && records[k].type === 'SEQEND') k++;
+      }
+
+      if (r.type === 'INSERT') {
+        e.attribs = [];
+        while (k < records.length && records[k].type === 'ATTRIB') {
+          e.attribs.push(parseEntity(records[k]));
+          k++;
+        }
+        if (e.attribs.length && k < records.length && records[k].type === 'SEQEND') k++;
+      }
+
+      out.push(e);
+    }
+
+    return out;
+  }
+
+  /** Store a point group code (10-18, 20-28, 30-38) into e.pts[n] */
+  function setPoint(e, code, v) {
+
+    const index = code % 10;
+    const axis  = Math.floor(code / 10) - 1;
+
+    if (!e.pts) e.pts = [];
+    if (!e.pts[index]) e.pts[index] = [0, 0, 0];
+
+    e.pts[index][axis] = num(v);
+  }
+
+  function parseEntity(record) {
+
+    const e = {
+      type:   record.type,
+      layer:  '0',
+      aci:    256,          // ByLayer
+      rgb:    null,
+      ext:    [0, 0, 1],
+      thick:  0,
+      handle: '',
+      paper:  false,
+      hidden: false
+    };
+
+    const reader = READERS[record.type];
+
+    for (let i = record.s; i < record.e; i++) {
+
+      const code = G_CODES[i];
+      const v    = G_VALUES[i];
+
+      // Embedded objects and extended data come last; nothing after them is needed
+      if (code === 101 || code >= 1000) break;
+
+      switch (code) {
+        case 8:   e.layer  = v.trim();               continue;
+        case 62:  e.aci    = int(v);                 continue;
+        case 420: e.rgb    = int(v) & 0xFFFFFF;      continue;
+        case 5:   e.handle = v.trim();               continue;
+        case 67:  e.paper  = int(v) === 1;           continue;
+        case 60:  e.hidden = int(v) === 1;           continue;
+        case 39:  e.thick  = num(v);                 continue;
+        case 210: e.ext[0] = num(v);                 continue;
+        case 220: e.ext[1] = num(v);                 continue;
+        case 230: e.ext[2] = num(v);                 continue;
+      }
+
+      if (reader && reader(e, code, v)) continue;
+
+      if (code >= 10 && code <= 38) setPoint(e, code, v);
+    }
+
+    return e;
+  }
+
+
+  // ---- Type-specific group code readers. Return true if the code was used. ----
+
+  const READERS = {
+
+    CIRCLE: arcReader,
+    ARC:    arcReader,
+
+    ELLIPSE(e, c, v) {
+      switch (c) {
+        case 40: e.ratio = num(v); return true;
+        case 41: e.t0    = num(v); return true;
+        case 42: e.t1    = num(v); return true;
+      }
+      return false;
+    },
+
+    LWPOLYLINE(e, c, v) {
+      if (!e.list) e.list = [];
+      switch (c) {
+        case 70: e.flags = int(v); return true;
+        case 38: e.elev  = num(v); return true;
+        case 10: e.list.push({ x: num(v), y: 0, b: 0 }); return true;
+        case 20: if (e.list.length) e.list[e.list.length - 1].y = num(v); return true;
+        case 42: if (e.list.length) e.list[e.list.length - 1].b = num(v); return true;
+      }
+      return c === 40 || c === 41 || c === 43 || c === 90 || c === 91;
+    },
+
+    POLYLINE(e, c, v) {
+      switch (c) {
+        case 70: e.flags = int(v); return true;
+        case 71: e.m     = int(v); return true;
+        case 72: e.n     = int(v); return true;
+        case 73: e.md    = int(v); return true;
+        case 74: e.nd    = int(v); return true;
+      }
+      return false;
+    },
+
+    VERTEX(e, c, v) {
+      switch (c) {
+        case 42: e.bulge = num(v); return true;
+        case 70: e.flags = int(v); return true;
+        case 71: case 72: case 73: case 74:
+          if (!e.idx) e.idx = [0, 0, 0, 0];
+          e.idx[c - 71] = int(v);
+          return true;
+      }
+      return false;
+    },
+
+    '3DFACE': faceReader,
+    SOLID:    faceReader,
+    TRACE:    faceReader,
+
+    INSERT(e, c, v) {
+      switch (c) {
+        case 2:  e.name  = v.trim(); return true;
+        case 41: e.sx    = num(v);   return true;
+        case 42: e.sy    = num(v);   return true;
+        case 43: e.sz    = num(v);   return true;
+        case 50: e.rot   = num(v);   return true;
+        case 70: e.cols  = int(v);   return true;
+        case 71: e.rows  = int(v);   return true;
+        case 44: e.colSp = num(v);   return true;
+        case 45: e.rowSp = num(v);   return true;
+      }
+      return false;
+    },
+
+    DIMENSION(e, c, v) {
+      if (c === 2) { e.name = v.trim(); return true; }
+      return false;
+    },
+
+    TEXT(e, c, v) {
+      switch (c) {
+        case 1:  e.text = v.replace(/\s+$/, ''); return true;
+        case 40: e.h    = num(v); return true;
+        case 41: e.wf   = num(v); return true;
+        case 50: e.rot  = num(v); return true;
+        case 71: e.gen  = int(v); return true;
+        case 72: e.hj   = int(v); return true;
+        case 73: e.vj   = int(v); return true;
+      }
+      return false;
+    },
+
+    ATTRIB(e, c, v) {
+      switch (c) {
+        case 1:  e.text  = v.replace(/\s+$/, ''); return true;
+        case 2:  e.tag   = v.trim(); return true;
+        case 40: e.h     = num(v); return true;
+        case 41: e.wf    = num(v); return true;
+        case 50: e.rot   = num(v); return true;
+        case 70: e.flags = int(v); return true;
+        case 71: e.gen   = int(v); return true;
+        case 72: e.hj    = int(v); return true;
+        case 74: e.vj    = int(v); return true;
+      }
+      return c === 73;
+    },
+
+    MTEXT(e, c, v) {
+      switch (c) {
+        case 1:  e.text = v; return true;
+        case 3:  (e.parts || (e.parts = [])).push(v); return true;
+        case 40: e.h      = num(v); return true;
+        case 41: e.w      = num(v); return true;
+        case 44: e.ls     = num(v); return true;
+        case 50: e.rot    = num(v); return true;
+        case 71: e.attach = int(v); return true;
+      }
+      return false;
+    },
+
+    SPLINE(e, c, v) {
+      if (!e.ctrl) { e.ctrl = []; e.fit = []; e.knots = []; e.weights = []; }
+      switch (c) {
+        case 70: e.flags  = int(v); return true;
+        case 71: e.degree = int(v); return true;
+        case 40: e.knots.push(num(v));   return true;
+        case 41: e.weights.push(num(v)); return true;
+        case 10: e.ctrl.push([num(v), 0, 0]); return true;
+        case 20: if (e.ctrl.length) e.ctrl[e.ctrl.length - 1][1] = num(v); return true;
+        case 30: if (e.ctrl.length) e.ctrl[e.ctrl.length - 1][2] = num(v); return true;
+        case 11: e.fit.push([num(v), 0, 0]); return true;
+        case 21: if (e.fit.length) e.fit[e.fit.length - 1][1] = num(v); return true;
+        case 31: if (e.fit.length) e.fit[e.fit.length - 1][2] = num(v); return true;
+      }
+      return (c >= 12 && c <= 13) || (c >= 22 && c <= 23) || (c >= 32 && c <= 33);
+    },
+
+    LEADER(e, c, v) {
+      if (!e.list) e.list = [];
+      switch (c) {
+        case 10: e.list.push([num(v), 0, 0]); return true;
+        case 20: if (e.list.length) e.list[e.list.length - 1][1] = num(v); return true;
+        case 30: if (e.list.length) e.list[e.list.length - 1][2] = num(v); return true;
+      }
+      return false;
+    },
+
+    // HATCH reuses the same codes (10, 20, 40, 72, 73...) for different things
+    // in different parts of the entity, so keep the codes in order and decode
+    // them later with decodeHatch()
+    HATCH(e, c, v) {
+      (e.raw || (e.raw = [])).push([c, v]);
+      return true;
+    },
+
+    // MESH reuses code 90 for faces, edges and other data, so track where we are
+    MESH(e, c, v) {
+      if (!e.verts) { e.verts = []; e.faceList = []; e.mode = null; }
+      switch (c) {
+        case 92: e.mode = 'verts'; return true;
+        case 93: e.mode = 'faces'; return true;
+        case 94: e.mode = 'edges'; return true;
+        case 95: e.mode = 'creases'; return true;
+        case 90:
+          if (e.mode === 'faces') e.faceList.push(int(v));
+          return true;
+        case 10:
+          if (e.mode === 'verts') e.verts.push([num(v), 0, 0]);
+          return true;
+        case 20:
+          if (e.mode === 'verts' && e.verts.length) e.verts[e.verts.length - 1][1] = num(v);
+          return true;
+        case 30:
+          if (e.mode === 'verts' && e.verts.length) e.verts[e.verts.length - 1][2] = num(v);
+          return true;
+      }
+      return true;
+    }
+  };
+
+  // =====================================================================
+  // 5a. HATCH decoding
+  // =====================================================================
+  //
+  // A HATCH is a set of boundary loops (2D, in the hatch's OCS at an
+  // elevation) plus either a solid / gradient fill or a list of pattern line
+  // families. The pattern lines in the file are already scaled and rotated.
+
+  function decodeHatch(raw) {
+
+    const h = {
+      name:      '',
+      solid:     false,
+      gradient:  false,
+      gradientColours: [],
+      style:     0,          // 0 normal (odd parity), 1 outermost only, 2 ignore islands
+      angle:     0,
+      scale:     1,
+      elevation: 0,
+      loops:     [],         // each an array of [x, y], not repeating the first point
+      lines:     []          // pattern line families
+    };
+
+    let i = 0;
+
+    const peek = (k = 0) => raw[i + k]?.[0];
+    const take = () => raw[i++][1];
+
+    // Read a number if the next code matches, otherwise return the fallback
+    const opt = (code, fallback = 0) => (peek() === code ? num(take()) : fallback);
+
+
+    // ---- Header, up to the boundary path count (91) ----
+
+    while (i < raw.length && peek() !== 91) {
+
+      const [c, v] = raw[i++];
+
+      if (c === 30)      h.elevation = num(v);
+      else if (c === 2)  h.name      = v.trim();
+      else if (c === 70) h.solid     = int(v) === 1;
+    }
+
+
+    // ---- Boundary paths ----
+
+    const pathCount = i < raw.length ? int(take()) : 0;
+
+    for (let p = 0; p < pathCount && i < raw.length; p++) {
+
+      while (i < raw.length && peek() !== 92) i++;
+      if (i >= raw.length) break;
+
+      const flags = int(take());
+      const pts   = (flags & 2) ? readPolylinePath() : readEdgePath();
+
+      // Handles of the source boundary objects
+      if (peek() === 97) {
+        const n = int(take());
+        for (let k = 0; k < n && peek() === 330; k++) i++;
+      }
+
+      if (pts.length >= 3) h.loops.push(pts);
+    }
+
+
+    // ---- Pattern, style and gradient ----
+
+    while (i < raw.length) {
+
+      const [c, v] = raw[i++];
+
+      switch (c) {
+
+        case 75:  h.style    = int(v);          break;
+        case 52:  h.angle    = num(v);          break;
+        case 41:  h.scale    = num(v);          break;
+        case 450: h.gradient = int(v) === 1;    break;
+        case 421: h.gradientColours.push(int(v) & 0xFFFFFF); break;
+
+        case 78: {
+          const n = int(v);
+          for (let k = 0; k < n && peek() === 53; k++) {
+            h.lines.push(readPatternLine());
+          }
+          break;
+        }
+      }
+    }
+
+    return h;
+
+
+    // ---- Path readers (share `i` with the code above) ----
+
+    function readPolylinePath() {
+
+      const hasBulge = opt(72);
+      opt(73);                                   // closed flag: hatch loops are always closed
+      const n = opt(93);
+
+      const list = [];
+
+      for (let k = 0; k < n; k++) {
+        const x = opt(10);
+        const y = opt(20);
+        const b = hasBulge && peek() === 42 ? num(take()) : 0;
+        list.push([x, y, b]);
+      }
+
+      if (!list.length) return [];
+
+      const pts = expandBulges(list, true, 0).pts.map((q) => [q[0], q[1]]);
+      return dropClosingPoint(pts);
+    }
+
+    function readEdgePath() {
+
+      const n      = opt(93);
+      const pieces = [];
+
+      for (let k = 0; k < n && peek() === 72; k++) {
+
+        const type = int(take());
+        let piece  = null;
+
+        if (type === 1) {
+          piece = [[opt(10), opt(20)], [opt(11), opt(21)]];
+        }
+
+        else if (type === 2) {
+          const cx = opt(10), cy = opt(20), r = opt(40);
+          const s  = opt(50), e = opt(51), ccw = opt(73, 1);
+          piece = hatchArcPoints(cx, cy, r, s, e, ccw);
+        }
+
+        else if (type === 3) {
+          const cx = opt(10), cy = opt(20), mx = opt(11), my = opt(21);
+          const ratio = opt(40, 1);
+          const s = opt(50), e = opt(51), ccw = opt(73, 1);
+          piece = hatchEllipsePoints(cx, cy, mx, my, ratio, s, e, ccw);
+        }
+
+        else if (type === 4) {
+          piece = readSplineEdge();
+        }
+
+        if (piece && piece.length >= 2) pieces.push(piece);
+      }
+
+      return chainPieces(pieces);
+    }
+
+    function readSplineEdge() {
+
+      const degree = opt(94, 3);
+      opt(73);                                   // rational
+      opt(74);                                   // periodic
+      opt(95);                                   // knot count
+      const nCtrl = opt(96);
+
+      const knots = [];
+      while (peek() === 40) knots.push(num(take()));
+
+      const ctrl    = [];
+      const weights = [];
+
+      for (let k = 0; k < nCtrl; k++) {
+        ctrl.push([opt(10), opt(20), 0]);
+        if (peek() === 42) weights.push(num(take()));
+      }
+
+      // Fit data (R2010+). Code 97 here can also be the path's source object
+      // count, so only treat it as fit data when fit data follows it.
+      const fit = [];
+
+      if (peek() === 97 && [11, 12, 72, 97].includes(peek(1))) {
+
+        const nFit = int(take());
+
+        for (let k = 0; k < nFit; k++) {
+          fit.push([opt(11), opt(21), 0]);
+        }
+
+        if (peek() === 12) i += 2;               // start tangent
+        if (peek() === 13) i += 2;               // end tangent
+      }
+
+      let pts = ctrl.length > degree ? nurbsPoints(degree, knots, ctrl, weights) : null;
+
+      if (!pts && fit.length >= 2)  pts = fit;
+      if (!pts && ctrl.length >= 2) pts = ctrl;
+
+      return pts ? pts.map((q) => [q[0], q[1]]) : null;
+    }
+
+    function readPatternLine() {
+
+      const line = {
+        angle:  opt(53),
+        bx:     opt(43),
+        by:     opt(44),
+        ox:     opt(45),
+        oy:     opt(46),
+        dashes: []
+      };
+
+      const n = opt(79);
+
+      for (let k = 0; k < n && peek() === 49; k++) {
+        line.dashes.push(num(take()));
+      }
+
+      return line;
+    }
+  }
+
+
+  // ---------- Hatch boundary edge geometry (2D, OCS) ----------
+
+  /**
+   * Arc edge. Clockwise edges store mirrored angles, so the true
+   * anticlockwise arc runs from (360 - end) to (360 - start).
+   */
+  function hatchArcPoints(cx, cy, r, s, e, ccw) {
+
+    let a0 = s, a1 = e;
+
+    if (!ccw) {
+      a0 = 360 - e;
+      a1 = 360 - s;
+    }
+
+    let sweep = deg(a1 - a0);
+    if (Math.abs(a1 - a0) >= 360) sweep = Math.PI * 2;
+    while (sweep <= 0) sweep += Math.PI * 2;
+
+    const pts = arcPoints(cx, cy, 0, r, deg(a0), sweep).map((q) => [q[0], q[1]]);
+
+    return ccw ? pts : pts.reverse();
+  }
+
+  /** Ellipse edge. Angles are true angles; convert them to ellipse parameters. */
+  function hatchEllipsePoints(cx, cy, mx, my, ratio, s, e, ccw) {
+
+    let a0 = s, a1 = e;
+
+    if (!ccw) {
+      a0 = 360 - e;
+      a1 = 360 - s;
+    }
+
+    const toParam = (a) => Math.atan2(Math.sin(deg(a)) / ratio, Math.cos(deg(a)));
+
+    const t0 = toParam(a0);
+    let sweep = toParam(a1) - t0;
+
+    if (Math.abs(a1 - a0) >= 360) sweep = Math.PI * 2;
+    while (sweep <= 0) sweep += Math.PI * 2;
+
+    // Minor axis: major axis turned 90 degrees anticlockwise, times the ratio
+    const nx = -my * ratio;
+    const ny =  mx * ratio;
+
+    const steps = Math.max(8, Math.ceil(sweep / ARC_STEP));
+    const pts   = [];
+
+    for (let k = 0; k <= steps; k++) {
+      const t = t0 + sweep * k / steps;
+      pts.push([
+        cx + mx * Math.cos(t) + nx * Math.sin(t),
+        cy + my * Math.cos(t) + ny * Math.sin(t)
+      ]);
+    }
+
+    return ccw ? pts : pts.reverse();
+  }
+
+  /**
+   * Join edge pieces into one loop. Edges are usually in order, but
+   * sometimes reversed or shuffled, so match each piece to the nearest
+   * free end.
+   */
+  function chainPieces(pieces) {
+
+    if (!pieces.length) return [];
+
+    const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+    // Tolerance from the overall size of the loop
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+
+    for (const piece of pieces) {
+      for (const q of piece) {
+        if (q[0] < minX) minX = q[0];
+        if (q[0] > maxX) maxX = q[0];
+        if (q[1] < minY) minY = q[1];
+        if (q[1] > maxY) maxY = q[1];
+      }
+    }
+
+    const tol = Math.max(Math.hypot(maxX - minX, maxY - minY) * 1e-6, 1e-9);
+
+    // Point the first piece towards the second
+    let first = pieces[0];
+
+    if (pieces.length > 1) {
+      const next  = pieces[1];
+      const head  = Math.min(dist(first[0], next[0]), dist(first[0], next[next.length - 1]));
+      const tail  = Math.min(dist(first[first.length - 1], next[0]), dist(first[first.length - 1], next[next.length - 1]));
+      if (head < tail) first = [...first].reverse();
+    }
+
+    const out  = [...first];
+    const used = new Array(pieces.length).fill(false);
+    used[0] = true;
+
+    let cursor = 1;
+
+    for (let n = 1; n < pieces.length; n++) {
+
+      const end = out[out.length - 1];
+
+      while (cursor < pieces.length && used[cursor]) cursor++;
+
+      // Next piece in file order, if it connects
+      let best    = -1;
+      let reverse = false;
+
+      if (cursor < pieces.length) {
+        const p = pieces[cursor];
+        if (dist(end, p[0]) <= tol)                { best = cursor; }
+        else if (dist(end, p[p.length - 1]) <= tol) { best = cursor; reverse = true; }
+      }
+
+      // Otherwise the nearest free piece
+      if (best < 0) {
+
+        let bestD = Infinity;
+
+        for (let k = 1; k < pieces.length; k++) {
+
+          if (used[k]) continue;
+
+          const p  = pieces[k];
+          const ds = dist(end, p[0]);
+          const de = dist(end, p[p.length - 1]);
+
+          if (ds < bestD) { bestD = ds; best = k; reverse = false; }
+          if (de < bestD) { bestD = de; best = k; reverse = true;  }
+        }
+      }
+
+      used[best] = true;
+
+      const piece = reverse ? [...pieces[best]].reverse() : pieces[best];
+      const skip  = dist(end, piece[0]) <= tol ? 1 : 0;
+
+      for (let k = skip; k < piece.length; k++) out.push(piece[k]);
+    }
+
+    return dropClosingPoint(out, tol);
+  }
+
+  function dropClosingPoint(pts, tol = 1e-9) {
+
+    if (pts.length > 1) {
+      const a = pts[0];
+      const b = pts[pts.length - 1];
+      if (Math.hypot(a[0] - b[0], a[1] - b[1]) <= tol) pts.pop();
+    }
+
+    return pts;
+  }
+
+
+  // ---------- Hatch loop topology ----------
+
+  function pointInLoop(x, y, loop) {
+
+    let inside = false;
+
+    for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
+
+      const xi = loop[i][0], yi = loop[i][1];
+      const xj = loop[j][0], yj = loop[j][1];
+
+      if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) {
+        inside = !inside;
+      }
+    }
+
+    return inside;
+  }
+
+  /**
+   * Nesting of the loops: depth = how many other loops contain it,
+   * parent = the innermost loop containing it (or -1).
+   */
+  function loopNesting(loops) {
+
+    const boxes = loops.map((loop) => {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const q of loop) {
+        if (q[0] < x0) x0 = q[0];
+        if (q[0] > x1) x1 = q[0];
+        if (q[1] < y0) y0 = q[1];
+        if (q[1] > y1) y1 = q[1];
+      }
+      return [x0, y0, x1, y1];
+    });
+
+    const containers = loops.map((loop, k) => {
+
+      // Test with the middle of the first edge, a little less likely than a
+      // vertex to sit exactly on a neighbouring loop
+      const x = (loop[0][0] + loop[1][0]) / 2;
+      const y = (loop[0][1] + loop[1][1]) / 2;
+
+      const list = [];
+
+      for (let j = 0; j < loops.length; j++) {
+
+        if (j === k) continue;
+
+        const b = boxes[j];
+        if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue;
+
+        if (pointInLoop(x, y, loops[j])) list.push(j);
+      }
+
+      return list;
+    });
+
+    const depth  = containers.map((list) => list.length);
+    const parent = containers.map((list) => {
+      let best = -1;
+      for (const j of list) {
+        if (best < 0 || depth[j] > depth[best]) best = j;
+      }
+      return best;
+    });
+
+    return { depth, parent };
+  }
+
+
+  function arcReader(e, c, v) {
+    switch (c) {
+      case 40: e.r  = num(v); return true;
+      case 50: e.a0 = num(v); return true;
+      case 51: e.a1 = num(v); return true;
+    }
+    return false;
+  }
+
+  function faceReader(e, c, v) {
+    if (c === 70) { e.flags = int(v); return true; }
+    return false;
+  }
+
+
+  // =====================================================================
+  // 6. Model builder
+  // =====================================================================
+  //
+  // Walks the entities (expanding blocks) and gathers geometry into batches
+  // keyed by (kind, layer, colour). Each batch becomes one three.js object,
+  // so even very large drawings need only a few hundred draw calls.
+  //
+  // Coordinates are kept in double precision here. When everything has been
+  // gathered, an origin near the middle of the model is subtracted before
+  // writing to Float32 GPU buffers. That stops OS grid coordinates jittering.
+
+  class ModelBuilder {
+
+    constructor(doc) {
+      this.doc       = doc;
+      this.batches   = new Map();
+      this.records   = [];            // one per drawn entity instance, for picking
+      this.layerUse  = new Map();     // layer name -> drawn entity count
+      this.drawn     = {};            // entity type -> count
+      this.skipped   = {};            // entity type -> count
+      this.missingBlocks = new Set();
+      this.denseHatches  = 0;             // pattern hatches drawn as outlines only
+      this.hatchSegments = 0;             // running total, against HATCH_TOTAL_LIMIT
+      this.cur       = null;          // { layer, colour, id } for the entity being drawn
+    }
+
+
+    // ---------- Entry point ----------
+
+    build() {
+
+      const ctx = { M: null, layer: null, colour: undefined, path: [], depth: 0, stack: [], top: true };
+
+      for (const e of this.doc.entities) {
+        this.draw(e, ctx);
+      }
+
+      return this.finish();
+    }
+
+
+    // ---------- Layers and colours ----------
+
+    layer(name) {
+
+      const key = name.toUpperCase();
+      let layer = this.doc.layers.get(key);
+
+      if (!layer) {
+        layer = { name, aci: 7, rgb: null, off: false, frozen: false };
+        this.doc.layers.set(key, layer);
+      }
+
+      return layer;
+    }
+
+    layerColour(layer) {
+      return layer.rgb !== null ? layer.rgb : aciToColour(layer.aci);
+    }
+
+    resolveColour(e, ctx, layer) {
+
+      if (e.rgb !== null) return e.rgb;                                // true colour
+      if (e.aci === 0)    return ctx.colour !== undefined ? ctx.colour : FOREGROUND;   // ByBlock
+      if (e.aci === 256)  return this.layerColour(layer);              // ByLayer
+
+      return aciToColour(e.aci);
+    }
+
+    describeColour(e) {
+      if (e.rgb !== null) return 'RGB ' + [(e.rgb >> 16) & 255, (e.rgb >> 8) & 255, e.rgb & 255].join(', ');
+      if (e.aci === 0)    return 'ByBlock';
+      if (e.aci === 256)  return 'ByLayer';
+      return 'ACI ' + e.aci;
+    }
+
+
+    // ---------- Drawing ----------
+
+    draw(e, ctx) {
+
+      if (e.hidden) return;
+      if (ctx.top && e.paper) return;          // paper space entities
+
+      const layer = this.layer((e.layer === '0' && ctx.layer) ? ctx.layer : e.layer);
+      const fn    = DRAWERS[e.type];
+
+      if (!fn) {
+        this.skipped[e.type] = (this.skipped[e.type] || 0) + 1;
+        return;
+      }
+
+      this.cur = {
+        layer:  layer.name,
+        colour: this.resolveColour(e, ctx, layer),
+        id:     -1,
+        e,
+        ctx
+      };
+
+      fn.call(this, e, ctx, layer);
+    }
+
+    /** Start a pick record for the current entity. Call before emitting geometry. */
+    begin(label, info = []) {
+
+      const c = this.cur;
+
+      c.id = this.records.length;
+
+      this.records.push({
+        type:   label || c.e.type,
+        layer:  c.layer,
+        colour: this.describeColour(c.e),
+        handle: c.e.handle,
+        path:   c.ctx.path,
+        info
+      });
+
+      this.drawn[c.e.type] = (this.drawn[c.e.type] || 0) + 1;
+      this.layerUse.set(c.layer, (this.layerUse.get(c.layer) || 0) + 1);
+    }
+
+
+    // ---------- Primitive emitters (world coordinates) ----------
+
+    batch(kind) {
+
+      const c   = this.cur;
+      const key = kind + '\u0001' + c.layer + '\u0001' + c.colour;
+
+      let b = this.batches.get(key);
+
+      if (!b) {
+        b = { kind, layer: c.layer, colour: c.colour, pos: [], uv: null, ids: [] };
+        if (kind === 'text') b.uv = [];
+        this.batches.set(key, b);
+      }
+
+      return b;
+    }
+
+    segment(a, b, kind = 'line') {
+      const bt = this.batch(kind);
+      bt.pos.push(a[0], a[1], a[2], b[0], b[1], b[2]);
+      bt.ids.push(this.cur.id);
+    }
+
+    triangle(a, b, c, kind = 'face') {
+      const bt = this.batch(kind);
+      bt.pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+      bt.ids.push(this.cur.id);
+    }
+
+    point(p, kind = 'point') {
+      const bt = this.batch(kind);
+      bt.pos.push(p[0], p[1], p[2]);
+      bt.ids.push(this.cur.id);
+    }
+
+
+    // ---------- Helpers working in local coordinates with a matrix ----------
+
+    path(m, pts, closed, kind = 'line') {
+
+      const w = pts.map((p) => xf(m, p));
+
+      for (let i = 0; i < w.length - 1; i++) {
+        this.segment(w[i], w[i + 1], kind);
+      }
+
+      if (closed && w.length > 2) {
+        this.segment(w[w.length - 1], w[0], kind);
+      }
+    }
+
+    /** Filled polygon, fan-triangulated (fine for the convex faces DXF uses) */
+    polygon(m, pts) {
+
+      const w = pts.map((p) => xf(m, p));
+
+      for (let i = 1; i < w.length - 1; i++) {
+        this.triangle(w[0], w[i], w[i + 1]);
+      }
+    }
+
+    /**
+     * Extrude an outline by a thickness along local Z: side faces, a top
+     * outline, and vertical edges at the listed corner indices.
+     */
+    extrude(m, pts, thickness, corners) {
+
+      const top = pts.map((p) => [p[0], p[1], p[2] + thickness]);
+
+      this.path(m, top, false);
+
+      for (let i = 0; i < pts.length - 1; i++) {
+        this.polygon(m, [pts[i], pts[i + 1], top[i + 1], top[i]]);
+      }
+
+      for (const i of corners) {
+        this.path(m, [pts[i], top[i]], false);
+      }
+    }
+
+
+    // ---------- Text ----------
+
+    /** Emit one line of text. Local units: x along the baseline, y up. */
+    textLine(m, str, em, x0, y0) {
+
+      const bt = this.batch('text');
+      let pen  = 0;
+
+      for (const ch of str) {
+
+        const g = ATLAS.glyph(ch);
+
+        if (ch !== ' ') {
+
+          const xa = x0 + (pen + ATLAS.left)  * em;
+          const xb = x0 + (pen + ATLAS.right) * em;
+          const ya = y0 + ATLAS.bottom * em;
+          const yb = y0 + ATLAS.top    * em;
+
+          const p0 = xf(m, [xa, ya, 0]);
+          const p1 = xf(m, [xb, ya, 0]);
+          const p2 = xf(m, [xb, yb, 0]);
+          const p3 = xf(m, [xa, yb, 0]);
+
+          bt.pos.push(...p0, ...p1, ...p2,  ...p0, ...p2, ...p3);
+          bt.uv.push(
+            g.u0, g.v0,  g.u1, g.v0,  g.u1, g.v1,
+            g.u0, g.v0,  g.u1, g.v1,  g.u0, g.v1
+          );
+          bt.ids.push(this.cur.id, this.cur.id);
+        }
+
+        pen += g.advance;
+      }
+    }
+
+
+    /**
+     * Local origin for the GPU buffers: the median vertex position, rounded.
+     * A median rather than the extents centre means a stray object at 0,0 in
+     * a drawing on OS grid coordinates can't drag the origin away from the
+     * real geometry and cost it precision.
+     */
+    medianOrigin() {
+
+      const total = [...this.batches.values()].reduce((n, b) => n + b.pos.length / 3, 0);
+      const step  = Math.max(1, Math.floor(total / 200000));
+      const axes  = [[], [], []];
+
+      let index = 0;
+
+      for (const b of this.batches.values()) {
+        for (let i = 0; i < b.pos.length; i += 3, index++) {
+          if (index % step !== 0) continue;
+          axes[0].push(b.pos[i]);
+          axes[1].push(b.pos[i + 1]);
+          axes[2].push(b.pos[i + 2]);
+        }
+      }
+
+      return axes.map((values) => {
+        values.sort((a, b) => a - b);
+        return Math.round(values[Math.floor(values.length / 2)]);
+      });
+    }
+
+
+    // ---------- Finish: rebase on a local origin and pack into typed arrays ----------
+
+    finish() {
+
+      const min = [Infinity, Infinity, Infinity];
+      const max = [-Infinity, -Infinity, -Infinity];
+
+      for (const b of this.batches.values()) {
+        const p = b.pos;
+        for (let i = 0; i < p.length; i += 3) {
+          for (let k = 0; k < 3; k++) {
+            const v = p[i + k];
+            if (v < min[k]) min[k] = v;
+            if (v > max[k]) max[k] = v;
+          }
+        }
+      }
+
+      const empty = !(min[0] <= max[0]);
+
+      const origin = empty ? [0, 0, 0] : this.medianOrigin();
+
+      const batches = [];
+
+      for (const b of this.batches.values()) {
+
+        const pos = new Float32Array(b.pos.length);
+
+        for (let i = 0; i < b.pos.length; i += 3) {
+          pos[i]     = b.pos[i]     - origin[0];
+          pos[i + 1] = b.pos[i + 1] - origin[1];
+          pos[i + 2] = b.pos[i + 2] - origin[2];
+        }
+
+        batches.push({
+          kind:   b.kind,
+          layer:  b.layer,
+          colour: b.colour,
+          pos,
+          uv:     b.uv ? new Float32Array(b.uv) : null,
+          ids:    Uint32Array.from(b.ids)
+        });
+      }
+
+      return {
+        empty,
+        origin,
+        min,
+        max,
+        batches,
+        records:  this.records,
+        layerUse: this.layerUse,
+        drawn:    this.drawn,
+        skipped:  this.skipped,
+        missingBlocks: this.missingBlocks,
+        denseHatches:  this.denseHatches
+      };
+    }
+  }
+
+
+  // =====================================================================
+  // 7. Entity drawers (called with `this` = ModelBuilder)
+  // =====================================================================
+
+  const DRAWERS = {
+
+    LINE(e, ctx) {
+
+      const p1 = e.pts?.[0] || [0, 0, 0];
+      const p2 = e.pts?.[1] || [0, 0, 0];
+
+      const a = xf(ctx.M, p1);
+      const b = xf(ctx.M, p2);
+
+      this.begin('LINE', [['Length', Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])]]);
+
+      // LINE points are in WCS; thickness runs along the extrusion direction
+      if (e.thick) {
+        const n  = normalise(e.ext);
+        const t  = [n[0] * e.thick, n[1] * e.thick, n[2] * e.thick];
+        const q1 = [p1[0] + t[0], p1[1] + t[1], p1[2] + t[2]];
+        const q2 = [p2[0] + t[0], p2[1] + t[1], p2[2] + t[2]];
+
+        this.path(ctx.M, [p1, p2, q2, q1], true);
+        this.polygon(ctx.M, [p1, p2, q2, q1]);
+        return;
+      }
+
+      this.segment(a, b);
+    },
+
+
+    POINT(e, ctx) {
+
+      const p = e.pts?.[0] || [0, 0, 0];
+
+      this.begin('POINT');
+      this.point(xf(ctx.M, p));
+
+      if (e.thick) {
+        const n = normalise(e.ext);
+        this.path(ctx.M, [p, [p[0] + n[0] * e.thick, p[1] + n[1] * e.thick, p[2] + n[2] * e.thick]], false);
+      }
+    },
+
+
+    CIRCLE(e, ctx) {
+
+      const c = e.pts?.[0] || [0, 0, 0];
+      const r = e.r || 0;
+      const m = mul(ctx.M, ocsMatrix(e.ext));
+
+      const pts = arcPoints(c[0], c[1], c[2], r, 0, Math.PI * 2);
+      pts[pts.length - 1] = pts[0];
+
+      this.begin('CIRCLE', [['Radius', r], ['Diameter', 2 * r]]);
+
+      if (e.thick) {
+        this.extrude(m, pts, e.thick, []);
+      }
+
+      this.path(m, pts, false);
+    },
+
+
+    ARC(e, ctx) {
+
+      const c = e.pts?.[0] || [0, 0, 0];
+      const r = e.r || 0;
+      const m = mul(ctx.M, ocsMatrix(e.ext));
+
+      const a0 = deg(e.a0 || 0);
+      let sweep = deg(e.a1 || 0) - a0;
+      while (sweep <= 0) sweep += Math.PI * 2;
+
+      const pts = arcPoints(c[0], c[1], c[2], r, a0, sweep);
+
+      this.begin('ARC', [['Radius', r], ['Start angle', e.a0 || 0], ['End angle', e.a1 || 0]]);
+
+      if (e.thick) {
+        this.extrude(m, pts, e.thick, [0, pts.length - 1]);
+      }
+
+      this.path(m, pts, false);
+    },
+
+
+    ELLIPSE(e, ctx) {
+
+      const c     = e.pts?.[0] || [0, 0, 0];
+      const major = e.pts?.[1] || [1, 0, 0];
+      const ratio = e.ratio || 1;
+      const n     = normalise(e.ext);
+      const minorDir = cross(n, major);
+      const minor = [minorDir[0] * ratio, minorDir[1] * ratio, minorDir[2] * ratio];
+
+      const t0 = e.t0 ?? 0;
+      let sweep = (e.t1 ?? Math.PI * 2) - t0;
+      while (sweep <= 0) sweep += Math.PI * 2;
+
+      const steps = Math.max(8, Math.ceil(sweep / ARC_STEP));
+      const pts   = [];
+
+      for (let k = 0; k <= steps; k++) {
+        const t  = t0 + sweep * k / steps;
+        const ct = Math.cos(t), st = Math.sin(t);
+        pts.push([
+          c[0] + major[0] * ct + minor[0] * st,
+          c[1] + major[1] * ct + minor[1] * st,
+          c[2] + major[2] * ct + minor[2] * st
+        ]);
+      }
+
+      this.begin('ELLIPSE', [['Major radius', Math.hypot(...major)], ['Ratio', ratio]]);
+      this.path(ctx.M, pts, false);
+    },
+
+
+    LWPOLYLINE(e, ctx) {
+
+      const list = e.list || [];
+      if (list.length < 1) return;
+
+      const z      = e.elev || 0;
+      const closed = ((e.flags || 0) & 1) !== 0;
+      const m      = mul(ctx.M, ocsMatrix(e.ext));
+
+      const { pts, corners } = expandBulges(list.map((v) => [v.x, v.y, v.b]), closed, z);
+
+      this.begin('LWPOLYLINE', [['Vertices', list.length], ['Closed', closed ? 'Yes' : 'No']]);
+
+      if (e.thick) {
+        this.extrude(m, pts, e.thick, corners);
+      }
+
+      if (pts.length === 1) {
+        this.point(xf(m, pts[0]));
+        return;
+      }
+
+      this.path(m, pts, false);
+    },
+
+
+    POLYLINE(e, ctx) {
+
+      const flags = e.flags || 0;
+      const verts = e.vertices || [];
+
+      if      (flags & 64) drawPolyface.call(this, e, ctx, verts);
+      else if (flags & 16) drawPolygonMesh.call(this, e, ctx, verts, flags);
+      else if (flags & 8)  draw3dPolyline.call(this, e, ctx, verts, flags);
+      else                 draw2dPolyline.call(this, e, ctx, verts, flags);
+    },
+
+
+    '3DFACE'(e, ctx) {
+
+      const p   = e.pts || [];
+      const p1  = p[0] || [0, 0, 0];
+      const p2  = p[1] || p1;
+      const p3  = p[2] || p2;
+      const p4  = p[3] || p3;
+      const tri = samePoint(p3, p4);
+      const inv = e.flags || 0;
+
+      this.begin('3DFACE', [['Corners', tri ? 3 : 4]]);
+
+      const corners = tri ? [p1, p2, p3] : [p1, p2, p3, p4];
+      this.polygon(ctx.M, corners);
+
+      // Visible edges (bits 1, 2, 4, 8 hide edges 1 to 4)
+      for (let i = 0; i < corners.length; i++) {
+        const edgeBit = (tri && i === 2) ? (inv & 8) : (inv & (1 << i));
+        if (!edgeBit) {
+          this.path(ctx.M, [corners[i], corners[(i + 1) % corners.length]], false, 'edge');
+        }
+      }
+    },
+
+
+    SOLID(e, ctx) { drawSolid.call(this, e, ctx, 'SOLID'); },
+    TRACE(e, ctx) { drawSolid.call(this, e, ctx, 'TRACE'); },
+
+
+    MESH(e, ctx) {
+
+      const v    = e.verts || [];
+      const list = e.faceList || [];
+
+      let faces = 0;
+      let i     = 0;
+
+      const edges = new Set();
+
+      this.begin('MESH');
+
+      while (i < list.length) {
+
+        const count = list[i];
+        const idx   = list.slice(i + 1, i + 1 + count);
+        i += count + 1;
+
+        if (count < 3 || idx.some((k) => k < 0 || k >= v.length)) continue;
+
+        this.polygon(ctx.M, idx.map((k) => v[k]));
+        faces++;
+
+        for (let j = 0; j < count; j++) {
+
+          const a = idx[j];
+          const b = idx[(j + 1) % count];
+          const key = a < b ? a + ',' + b : b + ',' + a;
+
+          if (!edges.has(key)) {
+            edges.add(key);
+            this.path(ctx.M, [v[a], v[b]], false, 'edge');
+          }
+        }
+      }
+
+      this.records[this.cur.id].info = [['Vertices', v.length], ['Faces', faces]];
+    },
+
+
+    SPLINE(e, ctx) {
+
+      const closed = ((e.flags || 0) & 1) !== 0;
+
+      let pts = null;
+
+      if (e.ctrl && e.ctrl.length > (e.degree || 3)) {
+        pts = nurbsPoints(e.degree || 3, e.knots || [], e.ctrl, e.weights || []);
+      }
+
+      if (!pts && e.fit && e.fit.length >= 2) {
+        pts = closed ? [...e.fit, e.fit[0]] : e.fit;
+      }
+
+      if (!pts && e.ctrl && e.ctrl.length >= 2) {
+        pts = e.ctrl;
+      }
+
+      if (!pts) return;
+
+      this.begin('SPLINE', [['Degree', e.degree || 3], ['Control points', (e.ctrl || []).length]]);
+      this.path(ctx.M, pts, false);
+    },
+
+
+    LEADER(e, ctx) {
+
+      if (!e.list || e.list.length < 2) return;
+
+      this.begin('LEADER');
+      this.path(ctx.M, e.list, false);
+    },
+
+
+    INSERT(e, ctx, layer) {
+
+      const block = this.doc.blocks.get((e.name || '').toUpperCase());
+
+      if (!block) {
+        this.missingBlocks.add(e.name || '(unnamed)');
+        return;
+      }
+
+      if (ctx.depth < MAX_BLOCK_DEPTH && !ctx.stack.includes(block)) {
+
+        const colour = this.cur.colour;
+        const ocs    = ocsMatrix(e.ext);
+        const p      = e.pts?.[0] || [0, 0, 0];
+        const base   = block.base;
+
+        const sx = e.sx || 1;
+        const sy = e.sy || 1;
+        const sz = e.sz || 1;
+
+        let cols = Math.max(1, e.cols || 1);
+        let rows = Math.max(1, e.rows || 1);
+
+        if (cols * rows > MAX_ARRAY_COUNT) {
+          cols = Math.min(cols, MAX_ARRAY_COUNT);
+          rows = Math.max(1, Math.floor(MAX_ARRAY_COUNT / cols));
+        }
+
+        const placement = mul(ctx.M, ocs);
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+
+            const local = new THREE.Matrix4()
+              .makeTranslation(p[0], p[1], p[2])
+              .multiply(new THREE.Matrix4().makeRotationZ(deg(e.rot || 0)))
+              .multiply(new THREE.Matrix4().makeTranslation(c * (e.colSp || 0), r * (e.rowSp || 0), 0))
+              .multiply(new THREE.Matrix4().makeScale(sx, sy, sz))
+              .multiply(new THREE.Matrix4().makeTranslation(-base[0], -base[1], -base[2]));
+
+            const child = {
+              M:      mul(placement, local),
+              layer:  layer.name,
+              colour,
+              path:   [...ctx.path, block.name],
+              depth:  ctx.depth + 1,
+              stack:  [...ctx.stack, block],
+              top:    false
+            };
+
+            for (const sub of block.entities) {
+              this.draw(sub, child);
+            }
+          }
+        }
+      }
+
+      this.drawn.INSERT = (this.drawn.INSERT || 0) + 1;
+
+      // Attributes are already in the insert's coordinate space
+      for (const a of e.attribs || []) {
+        this.draw(a, ctx);
+      }
+    },
+
+
+    DIMENSION(e, ctx, layer) {
+
+      const block = this.doc.blocks.get((e.name || '').toUpperCase());
+
+      if (!block || ctx.depth >= MAX_BLOCK_DEPTH) return;
+
+      const child = {
+        M:      ctx.M,
+        layer:  layer.name,
+        colour: this.cur.colour,
+        path:   [...ctx.path, 'Dimension'],
+        depth:  ctx.depth + 1,
+        stack:  [...ctx.stack, block],
+        top:    false
+      };
+
+      for (const sub of block.entities) {
+        this.draw(sub, child);
+      }
+
+      this.drawn.DIMENSION = (this.drawn.DIMENSION || 0) + 1;
+    },
+
+
+    HATCH(e, ctx) {
+
+      // Decode once; block definitions are drawn once per insert
+      if (!e.hatch) {
+        e.hatch = decodeHatch(e.raw || []);
+        e.raw   = null;
+      }
+
+      const h = e.hatch;
+      if (!h.loops.length) return;
+
+      const m     = mul(ctx.M, ocsMatrix(e.ext));
+      const z     = h.elevation;
+      const loops = h.loops;
+
+      // Which loops take part depends on the island style
+      const { depth, parent } = loopNesting(loops);
+      const maxDepth = h.style === 2 ? 0 : h.style === 1 ? 1 : Infinity;
+      const active   = depth.map((d) => d <= maxDepth);
+
+      const toWorld = (q) => xf(m, [q[0], q[1], z]);
+
+      // Net area: outer loops add, islands subtract, alternating with depth
+      let area = 0;
+
+      loops.forEach((loop, k) => {
+        if (active[k]) area += (depth[k] % 2 === 0 ? 1 : -1) * loopArea(loop.map(toWorld));
+      });
+
+      const fillType = h.gradient ? 'Gradient (drawn solid)' : h.solid ? 'Solid' : 'Pattern';
+
+      const info = [['Pattern', h.name || '–'], ['Fill', fillType]];
+      if (!h.solid && !h.gradient) {
+        info.push(['Scale', h.scale], ['Angle', h.angle]);
+      }
+      info.push(['Loops', loops.length], ['Area', area]);
+
+      this.begin('HATCH', info);
+
+      // A gradient is drawn in the average of its colours
+      if (h.gradient && h.gradientColours.length) {
+        this.cur.colour = averageColour(h.gradientColours);
+      }
+
+      if (h.solid || h.gradient) {
+        fillHatch.call(this, loops, depth, parent, active, toWorld);
+        return;
+      }
+
+      const drawn = h.lines.length && patternHatch.call(this, loops.filter((l, k) => active[k]), h.lines, m, z);
+
+      if (!drawn) {
+
+        // No usable pattern, or too dense to draw: show the boundary instead
+        if (h.lines.length) this.denseHatches++;
+
+        loops.forEach((loop, k) => {
+          if (active[k]) this.path(m, loop.map((q) => [q[0], q[1], z]), true, 'hatch');
+        });
+      }
+    },
+
+
+    TEXT(e, ctx)   { drawText.call(this, e, ctx, 'TEXT'); },
+
+    ATTRIB(e, ctx) {
+      if ((e.flags || 0) & 1) return;     // invisible attribute
+      drawText.call(this, e, ctx, 'ATTRIB');
+    },
+
+
+    MTEXT(e, ctx) {
+
+      const raw = (e.parts || []).join('') + (e.text || '');
+      const str = decodeSpecialCodes(stripMText(raw));
+
+      if (!str.trim()) return;
+
+      const h       = e.h > 0 ? e.h : 2.5;
+      const em      = h / CAP_HEIGHT;
+      const width   = e.w || 0;
+      const spacing = (e.ls || 1) * h * 5 / 3;
+      const attach  = e.attach || 1;
+      const col     = (attach - 1) % 3;              // 0 left, 1 centre, 2 right
+      const row     = Math.floor((attach - 1) / 3);  // 0 top, 1 middle, 2 bottom
+
+      const lines = wrapLines(str.split('\n'), width, em);
+
+      // Text frame: insertion point and x direction are WCS; normal from 210
+      const origin = e.pts?.[0] || [0, 0, 0];
+      const normal = normalise(e.ext);
+
+      let xdir;
+
+      if (e.pts?.[1] && Math.hypot(...e.pts[1]) > 1e-12) {
+        xdir = normalise(e.pts[1]);
+      } else {
+        const ocs = ocsMatrix(e.ext);
+        const r   = deg(e.rot || 0);
+        const ax  = ocs ? new THREE.Vector3().setFromMatrixColumn(ocs, 0).toArray() : [1, 0, 0];
+        const ay  = ocs ? new THREE.Vector3().setFromMatrixColumn(ocs, 1).toArray() : [0, 1, 0];
+        xdir = [
+          ax[0] * Math.cos(r) + ay[0] * Math.sin(r),
+          ax[1] * Math.cos(r) + ay[1] * Math.sin(r),
+          ax[2] * Math.cos(r) + ay[2] * Math.sin(r)
+        ];
+      }
+
+      const ydir = normalise(cross(normal, xdir));
+
+      const frame = new THREE.Matrix4().makeBasis(
+        new THREE.Vector3(...xdir),
+        new THREE.Vector3(...ydir),
+        new THREE.Vector3(...normal)
+      ).setPosition(origin[0], origin[1], origin[2]);
+
+      const m = mul(ctx.M, frame);
+
+      const totalHeight = h + (lines.length - 1) * spacing;
+      const yOffset     = row === 0 ? 0 : row === 1 ? totalHeight / 2 : totalHeight;
+
+      this.begin('MTEXT', [['Text', str.length > 160 ? str.slice(0, 160) + '…' : str], ['Height', h]]);
+
+      lines.forEach((line, i) => {
+        const lineWidth = ATLAS.measure(line) * em;
+        const x = col === 0 ? 0 : col === 1 ? -lineWidth / 2 : -lineWidth;
+        const y = yOffset - h - i * spacing;
+        this.textLine(m, line, em, x, y);
+      });
+    }
+  };
+
+
+  // ---------- Hatch drawing helpers ----------
+
+  const HATCH_ROW_LIMIT   = 100000;     // pattern rows per hatch before giving up
+  const HATCH_STEP_LIMIT  = 2000000;    // dash steps per hatch before giving up
+  const HATCH_TOTAL_LIMIT = 4000000;    // pattern segments in the whole drawing
+
+  /** Area of a planar 3D polygon (Newell's method), measured from its first point for precision */
+  function loopArea(pts) {
+
+    const o = pts[0];
+    let ax = 0, ay = 0, az = 0;
+
+    for (let i = 0; i < pts.length; i++) {
+
+      const a = pts[i];
+      const b = pts[(i + 1) % pts.length];
+
+      const x1 = a[0] - o[0], y1 = a[1] - o[1], z1 = a[2] - o[2];
+      const x2 = b[0] - o[0], y2 = b[1] - o[1], z2 = b[2] - o[2];
+
+      ax += y1 * z2 - z1 * y2;
+      ay += z1 * x2 - x1 * z2;
+      az += x1 * y2 - y1 * x2;
+    }
+
+    return Math.hypot(ax, ay, az) / 2;
+  }
+
+  function averageColour(list) {
+
+    let r = 0, g = 0, b = 0;
+
+    for (const c of list) {
+      r += (c >> 16) & 255;
+      g += (c >> 8) & 255;
+      b += c & 255;
+    }
+
+    const n = list.length;
+    return (Math.round(r / n) << 16) | (Math.round(g / n) << 8) | Math.round(b / n);
+  }
+
+  /**
+   * Solid fill: each outer loop (even depth) is triangulated with its
+   * immediate islands as holes. Coordinates are taken relative to the
+   * loop's first point so the triangulator keeps full precision.
+   */
+  function fillHatch(loops, depth, parent, active, toWorld) {
+
+    loops.forEach((outer, k) => {
+
+      if (!active[k] || depth[k] % 2 !== 0) return;
+
+      const holes = [];
+
+      loops.forEach((loop, j) => {
+        if (active[j] && parent[j] === k) holes.push(loop);
+      });
+
+      const ox = outer[0][0];
+      const oy = outer[0][1];
+
+      const toV2 = (loop) => loop.map((q) => new THREE.Vector2(q[0] - ox, q[1] - oy));
+
+      const contour = toV2(outer);
+      const holeV2  = holes.map(toV2);
+
+      const faces    = THREE.ShapeUtils.triangulateShape(contour, holeV2);
+      const vertices = contour.concat(...holeV2);
+      const world    = vertices.map((v) => toWorld([v.x + ox, v.y + oy]));
+
+      for (const f of faces) {
+        this.triangle(world[f[0]], world[f[1]], world[f[2]], 'fill');
+      }
+    });
+  }
+
+  /**
+   * Pattern hatch. For each line family, rows run along `angle` through
+   * base + k * offset. Each row is cut against the boundary edges with the
+   * odd-parity rule, then the dash pattern is laid along the inside spans,
+   * starting from the row's own origin.
+   *
+   * Works in a frame per family: U along the row, T across the rows.
+   * Returns false if the pattern is too dense to draw.
+   */
+  function patternHatch(loops, lines, m, z) {
+
+    // Boundary edges as plain arrays, shared by every family
+    const edgeList = [];
+
+    for (const loop of loops) {
+      for (let i = 0; i < loop.length; i++) {
+        edgeList.push([loop[i], loop[(i + 1) % loop.length]]);
+      }
+    }
+
+    // Collect segments first, so a hatch that turns out too dense draws nothing
+    const segments = [];   // x1, y1, x2, y2 in OCS, for all families
+    const points   = [];   // x, y in OCS, pattern dots
+    let   steps    = 0;
+
+    for (const line of lines) {
+
+      const a  = deg(line.angle);
+      const dx = Math.cos(a), dy = Math.sin(a);       // along the rows
+      let   nx = -dy,         ny = dx;                // across the rows
+
+      // Row spacing; flip the across direction so it is positive
+      let spacing = line.ox * nx + line.oy * ny;
+
+      if (spacing < 0) {
+        nx = -nx;
+        ny = -ny;
+        spacing = -spacing;
+      }
+
+      if (spacing < 1e-9) continue;
+
+      const shift = line.ox * dx + line.oy * dy;      // along-row shift per row
+      const bx    = line.bx;
+      const by    = line.by;
+
+      // Edges in the U / T frame, sorted by their lowest T
+      let tMin = Infinity, tMax = -Infinity;
+
+      const edges = edgeList.map(([p, q]) => {
+
+        const u1 = (p[0] - bx) * dx + (p[1] - by) * dy;
+        const t1 = (p[0] - bx) * nx + (p[1] - by) * ny;
+        const u2 = (q[0] - bx) * dx + (q[1] - by) * dy;
+        const t2 = (q[0] - bx) * nx + (q[1] - by) * ny;
+
+        tMin = Math.min(tMin, t1);
+        tMax = Math.max(tMax, t1);
+
+        return {
+          u1, t1, t2,
+          lo:   Math.min(t1, t2),
+          hi:   Math.max(t1, t2),
+          dudt: t2 !== t1 ? (u2 - u1) / (t2 - t1) : 0
+        };
+      });
+
+      edges.sort((e1, e2) => e1.lo - e2.lo);
+
+      const kFirst = Math.ceil(tMin / spacing);
+      const kLast  = Math.floor(tMax / spacing);
+
+      if (kLast - kFirst + 1 > HATCH_ROW_LIMIT) return false;
+
+      const dashes = line.dashes;
+      const period = dashes.reduce((s, d) => s + Math.abs(d), 0);
+
+      const spans = [];    // t, u0, u1 for this family
+      const dots  = [];    // t, u for this family
+
+      let ptr    = 0;
+      let active = [];
+
+      for (let k = kFirst; k <= kLast; k++) {
+
+        const t = k * spacing;
+
+        // Edges crossing this row, using a half-open rule so a vertex
+        // exactly on the row is counted once
+        while (ptr < edges.length && edges[ptr].lo <= t) active.push(edges[ptr++]);
+        active = active.filter((e) => e.hi > t);
+
+        const xs = [];
+
+        for (const e of active) {
+          if ((e.t1 > t) !== (e.t2 > t)) {
+            xs.push(e.u1 + (t - e.t1) * e.dudt);
+          }
+        }
+
+        if (xs.length < 2) continue;
+        xs.sort((p, q) => p - q);
+
+        const origin = k * shift;               // dash phase starts at the row's origin
+
+        for (let s = 0; s + 1 < xs.length; s += 2) {
+
+          const ua = xs[s];
+          const ub = xs[s + 1];
+
+          if (!dashes.length || period < 1e-12) {
+            spans.push(t, ua, ub);
+            steps++;
+            continue;
+          }
+
+          let pos = origin + Math.floor((ua - origin) / period) * period;
+
+          while (pos < ub) {
+
+            for (const d of dashes) {
+
+              const len = Math.abs(d);
+
+              if (d > 0) {
+                const s0 = Math.max(pos, ua);
+                const s1 = Math.min(pos + len, ub);
+                if (s1 > s0) spans.push(t, s0, s1);
+              } else if (d === 0 && pos >= ua && pos <= ub) {
+                dots.push(t, pos);
+              }
+
+              pos += len;
+              if (++steps > HATCH_STEP_LIMIT) return false;
+              if (pos >= ub) break;
+            }
+          }
+        }
+      }
+
+      // Convert this family's spans back to OCS points
+      for (let i = 0; i < spans.length; i += 3) {
+
+        const t  = spans[i];
+        const u0 = spans[i + 1];
+        const u1 = spans[i + 2];
+
+        segments.push(
+          bx + u0 * dx + t * nx,  by + u0 * dy + t * ny,
+          bx + u1 * dx + t * nx,  by + u1 * dy + t * ny
+        );
+      }
+
+      for (let i = 0; i < dots.length; i += 2) {
+
+        const t = dots[i];
+        const u = dots[i + 1];
+
+        points.push(bx + u * dx + t * nx, by + u * dy + t * ny);
+      }
+    }
+
+    const count = segments.length / 4 + points.length / 2;
+
+    if (this.hatchSegments + count > HATCH_TOTAL_LIMIT) return false;
+
+    this.hatchSegments += count;
+
+    for (let i = 0; i < segments.length; i += 4) {
+      this.segment(
+        xf(m, [segments[i],     segments[i + 1], z]),
+        xf(m, [segments[i + 2], segments[i + 3], z]),
+        'hatch'
+      );
+    }
+
+    // Pattern dots are drawn as small screen-sized points, like AutoCAD
+    for (let i = 0; i < points.length; i += 2) {
+      this.point(xf(m, [points[i], points[i + 1], z]), 'hatchdot');
+    }
+
+    return true;
+  }
+
+
+  // ---------- Drawer helpers ----------
+
+  /** Expand [x, y, bulge] vertices into points. Corners are the indices of real vertices. */
+  function expandBulges(list, closed, z) {
+
+    const pts     = [[list[0][0], list[0][1], z]];
+    const corners = [0];
+
+    const count = closed ? list.length : list.length - 1;
+
+    for (let i = 0; i < count; i++) {
+
+      const a = list[i];
+      const b = list[(i + 1) % list.length];
+
+      pts.push(...bulgePoints(a, b, a[2], z));
+      corners.push(pts.length - 1);
+    }
+
+    return { pts, corners };
+  }
+
+  function wrapLines(paragraphs, width, em) {
+
+    if (!(width > 0)) return paragraphs;
+
+    const out = [];
+
+    for (const para of paragraphs) {
+
+      const words = para.split(' ');
+      let line = '';
+
+      for (const word of words) {
+
+        const trial = line ? line + ' ' + word : word;
+
+        if (line && ATLAS.measure(trial) * em > width * 1.02) {
+          out.push(line);
+          line = word;
+        } else {
+          line = trial;
+        }
+      }
+
+      out.push(line);
+    }
+
+    return out;
+  }
+
+  function drawText(e, ctx, label) {
+
+    const str = decodeSpecialCodes(e.text || '');
+    if (!str.trim()) return;
+
+    const h  = e.h > 0 ? e.h : 2.5;
+    const em = h / CAP_HEIGHT;
+    const wf = e.wf > 0 ? e.wf : 1;
+    const hj = e.hj || 0;
+    const vj = e.vj || 0;
+
+    const p10 = e.pts?.[0] || [0, 0, 0];
+    const p11 = e.pts?.[1];
+
+    const naturalWidth = ATLAS.measure(str) * em * wf;
+
+    let anchor = p10;
+    let rot    = deg(e.rot || 0);
+    let sx     = wf;
+    let sy     = 1;
+    let dx     = 0;
+    let dy     = 0;
+
+    if ((hj === 3 || hj === 5) && p11) {
+
+      // Aligned / fit: text runs between the two points
+      const vx  = p11[0] - p10[0];
+      const vy  = p11[1] - p10[1];
+      const len = Math.hypot(vx, vy);
+
+      if (len > 0 && naturalWidth > 0) {
+        const k = len / naturalWidth;
+        rot = Math.atan2(vy, vx);
+        sx  = wf * k;
+        if (hj === 3) sy = k;
+      }
+
+    } else {
+
+      if ((hj !== 0 || vj !== 0) && p11) anchor = p11;
+
+      if (hj === 1 || hj === 4) dx = -naturalWidth / 2;
+      if (hj === 2)             dx = -naturalWidth;
+
+      if (hj === 4)       dy = -h / 2;
+      else if (vj === 1)  dy = DESCENT * em;
+      else if (vj === 2)  dy = -h / 2;
+      else if (vj === 3)  dy = -h;
+    }
+
+    const mirrorX = ((e.gen || 0) & 2) ? -1 : 1;
+    const mirrorY = ((e.gen || 0) & 4) ? -1 : 1;
+
+    const local = new THREE.Matrix4()
+      .makeTranslation(anchor[0], anchor[1], anchor[2])
+      .multiply(new THREE.Matrix4().makeRotationZ(rot))
+      .multiply(new THREE.Matrix4().makeScale(mirrorX, mirrorY, 1))
+      .multiply(new THREE.Matrix4().makeTranslation(dx, dy, 0))
+      .multiply(new THREE.Matrix4().makeScale(sx, sy, 1));
+
+    const m = mul(mul(this.cur.ctx.M, ocsMatrix(e.ext)), local);
+
+    const info = [['Text', str], ['Height', h]];
+    if (e.tag) info.unshift(['Tag', e.tag]);
+
+    this.begin(label, info);
+    this.textLine(m, str, em, 0, 0);
+  }
+
+  function drawSolid(e, ctx, label) {
+
+    const p  = e.pts || [];
+    const p1 = p[0] || [0, 0, 0];
+    const p2 = p[1] || p1;
+    const p3 = p[2] || p2;
+    const p4 = p[3] || p3;
+
+    // DXF SOLID corner order is 1, 2, 4, 3 around the outline
+    const outline = samePoint(p3, p4) ? [p1, p2, p3] : [p1, p2, p4, p3];
+    const m = mul(ctx.M, ocsMatrix(e.ext));
+
+    this.begin(label);
+    this.polygon(m, outline);
+    this.path(m, outline, true, 'edge');
+
+    if (e.thick) {
+      const closedPts = [...outline, outline[0]];
+      const top       = outline.map((q) => [q[0], q[1], q[2] + e.thick]);
+      this.extrude(m, closedPts, e.thick, outline.map((q, i) => i));
+      this.polygon(m, top);
+    }
+  }
+
+  function draw2dPolyline(e, ctx, verts, flags) {
+
+    const list = verts
+      .filter((v) => !((v.flags || 0) & 16))          // skip spline frame control points
+      .map((v) => {
+        const p = v.pts?.[0] || [0, 0, 0];
+        return [p[0], p[1], v.bulge || 0];
+      });
+
+    if (!list.length) return;
+
+    const z      = e.pts?.[0]?.[2] || 0;
+    const closed = (flags & 1) !== 0;
+    const m      = mul(ctx.M, ocsMatrix(e.ext));
+
+    const { pts, corners } = expandBulges(list, closed, z);
+
+    this.begin('POLYLINE (2D)', [['Vertices', list.length], ['Closed', closed ? 'Yes' : 'No']]);
+
+    if (e.thick) {
+      this.extrude(m, pts, e.thick, corners);
+    }
+
+    this.path(m, pts, false);
+  }
+
+  function draw3dPolyline(e, ctx, verts, flags) {
+
+    const pts = verts
+      .filter((v) => !((v.flags || 0) & 16))
+      .map((v) => v.pts?.[0] || [0, 0, 0]);
+
+    if (pts.length < 2) return;
+
+    const closed = (flags & 1) !== 0;
+
+    this.begin('POLYLINE (3D)', [['Vertices', pts.length], ['Closed', closed ? 'Yes' : 'No']]);
+    this.path(ctx.M, pts, closed);
+  }
+
+  function drawPolyface(e, ctx, verts) {
+
+    const positions = [];
+    const faces     = [];
+
+    for (const v of verts) {
+
+      const f = v.flags || 0;
+
+      if ((f & 128) && (f & 64)) {
+        positions.push(v.pts?.[0] || [0, 0, 0]);
+      } else if (f & 128) {
+        faces.push(v.idx || [0, 0, 0, 0]);
+      }
+    }
+
+    this.begin('POLYLINE (polyface mesh)', [['Vertices', positions.length], ['Faces', faces.length]]);
+
+    for (const face of faces) {
+
+      const idx = face.filter((k) => k !== 0);
+      const pts = idx.map((k) => positions[Math.abs(k) - 1]);
+
+      if (pts.length < 3 || pts.some((q) => !q)) continue;
+
+      this.polygon(ctx.M, pts);
+
+      // A negative index hides the edge that starts at that vertex
+      for (let i = 0; i < idx.length; i++) {
+        if (idx[i] > 0) {
+          this.path(ctx.M, [pts[i], pts[(i + 1) % pts.length]], false, 'edge');
+        }
+      }
+    }
+  }
+
+  function drawPolygonMesh(e, ctx, verts, flags) {
+
+    let m = e.m || 0;
+    let n = e.n || 0;
+
+    let pts = verts.map((v) => v.pts?.[0] || [0, 0, 0]);
+
+    // Smoothed meshes list control points first (flag 16), then the surface points
+    const surface = verts.filter((v) => !((v.flags || 0) & 16)).map((v) => v.pts?.[0] || [0, 0, 0]);
+
+    if (e.md && e.nd && surface.length === e.md * e.nd && surface.length !== pts.length) {
+      pts = surface;
+      m   = e.md;
+      n   = e.nd;
+    }
+
+    if (m < 2 || n < 2 || pts.length < m * n) return;
+
+    const closedM = (flags & 1) !== 0;
+    const closedN = (flags & 32) !== 0;
+
+    const at = (i, j) => pts[(i % m) * n + (j % n)];
+
+    this.begin('POLYLINE (polygon mesh)', [['Size', m + ' × ' + n]]);
+
+    const iMax = closedM ? m : m - 1;
+    const jMax = closedN ? n : n - 1;
+
+    for (let i = 0; i < iMax; i++) {
+      for (let j = 0; j < jMax; j++) {
+        this.polygon(ctx.M, [at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)]);
+      }
+    }
+
+    // Grid lines
+    for (let i = 0; i < m; i++) {
+      const row = [];
+      for (let j = 0; j < n; j++) row.push(at(i, j));
+      this.path(ctx.M, row, closedN, 'edge');
+    }
+
+    for (let j = 0; j < n; j++) {
+      const column = [];
+      for (let i = 0; i < m; i++) column.push(at(i, j));
+      this.path(ctx.M, column, closedM, 'edge');
+    }
+  }
+
+
+  // =====================================================================
+  // 8. three.js scene
+  // =====================================================================
+
+  const viewportEl = document.getElementById('viewport');
+  const canvas     = document.getElementById('canvas');
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.localClippingEnabled = true;
+  renderer.autoClear = false;
+
+  const scene = new THREE.Scene();
+
+  const perspCamera = new THREE.PerspectiveCamera(40, 1, 0.1, 1000);
+  const orthoCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, -1000, 1000);
+
+  perspCamera.up.set(0, 0, 1);
+  orthoCamera.up.set(0, 0, 1);
+  perspCamera.position.set(-10, -10, 10);
+  orthoCamera.position.set(-10, -10, 10);
+
+  let camera    = perspCamera;
+  let orthoSize = 10;                      // world height of the ortho view at zoom 1
+
+  const controls = new OrbitControls(camera, canvas);
+  controls.enableDamping      = false;
+  controls.screenSpacePanning = true;
+  controls.zoomToCursor       = true;
+  controls.zoomSpeed          = 1.2;
+  controls.mouseButtons = {
+    LEFT:   THREE.MOUSE.ROTATE,
+    MIDDLE: THREE.MOUSE.PAN,
+    RIGHT:  THREE.MOUSE.PAN
+  };
+
+  // Lights: soft sky light plus a headlight that follows the camera
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x8c959f, 1.6);
+  hemi.position.set(0, 0, 1);
+  scene.add(hemi);
+
+  const headlight = new THREE.DirectionalLight(0xffffff, 1.5);
+  scene.add(headlight);
+  scene.add(headlight.target);
+
+  // Section clipping plane, shared by every model material
+  const sectionPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 1e15);
+  const CLIP_PLANES  = [sectionPlane];
+
+  // Overlays that are not clipped
+  const overlayRoot = new THREE.Group();
+  scene.add(overlayRoot);
+
+  let modelRoot = null;
+
+
+  // ---------- Axis gizmo (bottom-left corner) ----------
+
+  const gizmoScene  = new THREE.Scene();
+  const gizmoCamera = new THREE.OrthographicCamera(-1.6, 1.6, 1.6, -1.6, 0.1, 10);
+  gizmoCamera.up.set(0, 0, 1);
+
+  buildGizmo();
+
+  function buildGizmo() {
+
+    const axes = [
+      { dir: [1, 0, 0], colour: 0xcf222e, label: 'X' },
+      { dir: [0, 1, 0], colour: 0x1a7f37, label: 'Y' },
+      { dir: [0, 0, 1], colour: 0x0969da, label: 'Z' }
+    ];
+
+    for (const a of axes) {
+
+      const geom = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(...a.dir)
+      ]);
+
+      gizmoScene.add(new THREE.Line(geom, new THREE.LineBasicMaterial({ color: a.colour })));
+
+      const cone = new THREE.Mesh(
+        new THREE.ConeGeometry(0.08, 0.25, 12),
+        new THREE.MeshBasicMaterial({ color: a.colour })
+      );
+      cone.position.set(...a.dir.map((d) => d * 0.95));
+      cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...a.dir));
+      gizmoScene.add(cone);
+
+      const labelCanvas = document.createElement('canvas');
+      labelCanvas.width = labelCanvas.height = 64;
+      const c2 = labelCanvas.getContext('2d');
+      c2.font = 'bold 44px Arial, sans-serif';
+      c2.fillStyle = intToHex(a.colour);
+      c2.textAlign = 'center';
+      c2.textBaseline = 'middle';
+      c2.fillText(a.label, 32, 34);
+
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: new THREE.CanvasTexture(labelCanvas),
+        depthTest: false
+      }));
+      sprite.position.set(...a.dir.map((d) => d * 1.3));
+      sprite.scale.set(0.5, 0.5, 0.5);
+      gizmoScene.add(sprite);
+    }
+  }
+
+
+  // ---------- Text atlas texture ----------
+
+  const atlasTexture = new THREE.CanvasTexture(ATLAS.canvas);
+  atlasTexture.colorSpace  = THREE.SRGBColorSpace;
+  atlasTexture.anisotropy  = renderer.capabilities.getMaxAnisotropy();
+  atlasTexture.minFilter   = THREE.LinearMipmapLinearFilter;
+  atlasTexture.magFilter   = THREE.LinearFilter;
+
+
+  // =====================================================================
+  // 9. App state
+  // =====================================================================
+
+  const state = {
+    model:       null,      // output of ModelBuilder plus some extras
+    fileName:    '',
+    fileSize:    0,
+    doc:         null,
+    layers:      new Map(), // name -> { name, colour, visible, group, count, off, frozen }
+    kinds:       { line: true, face: true, edge: true, text: true, point: true, fill: true, hatch: true, hatchdot: true },
+    darkBg:      false,
+    materials:   [],        // { mat, kind, colour } for theme recolouring
+    units:       '',
+    measuring:   false,
+    measurePts:  [],
+    selection:   null,
+    section:     { on: false, axis: 'z', flip: false, t: 0.5 },
+    isoIndex:    0
+  };
+
+  try {
+    state.darkBg = localStorage.getItem('dxfViewer.darkBg') === '1';
+  } catch (err) { /* storage unavailable */ }
+
+
+  // =====================================================================
+  // 10. Colours and materials
+  // =====================================================================
+
+  function displayColour(kind, colour) {
+
+    const dark = state.darkBg;
+
+    if (colour === FOREGROUND) {
+      if (kind === 'face') return dark ? 0xc9d1d9 : 0xd0d7de;
+      if (kind === 'edge') return dark ? 0x8c959f : 0x57606a;
+      return dark ? 0xe6edf3 : 0x1f2328;
+    }
+
+    if (kind === 'edge') {
+      return darken(colour, 0.6);
+    }
+
+    return colour;
+  }
+
+  function darken(colour, f) {
+    const r = Math.round(((colour >> 16) & 255) * f);
+    const g = Math.round(((colour >> 8) & 255) * f);
+    const b = Math.round((colour & 255) * f);
+    return (r << 16) | (g << 8) | b;
+  }
+
+  function makeMaterial(kind, colour) {
+
+    const color = displayColour(kind, colour);
+    let mat;
+
+    switch (kind) {
+
+      case 'face':
+        mat = new THREE.MeshLambertMaterial({
+          color,
+          side: THREE.DoubleSide,
+          polygonOffset: true,
+          polygonOffsetFactor: 1,
+          polygonOffsetUnits: 1
+        });
+        break;
+
+      case 'fill':
+        // Hatch fills are flat colour, like AutoCAD, and sit just behind
+        // any lines or text in the same plane
+        mat = new THREE.MeshBasicMaterial({
+          color,
+          side: THREE.DoubleSide,
+          polygonOffset: true,
+          polygonOffsetFactor: 2,
+          polygonOffsetUnits: 2
+        });
+        break;
+
+      case 'point':
+        mat = new THREE.PointsMaterial({ color, size: 5, sizeAttenuation: false });
+        break;
+
+      case 'hatchdot':
+        mat = new THREE.PointsMaterial({ color, size: 2, sizeAttenuation: false });
+        break;
+
+      case 'text':
+        mat = new THREE.MeshBasicMaterial({
+          color,
+          map: atlasTexture,
+          transparent: true,
+          depthWrite: false,
+          alphaTest: 0.05,
+          side: THREE.DoubleSide
+        });
+        break;
+
+      default:
+        mat = new THREE.LineBasicMaterial({ color });
+    }
+
+    mat.clippingPlanes = CLIP_PLANES;
+    state.materials.push({ mat, kind, colour });
+
+    return mat;
+  }
+
+  function applyTheme() {
+
+    invalidate();
+
+    const dark = state.darkBg;
+
+    renderer.setClearColor(dark ? 0x0d1117 : 0xf6f8fa, 1);
+    viewportEl.style.background = dark ? '#0d1117' : '#f6f8fa';
+
+    for (const m of state.materials) {
+      m.mat.color.setHex(displayColour(m.kind, m.colour));
+    }
+
+    document.getElementById('darkViewport').checked = dark;
+
+    renderLayerList();
+  }
+
+  function swatchHex(colour) {
+    return intToHex(displayColour('line', colour));
+  }
+
+
+  // =====================================================================
+  // 11. Loading a file
+  // =====================================================================
+
+  const fileInput = document.getElementById('fileInput');
+
+  document.getElementById('btnOpen').addEventListener('click', () => fileInput.click());
+  document.getElementById('btnOpen2').addEventListener('click', () => fileInput.click());
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) loadFile(fileInput.files[0]);
+    fileInput.value = '';
+  });
+
+  // Drag and drop anywhere on the viewport
+  let dragDepth = 0;
+
+  viewportEl.addEventListener('dragenter', (ev) => {
+    ev.preventDefault();
+    dragDepth++;
+    viewportEl.classList.add('dragging');
+  });
+
+  viewportEl.addEventListener('dragleave', () => {
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) viewportEl.classList.remove('dragging');
+  });
+
+  viewportEl.addEventListener('dragover', (ev) => ev.preventDefault());
+
+  viewportEl.addEventListener('drop', (ev) => {
+    ev.preventDefault();
+    dragDepth = 0;
+    viewportEl.classList.remove('dragging');
+    const file = ev.dataTransfer?.files?.[0];
+    if (file) loadFile(file);
+  });
+
+  const nextFrame = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+  function showLoading(text) {
+
+    const dialog = document.getElementById('loadingCard');
+
+    dialog.innerHTML =
+      '<div class="dialog-body">' +
+        '<div class="loading-row">' +
+          '<div class="spinner"></div>' +
+          '<div>' + escapeHtml(text) + '</div>' +
+        '</div>' +
+      '</div>';
+
+    document.getElementById('loading').classList.remove('hidden');
+  }
+
+  function showError(message) {
+
+    const dialog = document.getElementById('loadingCard');
+
+    dialog.innerHTML =
+      '<div class="dialog-head">' +
+        '<div class="grooves"></div>' +
+        '<h2>Couldn\'t open the file</h2>' +
+        '<div class="grooves"></div>' +
+      '</div>' +
+      '<div class="dialog-body"><div class="error-text">' + escapeHtml(message) + '</div></div>' +
+      '<div class="dialog-foot">' +
+        '<span class="ring"><button class="btn" id="btnErrorClose">Close</button></span>' +
+      '</div>';
+
+    document.getElementById('loading').classList.remove('hidden');
+
+    // Close is the default button, so Enter closes it too
+    const close = document.getElementById('btnErrorClose');
+    close.addEventListener('click', hideLoading);
+    close.focus();
+  }
+
+  function hideLoading() {
+    document.getElementById('loading').classList.add('hidden');
+  }
+
+  async function loadFile(file) {
+
+    try {
+
+      showLoading('Reading ' + file.name + '…');
+      await nextFrame();
+
+      const buffer = await file.arrayBuffer();
+      const head   = new TextDecoder('latin1').decode(new Uint8Array(buffer, 0, Math.min(32, buffer.byteLength)));
+
+      if (head.startsWith('AutoCAD Binary DXF')) {
+        throw new Error('This is a binary DXF. Save it again as an ASCII DXF (DXFOUT, untick "Binary").');
+      }
+
+      if (/^AC10\d\d/.test(head)) {
+        throw new Error('This is a DWG file. Save it as a DXF from AutoCAD first (SAVEAS → DXF).');
+      }
+
+      let text;
+
+      try {
+        text = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+      } catch (err) {
+        text = new TextDecoder('windows-1252').decode(buffer);
+      }
+
+      showLoading('Parsing ' + formatBytes(file.size) + '…');
+      await nextFrame();
+
+      const t0  = performance.now();
+      const doc = parseDxf(text);
+      text = null;
+
+      showLoading('Building geometry…');
+      await nextFrame();
+
+      const model = new ModelBuilder(doc).build();
+
+      // Only the layer table and header are needed from here on
+      doc.entities = [];
+      doc.blocks.clear();
+
+      if (model.empty) {
+        throw new Error('No model-space geometry that this viewer can draw was found in the file.' + skippedSummary(model.skipped));
+      }
+
+      showLoading('Uploading to the graphics card…');
+      await nextFrame();
+
+      state.doc      = doc;
+      state.fileName = file.name;
+      state.fileSize = file.size;
+
+      installModel(model);
+
+      model.loadMs = performance.now() - t0;
+
+      hideLoading();
+      document.getElementById('emptyState').classList.add('hidden');
+      document.getElementById('fileName').textContent = file.name;
+      document.title = file.name + ' – DXF Viewer';
+
+      renderFileInfo();
+      renderLayerList();
+      clearSelection();
+      clearMeasure();
+      updateSectionPlane();
+
+      setView('iso', false);
+      fitView();
+
+    } catch (err) {
+      console.error(err);
+      showError(err.message || String(err));
+    }
+  }
+
+  function skippedSummary(skipped) {
+    const keys = Object.keys(skipped);
+    if (!keys.length) return '';
+    return ' Skipped: ' + keys.map((k) => k + ' ×' + skipped[k]).join(', ') + '.';
+  }
+
+
+  // =====================================================================
+  // 12. Installing the model in the scene
+  // =====================================================================
+
+  function disposeModel() {
+
+    if (modelRoot) {
+      modelRoot.traverse((o) => {
+        if (o.geometry) o.geometry.dispose();
+      });
+      scene.remove(modelRoot);
+    }
+
+    for (const m of state.materials) m.mat.dispose();
+
+    state.materials = [];
+    state.layers    = new Map();
+    modelRoot       = null;
+  }
+
+  function installModel(model) {
+
+    disposeModel();
+
+    modelRoot = new THREE.Group();
+    scene.add(modelRoot);
+
+    // Layer groups, sorted naturally by name
+    const doc = state.doc;
+
+    for (const [name, count] of model.layerUse) {
+
+      const def = doc.layers.get(name.toUpperCase());
+
+      const group = new THREE.Group();
+      group.name  = name;
+      modelRoot.add(group);
+
+      state.layers.set(name, {
+        name,
+        colour:  def ? (def.rgb !== null ? def.rgb : aciToColour(def.aci)) : FOREGROUND,
+        off:     !!def?.off,
+        frozen:  !!def?.frozen,
+        visible: !(def?.off || def?.frozen),
+        count,
+        group
+      });
+    }
+
+    let segments = 0, triangles = 0, glyphs = 0, points = 0;
+
+    for (const b of model.batches) {
+
+      const layer = state.layers.get(b.layer);
+      if (!layer) continue;
+
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.BufferAttribute(b.pos, 3));
+
+      let obj;
+
+      switch (b.kind) {
+
+        case 'face':
+          geom.computeVertexNormals();
+          obj = new THREE.Mesh(geom, makeMaterial('face', b.colour));
+          triangles += b.ids.length;
+          break;
+
+        case 'fill':
+          obj = new THREE.Mesh(geom, makeMaterial('fill', b.colour));
+          triangles += b.ids.length;
+          break;
+
+        case 'text':
+          geom.setAttribute('uv', new THREE.BufferAttribute(b.uv, 2));
+          obj = new THREE.Mesh(geom, makeMaterial('text', b.colour));
+          obj.renderOrder = 2;
+          glyphs += b.ids.length / 2;
+          break;
+
+        case 'point':
+        case 'hatchdot':
+          obj = new THREE.Points(geom, makeMaterial(b.kind, b.colour));
+          points += b.ids.length;
+          break;
+
+        default:
+          obj = new THREE.LineSegments(geom, makeMaterial(b.kind, b.colour));
+          obj.renderOrder = 1;
+          segments += b.ids.length;
+      }
+
+      geom.computeBoundingBox();
+      geom.computeBoundingSphere();
+
+      obj.userData = { kind: b.kind, batch: b };
+      obj.matrixAutoUpdate = false;
+      layer.group.add(obj);
+    }
+
+    model.counts = { segments, triangles, glyphs, points };
+    state.model  = model;
+
+    // Main body of the model, used for the section plane range
+    const allObjects = [];
+    modelRoot.traverse((o) => { if (o.geometry) allObjects.push(o); });
+
+    const core = robustBox(allObjects).box;
+    state.coreBox = {
+      min: core.min.toArray(),
+      max: core.max.toArray()
+    };
+
+    // Units
+    const insunits = int(doc.header.$INSUNITS?.[70] ?? '0') || 0;
+    state.units = UNIT_SHORT[insunits] || '';
+
+    applyVisibility();
+    applyTheme();
+    updateStatusStats();
+  }
+
+  function applyVisibility() {
+
+    invalidate();
+
+    for (const layer of state.layers.values()) {
+
+      layer.group.visible = layer.visible;
+
+      for (const obj of layer.group.children) {
+        obj.visible = state.kinds[obj.userData.kind];
+      }
+    }
+
+    refreshBoundsCache();
+  }
+
+  function visibleObjects() {
+
+    const out = [];
+
+    for (const layer of state.layers.values()) {
+      if (!layer.visible) continue;
+      for (const obj of layer.group.children) {
+        if (obj.visible) out.push(obj);
+      }
+    }
+
+    return out;
+  }
+
+
+  // =====================================================================
+  // 13. Sidebar: drawing info and layers
+  // =====================================================================
+
+  function renderFileInfo() {
+
+    const m   = state.model;
+    const doc = state.doc;
+    const el  = document.getElementById('fileInfo');
+
+    const acadver  = doc.header.$ACADVER?.[1] || '';
+    const insunits = int(doc.header.$INSUNITS?.[70] ?? '0') || 0;
+
+    const real = (k) => fmt(m.min[k]) + ' to ' + fmt(m.max[k]);
+
+    let html = '<div class="kv">';
+    html += kv('File', escapeHtml(state.fileName), true);
+    html += kv('Size', formatBytes(state.fileSize), true);
+    html += kv('Version', escapeHtml((DXF_VERSIONS[acadver] || 'Unknown') + (acadver ? ' (' + acadver + ')' : '')), true);
+    html += kv('Units', escapeHtml(UNITS[insunits] || 'Unitless'), true);
+    html += kv('X', real(0));
+    html += kv('Y', real(1));
+    html += kv('Z', real(2));
+    html += kv('Size', fmt(m.max[0] - m.min[0]) + ' × ' + fmt(m.max[1] - m.min[1]) + ' × ' + fmt(m.max[2] - m.min[2]));
+    html += '</div>';
+
+    // Entity counts
+    const drawn = Object.entries(m.drawn).sort((a, b) => b[1] - a[1]);
+
+    html += '<div class="subhead">Drawn</div><div class="well"><table class="count-table">';
+    for (const [type, count] of drawn) {
+      html += '<tr><td>' + escapeHtml(type) + '</td><td>' + count.toLocaleString() + '</td></tr>';
+    }
+    html += '</table></div>';
+
+    // Skipped types
+    const skipped = Object.entries(m.skipped).sort((a, b) => b[1] - a[1]);
+
+    if (skipped.length) {
+      html += '<div class="notice"><b>Not drawn</b><br>';
+      html += skipped.map(([type, count]) =>
+        escapeHtml(type) + ' ×' + count.toLocaleString() +
+        (SKIP_NOTES[type] ? ' <span class="muted">' + escapeHtml(SKIP_NOTES[type]) + '</span>' : '')
+      ).join('<br>');
+      html += '</div>';
+    }
+
+    if (m.denseHatches) {
+      html += '<div class="notice"><b>Hatches shown as outlines</b><br>' +
+        m.denseHatches.toLocaleString() + ' pattern hatch' + (m.denseHatches === 1 ? ' is' : 'es are') +
+        ' too dense to draw at the pattern scale in the file, so only the boundary is shown.</div>';
+    }
+
+    if (m.missingBlocks.size) {
+      html += '<div class="notice"><b>Missing blocks</b><br>' +
+        [...m.missingBlocks].slice(0, 10).map(escapeHtml).join(', ') + '</div>';
+    }
+
+    html += '<div class="muted" style="margin-top: 8px; font-size: 12px;">Loaded in ' +
+      Math.round(m.loadMs || 0) + ' ms. Geometry is shifted by (' + m.origin.join(', ') +
+      ') internally to keep precision; all readouts show true coordinates.</div>';
+
+    el.innerHTML = html;
+  }
+
+  function kv(k, v, isText = false) {
+    return '<div class="k">' + k + '</div><div class="v' + (isText ? ' text' : '') + '">' + v + '</div>';
+  }
+
+  const layerFilterEl = document.getElementById('layerFilter');
+  layerFilterEl.addEventListener('input', renderLayerList);
+
+  function renderLayerList() {
+
+    const list   = document.getElementById('layerList');
+    const filter = layerFilterEl.value.trim().toLowerCase();
+
+    const layers = [...state.layers.values()]
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+
+    const shown = layers.filter((l) => !filter || l.name.toLowerCase().includes(filter));
+
+    const visibleCount = layers.filter((l) => l.visible).length;
+    document.getElementById('layerBadge').textContent = layers.length ? visibleCount + ' / ' + layers.length : '';
+
+    if (!shown.length) {
+      list.innerHTML = '<div class="layer-row"><span class="muted">' + (layers.length ? 'No matching layers.' : 'No layers.') + '</span></div>';
+      return;
+    }
+
+    list.innerHTML = shown.map((l) => {
+
+      const tag = l.frozen ? '<span class="layer-tag" title="Frozen in the file">frozen</span>'
+                : l.off    ? '<span class="layer-tag" title="Off in the file">off</span>'
+                : '';
+
+      return '<div class="layer-row' + (l.visible ? '' : ' hidden-layer') + '" data-layer="' + escapeAttr(l.name) + '">' +
+        '<input type="checkbox"' + (l.visible ? ' checked' : '') + '>' +
+        '<span class="swatch" style="background: ' + swatchHex(l.colour) + '"></span>' +
+        '<span class="layer-name" title="' + escapeAttr(l.name) + '">' + escapeHtml(l.name) + '</span>' +
+        tag +
+        '<span class="layer-count">' + l.count.toLocaleString() + '</span>' +
+        '</div>';
+    }).join('');
+  }
+
+  document.getElementById('layerList').addEventListener('change', (ev) => {
+
+    const row = ev.target.closest('.layer-row');
+    if (!row) return;
+
+    const layer = state.layers.get(row.dataset.layer);
+    if (!layer) return;
+
+    layer.visible = ev.target.checked;
+    applyVisibility();
+    renderLayerList();
+  });
+
+  document.getElementById('layerList').addEventListener('dblclick', (ev) => {
+
+    const row = ev.target.closest('.layer-row');
+    if (!row || ev.target.tagName === 'INPUT') return;
+
+    for (const l of state.layers.values()) {
+      l.visible = (l.name === row.dataset.layer);
+    }
+
+    applyVisibility();
+    renderLayerList();
+  });
+
+  document.getElementById('layersAll').addEventListener('click', () => setAllLayers(true));
+  document.getElementById('layersNone').addEventListener('click', () => setAllLayers(false));
+
+  function setAllLayers(visible) {
+
+    const filter = layerFilterEl.value.trim().toLowerCase();
+
+    for (const l of state.layers.values()) {
+      if (!filter || l.name.toLowerCase().includes(filter)) l.visible = visible;
+    }
+
+    applyVisibility();
+    renderLayerList();
+  }
+
+  // Display kind toggles
+  document.querySelectorAll('[data-kind]').forEach((input) => {
+    input.addEventListener('change', () => {
+      // One checkbox can cover several kinds, e.g. "fill hatch"
+      for (const kind of input.dataset.kind.split(' ')) {
+        state.kinds[kind] = input.checked;
+      }
+      applyVisibility();
+    });
+  });
+
+
+  // =====================================================================
+  // 14. Camera, views and fitting
+  // =====================================================================
+
+  const VIEW_DIRS = {
+    top:   [0, -1e-4, 1],
+    front: [0, -1, 0],
+    back:  [0, 1, 0],
+    left:  [-1, 0, 0],
+    right: [1, 0, 0]
+  };
+
+  const ISO_VIEWS = [
+    { label: 'SW', dir: [-1, -1, 1] },
+    { label: 'SE', dir: [1, -1, 1] },
+    { label: 'NE', dir: [1, 1, 1] },
+    { label: 'NW', dir: [-1, 1, 1] }
+  ];
+
+  /** Bounding sphere of what is currently visible (local coordinates). */
+  function visibleBounds() {
+
+    const box = new THREE.Box3();
+
+    for (const obj of visibleObjects()) {
+      if (obj.geometry.boundingBox) box.union(obj.geometry.boundingBox);
+    }
+
+    if (box.isEmpty() && state.model) {
+      const m = state.model;
+      box.min.set(m.min[0] - m.origin[0], m.min[1] - m.origin[1], m.min[2] - m.origin[2]);
+      box.max.set(m.max[0] - m.origin[0], m.max[1] - m.origin[1], m.max[2] - m.origin[2]);
+    }
+
+    const sphere = box.getBoundingSphere(new THREE.Sphere());
+    if (!(sphere.radius > 0)) sphere.radius = 1;
+
+    return { box, sphere };
+  }
+
+  /**
+   * Extents of the main body of geometry, ignoring stray objects far from
+   * everything else (a line left at 0,0 in a drawing on grid coordinates).
+   *
+   * On each axis, start with the middle half of the sorted coordinates
+   * (the interquartile range) and grow outwards. Growth stops at a gap more
+   * than STRAY_GAP times the range found so far. Vertices outside the final
+   * range are reported as strays.
+   */
+  const STRAY_GAP = 50;
+
+  function robustBox(objects) {
+
+    let total = 0;
+    for (const o of objects) total += o.geometry.attributes.position.count;
+
+    const box = new THREE.Box3();
+    if (!total) return { box, strays: 0 };
+
+    const step = Math.max(1, Math.floor(total / 200000));
+    const axes = [[], [], []];
+    let index  = 0;
+
+    for (const o of objects) {
+      const p = o.geometry.attributes.position.array;
+      for (let i = 0; i < p.length; i += 3, index++) {
+        if (index % step !== 0) continue;
+        axes[0].push(p[i]);
+        axes[1].push(p[i + 1]);
+        axes[2].push(p[i + 2]);
+      }
+    }
+
+    // Scale of the main body: the largest interquartile range of the three
+    // axes (so a flat drawing doesn't make every raised object a stray)
+    const n = axes[0].length;
+    const q1 = Math.floor((n - 1) * 0.25);
+    const q3 = Math.ceil((n - 1) * 0.75);
+
+    let floor = 1e-9;
+
+    for (const values of axes) {
+      values.sort((a, b) => a - b);
+      floor = Math.max(floor, values[q3] - values[q1]);
+    }
+
+    const min = [], max = [];
+
+    axes.forEach((values, k) => {
+
+      let lo = q1;
+      let hi = q3;
+      let grew = true;
+
+      while (grew) {
+
+        grew = false;
+        const span = Math.max(values[hi] - values[lo], floor);
+
+        if (lo > 0 && values[lo] - values[lo - 1] <= span * STRAY_GAP) {
+          lo--;
+          grew = true;
+        }
+
+        if (hi < n - 1 && values[hi + 1] - values[hi] <= span * STRAY_GAP) {
+          hi++;
+          grew = true;
+        }
+      }
+
+      // Cut in the middle of the gap that stopped growth; no gap means no cut
+      min[k] = lo > 0              ? (values[lo] + values[lo - 1]) / 2 : -Infinity;
+      max[k] = hi < values.length - 1 ? (values[hi] + values[hi + 1]) / 2 : Infinity;
+    });
+
+    let strays = 0;
+    const v = new THREE.Vector3();
+
+    for (const o of objects) {
+      const p = o.geometry.attributes.position.array;
+      for (let i = 0; i < p.length; i += 3) {
+        const x = p[i], y = p[i + 1], z = p[i + 2];
+        if (x < min[0] || x > max[0] || y < min[1] || y > max[1] || z < min[2] || z > max[2]) {
+          strays++;
+        } else {
+          box.expandByPoint(v.set(x, y, z));
+        }
+      }
+    }
+
+    return { box, strays };
+  }
+
+  function fitView() {
+
+    if (!state.model) return;
+
+    const { box, strays } = robustBox(visibleObjects());
+
+    if (box.isEmpty()) return;
+
+    const sphere = box.getBoundingSphere(new THREE.Sphere());
+    if (!(sphere.radius > 0)) sphere.radius = 1;
+
+    if (strays) {
+      flashHint('Fit ignored stray geometry far from the rest of the drawing (' + strays.toLocaleString() + ' vertices). See the X / Y / Z ranges under Drawing.');
+    }
+    const dir = camera.position.clone().sub(controls.target).normalize();
+
+    if (dir.lengthSq() < 0.5) dir.set(-1, -1, 1).normalize();
+
+    const fov  = deg(perspCamera.fov);
+    const dist = sphere.radius / Math.sin(fov / 2) * 1.05;
+
+    controls.target.copy(sphere.center);
+
+    perspCamera.position.copy(sphere.center).addScaledVector(dir, dist);
+    orthoCamera.position.copy(perspCamera.position);
+
+    orthoSize = sphere.radius * 2.1;
+    orthoCamera.zoom = 1;
+
+    refreshBoundsCache();
+
+    resize();
+    controls.update();
+  }
+
+  function setView(name, refit = true) {
+
+    let dir;
+
+    if (name === 'iso') {
+      const iso = ISO_VIEWS[state.isoIndex];
+      dir = iso.dir;
+    } else {
+      dir = VIEW_DIRS[name];
+    }
+
+    const d = new THREE.Vector3(...dir).normalize();
+    const distance = camera.position.distanceTo(controls.target) || 10;
+
+    camera.position.copy(controls.target).addScaledVector(d, distance);
+    controls.update();
+
+    if (refit) fitView();
+  }
+
+  document.querySelectorAll('[data-view]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+
+      if (btn.dataset.view === 'iso' && btn.dataset.lastClicked === '1') {
+        state.isoIndex = (state.isoIndex + 1) % ISO_VIEWS.length;
+      }
+
+      document.querySelectorAll('[data-view]').forEach((b) => (b.dataset.lastClicked = '0'));
+      btn.dataset.lastClicked = '1';
+
+      document.getElementById('btnIso').textContent = 'Iso ' + ISO_VIEWS[state.isoIndex].label;
+      setView(btn.dataset.view);
+    });
+  });
+
+  document.getElementById('btnFit').addEventListener('click', fitView);
+  // Projection switch: clicking the mode that is already on does nothing
+  document.querySelectorAll('#projectionSwitch button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const wantOrtho = btn.dataset.projection === 'orthographic';
+      if (wantOrtho !== (camera === orthoCamera)) toggleProjection();
+    });
+  });
+
+  function toggleProjection() {
+
+    const distance = camera.position.distanceTo(controls.target);
+
+    if (camera === perspCamera) {
+
+      // Match the visible height at the target distance
+      orthoSize = 2 * distance * Math.tan(deg(perspCamera.fov) / 2);
+      orthoCamera.zoom = 1;
+      orthoCamera.position.copy(perspCamera.position);
+      orthoCamera.quaternion.copy(perspCamera.quaternion);
+      camera = orthoCamera;
+
+    } else {
+
+      // Move the perspective camera so the target appears the same size
+      const height  = orthoSize / orthoCamera.zoom;
+      const newDist = height / (2 * Math.tan(deg(perspCamera.fov) / 2));
+      const dir     = orthoCamera.position.clone().sub(controls.target).normalize();
+
+      perspCamera.position.copy(controls.target).addScaledVector(dir, newDist);
+      camera = perspCamera;
+    }
+
+    controls.object = camera;
+    // Hold down the switch button for the current mode
+    const mode = camera === perspCamera ? 'perspective' : 'orthographic';
+
+    document.querySelectorAll('#projectionSwitch button').forEach((b) => {
+      const on = b.dataset.projection === mode;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+
+    resize();
+    controls.update();
+  }
+
+  function resize() {
+
+    const w = viewportEl.clientWidth;
+    const h = viewportEl.clientHeight;
+
+    if (!w || !h) return;
+
+    invalidate();
+    renderer.setSize(w, h, false);
+
+    perspCamera.aspect = w / h;
+    perspCamera.updateProjectionMatrix();
+
+    const aspect = w / h;
+    orthoCamera.left   = -orthoSize * aspect / 2;
+    orthoCamera.right  =  orthoSize * aspect / 2;
+    orthoCamera.top    =  orthoSize / 2;
+    orthoCamera.bottom = -orthoSize / 2;
+    orthoCamera.updateProjectionMatrix();
+  }
+
+  new ResizeObserver(resize).observe(viewportEl);
+
+  /** Keep near / far planes sensible for the current view and model size. */
+  function updateClipRange() {
+
+    const radius = state.model ? visibleBoundsCache.radius : 100;
+    const centre = state.model ? visibleBoundsCache.center : new THREE.Vector3();
+
+    const toCentre = camera.position.distanceTo(centre);
+    const toTarget = camera.position.distanceTo(controls.target);
+
+    if (camera === perspCamera) {
+      const far  = toCentre + radius * 2 + 1;
+      const near = Math.max(toTarget / 2000, far / 1e6);
+      if (Math.abs(perspCamera.near - near) / near > 0.01 || Math.abs(perspCamera.far - far) / far > 0.01) {
+        perspCamera.near = near;
+        perspCamera.far  = far;
+        perspCamera.updateProjectionMatrix();
+      }
+    } else {
+      const far = toCentre + radius * 3 + 1;
+      if (orthoCamera.far !== far) {
+        orthoCamera.near = -far;
+        orthoCamera.far  = far;
+        orthoCamera.updateProjectionMatrix();
+      }
+    }
+  }
+
+  // Cached so the per-frame clip-range update does not walk every object
+  let visibleBoundsCache = { radius: 100, center: new THREE.Vector3() };
+
+  function refreshBoundsCache() {
+    if (state.model) visibleBoundsCache = visibleBounds().sphere;
+  }
+
+
+  // =====================================================================
+  // 15. Section plane
+  // =====================================================================
+
+  const sectionHelper = new THREE.Group();
+  overlayRoot.add(sectionHelper);
+
+  const sectionFill = new THREE.Mesh(
+    new THREE.BufferGeometry(),
+    new THREE.MeshBasicMaterial({ color: 0x0969da, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false })
+  );
+
+  const sectionEdge = new THREE.LineLoop(
+    new THREE.BufferGeometry(),
+    new THREE.LineBasicMaterial({ color: 0x0969da })
+  );
+
+  sectionHelper.add(sectionFill, sectionEdge);
+  sectionHelper.visible = false;
+
+  const sectionSlider = document.getElementById('sectionSlider');
+  const sectionLevel  = document.getElementById('sectionLevel');
+  const AXIS_INDEX    = { x: 0, y: 1, z: 2 };
+
+  /** Section range: the main body of the model (strays ignored), local coordinates */
+  function modelBoxLocal() {
+    return state.coreBox;
+  }
+
+  function updateSectionPlane() {
+
+    const s = state.section;
+    const m = state.model;
+
+    invalidate();
+
+    document.getElementById('btnSection').classList.toggle('active', s.on);
+    document.getElementById('sectionOn').checked = s.on;
+
+    document.querySelectorAll('#sectionAxis button').forEach((b) => {
+      b.classList.toggle('on', b.dataset.axis === s.axis);
+    });
+
+    if (!m || !s.on) {
+      sectionPlane.normal.set(0, 0, -1);
+      sectionPlane.constant = 1e15;
+      sectionHelper.visible = false;
+      document.getElementById('sectionKeep').textContent = '';
+      return;
+    }
+
+    const k    = AXIS_INDEX[s.axis];
+    const box  = modelBoxLocal();
+    const span = box.max[k] - box.min[k];
+    const pad  = Math.max(span * 0.001, 1e-6);
+    const pos  = box.min[k] - pad + (span + 2 * pad) * s.t;   // local coordinate of the cut
+
+    // Keep the side below the plane (or above when flipped)
+    const normal = [0, 0, 0];
+    normal[k] = s.flip ? 1 : -1;
+
+    sectionPlane.normal.set(...normal);
+    sectionPlane.constant = s.flip ? -pos : pos;
+
+    // Helper quad spanning the model in the other two axes
+    const [a, b] = [0, 1, 2].filter((i) => i !== k);
+    const margin = Math.max(box.max[a] - box.min[a], box.max[b] - box.min[b]) * 0.03;
+
+    const corner = (ua, ub) => {
+      const p = [0, 0, 0];
+      p[k] = pos;
+      p[a] = ua;
+      p[b] = ub;
+      return new THREE.Vector3(...p);
+    };
+
+    const quad = [
+      corner(box.min[a] - margin, box.min[b] - margin),
+      corner(box.max[a] + margin, box.min[b] - margin),
+      corner(box.max[a] + margin, box.max[b] + margin),
+      corner(box.min[a] - margin, box.max[b] + margin)
+    ];
+
+    sectionEdge.geometry.setFromPoints(quad);
+    sectionFill.geometry.setFromPoints([quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]]);
+    sectionFill.geometry.computeBoundingSphere();
+    sectionEdge.geometry.computeBoundingSphere();
+    sectionHelper.visible = true;
+
+    // Readouts in true coordinates
+    if (document.activeElement !== sectionLevel) {
+      sectionLevel.value = round(pos + m.origin[k], 3);
+    }
+
+    sectionSlider.value = Math.round(s.t * 1000);
+    document.getElementById('sectionUnits').textContent = state.units;
+
+    const axisName = s.axis.toUpperCase();
+    document.getElementById('sectionKeep').textContent =
+      'Showing ' + axisName + (s.flip ? ' ≥ ' : ' ≤ ') + fmt(pos + m.origin[k]);
+  }
+
+  function setSectionOn(on) {
+    state.section.on = on;
+    if (on) document.getElementById('panelSection').open = true;
+    updateSectionPlane();
+  }
+
+  document.getElementById('btnSection').addEventListener('click', () => setSectionOn(!state.section.on));
+  document.getElementById('sectionOn').addEventListener('change', (ev) => setSectionOn(ev.target.checked));
+
+  document.querySelectorAll('#sectionAxis button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.section.axis = btn.dataset.axis;
+      state.section.t    = 0.5;
+      setSectionOn(true);
+    });
+  });
+
+  document.getElementById('sectionFlip').addEventListener('click', () => {
+    state.section.flip = !state.section.flip;
+    updateSectionPlane();
+  });
+
+  sectionSlider.addEventListener('input', () => {
+    state.section.t = sectionSlider.value / 1000;
+    if (!state.section.on) setSectionOn(true);
+    else updateSectionPlane();
+  });
+
+  sectionLevel.addEventListener('change', () => {
+
+    const m = state.model;
+    if (!m) return;
+
+    const k    = AXIS_INDEX[state.section.axis];
+    const box  = modelBoxLocal();
+    const span = box.max[k] - box.min[k];
+    const pad  = Math.max(span * 0.001, 1e-6);
+    const pos  = parseFloat(sectionLevel.value) - m.origin[k];
+
+    if (!Number.isFinite(pos)) return;
+
+    state.section.t = Math.min(1, Math.max(0, (pos - box.min[k] + pad) / (span + 2 * pad)));
+    setSectionOn(true);
+  });
+
+
+  // =====================================================================
+  // 16. Picking, selection and measuring
+  // =====================================================================
+
+  const raycaster = new THREE.Raycaster();
+  const pointer   = new THREE.Vector2();
+  const snapEl    = document.getElementById('snapMarker');
+  const labelEl   = document.getElementById('measureLabel');
+
+  const highlightRoot = new THREE.Group();
+  overlayRoot.add(highlightRoot);
+
+  const measureRoot = new THREE.Group();
+  overlayRoot.add(measureRoot);
+
+  /** World size of one screen pixel at the orbit target. */
+  function worldPerPixel() {
+
+    const h = viewportEl.clientHeight || 1;
+
+    if (camera === perspCamera) {
+      const d = camera.position.distanceTo(controls.target);
+      return 2 * d * Math.tan(deg(perspCamera.fov) / 2) / h;
+    }
+
+    return (orthoCamera.top - orthoCamera.bottom) / orthoCamera.zoom / h;
+  }
+
+  function toScreen(v) {
+    const p = v.clone().project(camera);
+    return {
+      x: (p.x + 1) / 2 * viewportEl.clientWidth,
+      y: (1 - p.y) / 2 * viewportEl.clientHeight,
+      behind: p.z > 1
+    };
+  }
+
+  function vertexOf(obj, index) {
+    const a = obj.geometry.attributes.position;
+    return new THREE.Vector3(a.getX(index), a.getY(index), a.getZ(index));
+  }
+
+  /**
+   * Find what is under the cursor. Returns the hit, the entity id, and
+   * a snapped point (vertex / midpoint / on object), or null.
+   */
+  function pick(clientX, clientY) {
+
+    if (!state.model) return null;
+
+    const rect = canvas.getBoundingClientRect();
+    const sx   = clientX - rect.left;
+    const sy   = clientY - rect.top;
+
+    pointer.set(sx / rect.width * 2 - 1, -(sy / rect.height) * 2 + 1);
+    raycaster.setFromCamera(pointer, camera);
+
+    const tolerance = worldPerPixel() * PICK_PIXELS;
+    raycaster.params.Line.threshold   = tolerance;
+    raycaster.params.Points.threshold = tolerance;
+
+    const hits = raycaster.intersectObjects(visibleObjects(), false)
+      .filter((h) => !state.section.on || sectionPlane.distanceToPoint(h.point) >= -tolerance);
+
+    if (!hits.length) return null;
+
+    // Among hits within a whisker of the nearest one, prefer lines and
+    // points, then hatch pattern lines, then faces, fills and text
+    const PICK_RANK = { line: 0, edge: 0, point: 0, hatch: 1, hatchdot: 1, face: 2, fill: 2, text: 2 };
+
+    const first = hits[0];
+    let hit = first;
+
+    for (const h of hits) {
+
+      if (h.distance > first.distance + tolerance * 4) break;
+
+      if (PICK_RANK[h.object.userData.kind] < PICK_RANK[hit.object.userData.kind]) {
+        hit = h;
+      }
+    }
+
+    const obj   = hit.object;
+    const kind  = obj.userData.kind;
+    const batch = obj.userData.batch;
+
+    let primitive;
+    let candidates = [];
+    let onPoint    = hit.point.clone();
+
+    if (kind === 'line' || kind === 'edge' || kind === 'hatch') {
+
+      primitive = Math.floor(hit.index / 2);
+
+      const a = vertexOf(obj, primitive * 2);
+      const b = vertexOf(obj, primitive * 2 + 1);
+
+      // Hatch dash ends are arbitrary, so don't snap to them
+      if (kind !== 'hatch') {
+        candidates = [
+          { p: a, type: 'end' },
+          { p: b, type: 'end' },
+          { p: a.clone().add(b).multiplyScalar(0.5), type: 'mid' }
+        ];
+      }
+
+      if (hit.pointOnLine) onPoint = hit.pointOnLine.clone();
+
+    } else if (kind === 'point' || kind === 'hatchdot') {
+
+      primitive = hit.index;
+
+      if (kind === 'point') {
+        candidates = [{ p: vertexOf(obj, hit.index), type: 'end' }];
+      }
+
+    } else {
+
+      primitive = hit.faceIndex;
+
+      if (kind === 'face' || kind === 'fill') {
+        candidates = [hit.face.a, hit.face.b, hit.face.c].map((i) => ({ p: vertexOf(obj, i), type: 'end' }));
+      }
+    }
+
+    // Nearest snap candidate within the snap radius
+    let snap = { p: onPoint, type: 'on' };
+    let best = SNAP_PIXELS;
+
+    for (const c of candidates) {
+      const s = toScreen(c.p);
+      const d = Math.hypot(s.x - sx, s.y - sy);
+      if (d < best) {
+        best = d;
+        snap = c;
+      }
+    }
+
+    return {
+      hit,
+      obj,
+      id: batch.ids[primitive],
+      snap
+    };
+  }
+
+
+  // ---------- Selection ----------
+
+  function clearSelection() {
+
+    invalidate();
+
+    for (const o of highlightRoot.children) o.geometry.dispose();
+    highlightRoot.clear();
+
+    state.selection = null;
+
+    document.getElementById('selectionInfo').innerHTML =
+      '<span class="muted">Click an object to see its properties.</span>';
+  }
+
+  function select(result) {
+
+    clearSelection();
+
+    if (!result) return;
+
+    const id = result.id;
+    state.selection = id;
+
+    // Gather every primitive with this id from all batches
+    const lines = [];
+    const tris  = [];
+
+    for (const layer of state.layers.values()) {
+      for (const obj of layer.group.children) {
+
+        const { kind, batch } = obj.userData;
+        const ids = batch.ids;
+        const pos = batch.pos;
+
+        for (let i = 0; i < ids.length; i++) {
+
+          if (ids[i] !== id) continue;
+
+          if (kind === 'line' || kind === 'edge' || kind === 'hatch') {
+            for (let k = 0; k < 6; k++) lines.push(pos[i * 6 + k]);
+          } else if (kind === 'face' || kind === 'text' || kind === 'fill') {
+            for (let k = 0; k < 9; k++) tris.push(pos[i * 9 + k]);
+          } else if (kind === 'point' || kind === 'hatchdot') {
+            const p = [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]];
+            const r = worldPerPixel() * 6;
+            lines.push(p[0] - r, p[1], p[2], p[0] + r, p[1], p[2], p[0], p[1] - r, p[2], p[0], p[1] + r, p[2]);
+          }
+        }
+      }
+    }
+
+    const colour = 0xfb8500;
+
+    if (lines.length) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3));
+      const o = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: colour, depthTest: false, transparent: true, opacity: 0.95 }));
+      o.renderOrder = 10;
+      highlightRoot.add(o);
+    }
+
+    if (tris.length) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(tris, 3));
+      const o = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: colour, depthTest: false, transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
+      o.renderOrder = 9;
+      highlightRoot.add(o);
+    }
+
+    renderSelectionInfo(state.model.records[id], result.snap.p);
+  }
+
+  function renderSelectionInfo(rec, point) {
+
+    if (!rec) return;
+
+    const real = toReal(point);
+
+    let html = '<div class="kv">';
+    html += kv('Type', escapeHtml(rec.type), true);
+    html += kv('Layer', escapeHtml(rec.layer), true);
+    html += kv('Colour', escapeHtml(rec.colour), true);
+    if (rec.handle) html += kv('Handle', escapeHtml(rec.handle));
+    if (rec.path.length) html += kv('In block', escapeHtml(rec.path.join(' › ')), true);
+
+    for (const [k, v] of rec.info) {
+      const isNum = typeof v === 'number';
+      const shown = !isNum ? escapeHtml(String(v))
+                  : Number.isInteger(v) ? v.toLocaleString()
+                  : fmt(v);
+      html += kv(escapeHtml(k), shown, !isNum);
+    }
+
+    html += kv('Picked', fmtPoint(real));
+    html += '</div>';
+
+    document.getElementById('selectionInfo').innerHTML = html;
+    document.querySelector('#selectionInfo').closest('details').open = true;
+  }
+
+
+  // ---------- Measure ----------
+
+  function setMeasuring(on) {
+
+    state.measuring = on;
+    viewportEl.classList.toggle('measuring', on);
+    document.getElementById('btnMeasure').classList.toggle('active', on);
+
+    if (!on) {
+      snapEl.classList.add('hidden');
+      document.getElementById('statusCoords').textContent = '';
+    }
+
+    updateHint();
+  }
+
+  function clearMeasure() {
+
+    invalidate();
+
+    for (const o of measureRoot.children) o.geometry.dispose();
+    measureRoot.clear();
+
+    state.measurePts = [];
+    labelEl.classList.add('hidden');
+    updateHint();
+  }
+
+  function addMeasurePoint(p) {
+
+    if (state.measurePts.length >= 2) clearMeasure();
+
+    invalidate();
+    state.measurePts.push(p.clone());
+
+    const marker = new THREE.Points(
+      new THREE.BufferGeometry().setFromPoints([p]),
+      new THREE.PointsMaterial({ color: 0xbf3989, size: 8, sizeAttenuation: false, depthTest: false })
+    );
+    marker.renderOrder = 12;
+    measureRoot.add(marker);
+
+    if (state.measurePts.length === 2) {
+
+      const [a, b] = state.measurePts;
+
+      const line = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([a, b]),
+        new THREE.LineBasicMaterial({ color: 0xbf3989, depthTest: false })
+      );
+      line.renderOrder = 12;
+      measureRoot.add(line);
+
+      renderMeasureInfo(a, b);
+    }
+
+    updateHint();
+  }
+
+  function renderMeasureInfo(a, b) {
+
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const dz = b.z - a.z;
+
+    const dist  = Math.hypot(dx, dy, dz);
+    const plan  = Math.hypot(dx, dy);
+    const u     = state.units ? ' ' + state.units : '';
+
+    labelEl.textContent = fmt(dist) + u;
+    labelEl.classList.remove('hidden');
+
+    let gradient = '–';
+    if (plan > 1e-9 && Math.abs(dz) > 1e-9) {
+      gradient = fmt(Math.abs(dz) / plan * 100, 2) + '% (1 in ' + fmt(plan / Math.abs(dz), 1) + ')';
+    } else if (plan > 1e-9) {
+      gradient = 'Level';
+    } else if (Math.abs(dz) > 1e-9) {
+      gradient = 'Vertical';
+    }
+
+    let html = '<div class="kv">';
+    html += kv('Measure', 'Two points', true);
+    html += kv('Distance', fmt(dist) + u);
+    html += kv('Plan dist.', fmt(plan) + u);
+    html += kv('ΔX', fmt(dx));
+    html += kv('ΔY', fmt(dy));
+    html += kv('ΔZ', fmt(dz));
+    html += kv('Gradient', gradient);
+    html += kv('Bearing', plan > 1e-9 ? fmt(((90 - Math.atan2(dy, dx) * 180 / Math.PI) + 360) % 360, 2) + '° from +Y' : '–');
+    html += kv('Point 1', fmtPoint(toReal(a)));
+    html += kv('Point 2', fmtPoint(toReal(b)));
+    html += '</div>';
+
+    clearSelection();
+    document.getElementById('selectionInfo').innerHTML = html;
+    document.querySelector('#selectionInfo').closest('details').open = true;
+  }
+
+  function updateHint() {
+
+    let text;
+
+    if (!state.model) {
+      text = 'Open a DXF to begin';
+    } else if (state.measuring) {
+      text = state.measurePts.length === 1
+        ? 'Measure: click the second point (Esc to cancel)'
+        : 'Measure: click the first point. Snaps to ends and midpoints (Esc to stop)';
+    } else {
+      text = 'Left drag orbit · middle/right drag pan · wheel zoom · double-click sets orbit centre';
+    }
+
+    document.getElementById('statusHint').textContent = text;
+  }
+
+  let hintTimer = null;
+
+  /** Show a temporary message in the status bar */
+  function flashHint(text) {
+
+    clearTimeout(hintTimer);
+    document.getElementById('statusHint').textContent = text;
+
+    hintTimer = setTimeout(updateHint, 6000);
+  }
+
+  function updateStatusStats() {
+
+    const c = state.model?.counts;
+    if (!c) return;
+
+    const parts = [];
+    if (state.units)  parts.push(state.units);
+    parts.push(c.segments.toLocaleString() + ' segments');
+    if (c.triangles) parts.push(c.triangles.toLocaleString() + ' triangles');
+    if (c.glyphs)    parts.push(c.glyphs.toLocaleString() + ' characters');
+
+    document.getElementById('statusStats').textContent = parts.join(' · ');
+  }
+
+
+  // ---------- Pointer handling ----------
+
+  let downAt     = null;
+  let hoverQueued = null;
+
+  canvas.addEventListener('pointerdown', (ev) => {
+    downAt = { x: ev.clientX, y: ev.clientY, button: ev.button };
+    canvas.focus();
+  });
+
+  canvas.addEventListener('pointerup', (ev) => {
+
+    if (!downAt || ev.button !== 0) return;
+
+    const moved = Math.hypot(ev.clientX - downAt.x, ev.clientY - downAt.y);
+    downAt = null;
+
+    if (moved > 4) return;
+
+    const result = pick(ev.clientX, ev.clientY);
+
+    if (state.measuring) {
+      if (result) addMeasurePoint(result.snap.p);
+      return;
+    }
+
+    if (result) select(result);
+    else clearSelection();
+  });
+
+  canvas.addEventListener('dblclick', (ev) => {
+
+    if (state.measuring) return;
+
+    const result = pick(ev.clientX, ev.clientY);
+    if (!result) return;
+
+    // Re-centre the orbit on the picked point without moving the camera
+    controls.target.copy(result.snap.p);
+    controls.update();
+  });
+
+  canvas.addEventListener('pointermove', (ev) => {
+
+    if (!state.measuring || ev.buttons) return;
+
+    if (!hoverQueued) {
+      requestAnimationFrame(() => {
+        const q = hoverQueued;
+        hoverQueued = null;
+        updateHover(q.x, q.y);
+      });
+    }
+
+    hoverQueued = { x: ev.clientX, y: ev.clientY };
+  });
+
+  canvas.addEventListener('pointerleave', () => snapEl.classList.add('hidden'));
+
+  function updateHover(clientX, clientY) {
+
+    const result = pick(clientX, clientY);
+
+    if (!result) {
+      snapEl.classList.add('hidden');
+      document.getElementById('statusCoords').textContent = '';
+      return;
+    }
+
+    const s = toScreen(result.snap.p);
+    snapEl.style.left = s.x + 'px';
+    snapEl.style.top  = s.y + 'px';
+    snapEl.className  = 'snap-marker ' + result.snap.type;
+
+    document.getElementById('statusCoords').textContent = fmtPoint(toReal(result.snap.p));
+  }
+
+
+  // =====================================================================
+  // 17. Toolbar and keyboard
+  // =====================================================================
+
+  document.getElementById('btnMeasure').addEventListener('click', () => {
+    setMeasuring(!state.measuring);
+    if (!state.measuring) clearMeasure();
+  });
+
+  document.getElementById('darkViewport').addEventListener('change', (ev) => {
+    state.darkBg = ev.target.checked;
+    try { localStorage.setItem('dxfViewer.darkBg', state.darkBg ? '1' : '0'); } catch (err) { /* ignore */ }
+    applyTheme();
+  });
+
+  document.getElementById('btnHelp').addEventListener('click', () => {
+    document.getElementById('helpPopover').classList.toggle('hidden');
+  });
+
+  document.getElementById('btnSidebar').addEventListener('click', () => {
+    document.getElementById('app').classList.toggle('sidebar-hidden');
+  });
+
+  window.addEventListener('keydown', (ev) => {
+
+    const tag = (ev.target.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+
+    switch (ev.key.toLowerCase()) {
+
+      case 'z':
+      case 'f': fitView(); break;
+
+      case 'p': toggleProjection(); break;
+      case 's': setSectionOn(!state.section.on); break;
+
+      case 'm':
+        setMeasuring(!state.measuring);
+        if (!state.measuring) clearMeasure();
+        break;
+
+      case '1': setView('top');   break;
+      case '2': setView('front'); break;
+      case '3': setView('right'); break;
+      case '4': setView('iso');   break;
+
+      case 'escape':
+        if (state.measuring && state.measurePts.length === 1) {
+          clearMeasure();
+        } else if (state.measuring) {
+          setMeasuring(false);
+          clearMeasure();
+        } else {
+          clearSelection();
+          clearMeasure();
+        }
+        document.getElementById('helpPopover').classList.add('hidden');
+        break;
+
+      default: return;
+    }
+
+    ev.preventDefault();
+  });
+
+
+  // =====================================================================
+  // 18. Formatting helpers
+  // =====================================================================
+
+  function toReal(v) {
+    const o = state.model?.origin || [0, 0, 0];
+    return [v.x + o[0], v.y + o[1], v.z + o[2]];
+  }
+
+  function round(v, dp) {
+    const f = Math.pow(10, dp);
+    return Math.round(v * f) / f;
+  }
+
+  function fmt(v, dp = 3) {
+    if (!Number.isFinite(v)) return '–';
+    return v.toLocaleString(undefined, { minimumFractionDigits: dp, maximumFractionDigits: dp });
+  }
+
+  function fmtPoint(p) {
+    return fmt(p[0]) + ', ' + fmt(p[1]) + ', ' + fmt(p[2]);
+  }
+
+  function formatBytes(n) {
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+    return (n / 1024 / 1024).toFixed(1) + ' MB';
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  }
+
+  const escapeAttr = escapeHtml;
+
+
+  // =====================================================================
+  // 19. Render loop
+  // =====================================================================
+
+  // Only redraw when something has changed, to keep the GPU idle otherwise
+  let needsRender = true;
+
+  function invalidate() {
+    needsRender = true;
+  }
+
+  controls.addEventListener('change', invalidate);
+
+  function frame() {
+
+    requestAnimationFrame(frame);
+
+    if (!needsRender) return;
+    needsRender = false;
+
+    updateClipRange();
+
+    // Headlight sits slightly above and to the left of the camera
+    const offset = new THREE.Vector3(-0.3, 0.4, 0).applyQuaternion(camera.quaternion);
+    headlight.position.copy(camera.position).add(offset.multiplyScalar(camera.position.distanceTo(controls.target)));
+    headlight.target.position.copy(controls.target);
+
+    // Measure label follows its line
+    if (state.measurePts.length === 2) {
+      const mid = state.measurePts[0].clone().add(state.measurePts[1]).multiplyScalar(0.5);
+      const s   = toScreen(mid);
+      labelEl.style.left = s.x + 'px';
+      labelEl.style.top  = s.y + 'px';
+    }
+
+    const w = viewportEl.clientWidth;
+    const h = viewportEl.clientHeight;
+
+    renderer.setViewport(0, 0, w, h);
+    renderer.setScissorTest(false);
+    renderer.clear();
+    renderer.render(scene, camera);
+
+    // Axis gizmo in the bottom-left corner, above the status bar
+    const size = 90;
+    gizmoCamera.position.set(0, 0, 4).applyQuaternion(camera.quaternion);
+    gizmoCamera.quaternion.copy(camera.quaternion);
+
+    renderer.clearDepth();
+    renderer.setScissorTest(true);
+    renderer.setScissor(6, 6, size, size);
+    renderer.setViewport(6, 6, size, size);
+    renderer.render(gizmoScene, gizmoCamera);
+    renderer.setScissorTest(false);
+  }
+
+
+  // =====================================================================
+  // 20. Start
+  // =====================================================================
+
+  document.getElementById('appVersion').textContent = 'v' + APP_VERSION;
+
+  resize();
+  applyTheme();
+  updateHint();
+  frame();
+
+  // Expose a little for debugging from the console
+  window.dxfViewer = { state, parseDxf, ModelBuilder, loadFile, controls, robustBox, visibleObjects, getCamera: () => camera };
+
+  </script>
+
+</body>
+</html>

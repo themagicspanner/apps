@@ -1,0 +1,1466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OS Map Viewer</title>
+<meta name="theme-color" content="#ffffff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="OS Map">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%230969da%22/%3E%3Cpath%20d%3D%22M14%2046%2026%2020l8%2014%206-8%2010%2020z%22%20fill%3D%22%23fff%22/%3E%3Ccircle%20cx%3D%2246%22%20cy%3D%2218%22%20r%3D%225%22%20fill%3D%22%23fff%22/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%230969da%22/%3E%3Cpath%20d%3D%22M14%2046%2026%2020l8%2014%206-8%2010%2020z%22%20fill%3D%22%23fff%22/%3E%3Ccircle%20cx%3D%2246%22%20cy%3D%2218%22%20r%3D%225%22%20fill%3D%22%23fff%22/%3E%3C/svg%3E">
+<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22OS%20Map%20Viewer%22%2C%22short_name%22%3A%22OS%20Map%22%2C%22display%22%3A%22standalone%22%2C%22start_url%22%3A%22.%22%2C%22background_color%22%3A%22%23e8ecef%22%2C%22theme_color%22%3A%22%23ffffff%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage/svg%2Bxml%2C%253Csvg%2520xmlns%253D%2522http%253A//www.w3.org/2000/svg%2522%2520viewBox%253D%25220%25200%252064%252064%2522%253E%253Crect%2520width%253D%252264%2522%2520height%253D%252264%2522%2520rx%253D%252214%2522%2520fill%253D%2522%25230969da%2522/%253E%253Cpath%2520d%253D%2522M14%252046%252026%252020l8%252014%25206-8%252010%252020z%2522%2520fill%253D%2522%2523fff%2522/%253E%253Ccircle%2520cx%253D%252246%2522%2520cy%253D%252218%2522%2520r%253D%25225%2522%2520fill%253D%2522%2523fff%2522/%253E%253C/svg%253E%22%2C%22sizes%22%3A%22any%22%2C%22type%22%3A%22image/svg%2Bxml%22%2C%22purpose%22%3A%22any%22%7D%5D%7D">
+<link rel="preconnect" href="https://api.os.uk">
+<link rel="dns-prefetch" href="https://api.open-meteo.com">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.2/proj4.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/proj4leaflet/1.0.2/proj4leaflet.min.js"></script>
+<style>
+  :root {
+    --bg: #ffffff;
+    --bg-subtle: #f6f8fa;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --muted: #656d76;
+    --accent: #0969da;
+    --accent-fg: #ffffff;
+    --danger: #cf222e;
+    --shadow: 0 1px 0 rgba(31,35,40,.04), 0 8px 24px rgba(66,74,83,.12);
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: var(--font); font-size: 14px; color: var(--text); background: #e8ecef; }
+  #map { position: fixed; inset: 0; background: #e8ecef; }
+
+  .panel {
+    position: fixed; z-index: 1000;
+    background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+    box-shadow: var(--shadow);
+  }
+
+  /* Top-right toolbar */
+  #toolbar { top: 12px; right: 12px; display: flex; align-items: center; gap: 6px; padding: 4px; }
+  .seg { display: flex; }
+  .seg button {
+    font: inherit; font-weight: 500; color: var(--text);
+    background: var(--bg-subtle); border: 1px solid var(--border);
+    padding: 5px 12px; cursor: pointer; margin-left: -1px;
+  }
+  .seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+  .seg button:last-child { border-radius: 0 6px 6px 0; }
+  .seg button:hover { background: #eef1f4; }
+  .seg button[aria-pressed="true"] {
+    background: var(--accent); border-color: var(--accent); color: var(--accent-fg);
+    position: relative; z-index: 1;
+  }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .btn {
+    font: inherit; font-weight: 500; padding: 5px 12px; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--bg-subtle); color: var(--text);
+  }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn.link { border: none; background: none; color: var(--danger); padding: 5px 0; }
+  .btn.link:hover { text-decoration: underline; }
+
+  /* Status + readout */
+  #status {
+    bottom: 52px; left: 50%; transform: translateX(-50%);
+    padding: 6px 6px 6px 12px; font-size: 13px; color: var(--danger); display: none;
+    align-items: center; gap: 8px; max-width: calc(100vw - 24px);
+  }
+  #status.show { display: flex; }
+  #status .close {
+    width: 22px; height: 22px; border: none; background: none; border-radius: 4px; flex: none;
+    color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1;
+  }
+  #status .close:hover { background: var(--bg-subtle); color: var(--text); }
+  #readout {
+    bottom: 12px; left: 12px; padding: 4px 8px;
+    font-family: var(--mono); font-size: 12px; color: var(--text);
+  }
+  #readout span { color: var(--muted); }
+  #readout .dist { margin-left: 10px; padding-left: 10px; border-left: 1px solid var(--border); color: var(--accent); }
+
+  /* GPX route chip + drop hint */
+  #routeChip {
+    bottom: 12px; left: 50%; transform: translateX(-50%);
+    display: none; align-items: center; gap: 10px; padding: 4px 6px 4px 12px; font-size: 13px;
+    max-width: min(70vw, 480px);
+  }
+  #routeChip.show { display: flex; }
+  #routeChip .swatch { width: 14px; height: 4px; border-radius: 2px; background: var(--accent); flex: none; }
+  #routeChip .rname { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #routeChip .rdist { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
+  #routeChip .close {
+    width: 24px; height: 24px; border: none; background: none; border-radius: 4px;
+    color: var(--muted); cursor: pointer; font-size: 16px; line-height: 1; flex: none;
+  }
+  #routeChip .close:hover { background: var(--bg-subtle); color: var(--text); }
+  #dropHint {
+    position: fixed; inset: 10px; z-index: 2000; display: none; pointer-events: none;
+    border: 3px dashed var(--accent); border-radius: 12px; background: rgba(9,105,218,.08);
+    align-items: center; justify-content: center; font-size: 18px; font-weight: 600; color: var(--accent);
+  }
+  body.dragging #dropHint { display: flex; }
+  #gpxFile { display: none; }
+
+  /* Hills menu */
+  #hillsBtn .cnt { color: var(--muted); font-size: 11px; margin-left: 4px; }
+  #hillsBtn[aria-expanded="true"] { background: #eef1f4; }
+  #hillsMenu, #offlineMenu { top: 56px; right: 12px; padding: 6px; display: none; min-width: 200px; }
+  #hillsMenu.open, #offlineMenu.open { display: block; }
+  #offlineBtn[aria-expanded="true"] { background: #eef1f4; }
+  #offlineMenu { width: 260px; }
+  #offlineMenu .row { padding: 4px 8px; }
+  #offlineMenu .row .btn { width: 100%; padding: 7px 12px; }
+  #offlineMenu .stat { padding: 6px 8px 2px; font-size: 12px; color: var(--muted); }
+  #offlineMenu .stat b { color: var(--text); font-weight: 600; }
+  #offlineMenu .note { padding: 6px 8px 2px; font-size: 11px; color: var(--muted); border-top: 1px solid var(--border); margin-top: 4px; }
+  #offlineMenu .clear { font-size: 12px; padding: 2px 0; margin: 2px 8px 4px; }
+  #status.info { color: var(--text); }
+  #status .cancel {
+    font: inherit; font-size: 12px; padding: 2px 9px; border-radius: 6px; cursor: pointer; flex: none;
+    border: 1px solid var(--border); background: var(--bg-subtle); color: var(--text);
+  }
+  #status .bar { width: 120px; height: 4px; border-radius: 2px; background: var(--bg-subtle); border: 1px solid var(--border); overflow: hidden; flex: none; }
+  #status .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  #hillsMenu label {
+    display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; user-select: none;
+  }
+  #hillsMenu label:hover { background: var(--bg-subtle); }
+  #hillsMenu input { margin: 0; accent-color: var(--accent); }
+  #hillsMenu .sw { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #fff; box-shadow: 0 0 0 1px rgba(31,35,40,.25); flex: none; }
+  #hillsMenu .n { margin-left: auto; color: var(--muted); font-family: var(--mono); font-size: 11px; }
+  #hillsMenu .note { padding: 6px 8px 2px; font-size: 11px; color: var(--muted); border-top: 1px solid var(--border); margin-top: 4px; }
+  .hill-tip { font-family: var(--font); font-size: 12px; border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow); padding: 4px 8px; }
+  .hill-tip b { display: block; }
+  .hill-tip span { color: var(--muted); }
+  .pin-pop .pin-title { font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+  .pin-pop .pin-title span { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 6px; }
+  .r-type.hM { border-color: #8250df; color: #8250df; }
+  .r-type.hC { border-color: #bc4c00; color: #bc4c00; }
+  .r-type.hG { border-color: #1a7f37; color: #1a7f37; }
+
+  /* Leaflet tweaks */
+  .leaflet-top.leaflet-left { top: 62px !important; left: 12px; }   /* below the search box */
+  .leaflet-top.leaflet-left .leaflet-control { margin: 0; }
+  .leaflet-container .leaflet-bar.leaflet-control-zoom {
+    border: 1px solid var(--border); border-radius: 6px;
+    box-shadow: 0 1px 2px rgba(31,35,40,.12), 0 3px 8px rgba(31,35,40,.14);
+    overflow: hidden;
+  }
+  .leaflet-bar.leaflet-control-zoom a {
+    width: 36px; height: 36px; line-height: 34px;
+    font: 400 20px/34px var(--font);
+    color: var(--text); background: var(--bg);
+    border-bottom: 1px solid var(--border);
+  }
+  .leaflet-bar.leaflet-control-zoom a:last-child { border-bottom: none; }
+  .leaflet-bar.leaflet-control-zoom a:hover { background: var(--bg-subtle); color: var(--text); }
+  .leaflet-bar.leaflet-control-zoom a.leaflet-disabled { color: #afb8c1; background: var(--bg); cursor: default; }
+  .leaflet-bar.leaflet-control-zoom a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .leaflet-control-attribution { font-size: 11px; }
+
+  /* Temporary pin */
+  .pin-icon { background: none; border: none; }
+  .pin-icon svg { display: block; filter: drop-shadow(0 2px 3px rgba(31,35,40,.35)); }
+  .leaflet-popup-content-wrapper {
+    border-radius: 6px; border: 1px solid var(--border);
+    box-shadow: 0 1px 2px rgba(31,35,40,.12), 0 6px 16px rgba(31,35,40,.16);
+  }
+  .leaflet-popup-content { margin: 10px 12px; font-family: var(--font); font-size: 13px; }
+  .leaflet-popup-tip { box-shadow: none; border: 1px solid var(--border); }
+  .pin-pop { max-width: 100%; }
+  .pin-pop table { border-collapse: collapse; width: 100%; }
+  .pin-pop th {
+    text-align: left; font-weight: 500; color: var(--muted);
+    padding: 3px 10px 3px 0; white-space: nowrap;
+  }
+  .pin-pop td { font-family: var(--mono); font-size: 12px; padding: 3px 6px 3px 0; white-space: normal; word-break: break-word; }
+  .pin-pop td.copy { width: 1%; text-align: right; padding-right: 0; white-space: nowrap; }
+  .pin-pop .gr td { font-size: 14px; font-weight: 600; }
+  .copy-btn {
+    font: inherit; font-size: 11px; padding: 1px 7px; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--bg-subtle); color: var(--text);
+  }
+  .copy-btn:hover { background: #eef1f4; }
+  .copy-btn.done { color: #1f883d; border-color: #1f883d; }
+  .pin-pop .elev-src { display: block; color: var(--muted); font-size: 11px; font-family: var(--font); }
+  .pin-pop .pending { color: var(--muted); }
+  .pin-pop .failed { color: var(--danger); white-space: normal; }
+  .pin-foot {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border);
+  }
+  .pin-foot small { color: var(--muted); font-size: 11px; }
+
+  /* Place search */
+  #search { top: 12px; left: 12px; width: 320px; padding: 4px; }
+  .search-row { position: relative; }
+  .search-row svg { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+  #searchInput {
+    width: 100%; font: inherit; padding: 6px 30px 6px 30px;
+    border: 1px solid var(--border); border-radius: 6px; background: var(--bg-subtle); color: var(--text);
+  }
+  #searchInput:focus { background: var(--bg); border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px rgba(9,105,218,.15); }
+  #searchInput::-webkit-search-cancel-button { display: none; }
+  #searchClear {
+    position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+    width: 24px; height: 24px; border: none; background: none; border-radius: 4px;
+    color: var(--muted); cursor: pointer; font-size: 16px; line-height: 1; display: none;
+  }
+  #searchClear:hover { background: var(--bg-subtle); color: var(--text); }
+  #searchClear.show { display: block; }
+  #results { list-style: none; margin: 4px 0 0; padding: 0; max-height: min(60vh, 420px); overflow-y: auto; display: none; }
+  #results.show { display: block; border-top: 1px solid var(--border); padding-top: 4px; }
+  #results li { padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+  #results li[aria-selected="true"] { background: #ddf4ff; }
+  #results li.msg { cursor: default; color: var(--muted); font-size: 13px; }
+  #results li.msg.err { color: var(--danger); }
+  .r-name { font-weight: 600; }
+  .r-type {
+    font-size: 11px; color: var(--muted); border: 1px solid var(--border);
+    border-radius: 999px; padding: 0 6px; margin-left: 6px; white-space: nowrap;
+  }
+  .r-ctx { font-size: 12px; color: var(--muted); margin-top: 1px; }
+
+  /* Mobile: one menu button, everything inside a sheet, no zoom buttons */
+  #menuBtn {
+    display: none; top: 12px; right: 12px; width: 40px; height: 40px;
+    align-items: center; justify-content: center; cursor: pointer; color: var(--text); background: var(--bg);
+  }
+  #menuBtn svg { display: block; }
+  #menuBtn .cnt {
+    position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px;
+    border-radius: 8px; background: var(--accent); color: #fff; font-size: 10px; font-weight: 600;
+    line-height: 16px; text-align: center; display: none;
+  }
+  #menuBtn .cnt.show { display: block; }
+  #menuBtn[aria-expanded="true"] { background: var(--bg-subtle); }
+  #mobileMenu {
+    top: 62px; left: 12px; right: 12px; padding: 6px; display: none;
+    max-height: calc(100vh - 80px); overflow-y: auto;
+  }
+  #mobileMenu.open { display: block; }
+  #mobileMenu h3 {
+    margin: 4px 8px 6px; font-size: 11px; font-weight: 600; color: var(--muted);
+    text-transform: uppercase; letter-spacing: .03em;
+  }
+  #mobileMenu h3 + h3, #mobileMenu section + h3 { border-top: 1px solid var(--border); margin-top: 8px; padding-top: 10px; }
+  #mobileMenu .seg { display: flex; padding: 0 8px 4px; }
+  #mobileMenu .seg button { flex: 1; padding: 7px 4px; }
+  #mobileMenu .gpx-row { padding: 0 8px 6px; }
+  #mobileMenu .gpx-row .btn { width: 100%; padding: 7px 12px; }
+  #hillsMenu.inline, #offlineMenu.inline { position: static; display: block; border: none; box-shadow: none; border-radius: 0; padding: 0; min-width: 0; width: auto; }
+
+  @media (max-width: 560px) {
+    #toolbar { display: none; }
+    #menuBtn { display: flex; }
+    #search { top: 12px; left: 12px; right: 64px; width: auto; }
+    #routeChip { bottom: 44px; max-width: calc(100vw - 24px); }
+    .leaflet-top.leaflet-left { display: none; }
+  }
+  @media (hover: none) and (pointer: coarse) {
+    #readout { display: none; }   /* no pointer to track on a touch screen */
+  }
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div id="search" class="panel" role="search">
+  <div class="search-row">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M10.68 11.74a6 6 0 1 1 1.06-1.06l3.04 3.04a.75.75 0 1 1-1.06 1.06zM11.25 7a4.25 4.25 0 1 0-8.5 0 4.25 4.25 0 0 0 8.5 0"/></svg>
+    <input id="searchInput" type="search" autocomplete="off" spellcheck="false"
+      placeholder="Place, postcode or grid ref"
+      role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list">
+    <button id="searchClear" type="button" aria-label="Clear search">&times;</button>
+  </div>
+  <ul id="results" role="listbox"></ul>
+</div>
+
+<div id="toolbar" class="panel">
+  <div class="seg" role="group" aria-label="Map style" id="styleSeg"></div>
+  <button id="hillsBtn" class="btn" type="button" aria-expanded="false" aria-controls="hillsMenu">Hills<span class="cnt"></span></button>
+  <button id="gpxBtn" class="btn" type="button" title="Open a GPX file (or drop one on the map)">GPX</button>
+  <button id="offlineBtn" class="btn" type="button" aria-expanded="false" aria-controls="offlineMenu">Offline</button>
+  <input id="gpxFile" type="file" accept=".gpx,application/gpx+xml">
+</div>
+
+<div id="hillsMenu" class="panel" role="group" aria-label="Hill lists"></div>
+<div id="offlineMenu" class="panel" role="group" aria-label="Offline tiles">
+  <div class="row"><button id="saveAreaBtn" class="btn" type="button">Save this area for offline</button></div>
+  <div class="stat" id="cacheStat">Checking cache…</div>
+  <button id="clearCacheBtn" class="btn link clear" type="button">Clear cached tiles</button>
+  <div class="note">Tiles you view are kept automatically (up to about 4000, 90 days). Saving an area fetches the view at this zoom and the next three.</div>
+</div>
+
+<button id="menuBtn" class="panel" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mobileMenu">
+  <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1 2.75A.75.75 0 0 1 1.75 2h12.5a.75.75 0 0 1 0 1.5H1.75A.75.75 0 0 1 1 2.75m0 5A.75.75 0 0 1 1.75 7h12.5a.75.75 0 0 1 0 1.5H1.75A.75.75 0 0 1 1 7.75M1.75 12h12.5a.75.75 0 0 1 0 1.5H1.75a.75.75 0 0 1 0-1.5"/></svg>
+  <span class="cnt"></span>
+</button>
+<div id="mobileMenu" class="panel" role="dialog" aria-label="Map menu">
+  <h3>Map style</h3>
+  <section id="mobStyle"></section>
+  <h3>Hills</h3>
+  <section id="mobHills"></section>
+  <h3>Route</h3>
+  <section id="mobGpx" class="gpx-row"></section>
+  <h3>Offline</h3>
+  <section id="mobOffline"></section>
+</div>
+<div id="status" class="panel" role="status"></div>
+<div id="routeChip" class="panel">
+  <span class="swatch"></span>
+  <span class="rname"></span>
+  <span class="rdist"></span>
+  <button class="close" type="button" aria-label="Remove route">&times;</button>
+</div>
+<div id="dropHint">Drop GPX to show the route</div>
+<div id="readout" class="panel"><span>Move the pointer over the map</span></div>
+
+<script>
+(() => {
+  const LS = {
+    style: 'osviewer.style',
+    hills: 'osviewer.hills',
+    view: 'osviewer.view'
+  };
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+    del(k) { try { localStorage.removeItem(k); } catch {} }
+  };
+
+  // --- British National Grid CRS (OS Maps API EPSG:27700 tile matrix) ---
+  proj4.defs('EPSG:27700',
+    '+proj=tmerc +lat_0=49 +lon_0=-2 +k=0.9996012717 +x_0=400000 +y_0=-100000 ' +
+    '+ellps=airy +towgs84=446.448,-125.157,542.06,0.15,0.247,0.842,-20.489 +units=m +no_defs');
+
+  const crs = new L.Proj.CRS('EPSG:27700', proj4.defs('EPSG:27700'), {
+    resolutions: [896, 448, 224, 112, 56, 28, 14, 7, 3.5, 1.75, 0.875, 0.4375, 0.21875, 0.109375],
+    origin: [-238375, 1376256]
+  });
+
+  const toLatLng = (e, n) => L.latLng(proj4('EPSG:27700', 'EPSG:4326', [e, n]).reverse());
+  const toEN = (ll) => proj4('EPSG:4326', 'EPSG:27700', [ll.lng, ll.lat]);
+
+  // Munros, Corbetts and Grahams from the Database of British and Irish Hills (DoBIH) v18.6,
+  // hills-database.co.uk, CC BY 4.0. [name, height m, easting, northing, class]
+  const HILLS = [["Beinn Dearg",914,189530,860821,"C"],["Beinn a' Chlaidheimh",914,206135,877581,"C"],["Sgurr a' Choire-bheithe",913,189594,801597,"C"],["Sgurr nan Ceannaichean",913,208724,848063,"C"],["Leathad an Taobhain",912,282174,785829,"C"],["Beinn Bhreac",912,286838,782077,"C"],["Streap",912,194660,786376,"C"],["The Fara",911,259825,784265,"C"],["Foinaven [Foinne Bhein] - Ganu Mor",911,231520,950697,"C"],["Beinn nan Oighreag",910,254168,741200,"C"],["Meall Buidhe",908,242688,744962,"C"],["Fuar Tholl",907,197545,848946,"C"],["Beinn Maol Chaluim",906,213494,752586,"C"],["Leum Uilleim",906,233071,764141,"C"],["Beinn Dearg Mor",906,203217,879939,"C"],["Ben Vuirich",903,299725,770010,"C"],["Ben Tee",902,224065,797200,"C"],["Beinn Damh",902,189261,850200,"C"],["Beinn an Lochain",902,221804,707894,"C"],["Beinn Odhar",901,233735,733884,"C"],["Beinn Mheadhonach",901,288006,775899,"C"],["Sgurr an Fhuarain",901,198740,797981,"C"],["Culardoch",900,319350,798826,"C"],["Aonach Buidhe",900,205762,832466,"C"],["Beinn a' Bhuiridh",898,209436,728381,"C"],["Sgurr nan Eugallt",898,192715,804868,"C"],["Ben Tirran [The Goet]",897,337342,774615,"C"],["Gairbeinn",896,246050,798527,"C"],["Ruadh-stac Beag",896,197276,861340,"C"],["Beinn Bhan",896,180360,845039,"C"],["Creag Mhor",895,305745,804781,"C"],["Beinn a' Chuallaich",892,268458,761774,"C"],["An Ruadh-Stac",890,192145,848063,"C"],["Beinn Enaiglair",890,222500,880525,"C"],["Creagan na Beinne",889,274440,736854,"C"],["Aonach Shasuinn",888,217326,818025,"C"],["Sgurr Dhomhnuill",888,188955,767888,"C"],["The Cobbler [Ben Arthur]",887,225953,705819,"C"],["Beinn an Aodainn [Ben Aden]",887,189939,798626,"C"],["Meall a' Ghiuthais [Meall a' Ghiubhais]",887,197606,863420,"C"],["Buidhe Bheinn",886,196334,809056,"C"],["Garbh Bheinn",886,190433,762214,"C"],["Beinn a' Chaisteil",885,234719,736403,"C"],["Cam Chreag",884,237546,734672,"C"],["Stob Dubh",884,216645,748837,"C"],["Beinn Odhar Bheag",883,184654,777871,"C"],["Beinn Chuirn",882,228029,729236,"C"],["Rois-Bheinn",882,175604,777838,"C"],["Sgurr Mhurlagain",880,201259,794469,"C"],["Creag Uchdag",879,270827,732324,"C"],["Ben Ledi",879,256236,709777,"C"],["Fraochaidh",879,202904,751712,"C"],["Sgurr a' Mhuilinn",879,226466,855747,"C"],["Sguman Coinntich",879,197698,830361,"C"],["Carn an Fhreiceadain",878,272561,807134,"C"],["A' Chaoirnich [Maol Creag an Loch]",876,273523,780711,"C"],["Baosbheinn",875,187031,865421,"C"],["Goatfell [Goat Fell]",875,199139,641540,"C"],["Sgurr na Ba Glaise",874,177037,777740,"C"],["Ben Hee",873,242655,933942,"C"],["Morven",872,337681,803996,"C"],["Sgorr nan Lochan Uaine",871,196909,853149,"C"],["Faochaig",869,202184,831717,"C"],["Bidein a' Chabair",868,188903,793060,"C"],["Stob a' Choin",867,241721,715975,"C"],["Garbh Bheinn",867,216926,760097,"C"],["Beinn Pharlagain - Meall na Meoig [Meall na Meoig]",867,244816,764212,"C"],["Beinn Mhic Chasgaig",864,222147,750228,"C"],["Creag an Dail Bheag",863,315733,798159,"C"],["Sgurr na Feartaig",863,205513,845398,"C"],["Cam Chreag",862,253680,749125,"C"],["Conachcraig",862,327950,786522,"C"],["Meall na h-Aisre",862,251545,800060,"C"],["Carn a' Choire Ghairbh",862,213684,818878,"C"],["Beinn a' Bhathaich Ard [Beinn a' Bha' ach Ard]",862,236059,843484,"C"],["Beinn Tharsuinn",861,205518,843349,"C"],["Beinn Luibhean",860,224281,707919,"C"],["Morrone",860,313212,788645,"C"],["Beinn Lair",859,198158,873279,"C"],["Caisteal Abhail",859,196908,644322,"C"],["Beinn a' Chrulaiste",857,224626,756682,"C"],["Cruach Innse",857,227991,776372,"C"],["Carn Dearg Mor",857,282325,791187,"C"],["Fraoch Bheinn",857,198607,794039,"C"],["Stob an Aonaich Mhoir",856,253748,769426,"C"],["Beinn a' Chaisgein Mor",856,198251,878553,"C"],["Beinn Bhuidhe",855,182176,796727,"C"],["Beinn an Eoin",855,190511,864634,"C"],["Meall an t-Seallaidh",853,254210,723409,"C"],["Creach Bheinn",853,187060,757648,"C"],["Cul Mor",850,216203,911919,"C"],["Bac an Eich",849,222214,848951,"C"],["Sgurr Ghiubhsachain",849,187532,775130,"C"],["Beinn nan Imirean",848,241927,730950,"C"],["Canisp",848,220289,918733,"C"],["Ben Donich",846,221838,704308,"C"],["Beinn Resipol",845,176642,765464,"C"],["Carn Ban",843,233849,887583,"C"],["Merrick",843,242756,585550,"C"],["Beinn Mholach",842,258750,765490,"C"],["Ben Vrackie",842,295080,763243,"C"],["Sgurr an Airgid",841,194043,822714,"C"],["Ben Rinnes",841,325498,835448,"C"],["Beinn Trilleachan",840,208646,743900,"C"],["Beinn Udlaidh",840,228029,733268,"C"],["Broad Law",840,314642,623537,"C"],["Carn Chuinneag",839,248360,883335,"C"],["Sgurr Gaorsaic",838,203607,821937,"C"],["Meallan nan Uan",838,226370,854473,"C"],["Meall na h-Eilde",837,218549,794631,"C"],["Sron a' Choire Chnapanaich [Sron a' Choire Chnapanich]",835,245603,745301,"C"],["Sgurr Cos na Breachd-laoidh",835,194875,794679,"C"],["Creag nan Gabhar",834,315464,784113,"C"],["Carn Dearg",834,234504,788700,"C"],["Beinn Dearg",830,260868,749755,"C"],["Carn Mor",830,190305,790943,"C"],["Brown Cow Hill",829,322105,804455,"C"],["An Dun",827,271650,780142,"C"],["Beinn Tarsuinn",826,195956,641203,"C"],["Geal-charn Mor",824,283637,812329,"C"],["White Coomb",822,316319,615095,"C"],["Geal Charn",821,309051,812699,"C"],["Benvane",820,253516,713728,"C"],["Stob Coire Creagach [Binnein an Fhidhleir]",818,223061,710918,"C"],["Beinn Chaorach",818,235883,732828,"C"],["Carn na Drochaide",818,312738,793845,"C"],["Sgorr na Diollaid",818,228181,836263,"C"],["Beinn Dearg Bheag",818,201995,881135,"C"],["Carn a' Chuilinn",817,241672,803402,"C"],["Carn Dearg",816,234997,796627,"C"],["Breabag",815,228671,915738,"C"],["An Stac",815,176310,779289,"C"],["Sgor Mor",814,300730,791428,"C"],["An Sithean [An Sidhean]",814,217103,845392,"C"],["Corserine",814,249781,587068,"C"],["Askival",812,139310,795223,"C"],["Beinn Each",811,260166,715806,"C"],["Carn na Saobhaidhe",811,259896,814409,"C"],["Meall na Fearna",810,265078,718687,"C"],["Creach Bheinn",810,202374,742241,"C"],["Meall a' Bhuachaille",810,299086,811543,"C"],["Creag Mac Ranaich",809,254565,725567,"C"],["Sgurr Innse",809,229024,774822,"C"],["Quinag - Sail Gharbh",809,220937,929210,"C"],["Creag Rainich",808,209600,875156,"C"],["Garbh-bheinn",808,153125,823246,"C"],["Hart Fell",808,311364,613574,"C"],["Monamenach",807,317600,770671,"C"],["Meall nan Subh",806,246076,739750,"C"],["Ben Gulabin",806,310040,772214,"C"],["Beinn na h-Eaglaise",805,185433,812006,"C"],["Beinn nam Fuaran",804,236094,738166,"C"],["Beinn Iaruinn",804,229698,790045,"C"],["Geal Charn",804,215618,794264,"C"],["Carn Mor",804,326576,818346,"C"],["Beinn Bhreac-liath",802,230277,733917,"C"],["Cranstackie",802,235059,955603,"C"],["Meallan Liath Coire Mhic Dhughaill",801,235720,939151,"C"],["An Cliseam [Clisham]",800,115472,907326,"C"],["The Sow of Atholl [Meall an Dobharchain]",799,262518,774119,"C"],["Am Bathach",798,207335,814340,"C"],["Cir Mhor",798,197278,643109,"C"],["Beinn Dronaig",797,203706,838184,"C"],["Cairnsmore of Carsphairn",797,259438,598002,"C"],["Mam na Gualainn",796,211508,762547,"C"],["Sgurr Coire Choinnichean",796,179075,801079,"C"],["Sgurr an Utha",796,188504,783977,"C"],["Beinn Bhan",796,214059,785713,"C"],["Beinn Mhic Mhonaidh",795,220872,735013,"C"],["Carn Ealasaid",793,322770,811777,"C"],["Sgurr a' Chaorachain",793,179659,841754,"C"],["Beinn Leoid",793,232026,929487,"C"],["Beinn Airigh Charr",792,193030,876186,"C"],["Glas Bheinn",790,225896,764116,"C"],["Druim nan Cnamh [Beinn Loinne]",789,213078,807695,"C"],["Meall Dubh",788,224533,807847,"C"],["The Brack",788,224565,703062,"C"],["Auchnafree Hill",787,280862,730812,"C"],["Meall Tairneachan",787,280745,754377,"C"],["Beinn a' Chaisteil",787,236996,880114,"C"],["Arkle",786,230275,946181,"C"],["Carn na Nathrach",786,188628,769883,"C"],["Beinn na Caillich",785,179594,806698,"C"],["Beinn an Oir",785,149806,674947,"C"],["Beinn Mhic Cedidh",783,182830,778819,"C"],["Farragon Hill",782,284033,755306,"C"],["Sgurr Dubh",782,197908,855790,"C"],["Ainshval",781,137841,794333,"C"],["Corryhabbie Hill",781,328093,828869,"C"],["Meall nam Maigheach",779,258589,743603,"C"],["Sgurr Mhic Bharraich",779,191765,817364,"C"],["Beinn Bheula",779,215478,698325,"C"],["Mount Battock",778,354964,784470,"C"],["Meall na Leitreach",777,264053,770274,"C"],["Meall Horn",777,235262,944922,"C"],["Quinag - Sail Ghorm [Sail Gorm]",776,219838,930426,"C"],["Sgorr Craobh a' Chaorainn",776,189553,775795,"C"],["Glas Bheinn",775,225485,926502,"C"],["Glamaig - Sgurr Mhairi",775,151361,830006,"C"],["Beinn nan Caorach",774,187152,812122,"C"],["Beinn Spionnaidh",774,236143,957202,"C"],["Shalloch on Minnoch",774,240763,590566,"C"],["Meall a' Phubuill",773,202938,785418,"C"],["Beinn Stacach [Ceann na Baintighearna] [Stob Fear-tomhais] [Beinn Stacath]",772,247433,716324,"C"],["Druim Tarsuinn [Stob a' Bhealach an Sgriodain]",772,187464,772742,"C"],["Meall Lighiche",771,209486,752840,"C"],["Stob Coire a' Chearcaill",771,201687,772682,"C"],["Carn Dearg",770,235722,794883,"C"],["Beinn a' Choin",769,235428,713029,"C"],["Meallach Mhor",769,277658,790877,"C"],["Cul Beag",769,214035,908835,"C"],["Sail Mhor",766,203296,888706,"C"],["Beinn Liath Mhor a' Ghiubhais Li [Beinn Liath Mhor a' Ghiuthais]",766,228083,871315,"C"],["Dun da Ghaoithe",766,167247,736218,"C"],["Fuar Bheinn",766,185344,756343,"C"],["Meall an Fhudair",765,227068,719245,"C"],["Braigh nan Uamhachan",765,197541,786723,"C"],["Quinag - Spidean Coinich",765,220602,927745,"C"],["Ben Loyal - An Caisteal",764,257811,948861,"C"],["Cnoc Coinnich",764,223351,700755,"C"],["Little Wyvis",763,242958,864480,"C"],["Beinn na h-Uamha",762,191715,766424,"C"],["Beinn Talaidh",762,162543,734709,"G"],["Sgurr a' Chaorainn",761,189498,766203,"G"],["Beinn a' Chapuill",760,183510,814847,"G"],["Shee of Ardtalnaig [Ciste Buide a' Claidheimh]",758,272953,735175,"G"],["Carn an Tionail",758,239231,939037,"G"],["Beinn Shiantaidh",757,151350,674777,"G"],["Cook's Cairn",756,330228,827835,"G"],["The Stob",754,249138,723185,"G"],["Creag Dhubh",753,267799,797234,"G"],["Meallan a' Chuail",750,234462,929241,"G"],["Groban",749,209983,870888,"G"],["Mona Gowan",749,333606,805792,"G"],["Culter Fell",748,305284,629083,"G"],["Binnein Shuas",747,246298,782677,"G"],["Sgurr Choinnich [Sgurr Choinich]",747,212768,794969,"G"],["Meall Mor",746,238375,715144,"G"],["Meall a' Mhuic",746,257937,750801,"G"],["Meall nan Gabhar",744,223576,724029,"G"],["Mount Blair",744,316741,762969,"G"],["Creag Liath",744,266373,800773,"G"],["Geallaig Hill",743,329792,798182,"G"],["Druim Fada",743,208699,782405,"G"],["Beinn nan Eun",743,244814,875981,"G"],["Ben More Coigach [Beinn Mhor na Coigich]",743,209396,904256,"G"],["Dun Rig",743,325316,631551,"G"],["Pap of Glencoe",742,212513,759426,"G"],["Cnap Cruinn",742,230283,777485,"G"],["Sgurr Dearg",742,166546,733990,"G"],["Beinn Mhor",742,210780,690815,"G"],["Stob na Cruaiche",740,236355,757101,"G"],["Badandun Hill",740,320745,767883,"G"],["Sgurr na Coinnich",739,176247,822264,"G"],["Beinn Mheadhoin",739,179909,751447,"G"],["Meall Mor",738,251527,874564,"G"],["Marsco",737,150761,825183,"G"],["Beinn Bheag",737,191458,763534,"G"],["Beinn na h-Eaglaise",735,190871,852361,"G"],["Druim na Sgriodain",735,197843,765613,"G"],["Beinn a' Chaolais",735,148888,673451,"G"],["Doune Hill",734,229051,697096,"G"],["Beinn Dearg Mhor",734,152030,828494,"G"],["Stob an Eas",733,218534,707399,"G"],["Glas Bheinn",732,217151,791896,"G"],["Sgurr a' Gharaidh",732,188409,844370,"G"],["Beinn na Caillich",732,160136,823295,"G"],["Green Lowther",732,290035,612030,"G"],["Suilven",731,215321,918360,"G"],["Beinn na Caillich",731,177042,822974,"G"],["Ben Venue",730,247456,706333,"G"],["Sabhal Beag",730,237304,942912,"G"],["Uisgneabhal Mor [Uisgnaval Mor]",730,112096,908579,"G"],["Beinn na Gainimh",729,283715,734465,"G"],["Meall Doire Faid",729,222082,879211,"G"],["Carnan Cruithneachd",728,199448,825828,"G"],["Beinn a' Chearcaill",725,193101,863764,"G"],["Mam Hael [Beinn Bhreac]",724,200861,740891,"G"],["Mullach Coire nan Geur-oirean",724,204912,789283,"G"],["Meall nan Damh",723,191949,774496,"G"],["Meall Mheinnidh",722,195495,874845,"G"],["Creagan a' Chaise",722,310420,824150,"G"],["The Buck",722,341219,823396,"G"],["Ben Stack",721,226936,942295,"G"],["Beinn Bharrain - Mullach Buidhe",721,190191,642777,"G"],["Ben Cleuch",721,290272,700639,"G"],["Stob Mhic Bheathain",720,191413,771386,"G"],["Meall Buidhe",719,257685,727593,"G"],["The Storr",719,149537,854047,"G"],["An Stac",718,186675,788905,"G"],["Ben Buie",718,160413,727077,"G"],["Lamachan Hill",717,243532,576999,"G"],["Beinn Mheadhonach",715,201987,736894,"G"],["Beinn Chaorach",713,228742,692371,"G"],["Cnap Chaochan Aitinn",713,314577,809965,"G"],["Creag Mhor",713,269844,924016,"G"],["Creag Ruadh",712,267398,729257,"G"],["Tinto",712,295320,634372,"G"],["Druim Fada",711,189466,808338,"G"],["Beinn nan Ramh",711,213961,866156,"G"],["Beinn Tharsuinn",711,241251,882934,"G"],["Cairnsmore of Fleet",711,250117,567050,"G"],["Meith Bheinn",710,182146,787254,"G"],["Carn a' Ghille Chearr",710,313964,829857,"G"],["Beinn a' Mhanaich",709,226912,694608,"G"],["Beinn nan Lus",709,213074,737572,"G"],["Beinn Dearg Mhor",709,158773,822853,"G"],["Creag na h-Eararuidh [Stuc na Cabaig]",708,268513,719001,"G"],["Carn a' Chaochain",707,223514,817794,"G"],["An Cruachan",706,209381,835872,"G"],["Morven",706,300467,928534,"G"],["Hunt Hill",705,338003,780534,"G"],["Meall a' Chaorainn",705,213601,860408,"G"],["Ben Armine",705,269485,927338,"G"],["Corra-bheinn",705,157330,732186,"G"],["Sgurr an Fhidhleir",704,209441,905453,"G"],["Duchray Hill [Mealna Letter]",703,316151,767255,"G"],["Beinn Lochain",703,216016,700627,"G"],["Beinn Eich",702,230210,694686,"G"],["Belig",702,154395,824051,"G"],["Trollabhal [Trollaval] [Trallval]",702,137738,795206,"G"],["Beinn Fhada",702,154013,734907,"G"],["Sgurr nan Cnamh",702,188679,764320,"G"],["Slat Bheinn",701,191003,802747,"G"],["Carn a' Choin Deirg",701,239750,892353,"G"],["Blackcraig Hill",701,264764,606410,"G"],["Meall Garbh",700,216795,736720,"G"],["Creach-Beinn [Creach Beinn]",699,164262,727619,"G"],["Meall Fuar-mhonaidh",698,245704,822214,"G"],["Windy Standard",698,262011,601470,"G"],["Carn Loch nan Amhaichean",697,241126,875764,"G"],["Queensberry",697,298907,599748,"G"],["Beinn na Muice",694,221883,840231,"G"],["Mullwharchar",693,245415,586636,"G"],["Beinn Tharsuinn",692,260639,879285,"G"],["Ettrick Pen",692,319990,607638,"G"],["Ballencleuch Law",691,293560,604970,"G"],["Meall Dearg",690,288660,741496,"G"],["Beinn a' Mhuinidh",690,203207,866048,"G"],["Gathersnow Hill",690,305877,625696,"G"],["Beinn Direach",689,240619,938061,"G"],["Beinn Molurgainn",688,201954,740070,"G"],["Stob Breac",686,244723,716613,"G"],["Beinn Damhain",684,228216,717295,"G"],["Cruach an t-Sidhein",684,227517,696482,"G"],["Leana Mhor",684,228476,787885,"G"],["Beinn a' Chaisgein Beag",682,196600,882142,"G"],["Beinn Bhreac",681,232152,700070,"G"],["Meall na Faochaig",681,225750,852502,"G"],["Tiorga Mor [Tirga Mor]",680,105550,911511,"G"],["Meall Onfhaidh",679,201040,784080,"G"],["Meall a' Chrathaich",679,236068,822079,"G"],["Carn na Breabaig",679,206669,830161,"G"],["Hill of Wirren",678,352285,773934,"G"],["Carn Mhic an Toisich",678,231053,818587,"G"],["Carn Breac",678,204636,853103,"G"],["Capel Fell",678,316395,606909,"G"],["Leana Mhor",677,231689,787918,"G"],["Carn Gorm",677,232858,835513,"G"],["Andrewhinney Hill",677,319759,613877,"G"],["Meall Mor",676,210606,755961,"G"],["Beinn Suidhe",676,221171,740052,"G"],["Creag Each",674,265257,726374,"G"],["Carn na Coinnich",673,232454,851053,"G"],["An Ruadh-mheallan",672,183614,861462,"G"],["Cat Law",670,331888,761073,"G"],["Creag Bhalg",668,309175,791237,"G"],["Beinn Bheag",668,208516,871400,"G"],["Hartaval",668,148016,855103,"G"],["Binnein Shios",667,249253,785721,"G"],["Meall nan Eun",667,190351,805233,"G"],["Beinn Bhreac [Meall Dubh]",666,222574,888658,"G"],["Beinn Gaire",666,178110,774886,"G"],["Uamh Bheag",666,269116,711853,"G"],["Beinn Ruadh",665,215569,688442,"G"],["Meall Tairbh",664,225092,737586,"G"],["Beinn Mheadhoin",664,225882,847769,"G"],["Croit Bheinn",664,181087,777322,"G"],["Aodann Chleireig",663,199463,782548,"G"],["Sgorr a' Choise",662,208460,755156,"G"],["Oireabhal [Oreval]",662,108395,909980,"G"],["Creag Mhor",660,251032,718514,"G"],["Creag Dhubh",660,232274,782455,"G"],["Creag Ruadh",659,268508,788184,"G"],["Carn Glas-choire",659,289150,829163,"G"],["Windlestraw Law",659,337127,643096,"G"],["Meall nan Eagan",658,259681,787474,"G"],["Meall Odhar",657,229794,729851,"G"],["Mid Hill [Beinn Dubh]",657,232142,696264,"G"],["Millfore",657,247808,575458,"G"],["Meall Blair",656,207742,795046,"G"],["Beinn na Cille",653,185392,754219,"G"],["Fiarach",652,234482,726153,"G"],["Blackhope Scar",652,331510,648329,"G"],["Beinn Donachain",651,219896,731658,"G"],["Glas-bheinn Mhor",651,243692,823155,"G"],["Sgorr Mhic Eacharna",650,192865,763044,"G"],["Carn Salachaidh",648,251887,887443,"G"],["Biod an Fhithich",646,195082,814739,"G"],["Craignaw",646,245921,583335,"G"],["Beinn na Cloiche",645,228468,764867,"G"],["Sgiath a' Chaise",644,258371,716941,"G"],["Creag Tharsuinn",643,208799,691327,"G"],["Beinn Clachach",642,188594,810918,"G"],["Mor Bheinn",640,271626,721172,"G"],["Blath Bhalg",640,301937,761121,"G"],["Creag Gharbh",637,263229,732730,"G"],["Beinn Bhalgairean",637,220263,724108,"G"],["Beinn na Sroine",636,223400,728946,"G"],["Croft Head",636,315307,605650,"G"],["Beinn Ghobhlach",635,205554,894342,"G"],["Glas Bheinn",635,193950,775779,"G"],["Tullich Hill",633,229353,700649,"G"],["Glas-charn",633,184641,783741,"G"],["Cruinn a' Bheinn",632,236540,705147,"G"],["Meall a' Chaorainn",631,236005,882730,"G"],["Beinn Dhorain",628,292547,915655,"G"],["Beinn na Feusaige",627,209007,854241,"G"],["Beinn a' Chlachain [Meall an Doireachain]",626,172415,849050,"G"],["Scaraben",626,306608,926840,"G"],["Meall nan Caorach",624,292868,733894,"G"],["Tom Meadhoin",622,208731,762108,"G"],["Creag Ruadh",622,255806,791394,"G"],["Creag Ghuanach",621,229995,769002,"G"],["Beinn Bheag",620,212570,693160,"G"],["Beinn Mhor",620,80850,831102,"G"],["Pressendye",619,349044,808977,"G"],["Cauldcleuch Head",619,345654,600682,"G"],["Meall Reamhar",618,292208,733259,"G"],["Beinn an Eoin",618,210491,906438,"G"],["Cruach Choireadail",618,159471,730482,"G"],["Carn na h-Easgainn",617,274392,832081,"G"],["Beinn na Gucaig",616,206291,765334,"G"],["Carn nan Tri-tighearnan",615,282312,839037,"G"],["Meall an Fheur Loch",613,236194,931061,"G"],["Beinn a' Mheadhoin",612,221862,825559,"G"],["Stac Pollaidh",612,210718,910614,"G"],["Cruach nan Capull",612,209581,679550,"G"],["Creag a' Mhadaidh",611,263469,765024,"G"],["Creag Dhubh Mhor",611,198285,840477,"G"],["Cruach nam Mult",611,216818,705640,"G"],["Corwharn",609,328864,765103,"G"],["Ben Aslak",609,175075,819132,"G"],["Ladylea Hill",609,334303,816802,"G"],["Cruach Neuran",607,208393,682043,"G"],["Cruach nam Miseag",607,218290,698125,"G"],["Heacla [Thacla] [Hecla]",607,82554,834497,"G"],["Burach",606,238291,814150,"G"],["Well Hill",606,291370,606457,"G"],["Beinn a' Chuirn",603,187004,822003,"G"],["Sithean Mor [Sidhean Mor]",602,172948,786621,"G"],["Sgorach Mor",602,209680,684994,"G"],["Leagag",601,251885,753913,"G"],["Ben Nevis [Beinn Nibheis]",1345,216666,771288,"M"],["Ben Macdui [Beinn Macduibh]",1309,298899,798943,"M"],["Braeriach",1296,295328,799915,"M"],["Cairn Toul",1292,296329,797229,"M"],["Sgor an Lochain Uaine",1258,295423,797693,"M"],["Cairn Gorm",1245,300516,804065,"M"],["Aonach Beag",1234,219706,771502,"M"],["Carn Mor Dearg",1221,217748,772172,"M"],["Aonach Mor",1220,219304,772961,"M"],["Ben Lawers",1214,263552,741424,"M"],["Beinn a' Bhuird [Beinn a' Bhuird North Top]",1196,309230,800620,"M"],["Beinn Mheadhoin",1183,302460,801695,"M"],["Carn Eighe",1183,212355,826197,"M"],["Mam Sodhail",1179,212007,825332,"M"],["Stob Choire Claurigh",1178,226196,773879,"M"],["Ben More",1174,243276,724417,"M"],["Ben Avon - Leabaidh an Daimh Bhuidhe",1172,313193,801845,"M"],["Stob Binnein",1165,243480,722711,"M"],["Beinn Bhrotain",1157,295413,792292,"M"],["Lochnagar - Cac Carn Beag",1156,324372,786140,"M"],["Derry Cairngorm",1156,301734,798032,"M"],["Sgurr na Lapaich",1152,216103,835125,"M"],["Sgurr nan Ceathramhnan [Sgurr nan Ceathreamhnan]",1150,205702,822851,"M"],["Bidean nam Bian",1149,214341,754210,"M"],["Ben Alder",1148,249616,771855,"M"],["Ben Lui [Beinn Laoigh]",1131,226635,726296,"M"],["Geal-charn",1131,246992,774628,"M"],["Binnein Mor",1129,221218,766352,"M"],["Creag Meagaidh",1128,241839,787545,"M"],["An Riabhachan",1128,213362,834483,"M"],["Ben Cruachan",1127,206964,730472,"M"],["Meall Garbh",1123,264438,743758,"M"],["Beinn a' Ghlo - Carn nan Gabhar",1122,297118,773315,"M"],["A' Chraileag [A' Chralaig]",1119,209430,814797,"M"],["An Stuc",1117,263891,743102,"M"],["Stob Coire an Laoigh",1117,223984,772532,"M"],["Stob Coire Easain",1116,230802,773066,"M"],["Aonach Beag",1116,245786,774190,"M"],["Sgor Gaoith",1116,290300,798960,"M"],["Monadh Mor",1113,293866,794217,"M"],["Tom a' Choinnich [Tom a' Choinich]",1113,216402,827334,"M"],["Carn a' Choire Bhoidheach",1110,322673,784557,"M"],["Sgurr nan Conbhairean",1109,212988,813896,"M"],["Sgurr Mor",1109,220323,871818,"M"],["Meall a' Bhuiridh",1108,225061,750346,"M"],["Stob a' Choire Mheadhoin",1107,231651,773643,"M"],["Beinn Ghlas",1103,262529,740463,"M"],["Beinn Eibhinn",1103,244965,773302,"M"],["Mullach Fraoch-choire",1101,209492,817152,"M"],["Creise",1100,223854,750645,"M"],["Sgurr a' Mhaim",1099,216465,766730,"M"],["Sgurr Choinnich Mor",1094,222771,771420,"M"],["Sgurr nan Clach Geala",1093,218428,871474,"M"],["Bynack More",1090,304189,806373,"M"],["Stob Ghabhar",1089,223017,745515,"M"],["Beinn a' Chlachair",1088,247123,778156,"M"],["Sgurr a' Choire Ghlais",1084,225837,843056,"M"],["Beinn Dearg",1084,225933,881183,"M"],["Schiehallion",1083,271384,754769,"M"],["Beinn a' Chaorainn",1083,304515,801359,"M"],["Beinn a' Chreachain",1081,237390,744075,"M"],["Ben Starav",1080,212574,742715,"M"],["Beinn Sheasgarnaich [Beinn Heasgarnich]",1077,241380,738337,"M"],["Beinn Dorain",1076,232553,737855,"M"],["Stob Coire Sgreamhach",1072,215487,753664,"M"],["Beinn a' Ghlo - Braigh Coire Chruinn-bhalgain",1070,294564,772404,"M"],["An Socach",1070,210061,833273,"M"],["Sgurr Fhuaran",1069,197849,816678,"M"],["Glas Maol",1068,316699,776577,"M"],["Meall Corranaich",1067,261533,741048,"M"],["Cairn of Claise",1063,318549,778891,"M"],["An Teallach - Bidein a' Ghlas Thuill",1063,206896,884367,"M"],["An Teallach - Sgurr Fiona",1059,206406,883679,"M"],["Liathach - Spidean a' Choire Leith",1055,192933,857970,"M"],["Na Gruagaichean",1054,220309,765201,"M"],["Toll Creagach",1054,219402,828280,"M"],["Sgurr a' Chaorachain",1053,208750,844737,"M"],["Stob Poite Coire Ardair",1052,242884,788845,"M"],["Glas Tulaichean",1051,305104,776011,"M"],["Geal Charn",1050,250432,781181,"M"],["Beinn a' Chaorainn",1049,238605,785062,"M"],["Sgurr Fhuar-thuill",1049,223580,843754,"M"],["Chno Dearg",1048,237741,774114,"M"],["Creag Mhor",1047,239150,736111,"M"],["Carn an t-Sagairt Mor",1047,320810,784280,"M"],["Cruach Ardrain",1046,240927,721216,"M"],["Ben Wyvis - Glas Leathad Mor",1046,246297,868379,"M"],["Stob Coir' an Albannaich",1045,216952,744303,"M"],["Beinn Iutharn Mhor",1045,304566,779279,"M"],["Meall nan Tarmachan",1044,258518,739000,"M"],["Carn Mairg",1043,268490,751260,"M"],["Meall Ghaordaidh",1040,251442,739704,"M"],["Sgurr na Ciche",1040,190222,796685,"M"],["Beinn Achaladair",1039,234469,743244,"M"],["Carn a' Mhaim",1039,299458,795199,"M"],["Sgurr a' Bhealaich Dheirg",1039,203516,814360,"M"],["Gleouraich",1035,203945,805345,"M"],["Carn Dearg",1034,250416,776444,"M"],["Am Bodach",1032,217638,765097,"M"],["Beinn Fhada",1032,201855,819254,"M"],["Ben Oss",1030,228778,725320,"M"],["Carn Gorm",1030,263515,750070,"M"],["Carn an Righ",1029,302871,777268,"M"],["Sgurr a' Mhaoraich",1027,198398,806562,"M"],["Sgurr na Ciste Duibhe",1027,198401,814953,"M"],["Beinn Challuim [Ben Challum]",1025,238685,732235,"M"],["Beinn a' Bheithir - Sgorr Dhearg",1024,205684,755847,"M"],["Liathach - Mullach an Rathain",1024,191187,857690,"M"],["Buachaille Etive Mor - Stob Dearg",1021,222263,754254,"M"],["Aonach air Chrith",1020,205103,808354,"M"],["Beinn Bheoil",1019,251716,771721,"M"],["Carn an Tuirc",1019,317454,780481,"M"],["Mullach Clach a' Bhlair",1019,288286,792702,"M"],["Ladhar Bheinn",1019,182400,803984,"M"],["Mullach Coire Mhic Fhearchair",1015,205205,873508,"M"],["Garbh Chioch Mhor",1013,190956,796100,"M"],["Beinn Ime",1012,225496,708489,"M"],["The Saddle",1012,193610,813124,"M"],["Cairn Bannoch",1011,322288,782555,"M"],["Beinn Udlamain",1010,257945,773975,"M"],["Sgurr an Doire Leathain",1010,201524,809889,"M"],["Beinn Eighe - Ruadh-stac Mor",1010,195142,861152,"M"],["Beinn Dearg",1009,285296,777800,"M"],["Sgurr Eilde Mor",1008,223054,765787,"M"],["The Devil's Point",1007,297610,795116,"M"],["An Sgarsoch",1006,293339,783685,"M"],["Carn Liath",1006,247228,790326,"M"],["Beinn Fhionnlaidh",1005,211560,828273,"M"],["Maoile Lunndaidh",1005,213506,845853,"M"],["Sgurr an Lochain",1004,200584,810427,"M"],["Sgurr Mor",1003,196534,798041,"M"],["Beinn an Dothaidh",1002,233177,740868,"M"],["Beinn a' Bheithir - Sgorr Dhonuill",1002,204050,755544,"M"],["Sgurr na Carnach",1002,197715,815891,"M"],["Aonach Meadhoin",1002,204882,813760,"M"],["Meall Greigh",1001,267400,743807,"M"],["Stob Ban",1000,214777,765443,"M"],["Sgurr Breac",1000,215840,871107,"M"],["Stob Daimh [Stob Diamh]",999,209482,730859,"M"],["Sail Chaorainn",999,213314,815443,"M"],["Sgurr Choinnich",999,207625,844627,"M"],["A' Chailleach",999,213621,871413,"M"],["Ben More Assynt",999,231830,920150,"M"],["Glas Bheinn Mhor",998,215328,742984,"M"],["Broad Cairn",997,324056,781568,"M"],["An Caisteal",996,237873,719345,"M"],["Spidean Mialach",996,206592,804306,"M"],["Sgurr na h-Ulaidh [Sgor na h-Ulaidh]",994,211117,751795,"M"],["Carn an Fhidhleir [Carn Ealar]",994,290476,784196,"M"],["Sgurr na Ruaidhe",993,228900,842615,"M"],["Beinn Eighe - Spidean Coire nan Clach",993,196615,859780,"M"],["Carn nan Gobhar",992,227303,843890,"M"],["Carn nan Gobhar",992,218188,834362,"M"],["Sgurr Alasdair",992,145002,820783,"M"],["Sgairneach Mhor",991,259864,773126,"M"],["Beinn Eunaich",990,213562,732797,"M"],["Sgurr Ban",989,205581,874554,"M"],["Creag Leacach",988,315467,774549,"M"],["Lurg Mhor",988,206480,840451,"M"],["Conival",988,230330,919938,"M"],["Beinn Alligin - Sgurr Mor",986,186565,861271,"M"],["Sgurr Dearg - Inaccessible Pinnacle",986,144404,821565,"M"],["Ben Vorlich",985,262911,718916,"M"],["Druim Shionnach",985,207441,808484,"M"],["Gulvain [Gaor Bheinn]",983,200267,787575,"M"],["Meall na Aighean",982,269477,749669,"M"],["An Gearanach",982,218770,766992,"M"],["Mullach na Dheiragain",982,208045,825917,"M"],["Beinn a' Chochuill",981,210977,732849,"M"],["Stob Coire a' Chairn",981,218561,766063,"M"],["Ciste Dhubh",981,206236,816619,"M"],["Slioch",981,200466,869072,"M"],["Maol Chinn-dearg",980,203221,808769,"M"],["Beinn Dubhchraig",979,230763,725493,"M"],["Stob Coire Sgriodain",979,235668,774381,"M"],["Cona' Mheall",978,227509,881643,"M"],["Stob Ban",977,226669,772395,"M"],["Meall nan Ceapraichean",977,225727,882548,"M"],["Carn a' Gheoidh",976,310703,776700,"M"],["Beinn a' Ghlo - Carn Liath",976,293607,769830,"M"],["Ben Lomond",974,236707,702864,"M"],["Beinn Sgritheall",974,183587,812682,"M"],["Stuc a' Chroin",973,261746,717465,"M"],["A' Mharconaich",973,260423,776293,"M"],["Sgurr a' Ghreadaidh",972,144525,823126,"M"],["Meall Garbh",968,264707,751686,"M"],["Aonach Eagach - Sgorr nam Fiannaidh",968,214043,758306,"M"],["A' Mhaighdean",966,200775,874913,"M"],["Sgurr na Banachdich [Sgurr na Banachdaich]",966,144046,822448,"M"],["Sgurr nan Gillean",966,147157,825296,"M"],["Ben More",966,152577,733078,"M"],["Carn a' Chlamain",964,291591,775807,"M"],["Sgurr Thuilm",963,193906,787980,"M"],["Ben Klibreck - Meall nan Con",962,258530,929921,"M"],["Sgorr Ruadh",961,195907,850506,"M"],["Stuc an Lochain [Stuchd an Lochain]",960,248305,744840,"M"],["Meall Glas",959,243147,732194,"M"],["Beinn Fhionnlaidh",959,209508,749768,"M"],["Beinn nan Aighenan",959,214856,740543,"M"],["Bruach na Frithe",959,146084,825200,"M"],["Tolmount",958,321050,780017,"M"],["Tom Buidhe",958,321367,778775,"M"],["Saileag",958,201774,814827,"M"],["Buachaille Etive Beag - Stob Dubh",957,217909,753541,"M"],["Sgurr nan Coireachan",956,190290,788013,"M"],["Carn Ghluasaid",956,214576,812523,"M"],["Sgor Gaibhre",955,244477,767447,"M"],["Sgurr nan Coireachan",954,193308,795827,"M"],["Beinn Liath Mhor Fannaich",954,221960,872410,"M"],["Buachaille Etive Mor - Stob na Broige",953,219071,752568,"M"],["Am Faochagach",953,230362,879372,"M"],["Beinn Mhanach",952,237371,741139,"M"],["Aonach Eagach - Meall Dearg",952,216126,758365,"M"],["Meall Chuaich",951,271648,787834,"M"],["Meall Gorm",950,222192,869584,"M"],["Beinn Bhuidhe",948,220369,718720,"M"],["Driesh",948,327116,773590,"M"],["Sgurr Mhic Choinnich",948,145021,821046,"M"],["Beinn Tulaichean",946,241661,719605,"M"],["Carn Dearg",946,263568,802398,"M"],["Creag a' Mhaim",946,208790,807772,"M"],["Sgurr na Sgine",946,194616,811367,"M"],["Meall Buidhe",946,184898,798976,"M"],["Stob a' Choire Odhair",945,225731,745982,"M"],["Carn Bhac",945,305103,783227,"M"],["Bidein a' Choire Sheasgaich",945,204906,841264,"M"],["Sgurr Dubh Mor",944,145760,820544,"M"],["Ben Vorlich",943,229509,712474,"M"],["An Socach",943,307982,779983,"M"],["Binnein Beag",942,222173,767714,"M"],["Carn Dearg",941,241778,766149,"M"],["Carn na Caim",941,267702,782151,"M"],["Beinn a' Chroin",941,238756,718574,"M"],["Mullach nan Coirean",939,212233,766243,"M"],["Mount Keen",939,340905,786928,"M"],["Luinne Bheinn",939,186979,800740,"M"],["A' Bhuidheanach Bheag",936,266059,777594,"M"],["Sron a' Choire Ghairbh",936,222247,794560,"M"],["Beinn Sgulaird",935,205301,746088,"M"],["Beinn na Lap",935,237617,769585,"M"],["Beinn Tarsuinn",934,203961,872794,"M"],["Meall a' Chrasgaidh",934,218482,873320,"M"],["Am Basteir",934,146564,825302,"M"],["The Cairnwell",933,313485,777361,"M"],["Maol Chean-dearg",933,192406,849911,"M"],["Fionn Bheinn",933,214750,862149,"M"],["Beinn Chabhair",932,236761,717957,"M"],["Meall Buidhe",932,249840,749946,"M"],["Ben Chonzie",930,277324,730857,"M"],["Beinn Bhreac",930,305870,797075,"M"],["Mayar",929,324083,773748,"M"],["A' Chailleach",929,268110,804178,"M"],["Blabheinn [Bla Bheinn]",929,152990,821743,"M"],["Meall nan Eun",928,219248,744903,"M"],["Beinn Narnain",927,227168,706655,"M"],["Eididh nan Clach Geala",927,225787,884215,"M"],["Ben Hope",927,247750,950151,"M"],["Meall a' Choire Leith",926,261249,743882,"M"],["Geal Charn",926,256143,798769,"M"],["Moruisg",926,210114,849939,"M"],["Beinn Liath Mhor",926,196409,851981,"M"],["Seana Bhraigh",926,228181,887884,"M"],["Sgurr nan Eag",926,145705,819536,"M"],["Buachaille Etive Beag - Stob Coire Raineach",924,219140,754797,"M"],["Creag Pitridh",924,248750,781459,"M"],["Sgurr nan Each",924,218465,869770,"M"],["An Coileachan",924,224172,868024,"M"],["Beinn Alligin - Tom na Gruagaich",922,185958,860153,"M"],["Sgiath Chuil",920,246291,731794,"M"],["Carn Sgulain",920,268302,805821,"M"],["An Socach",920,208816,822999,"M"],["Gairich",919,202589,799581,"M"],["Ruadh Stac Mor",919,201853,875655,"M"],["Sgurr a' Mhadaidh",918,144699,823512,"M"],["Geal-charn",917,259644,778261,"M"],["Creag nan Damh",917,198348,811204,"M"],["Meall na Teanga",917,222024,792473,"M"],["A' Ghlas-bheinn",917,200823,823104,"M"],["Beinn a' Chleibh",916,225054,725606,"M"],["Ben Vane",916,227753,709844,"M"],["Carn Aosda",915,313397,779164,"M"],["Beinn Teallach",915,236136,785973,"M"]];
+  const HILL_CLASSES = {
+    M: { label: 'Munros',   color: '#8250df', minZoom: 0, desc: 'Scottish hills over 3000 ft' },
+    C: { label: 'Corbetts', color: '#bc4c00', minZoom: 4, desc: '2500–3000 ft, 500 ft drop' },
+    G: { label: 'Grahams',  color: '#1a7f37', minZoom: 5, desc: '2000–2500 ft, 150 m drop' }
+  };
+
+  // Leisure zoom levels as served: 0 overview, 1–2 Miniscale, 3–5 1:250k, 6 1:50k Landranger, 7–9 1:25k Explorer
+  // (OS documents 5 as 1:50k, but the tiles actually served at 5 are still 1:250k).
+  const LEISURE_FROM = 6;   // first zoom where the Leisure style shows the OS Leisure raster (the 1:50 000 level)
+  const STYLES = {
+    Road:    { label: 'Road',    maxZoom: 13, layers: [{ layer: 'Road_27700' }] },
+    // Leisure here is a hybrid: Outdoor at the zoomed-out levels, OS Leisure raster from Landranger scale in
+    Leisure: { label: 'Leisure', maxZoom: 9,  layers: [
+      { layer: 'Outdoor_27700', maxZoom: LEISURE_FROM - 1 },
+      { layer: 'Leisure_27700', minZoom: LEISURE_FROM }
+    ] },
+    // Aerial is Web Mercator only, so the map is rebuilt in that projection when it's chosen.
+    // Esri's terms don't allow storing tiles, so it bypasses the offline cache.
+    Aerial:  { label: 'Aerial', merc: true, minZoom: 5, maxZoom: 19, noCache: true, layers: [{
+      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community'
+    }] }
+  };
+
+  // Zoom equivalence between the BNG tile matrix (896 m/px at z0) and Web Mercator at a given latitude
+  const MERC_R0 = 156543.03392;
+  const bngToMerc = (zb, lat) => Math.round(Math.log2(MERC_R0 * Math.cos(lat * Math.PI / 180) / (896 / Math.pow(2, zb))));
+  const mercToBng = (zm, lat) => Math.round(Math.log2(896 / (MERC_R0 * Math.cos(lat * Math.PI / 180) / Math.pow(2, zm))));
+
+  // --- URL state (#c=E,N&z=Z&s=Style&p=E,N) ---
+  function readHash() {
+    let h = '';
+    try { h = location.hash.replace(/^#/, ''); } catch {}
+    if (!h) return {};
+    const kv = {};
+    h.split('&').forEach(part => { const [k, v] = part.split('='); if (k && v !== undefined) kv[k] = v; });
+    const pair = (t) => { const a = (t || '').split(',').map(Number); return a.length === 2 && a.every(Number.isFinite) ? a : null; };
+    const out = {};
+    const c = pair(kv.c); if (c) out.c = c;
+    const z = parseInt(kv.z, 10); if (Number.isFinite(z)) out.z = z;
+    if (['Hybrid', 'Outdoor', 'Light'].includes(kv.s)) kv.s = 'Leisure';   // retired style names in older links
+    if (kv.s && STYLES[kv.s]) out.s = kv.s;
+    const pp = pair(kv.p); if (pp) out.p = pp;
+    return out;
+  }
+  const hash = readHash();
+
+  // --- Map ---
+  const gbBounds = L.latLngBounds([
+    toLatLng(-238375, 0), toLatLng(900000, 0), toLatLng(-238375, 1376256), toLatLng(900000, 1376256)
+  ]);
+  let savedView = null;
+  try { savedView = JSON.parse(store.get(LS.view)); } catch {}
+
+  // Personal OS Data Hub key. Anyone with this file has the key,
+  // so keep it off public repos, shared drives and hosted pages.
+  const apiKey = 'TyEmOk2cNqoVYT5xVRlPQlvL0a918Pq5';
+  const storedStyle = store.get(LS.style);
+  let styleName = hash.s || (STYLES[storedStyle] ? storedStyle : 'Leisure');
+
+  // The map is rebuilt when the projection changes (OS styles are BNG, Aerial is Web Mercator).
+  // Anything that needs to re-attach to a new map registers here.
+  let map = null;
+  const mapHandlers = [];
+  const isMerc = () => !!STYLES[styleName].merc;
+  const bngZoom = () => isMerc() ? mercToBng(map.getZoom(), map.getCenter().lat) : map.getZoom();   // current zoom as a BNG level
+  const toStyleZoom = (zb, lat) => isMerc() ? bngToMerc(zb, lat ?? map.getCenter().lat) : zb;    // BNG level → current map's zoom
+
+  function createMap(center, zoom) {
+    if (map) map.remove();
+    const s = STYLES[styleName];
+    map = L.map('map', {
+      crs: s.merc ? L.CRS.EPSG3857 : crs,
+      minZoom: s.minZoom ?? 0,
+      maxZoom: s.maxZoom,
+      maxBounds: gbBounds.pad(0.1),
+      scrollWheelZoom: true,
+      dragging: true,
+      attributionControl: true,
+      zoomControl: false
+    });
+    L.control.zoom({ position: 'topleft', zoomInTitle: 'Zoom in', zoomOutTitle: 'Zoom out' }).addTo(map);
+    L.control.scale({ position: 'bottomright', imperial: false }).addTo(map);
+    map.setView(center, zoom);
+    mapHandlers.forEach(h => h(map));
+    if (pin) pin.addTo(map);
+    if (route) route.addTo(map);
+  }
+
+  // Initial view: hash, then last view (stored as a BNG-equivalent zoom), then all of GB
+  let initCenter, initZoomB;
+  if (hash.c) { initCenter = toLatLng(hash.c[0], hash.c[1]); initZoomB = null; }
+  else if (savedView && Array.isArray(savedView.c)) { initCenter = L.latLng(savedView.c[0], savedView.c[1]); initZoomB = savedView.zb ?? savedView.z ?? 3; }
+  else { initCenter = toLatLng(337297, 503695); initZoomB = 3; }
+  const initZoom = hash.z ?? (isMerc() ? bngToMerc(initZoomB ?? 8, initCenter.lat) : (initZoomB ?? 8));
+  let tileLayer = null;
+  let errorCount = 0;
+
+  const statusEl = document.getElementById('status');
+  let statusTimer = null;
+  function setStatus(msg, ttl = 6000) {
+    clearTimeout(statusTimer);
+    statusEl.classList.remove('info');
+    statusEl.innerHTML = '';
+    if (msg) {
+      const t = document.createElement('span'); t.textContent = msg;
+      const x = document.createElement('button'); x.type = 'button'; x.className = 'close'; x.textContent = '×'; x.setAttribute('aria-label', 'Dismiss');
+      x.addEventListener('click', () => setStatus(''));
+      statusEl.append(t, x);
+      if (ttl) statusTimer = setTimeout(() => setStatus(''), ttl);
+    }
+    statusEl.classList.toggle('show', !!msg);
+  }
+
+  // --- Tile cache (IndexedDB, LRU) ---
+  const CACHE_MAX = 4000;                      // tiles kept; oldest-used are evicted beyond this
+  const CACHE_MAX_AGE = 90 * 86400e3;          // ms; older tiles are refetched
+  const tileCache = (() => {
+    let dbp = null, puts = 0, pruning = false, persistAsked = false;
+    function open() {
+      if (dbp) return dbp;
+      dbp = new Promise((resolve) => {
+        try {
+          const req = indexedDB.open('osviewer-tiles', 1);
+          req.onupgradeneeded = () => {
+            const st = req.result.createObjectStore('tiles', { keyPath: 'key' });
+            st.createIndex('a', 'a');
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+          req.onblocked = () => resolve(null);
+        } catch { resolve(null); }
+      });
+      return dbp;
+    }
+    const tx = (db, mode) => db.transaction('tiles', mode).objectStore('tiles');
+    const wait = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+
+    async function get(key) {
+      const db = await open(); if (!db) return null;
+      try {
+        const rec = await wait(tx(db, 'readonly').get(key));
+        if (!rec) return null;
+        const now = Date.now();
+        if (now - rec.t > CACHE_MAX_AGE) { tx(db, 'readwrite').delete(key); return null; }
+        if (now - rec.a > 3600e3) { rec.a = now; tx(db, 'readwrite').put(rec); }   // touch at most hourly
+        return rec.blob;
+      } catch { return null; }
+    }
+    async function put(key, blob) {
+      const db = await open(); if (!db) return;
+      try {
+        const now = Date.now();
+        tx(db, 'readwrite').put({ key, blob, s: blob.size, t: now, a: now });
+        if (!persistAsked) { persistAsked = true; try { navigator.storage?.persist?.(); } catch {} }
+        if (++puts % 25 === 0) prune();
+      } catch {}
+    }
+    async function prune() {
+      if (pruning) return; pruning = true;
+      try {
+        const db = await open(); if (!db) return;
+        let n = await wait(tx(db, 'readonly').count());
+        if (n <= CACHE_MAX) return;
+        let toDrop = n - Math.floor(CACHE_MAX * 0.9);
+        await new Promise((res) => {
+          const cur = tx(db, 'readwrite').index('a').openCursor();
+          cur.onsuccess = () => {
+            const c = cur.result;
+            if (!c || toDrop <= 0) { res(); return; }
+            c.delete(); toDrop--; c.continue();
+          };
+          cur.onerror = () => res();
+        });
+      } catch {} finally { pruning = false; }
+    }
+    async function stats() {
+      const db = await open(); if (!db) return { n: 0, bytes: 0, ok: false };
+      try {
+        let n = 0, bytes = 0;
+        await new Promise((res) => {
+          const cur = tx(db, 'readonly').openCursor();
+          cur.onsuccess = () => { const c = cur.result; if (!c) { res(); return; } n++; bytes += c.value.s || 0; c.continue(); };
+          cur.onerror = () => res();
+        });
+        return { n, bytes, ok: true };
+      } catch { return { n: 0, bytes: 0, ok: false }; }
+    }
+    async function clear() {
+      const db = await open(); if (!db) return;
+      try { await wait(tx(db, 'readwrite').clear()); } catch {}
+    }
+    async function has(key) {
+      const db = await open(); if (!db) return false;
+      try { const k = await wait(tx(db, 'readonly').getKey(key)); return k !== undefined; } catch { return false; }
+    }
+    return { get, put, stats, clear, has };
+  })();
+
+  let tileFetchBlocked = false;   // set if the tile server refuses cross-origin fetch; falls back to plain <img>
+  const tileKey = (layer, c) => `${layer}/${c.z}/${c.x}/${c.y}`;
+
+  const CachedTileLayer = L.TileLayer.extend({
+    createTile(coords, done) {
+      const tile = document.createElement('img');
+      tile.alt = ''; tile.setAttribute('role', 'presentation');
+      L.DomEvent.on(tile, 'load', () => done(null, tile));
+      L.DomEvent.on(tile, 'error', (e) => done(e, tile));
+      const url = this.getTileUrl(coords);
+      if (tileFetchBlocked) { tile.src = url; return tile; }
+      const key = tileKey(this.options.cacheLayer, coords);
+      tileCache.get(key).then(blob => {
+        if (blob) { tile.src = URL.createObjectURL(blob); return; }
+        return fetch(url).then(res => {
+          if (res.status === 404) { tile.src = url; return; }           // let the img show Leaflet's error tile path
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.blob();
+        }).then(b => {
+          if (!b) return;
+          tileCache.put(key, b);
+          tile.src = URL.createObjectURL(b);
+        }).catch(err => {
+          if (err instanceof TypeError) {
+            // fetch refused (CORS?) or network down: fall back to a plain <img> for this tile.
+            // If the image then loads, the server is refusing cross-origin fetch, so stop trying to cache.
+            L.DomEvent.on(tile, 'load', () => { tileFetchBlocked = true; });
+            tile.src = url;
+          } else {
+            done(err, tile);
+          }
+        });
+      });
+      return tile;
+    }
+  });
+  function revokeTile(e) {
+    const src = e.tile && e.tile.src;
+    if (src && src.startsWith('blob:')) URL.revokeObjectURL(src);
+  }
+
+  function buildLayer() {
+    if (tileLayer) { map.removeLayer(tileLayer); tileLayer = null; }
+    errorCount = 0;
+    setStatus('');
+    const s = STYLES[styleName];
+    map.setMinZoom(s.minZoom ?? 0);
+    map.setMaxZoom(s.maxZoom);
+    if (s.merc) {
+      tileLayer = L.layerGroup(s.layers.map(def => {
+        const lyr = L.tileLayer(def.url, { maxZoom: s.maxZoom, maxNativeZoom: s.maxZoom, bounds: gbBounds.pad(0.1), attribution: def.attribution });
+        lyr.on('tileerror', () => { errorCount++; if (errorCount === 3) setStatus('Some imagery tiles failed to load. Check the connection.', 8000); });
+        lyr.on('tileload', () => { errorCount = 0; });
+        return lyr;
+      })).addTo(map);
+      return;
+    }
+    const attribution = `Contains OS data &copy; Crown copyright and database rights ${new Date().getFullYear()} &middot; Hill data <a href="https://www.hills-database.co.uk/" target="_blank" rel="noopener">DoBIH</a> CC BY 4.0`;
+    const parts = s.layers.map((def, i) => {
+      const lyr = new CachedTileLayer(
+        `https://api.os.uk/maps/raster/v1/zxy/${def.layer}/{z}/{x}/{y}.png?key=${encodeURIComponent(apiKey)}`,
+        {
+          cacheLayer: def.layer,
+          bounds: gbBounds,                            // no requests (or 404s) for tiles outside the GB grid
+          minZoom: def.minZoom ?? 0,
+          maxZoom: def.maxZoom ?? s.maxZoom,          // range of map zooms at which this layer is shown
+          maxNativeZoom: def.maxZoom ?? s.maxZoom,
+          attribution: i === 0 ? attribution : undefined
+        }
+      );
+      lyr.on('tileerror', () => {
+        errorCount++;
+        if (errorCount === 3) setStatus('Some map tiles failed to load. Check the connection, or that the OS Maps API is enabled for this key.', 8000);
+      });
+      lyr.on('tileload', () => { errorCount = 0; });
+      lyr.on('tileunload', revokeTile);
+      return lyr;
+    });
+    tileLayer = L.layerGroup(parts).addTo(map);
+  }
+
+  // --- Style switcher ---
+  const seg = document.getElementById('styleSeg');
+  Object.entries(STYLES).forEach(([name, s]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = s.label;
+    b.dataset.style = name;
+    b.addEventListener('click', () => setStyle(name));
+    seg.appendChild(b);
+  });
+  function syncSeg() {
+    seg.querySelectorAll('button').forEach(b =>
+      b.setAttribute('aria-pressed', String(b.dataset.style === styleName)));
+  }
+  function setStyle(name) {
+    if (!STYLES[name] || name === styleName) return;
+    const wasMerc = isMerc();
+    const center = map.getCenter();
+    const zb = bngZoom();
+    styleName = name;
+    store.set(LS.style, name);
+    syncSeg();
+    if (isMerc() !== wasMerc) createMap(center, isMerc() ? bngToMerc(zb, center.lat) : zb);
+    buildLayer();
+    syncHills();
+    syncOfflineAvailability();
+    writeHash();
+  }
+
+
+  // Keep map interactions from firing through the overlays
+  ['toolbar', 'readout', 'status', 'search'].forEach(id => {
+    const el = document.getElementById(id);
+    L.DomEvent.disableClickPropagation(el);
+    L.DomEvent.disableScrollPropagation(el);
+  });
+
+  // --- Grid reference readout ---
+  function gridRef(e, n, digits = 5) {
+    if (e < 0 || e >= 700000 || n < 0 || n >= 1300000) return null;
+    const e100k = Math.floor(e / 100000), n100k = Math.floor(n / 100000);
+    let l1 = (19 - n100k) - (19 - n100k) % 5 + Math.floor((e100k + 10) / 5);
+    let l2 = (19 - n100k) * 5 % 25 + e100k % 5;
+    if (l1 > 7) l1++;
+    if (l2 > 7) l2++;
+    const letters = String.fromCharCode(65 + l1) + String.fromCharCode(65 + l2);
+    const div = Math.pow(10, 5 - digits);
+    const pad = (v) => String(Math.floor((v % 100000) / div)).padStart(digits, '0');
+    return `${letters} ${pad(e)} ${pad(n)}`;
+  }
+  const readout = document.getElementById('readout');
+  const fmtDist = (m) => m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(2)} km`;
+  mapHandlers.push(m => m.on('mousemove', (ev) => {
+    const [e, n] = toEN(ev.latlng);
+    const gr = gridRef(e, n, 4);
+    let html = gr
+      ? `${gr} <span>E ${Math.round(e)} N ${Math.round(n)}</span>`
+      : '<span>Outside the National Grid</span>';
+    if (pin) {
+      const [pe, pn] = toEN(pin.getLatLng());
+      const d = Math.hypot(e - pe, n - pn);
+      const brg = (Math.atan2(e - pe, n - pn) * 180 / Math.PI + 360) % 360;
+      html += `<span class="dist" title="From the pin">${fmtDist(d)} @ ${String(Math.round(brg) % 360).padStart(3, '0')}°</span>`;
+    }
+    readout.innerHTML = html;
+  }));
+
+  // --- Temporary pin ---
+  const pinIcon = L.divIcon({
+    className: 'pin-icon',
+    html: '<svg width="28" height="40" viewBox="0 0 28 40" aria-hidden="true">' +
+          '<path d="M14 1.5C7.1 1.5 1.5 7 1.5 13.8 1.5 23 14 38.5 14 38.5S26.5 23 26.5 13.8C26.5 7 20.9 1.5 14 1.5z" fill="#cf222e" stroke="#fff" stroke-width="2"/>' +
+          '<circle cx="14" cy="13.8" r="4.5" fill="#fff"/></svg>',
+    iconSize: [28, 40],
+    iconAnchor: [14, 39],
+    popupAnchor: [0, -36]
+  });
+  let pin = null;
+  let clickTimer = null;
+
+  async function copyText(text, btn) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch {}
+      ta.remove();
+    }
+    btn.textContent = 'Copied'; btn.classList.add('done');
+    setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('done'); }, 1200);
+  }
+
+  // Heights from Open-Meteo's elevation API (free, no key, CORS-enabled): Copernicus DEM, 90 m grid.
+  const elevCache = new Map();
+  const elevKey = (ll) => `${ll.lat.toFixed(5)},${ll.lng.toFixed(5)}`;
+
+  async function lookupElevation(ll) {
+    const key = elevKey(ll);
+    if (elevCache.has(key)) return elevCache.get(key);
+    try {
+      const url = `https://api.open-meteo.com/v1/elevation?latitude=${ll.lat.toFixed(5)}&longitude=${ll.lng.toFixed(5)}`;
+      const res = await fetch(url);
+      if (res.status === 429) return { error: 'rate limit reached' };
+      if (!res.ok) return { error: `lookup failed (HTTP ${res.status})` };
+      const data = await res.json();
+      const v = Array.isArray(data.elevation) ? data.elevation[0] : null;
+      if (typeof v !== 'number' || !Number.isFinite(v)) return { error: 'no data here' };
+      const out = { value: v, label: 'Copernicus DEM 90 m' };
+      elevCache.set(key, out);
+      return out;
+    } catch {
+      return { error: 'lookup failed — offline?' };
+    }
+  }
+
+  function addElevationRow(table, ll, known) {
+    const tr = table.insertRow();
+    const th = document.createElement('th');
+    th.textContent = 'Height';
+    tr.appendChild(th);
+    const td = tr.insertCell();
+    const btnCell = tr.insertCell();
+    btnCell.className = 'copy';
+
+    const show = (r) => {
+      td.className = '';
+      if (r.error) { td.textContent = r.error; td.classList.add('failed'); return; }
+      td.textContent = `${r.value.toFixed(1)} m`;
+      const src = document.createElement('span');
+      src.className = 'elev-src';
+      src.textContent = r.label;
+      td.appendChild(src);
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'copy-btn'; b.textContent = 'Copy';
+      b.addEventListener('click', () => copyText(r.value.toFixed(1), b));
+      btnCell.appendChild(b);
+    };
+
+    if (known) { show(known); return; }
+    const cached = elevCache.get(elevKey(ll));
+    if (cached) { show(cached); return; }
+    td.textContent = 'Looking up…';
+    td.className = 'pending';
+    lookupElevation(ll).then(r => { if (td.isConnected) show(r); });
+  }
+
+  function pinContent(ll, label, live) {
+    const [e, n] = toEN(ll);
+    const gr = gridRef(e, n, 5);
+    const rows = [
+      ['OS grid ref', gr || 'Outside grid', gr, 'gr'],
+      ['Easting', `${Math.round(e)} m`, String(Math.round(e))],
+      ['Northing', `${Math.round(n)} m`, String(Math.round(n))],
+      ['Lat, long', `${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}`, `${ll.lat.toFixed(6)}, ${ll.lng.toFixed(6)}`]
+    ];
+    const wrap = document.createElement('div');
+    wrap.className = 'pin-pop';
+    if (label) {
+      const t = document.createElement('div');
+      t.className = 'pin-title';
+      t.textContent = label.name;
+      if (label.sub) { const sp = document.createElement('span'); sp.textContent = label.sub; t.appendChild(sp); }
+      wrap.appendChild(t);
+    }
+    const table = document.createElement('table');
+    rows.forEach(([rowLabel, shown, copy, cls]) => {
+      const tr = table.insertRow();
+      if (cls) tr.className = cls;
+      const th = document.createElement('th'); th.textContent = rowLabel; tr.appendChild(th);
+      const td = tr.insertCell(); td.textContent = shown;
+      const tc = tr.insertCell();
+      tc.className = 'copy';
+      if (copy) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'copy-btn'; b.textContent = 'Copy';
+        b.addEventListener('click', () => copyText(copy, b));
+        tc.appendChild(b);
+      }
+    });
+    if (live) {
+      const tr = table.insertRow();
+      const th = document.createElement('th'); th.textContent = 'Height'; tr.appendChild(th);
+      const td = tr.insertCell(); td.textContent = '…'; td.className = 'pending';
+      tr.insertCell().className = 'copy';
+    } else {
+      addElevationRow(table, ll, label && label.height != null ? { value: label.height, label: 'DoBIH surveyed' } : null);
+    }
+    wrap.appendChild(table);
+    const foot = document.createElement('div');
+    foot.className = 'pin-foot';
+    foot.innerHTML = '<small>Drag the pin to adjust</small>';
+    const rm = document.createElement('button');
+    rm.type = 'button'; rm.className = 'btn link'; rm.textContent = 'Remove pin';
+    rm.addEventListener('click', removePin);
+    foot.appendChild(rm);
+    wrap.appendChild(foot);
+    return wrap;
+  }
+
+  function dropPin(ll, label) {
+    if (!label) pinHill = null;
+    if (!pin) {
+      pin = L.marker(ll, { icon: pinIcon, draggable: true, keyboard: false, autoPan: true })
+        .addTo(map)
+        .bindPopup('', { minWidth: 260, maxWidth: 320, autoPanPadding: [20, 70] });
+      let dragFrame = null;
+      pin.on('dragstart', () => {
+        pinHill = null;
+        pin.getPopup().options.autoPan = false;     // don't shove the map around while the marker is being dragged
+        pin.openPopup();
+      });
+      pin.on('drag', () => {
+        if (dragFrame) return;
+        dragFrame = requestAnimationFrame(() => {
+          dragFrame = null;
+          if (pin && pin.isPopupOpen()) pin.setPopupContent(pinContent(pin.getLatLng(), null, true));
+        });
+      });
+      pin.on('dragend', () => {
+        if (dragFrame) { cancelAnimationFrame(dragFrame); dragFrame = null; }
+        pin.getPopup().options.autoPan = true;
+        pin.setPopupContent(pinContent(pin.getLatLng())).openPopup();
+        writeHash();
+      });
+    } else {
+      pin.setLatLng(ll);
+    }
+    pin.setPopupContent(pinContent(ll, label)).openPopup();
+    writeHash();
+  }
+
+  function removePin() {
+    if (pin) { map.removeLayer(pin); pin = null; pinHill = null; writeHash(); }
+  }
+
+  // A tap that dismisses something (pin popup, hills menu, search results) should not also drop a pin
+  let dismissOnly = false, swallowClick = false;
+  function armSwallow() { swallowClick = true; setTimeout(() => { swallowClick = false; }, 400); }
+  mapHandlers.push(m => m.on('preclick', () => { dismissOnly = !!(pin && pin.isPopupOpen()); }));
+
+  // Single click drops the pin; wait briefly so a double-click can still zoom
+  mapHandlers.push(m => {
+    m.on('click', (ev) => {
+      clearTimeout(clickTimer);
+      if (dismissOnly || swallowClick) { dismissOnly = false; swallowClick = false; return; }
+      clickTimer = setTimeout(() => dropPin(ev.latlng), 250);
+    });
+    m.on('dblclick', () => clearTimeout(clickTimer));
+  });
+
+  // --- Hill layers ---
+  const esc = (t) => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const hillsBtn = document.getElementById('hillsBtn');
+  const hillsMenu = document.getElementById('hillsMenu');
+  let hillsOn = { M: false, C: false, G: false };
+  try { Object.assign(hillsOn, JSON.parse(store.get(LS.hills)) || {}); } catch {}
+  const hillCanvas = L.canvas({ padding: 0.5, tolerance: 10 });   // extra px of hit area around each dot
+  const hillGroups = {};
+  let pinHill = null;   // summit marker the pin currently sits on
+  const hillMarkers = new Map();
+
+  Object.entries(HILL_CLASSES).forEach(([cls, def]) => {
+    const g = L.layerGroup();
+    HILLS.filter(h => h[4] === cls).forEach(h => {
+      const ll = toLatLng(h[2], h[3]);
+      const m = L.circleMarker(ll, {
+        renderer: hillCanvas, radius: 6, weight: 1.5, color: '#fff', fillColor: def.color, fillOpacity: .95
+      });
+      m.bindTooltip(`<b>${esc(h[0])}</b><span>${h[1]} m &middot; ${def.label.slice(0, -1)}</span>`,
+        { className: 'hill-tip', direction: 'top', offset: [0, -6], opacity: 1 });
+      m.on('click', (ev) => {
+        L.DomEvent.stop(ev);
+        clearTimeout(clickTimer);
+        pinHill = m;
+        m.closeTooltip();
+        dropPin(ll, { name: h[0], sub: def.label.slice(0, -1), height: h[1] });
+      });
+      m.on('tooltipopen', () => { if (pinHill === m) m.closeTooltip(); });
+      hillMarkers.set(h, m);
+      g.addLayer(m);
+    });
+    hillGroups[cls] = g;
+
+    const lab = document.createElement('label');
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!hillsOn[cls];
+    cb.addEventListener('change', () => { hillsOn[cls] = cb.checked; store.set(LS.hills, JSON.stringify(hillsOn)); syncHills(); });
+    const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = def.color;
+    const txt = document.createElement('span'); txt.textContent = def.label; txt.title = def.desc;
+    const n = document.createElement('span'); n.className = 'n'; n.textContent = HILLS.filter(h => h[4] === cls).length;
+    lab.append(cb, sw, txt, n);
+    hillsMenu.appendChild(lab);
+  });
+  const hillNote = document.createElement('div');
+  hillNote.className = 'note';
+  hillsMenu.appendChild(hillNote);
+
+  function syncHills() {
+    const z = bngZoom();
+    let shown = 0, hiddenByZoom = [];
+    Object.entries(HILL_CLASSES).forEach(([cls, def]) => {
+      const want = hillsOn[cls] && z >= def.minZoom;
+      const has = map.hasLayer(hillGroups[cls]);
+      if (want && !has) map.addLayer(hillGroups[cls]);
+      if (!want && has) map.removeLayer(hillGroups[cls]);
+      if (hillsOn[cls]) { if (want) shown++; else hiddenByZoom.push(def.label); }
+    });
+    const on = Object.values(hillsOn).filter(Boolean).length;
+    hillsBtn.querySelector('.cnt').textContent = on ? `${on}/3` : '';
+    const mc = document.querySelector('#menuBtn .cnt');
+    mc.textContent = String(on); mc.classList.toggle('show', on > 0);
+    hillNote.textContent = hiddenByZoom.length ? `${hiddenByZoom.join(' and ')} appear when zoomed in further.` : 'Click a summit to drop the pin on it.';
+  }
+  mapHandlers.push(m => m.on('zoomend', syncHills));
+
+  function openHills() { if (hillsMenu.classList.contains('inline')) return; closeOffline(); hillsMenu.classList.add('open'); hillsBtn.setAttribute('aria-expanded', 'true'); }
+  function closeHills() { hillsMenu.classList.remove('open'); hillsBtn.setAttribute('aria-expanded', 'false'); }
+  hillsBtn.addEventListener('click', (e) => { e.stopPropagation(); hillsMenu.classList.contains('open') ? closeHills() : openHills(); });
+  document.addEventListener('pointerdown', (e) => {
+    if (hillsMenu.classList.contains('open') && !hillsMenu.contains(e.target) && !hillsBtn.contains(e.target)) { closeHills(); armSwallow(); }
+  });
+
+  // --- Place search (OS Names API) ---
+  const searchInput = document.getElementById('searchInput');
+  const searchClear = document.getElementById('searchClear');
+  const resultsEl = document.getElementById('results');
+  let results = [];
+  let activeIdx = -1;
+  let searchTimer = null;
+  let searchSeq = 0;
+  let searchAbort = null;
+  const norm = (t) => t.toLowerCase().replace(/[’']/g, '').replace(/\s+/g, ' ').trim();
+  const HILL_NAMES = HILLS.map(h => norm(h[0]));   // once, not per keystroke
+
+  // Grid letters -> easting/northing of the SW corner of the 100 km square
+  function parseGridRef(q) {
+    const m = q.toUpperCase().replace(/\s+/g, ' ').trim()
+      .match(/^([HNOSTJ])([A-HJ-Z])\s?(\d{0,10})(?:\s(\d{1,5}))?$/);
+    if (!m) return null;
+    let digitsE, digitsN;
+    if (m[4] !== undefined) {
+      digitsE = m[3]; digitsN = m[4];
+      if (digitsE.length !== digitsN.length) return null;
+    } else {
+      if (m[3].length % 2) return null;
+      digitsE = m[3].slice(0, m[3].length / 2);
+      digitsN = m[3].slice(m[3].length / 2);
+    }
+    const len = digitsE.length;
+    if (len < 1 || len > 5) return null;   // bare letters would clash with place names (ST, NO…)
+    let l1 = m[1].charCodeAt(0) - 65, l2 = m[2].charCodeAt(0) - 65;
+    if (l1 > 7) l1--;
+    if (l2 > 7) l2--;
+    const e100k = ((l1 - 2) % 5) * 5 + (l2 % 5);
+    const n100k = (19 - Math.floor(l1 / 5) * 5) - Math.floor(l2 / 5);
+    if (e100k < 0 || e100k > 6 || n100k < 0 || n100k > 12) return null;
+    const cell = Math.pow(10, 5 - len);           // size of the square the ref describes
+    const e = e100k * 1e5 + (len ? parseInt(digitsE, 10) * cell : 0) + cell / 2;
+    const n = n100k * 1e5 + (len ? parseInt(digitsN, 10) * cell : 0) + cell / 2;
+    return { e, n, cell, len, letters: m[1] + m[2] };
+  }
+
+  function parseEN(q) {
+    const m = q.trim().match(/^(?:E\s*)?(\d{3,6}(?:\.\d+)?)\s*[,\s]\s*(?:N\s*)?(\d{3,7}(?:\.\d+)?)$/i);
+    if (!m) return null;
+    const e = parseFloat(m[1]), n = parseFloat(m[2]);
+    if (e < 0 || e >= 700000 || n < 0 || n >= 1300000) return null;
+    return { e, n };
+  }
+
+  function zoomForCell(cell) {
+    if (cell >= 100000) return 3;
+    if (cell >= 10000) return 5;
+    if (cell >= 1000) return 7;
+    if (cell >= 100) return 9;
+    return 11;
+  }
+
+
+  function renderResults(msg, isErr) {
+    resultsEl.innerHTML = '';
+    if (msg) {
+      const li = document.createElement('li');
+      li.className = 'msg' + (isErr ? ' err' : '');
+      li.textContent = msg;
+      resultsEl.appendChild(li);
+    }
+    results.forEach((r, i) => {
+      const li = document.createElement('li');
+      li.id = 'res-' + i;
+      li.setAttribute('role', 'option');
+      li.setAttribute('aria-selected', String(i === activeIdx));
+      li.innerHTML = `<div><span class="r-name">${esc(r.name)}</span>` +
+        (r.type ? `<span class="r-type ${r.typeCls || ''}">${esc(r.type)}</span>` : '') + `</div>` +
+        (r.ctx ? `<div class="r-ctx">${esc(r.ctx)}</div>` : '');
+      li.addEventListener('mousedown', (e) => e.preventDefault()); // keep focus in input
+      li.addEventListener('click', () => chooseResult(i));
+      li.addEventListener('mousemove', () => { if (activeIdx !== i) setActive(i); });
+      resultsEl.appendChild(li);
+    });
+    const open = !!msg || results.length > 0;
+    resultsEl.classList.toggle('show', open);
+    searchInput.setAttribute('aria-expanded', String(open));
+  }
+
+  function setActive(i) {
+    activeIdx = i;
+    resultsEl.querySelectorAll('li[role="option"]').forEach((li, j) =>
+      li.setAttribute('aria-selected', String(j === i)));
+    if (i >= 0) {
+      searchInput.setAttribute('aria-activedescendant', 'res-' + i);
+      document.getElementById('res-' + i)?.scrollIntoView({ block: 'nearest' });
+    } else {
+      searchInput.removeAttribute('aria-activedescendant');
+    }
+  }
+
+  function closeResults() {
+    results = []; activeIdx = -1;
+    renderResults();
+  }
+
+  function contextFor(g) {
+    const parts = [];
+    if (g.POPULATED_PLACE && g.POPULATED_PLACE !== g.NAME1) parts.push(g.POPULATED_PLACE);
+    if (g.DISTRICT_BOROUGH) parts.push(g.DISTRICT_BOROUGH);
+    else if (g.COUNTY_UNITARY) parts.push(g.COUNTY_UNITARY);
+    if (g.POSTCODE_DISTRICT && g.LOCAL_TYPE !== 'Postcode') parts.push(g.POSTCODE_DISTRICT);
+    if (g.COUNTRY) parts.push(g.COUNTRY);
+    return [...new Set(parts)].join(', ');
+  }
+
+  async function runSearch(q) {
+    const seq = ++searchSeq;
+
+    // Coordinates first: no API call needed
+    const gr = parseGridRef(q);
+    const en = gr ? null : parseEN(q);
+    const coordResults = [];
+    if (gr) {
+      coordResults.push({ name: gridRef(gr.e, gr.n, gr.len), type: 'Grid ref',
+        ctx: `E ${Math.round(gr.e)}  N ${Math.round(gr.n)}`, e: gr.e, n: gr.n, zoom: zoomForCell(gr.cell) });
+    } else if (en) {
+      coordResults.push({ name: `E ${Math.round(en.e)}  N ${Math.round(en.n)}`, type: 'Coordinates',
+        ctx: gridRef(en.e, en.n, 5) || '', e: en.e, n: en.n, zoom: 10 });
+    }
+    if (coordResults.length) {
+      results = coordResults; activeIdx = 0; renderResults();
+      return;
+    }
+
+    const nq = norm(q);
+    const hillHits = [];
+    HILL_NAMES.forEach((nm, i) => { if (nm.includes(nq)) hillHits.push([nm.startsWith(nq) ? 0 : 1, HILLS[i]]); });
+    hillHits.sort((a, b) => a[0] - b[0] || b[1][1] - a[1][1]);
+    const hillHitsOut = hillHits.slice(0, 6).map(x => x[1])
+      .map(h => ({ hill: h, name: h[0], type: HILL_CLASSES[h[4]].label.slice(0, -1), typeCls: 'h' + h[4],
+                   ctx: `${h[1]} m · ${gridRef(h[2], h[3], 3)}`, e: h[2], n: h[3], zoom: 9,
+                   label: { name: h[0], sub: HILL_CLASSES[h[4]].label.slice(0, -1), height: h[1] } }));
+
+    results = hillHitsOut; activeIdx = hillHitsOut.length ? 0 : -1;
+    renderResults('Searching…');
+    // Cancel the previous request rather than just ignoring its answer
+    if (searchAbort) searchAbort.abort();
+    searchAbort = new AbortController();
+    try {
+      const url = `https://api.os.uk/search/names/v1/find?query=${encodeURIComponent(q)}&maxresults=15&key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, { signal: searchAbort.signal });
+      if (seq !== searchSeq) return;
+      if (res.status === 401 || res.status === 403) {
+        renderResults('Search not authorised. Check the OS Names API is added to the key’s project.', true);
+        return;
+      }
+      if (!res.ok) { renderResults(`Search failed (HTTP ${res.status}).`, true); return; }
+      const data = await res.json();
+      if (seq !== searchSeq) return;
+      results = hillHitsOut.concat((data.results || []).map(({ GAZETTEER_ENTRY: g }) => ({
+        name: g.NAME1,
+        type: g.LOCAL_TYPE,
+        ctx: contextFor(g),
+        e: g.GEOMETRY_X,
+        n: g.GEOMETRY_Y,
+        mbr: (g.MBR_XMIN != null && g.MBR_XMAX != null)
+          ? [g.MBR_XMIN, g.MBR_YMIN, g.MBR_XMAX, g.MBR_YMAX] : null
+      })));
+      activeIdx = results.length ? 0 : -1;
+      renderResults(results.length ? null : 'No matches.');
+    } catch (err) {
+      if (seq !== searchSeq || (err && err.name === 'AbortError')) return;
+      renderResults('Search failed. Check your connection.', true);
+    }
+  }
+
+  function chooseResult(i) {
+    const r = results[i];
+    if (!r) return;
+    const ll = toLatLng(r.e, r.n);
+    if (r.mbr && (r.mbr[2] - r.mbr[0] > 50 || r.mbr[3] - r.mbr[1] > 50)) {
+      const b = L.latLngBounds(toLatLng(r.mbr[0], r.mbr[1]), toLatLng(r.mbr[2], r.mbr[3]));
+      map.fitBounds(b, { padding: [40, 40], maxZoom: toStyleZoom(10, ll.lat) });
+    } else {
+      map.setView(ll, Math.min(toStyleZoom(r.zoom ?? 10, ll.lat), map.getMaxZoom()));
+    }
+    pinHill = r.hill ? hillMarkers.get(r.hill) : null;
+    if (pinHill) pinHill.closeTooltip();
+    dropPin(ll, r.label);
+    searchInput.value = r.name;
+    searchClear.classList.add('show');
+    closeResults();
+    searchInput.blur();
+  }
+
+  searchInput.addEventListener('input', () => {
+    const q = searchInput.value.trim();
+    searchClear.classList.toggle('show', searchInput.value.length > 0);
+    clearTimeout(searchTimer);
+    if (q.length < 2) { searchSeq++; if (searchAbort) searchAbort.abort(); closeResults(); return; }
+    searchTimer = setTimeout(() => runSearch(q), 300);
+  });
+  searchInput.addEventListener('keydown', (e) => {
+    const n = results.length;
+    if (e.key === 'ArrowDown' && n) { e.preventDefault(); setActive((activeIdx + 1) % n); }
+    else if (e.key === 'ArrowUp' && n) { e.preventDefault(); setActive((activeIdx - 1 + n) % n); }
+    else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (activeIdx >= 0) chooseResult(activeIdx);
+      else if (searchInput.value.trim().length >= 2) { clearTimeout(searchTimer); runSearch(searchInput.value.trim()); }
+    }
+    else if (e.key === 'Escape') {
+      e.preventDefault();
+      if (resultsEl.classList.contains('show')) closeResults();
+      else searchInput.blur();
+    }
+  });
+  searchInput.addEventListener('focus', () => {
+    if (searchInput.value.trim().length >= 2 && !results.length) runSearch(searchInput.value.trim());
+  });
+  searchInput.addEventListener('blur', () => { if (resultsEl.classList.contains('show')) armSwallow(); setTimeout(closeResults, 150); });
+  searchClear.addEventListener('click', () => {
+    searchInput.value = '';
+    searchClear.classList.remove('show');
+    searchSeq++;
+    if (searchAbort) searchAbort.abort();
+    closeResults();
+    searchInput.focus();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === '/' && document.activeElement !== searchInput) {
+      e.preventDefault();
+      searchInput.focus();
+      searchInput.select();
+    }
+  });
+
+  // --- Offline: save-area + cache stats ---
+  const offlineBtn = document.getElementById('offlineBtn');
+  const offlineMenu = document.getElementById('offlineMenu');
+  const cacheStat = document.getElementById('cacheStat');
+  const saveAreaBtn = document.getElementById('saveAreaBtn');
+  let saveJob = null;
+
+  const fmtBytes = (b) => b < 1048576 ? `${Math.round(b / 1024)} KB` : `${(b / 1048576).toFixed(b < 10485760 ? 1 : 0)} MB`;
+  async function refreshCacheStat() {
+    const st = await tileCache.stats();
+    cacheStat.innerHTML = st.ok
+      ? `<b>${st.n.toLocaleString()}</b> tiles cached · <b>${fmtBytes(st.bytes)}</b>`
+      : 'Tile cache unavailable in this browser.';
+  }
+  function openOffline() {
+    if (offlineMenu.classList.contains('inline')) return;
+    closeHills();
+    offlineMenu.classList.add('open'); offlineBtn.setAttribute('aria-expanded', 'true');
+    refreshCacheStat();
+  }
+  function closeOffline() { offlineMenu.classList.remove('open'); offlineBtn.setAttribute('aria-expanded', 'false'); }
+  offlineBtn.addEventListener('click', (e) => { e.stopPropagation(); offlineMenu.classList.contains('open') ? closeOffline() : openOffline(); });
+  document.addEventListener('pointerdown', (e) => {
+    if (offlineMenu.classList.contains('open') && !offlineMenu.contains(e.target) && !offlineBtn.contains(e.target)) { closeOffline(); armSwallow(); }
+  });
+  document.getElementById('clearCacheBtn').addEventListener('click', async () => {
+    if (!window.confirm('Remove all cached map tiles?')) return;
+    await tileCache.clear();
+    refreshCacheStat();
+    setStatus('Cached tiles cleared.', 4000);
+  });
+
+  // Tiles covering the current view for one layer at zoom z (clipped to GB)
+  function tilesForView(def, z) {
+    const cur = map.getZoom();
+    const k = crs.scale(z) / crs.scale(cur);
+    const pb = map.getPixelBounds();
+    let x0 = pb.min.x * k, x1 = pb.max.x * k, y0 = pb.min.y * k, y1 = pb.max.y * k;
+    const corners = [gbBounds.getNorthWest(), gbBounds.getNorthEast(), gbBounds.getSouthWest(), gbBounds.getSouthEast()]
+      .map(ll => crs.latLngToPoint(ll, z));
+    const gx0 = Math.min(...corners.map(p => p.x)), gx1 = Math.max(...corners.map(p => p.x));
+    const gy0 = Math.min(...corners.map(p => p.y)), gy1 = Math.max(...corners.map(p => p.y));
+    x0 = Math.max(x0, gx0); x1 = Math.min(x1, gx1); y0 = Math.max(y0, gy0); y1 = Math.min(y1, gy1);
+    const out = [];
+    if (x1 <= x0 || y1 <= y0) return out;
+    for (let x = Math.floor(x0 / 256); x <= Math.floor((x1 - 1) / 256); x++)
+      for (let y = Math.floor(y0 / 256); y <= Math.floor((y1 - 1) / 256); y++)
+        out.push({ z, x, y, layer: def.layer });
+    return out;
+  }
+
+  function showProgress(text, frac, onCancel) {
+    clearTimeout(statusTimer);
+    statusEl.innerHTML = '';
+    statusEl.classList.add('info', 'show');
+    const t = document.createElement('span'); t.textContent = text;
+    const bar = document.createElement('span'); bar.className = 'bar';
+    const fill = document.createElement('i'); fill.style.width = `${Math.round(frac * 100)}%`; bar.appendChild(fill);
+    const c = document.createElement('button'); c.type = 'button'; c.className = 'cancel'; c.textContent = 'Cancel';
+    c.addEventListener('click', onCancel);
+    statusEl.append(t, bar, c);
+  }
+  function syncOfflineAvailability() {
+    const off = !!STYLES[styleName].noCache;
+    saveAreaBtn.disabled = off;
+    saveAreaBtn.title = off ? 'Aerial imagery can’t be saved offline (Esri’s terms). Switch to Road or Leisure.' : '';
+  }
+  async function saveArea() {
+    if (saveJob) return;
+    if (STYLES[styleName].noCache) { setStatus('Aerial imagery can’t be saved offline. Switch to Road or Leisure first.', 6000); return; }
+    if (tileFetchBlocked) { setStatus('Tile caching is not available: the tile server does not allow it from this page.', 8000); return; }
+    const s = STYLES[styleName];
+    const cur = map.getZoom();
+    const zTo = Math.min(cur + 3, s.maxZoom);
+    const tiles = [];
+    for (let z = cur; z <= zTo; z++) {
+      s.layers.forEach(def => {
+        if (z < (def.minZoom ?? 0) || z > (def.maxZoom ?? s.maxZoom)) return;
+        tiles.push(...tilesForView(def, z));
+      });
+    }
+    if (!tiles.length) { setStatus('Nothing to save here.', 4000); return; }
+    if (tiles.length > CACHE_MAX * 0.75) {
+      setStatus(`That's about ${tiles.length.toLocaleString()} tiles — zoom in so the area is under ${Math.round(CACHE_MAX * 0.75).toLocaleString()}.`, 8000);
+      return;
+    }
+    if (!window.confirm(`Save about ${tiles.length.toLocaleString()} tiles (zooms ${cur}–${zTo}) for offline use?`)) return;
+    closeOffline(); closeMobile();
+
+    const job = { cancelled: false };
+    saveJob = job;
+    let done = 0, fetched = 0, failed = 0;
+    const update = () => showProgress(`Saving tiles ${done.toLocaleString()} / ${tiles.length.toLocaleString()}`, done / tiles.length, () => { job.cancelled = true; });
+    update();
+    const urlFor = (t) => `https://api.os.uk/maps/raster/v1/zxy/${t.layer}/${t.z}/${t.x}/${t.y}.png?key=${encodeURIComponent(apiKey)}`;
+    let i = 0;
+    async function worker() {
+      while (i < tiles.length && !job.cancelled) {
+        const t = tiles[i++];
+        const key = `${t.layer}/${t.z}/${t.x}/${t.y}`;
+        try {
+          if (!(await tileCache.has(key))) {
+            const res = await fetch(urlFor(t));
+            if (res.ok) { tileCache.put(key, await res.blob()); fetched++; }
+            else if (res.status !== 404) failed++;
+          }
+        } catch { failed++; }
+        done++;
+        if (done % 5 === 0 || done === tiles.length) update();
+      }
+    }
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    saveJob = null;
+    if (job.cancelled) setStatus(`Stopped after ${done.toLocaleString()} tiles (${fetched.toLocaleString()} new).`, 6000);
+    else if (failed) setStatus(`Saved ${fetched.toLocaleString()} new tiles; ${failed} failed to download.`, 8000);
+    else setStatus(`Area saved: ${fetched.toLocaleString()} new tiles, ${(done - fetched).toLocaleString()} already cached.`, 6000);
+    refreshCacheStat();
+  }
+  saveAreaBtn.addEventListener('click', saveArea);
+
+  // --- GPX route ---
+  let route = null;
+  const routeChip = document.getElementById('routeChip');
+  const gpxFile = document.getElementById('gpxFile');
+
+  function clearRoute() {
+    if (route) { map.removeLayer(route); route = null; }
+    routeChip.classList.remove('show');
+  }
+
+  function loadGpx(text, fallbackName) {
+    const doc = new DOMParser().parseFromString(text, 'application/xml');
+    if (doc.querySelector('parsererror')) { setStatus('Could not read that file as GPX.'); return; }
+    let pts = [...doc.getElementsByTagName('trkpt')];
+    if (!pts.length) pts = [...doc.getElementsByTagName('rtept')];
+    const lls = pts
+      .map(pt => L.latLng(parseFloat(pt.getAttribute('lat')), parseFloat(pt.getAttribute('lon'))))
+      .filter(ll => Number.isFinite(ll.lat) && Number.isFinite(ll.lng));
+    if (lls.length < 2) { setStatus('No track or route points found in that GPX.'); return; }
+
+    const nameEl = doc.querySelector('trk > name, rte > name, metadata > name');
+    const title = (nameEl && nameEl.textContent.trim()) || fallbackName.replace(/\.gpx$/i, '');
+    let dist = 0, prev = toEN(lls[0]);
+    for (let i = 1; i < lls.length; i++) {
+      const cur = toEN(lls[i]);
+      dist += Math.hypot(cur[0] - prev[0], cur[1] - prev[1]);
+      prev = cur;
+    }
+
+    clearRoute();
+    setStatus('');
+    route = L.layerGroup([
+      L.polyline(lls, { color: '#ffffff', weight: 7, opacity: .9, interactive: false }),
+      L.polyline(lls, { color: '#0969da', weight: 4, opacity: .95, interactive: false })
+    ]).addTo(map);
+    map.fitBounds(L.latLngBounds(lls), { padding: [50, 50] });
+    routeChip.querySelector('.rname').textContent = title;
+    routeChip.querySelector('.rname').title = title;
+    routeChip.querySelector('.rdist').textContent = fmtDist(dist);
+    routeChip.classList.add('show');
+  }
+
+  function readGpxFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => loadGpx(String(reader.result), file.name);
+    reader.onerror = () => setStatus('Could not read that file.');
+    reader.readAsText(file);
+  }
+
+  document.getElementById('gpxBtn').addEventListener('click', () => gpxFile.click());
+  gpxFile.addEventListener('change', () => { readGpxFile(gpxFile.files[0]); gpxFile.value = ''; });
+  routeChip.querySelector('.close').addEventListener('click', clearRoute);
+
+  let dragDepth = 0;
+  document.addEventListener('dragenter', (e) => {
+    if (![...(e.dataTransfer?.types || [])].includes('Files')) return;
+    e.preventDefault(); dragDepth++; document.body.classList.add('dragging');
+  });
+  const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+  document.addEventListener('dragover', (e) => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+  document.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('dragging'); } });
+  document.addEventListener('drop', (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault(); dragDepth = 0; document.body.classList.remove('dragging');
+    const file = [...(e.dataTransfer?.files || [])].find(f => /\.gpx$/i.test(f.name)) || e.dataTransfer?.files?.[0];
+    readGpxFile(file);
+  });
+
+  // --- Remember view + URL ---
+  function writeHash() {
+    const [ce, cn] = toEN(map.getCenter());
+    let h = `#c=${Math.round(ce)},${Math.round(cn)}&z=${map.getZoom()}&s=${styleName}`;
+    if (pin) { const [pe, pn] = toEN(pin.getLatLng()); h += `&p=${Math.round(pe)},${Math.round(pn)}`; }
+    if (location.hash === h) return;
+    try { history.replaceState(null, '', h); }
+    catch { try { location.hash = h; } catch {} }   // sandboxed previews have no URL to update
+  }
+  mapHandlers.push(m => m.on('moveend', () => {
+    const c = m.getCenter();
+    store.set(LS.view, JSON.stringify({ c: [c.lat, c.lng], zb: bngZoom() }));
+    writeHash();
+  }));
+  window.addEventListener('hashchange', () => {
+    const h = readHash();
+    if (h.s && h.s !== styleName) setStyle(h.s);
+    if (h.c) map.setView(toLatLng(h.c[0], h.c[1]), h.z ?? map.getZoom());
+    if (h.p) dropPin(toLatLng(h.p[0], h.p[1])); else removePin();
+  });
+
+  // --- Responsive layout: collapse toolbar + hills into one sheet on narrow screens ---
+  const toolbar = document.getElementById('toolbar');
+  const menuBtn = document.getElementById('menuBtn');
+  const mobileMenu = document.getElementById('mobileMenu');
+  const gpxBtn = document.getElementById('gpxBtn');
+  const mq = window.matchMedia('(max-width: 560px)');
+
+  function openMobile() { mobileMenu.classList.add('open'); menuBtn.setAttribute('aria-expanded', 'true'); refreshCacheStat(); }
+  function closeMobile() { mobileMenu.classList.remove('open'); menuBtn.setAttribute('aria-expanded', 'false'); }
+  menuBtn.addEventListener('click', (e) => { e.stopPropagation(); mobileMenu.classList.contains('open') ? closeMobile() : openMobile(); });
+  document.addEventListener('pointerdown', (e) => {
+    if (mobileMenu.classList.contains('open') && !mobileMenu.contains(e.target) && !menuBtn.contains(e.target)) { closeMobile(); armSwallow(); }
+  });
+  // Escape closes one thing at a time: search handles its own, then menus, then the pin popup, then the pin
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (document.activeElement && document.activeElement.id === 'searchInput') return;
+    if (mobileMenu.classList.contains('open')) { closeMobile(); return; }
+    if (hillsMenu.classList.contains('open')) { closeHills(); return; }
+    if (offlineMenu.classList.contains('open')) { closeOffline(); return; }
+    if (pin && pin.isPopupOpen()) { pin.closePopup(); return; }
+    removePin();
+  });
+
+  function applyLayout() {
+    if (mq.matches) {
+      document.getElementById('mobStyle').appendChild(seg);
+      closeHills();
+      hillsMenu.classList.add('inline');
+      document.getElementById('mobHills').appendChild(hillsMenu);
+      closeOffline();
+      offlineMenu.classList.add('inline');
+      document.getElementById('mobOffline').appendChild(offlineMenu);
+      refreshCacheStat();
+      gpxBtn.textContent = 'Open GPX file…';
+      document.getElementById('mobGpx').appendChild(gpxBtn);
+    } else {
+      closeMobile();
+      toolbar.insertBefore(seg, hillsBtn);
+      hillsMenu.classList.remove('inline');
+      toolbar.after(hillsMenu);
+      offlineMenu.classList.remove('inline');
+      hillsMenu.after(offlineMenu);
+      gpxBtn.textContent = 'GPX';
+      toolbar.insertBefore(gpxBtn, gpxFile);
+    }
+  }
+  mq.addEventListener('change', applyLayout);
+
+  // --- Init ---
+  createMap(initCenter, initZoom);
+  syncSeg();
+  buildLayer();
+  syncOfflineAvailability();
+  if (hash.p) dropPin(toLatLng(hash.p[0], hash.p[1]));
+  syncHills();
+  applyLayout();
+  ['routeChip', 'hillsMenu', 'offlineMenu', 'menuBtn', 'mobileMenu'].forEach(id => {
+    const el = document.getElementById(id);
+    L.DomEvent.disableClickPropagation(el);
+    L.DomEvent.disableScrollPropagation(el);
+  });
+  writeHash();
+
+})();
+</script>
+</body>
+</html>
