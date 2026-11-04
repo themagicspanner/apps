@@ -11,12 +11,15 @@
 <style>
 /* ==========================================================================
 
-   SOFT PLATINUM THEME — v1  (Nov 2026)
+   SOFT PLATINUM THEME — v2  (Nov 2026)
 
    Shared look for the Work Tools suite. GitHub light colours and type,
    with a gently physical finish borrowed from Mac OS 9 "Platinum":
    raised buttons and panels, sunken wells and fields, a ring round the
-   default button, centred title between faint grooves, striped meters.
+   default button, a plain left-aligned title bar, striped meters.
+
+   v2: title bar is left-aligned with no grooves or logo; sidebar toggle
+   (.side-toggle) stays held down while the sidebar is showing.
 
    --------------------------------------------------------------------------
    HOW TO USE
@@ -50,11 +53,10 @@
 
      <div class="app">
        <header class="titlebar">
-         <button class="icon-btn" aria-label="Toggle sidebar"> svg </button>
-         <div class="spacer"></div>
-         <div class="grooves" aria-hidden="true"></div>
+         <button class="btn side-toggle" aria-expanded="true" aria-controls="side"
+                 aria-label="Show or hide the sidebar" title="Sidebar"> svg </button>
          <div class="brand">Tool name<span class="ver">v12</span></div>
-         <div class="grooves" aria-hidden="true"></div>
+         ... tool controls ...
          <div class="spacer"></div>
          <button class="btn">Export</button>
        </header>
@@ -64,6 +66,18 @@
        </div>
        <footer class="status"><span>Saved</span><span>Code ref</span></footer>
      </div>
+
+     The title bar reads left to right: sidebar toggle (only if the tool
+     has a sidebar), name and version, then the tool's controls. No logo,
+     no grooves. Every tool has a status bar.
+
+   Sidebar toggle (the panel icon; keep aria-expanded in step with the sidebar)
+
+     <button class="btn side-toggle" aria-expanded="true" aria-controls="side"
+             aria-label="Show or hide the sidebar" title="Sidebar">
+       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
+            aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+     </button>
 
    Buttons
 
@@ -137,7 +151,7 @@
 
      <div class="backdrop">
        <div class="dialog" role="dialog" aria-labelledby="dlg-title">
-         <div class="dialog-head"><div class="grooves"></div><h2 id="dlg-title">Save as</h2><div class="grooves"></div></div>
+         <div class="dialog-head"><h2 id="dlg-title">Save as</h2></div>
          <div class="dialog-body"> ... </div>
          <div class="dialog-foot">
            <button class="btn">Cancel</button>
@@ -336,26 +350,18 @@ kbd {
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
+  min-height: 44px;
+  box-sizing: border-box;
   padding: 7px 12px;
   background: linear-gradient(#f9fafb, var(--sp-chrome));
   border-bottom: 1px solid var(--sp-line);
   box-shadow: var(--sp-highlight), 0 1px 3px rgba(20, 30, 40, 0.06);
 }
 
-/* Faint pinstripe grooves either side of the name */
-.grooves {
-  flex: 0 1 140px;
-  min-width: 16px;
-  height: 9px;
-  background: repeating-linear-gradient(
-    to bottom,
-    #cdd3da 0,       #cdd3da 1px,
-    #ffffff 1px,     #ffffff 2px,
-    transparent 2px, transparent 4px
-  );
-}
-
+/* Name and version sit at the left, straight after the sidebar toggle */
 .brand {
+  flex: none;
+  margin-right: 6px;
   font-weight: 600;
   font-size: var(--sp-size);
   padding: 0 2px;
@@ -425,6 +431,33 @@ kbd {
   min-height: 24px;
   padding: 1px 8px;
   font-size: var(--sp-size-tiny);
+}
+
+
+/* ----- Sidebar toggle: held down while the sidebar is showing ----- */
+
+.btn.side-toggle,
+.icon-btn.side-toggle {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+
+.side-toggle svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.btn.side-toggle[aria-expanded="true"],
+.icon-btn.side-toggle[aria-expanded="true"] {
+  color: var(--sp-accent-text);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
 }
 
 
@@ -958,8 +991,6 @@ kbd {
   border-bottom: 1px solid var(--sp-line);
 }
 
-.dialog-head .grooves { flex: 1; }
-
 .dialog-head h2 {
   margin: 0;
   font-size: var(--sp-size);
@@ -1145,6 +1176,12 @@ kbd {
 .icon-btn {
   font-size: 15px;
   line-height: 1;
+}
+
+.icon-btn .ic {
+  display: block;
+  width: 16px;
+  height: 16px;
 }
 
 /* A small sunken count beside a heading */
@@ -1677,10 +1714,7 @@ kbd {
 <div class="app">
 
   <header class="titlebar">
-    <div class="spacer"></div>
-    <div class="grooves" aria-hidden="true"></div>
     <div class="brand">PDF Combiner<span class="ver">v5</span></div>
-    <div class="grooves" aria-hidden="true"></div>
     <div class="spacer"></div>
   </header>
 
@@ -1805,8 +1839,8 @@ kbd {
                   <span class="sel-count" id="selCount"></span>
 
                   <div class="btn-group">
-                    <button class="icon-btn" id="rotLeftBtn"  title="Rotate left"  aria-label="Rotate left">↺</button>
-                    <button class="icon-btn" id="rotRightBtn" title="Rotate right" aria-label="Rotate right">↻</button>
+                    <button class="icon-btn" id="rotLeftBtn"  title="Rotate left"  aria-label="Rotate left"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8a4.5 4.5 0 1 0 1.4-3.3"/><path d="M4.5 1.8v3h3"/></svg></button>
+                    <button class="icon-btn" id="rotRightBtn" title="Rotate right" aria-label="Rotate right"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 8a4.5 4.5 0 1 1-1.4-3.3"/><path d="M11.5 1.8v3h-3"/></svg></button>
                   </div>
 
                   <button class="btn" id="duplicateBtn" title="Copy the selected pages and place the copies straight after them">Duplicate</button>
@@ -1861,6 +1895,7 @@ kbd {
 
 
   <footer class="status">
+    <span id="statusLeft">Combine · no files added</span>
     <span>Client-side — your files never leave this browser</span>
   </footer>
 
@@ -1954,9 +1989,30 @@ document.querySelectorAll('.tab').forEach(tab => {
     tab.classList.add('on');
     tab.setAttribute('aria-selected', 'true');
     document.getElementById('panel-' + tab.dataset.panel).classList.add('active');
+    updateStatusBar();
   });
 
 });
+
+
+/** Status bar, left side: what the open mode is holding. */
+function updateStatusBar() {
+
+  const el = document.getElementById('statusLeft');
+  if (!el) return;
+
+  if (document.getElementById('panel-edit').classList.contains('active')) {
+    if (baseSrcId === null) { el.textContent = 'Edit document · no document open'; return; }
+    const parts = [baseNameEl.textContent, plural(pages.length, 'page')];
+    if (sources.size > 1) parts.push(plural(sources.size - 1, 'inserted file'));
+    if (selected.size)    parts.push(selected.size + ' selected');
+    el.textContent = 'Editing ' + parts.join(' · ');
+  } else {
+    if (!files.length) { el.textContent = 'Combine · no files added'; return; }
+    const bytes = files.reduce((sum, f) => sum + f.file.size, 0);
+    el.textContent = 'Combine · ' + plural(files.length, 'file') + ' · ' + fmtSize(bytes);
+  }
+}
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -2031,6 +2087,7 @@ function renderFileList() {
 
   listSection.style.display = files.length ? '' : 'none';
   fileCount.textContent     = files.length;
+  updateStatusBar();
 
   files.forEach((entry, idx) => {
 
@@ -2227,6 +2284,7 @@ combineBtn.addEventListener('click', async () => {
 const SOURCE_COLOURS = ['#8250df', '#bc4c00', '#1b7c83', '#bf3989', '#9a6700', '#0969da'];
 const BASE_COLOUR    = '#afb8c1';
 
+const ICON_ROTATE  = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 8a4.5 4.5 0 1 1-1.4-3.3"/><path d="M11.5 1.8v3h-3"/></svg>';
 const ICON_X_SMALL = '<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"/></svg>';
 
 
@@ -2437,6 +2495,7 @@ changeBtn.addEventListener('click', () => {
   baseDropzone.style.display = 'block';
 
   clearFlash(editStatus);
+  updateStatusBar();
 });
 
 
@@ -2542,7 +2601,7 @@ function makePageCard(page, index) {
       <span class="page-pos">${index + 1}</span>
       <span class="page-src">${srcLabel}</span>
     </div>
-    <button class="page-rot" title="Rotate this page" aria-label="Rotate this page">↻</button>
+    <button class="page-rot" title="Rotate this page" aria-label="Rotate this page">${ICON_ROTATE}</button>
     <button class="page-del" title="Remove this page" aria-label="Remove this page">${ICON_X_SMALL}</button>
   `;
 
@@ -2614,6 +2673,7 @@ function renderSelectionInfo() {
 
   selActions.style.display = n ? 'flex' : 'none';
   selCountEl.textContent   = n + ' selected';
+  updateStatusBar();
 }
 
 

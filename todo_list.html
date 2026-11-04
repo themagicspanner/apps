@@ -7,12 +7,15 @@
 <style>
 /* ==========================================================================
 
-   SOFT PLATINUM THEME — v1  (Nov 2026)
+   SOFT PLATINUM THEME — v2  (Nov 2026)
 
    Shared look for the Work Tools suite. GitHub light colours and type,
    with a gently physical finish borrowed from Mac OS 9 "Platinum":
    raised buttons and panels, sunken wells and fields, a ring round the
-   default button, centred title between faint grooves, striped meters.
+   default button, a plain left-aligned title bar, striped meters.
+
+   v2: title bar is left-aligned with no grooves or logo; sidebar toggle
+   (.side-toggle) stays held down while the sidebar is showing.
 
    --------------------------------------------------------------------------
    HOW TO USE
@@ -46,11 +49,10 @@
 
      <div class="app">
        <header class="titlebar">
-         <button class="icon-btn" aria-label="Toggle sidebar"> svg </button>
-         <div class="spacer"></div>
-         <div class="grooves" aria-hidden="true"></div>
+         <button class="btn side-toggle" aria-expanded="true" aria-controls="side"
+                 aria-label="Show or hide the sidebar" title="Sidebar"> svg </button>
          <div class="brand">Tool name<span class="ver">v12</span></div>
-         <div class="grooves" aria-hidden="true"></div>
+         ... tool controls ...
          <div class="spacer"></div>
          <button class="btn">Export</button>
        </header>
@@ -60,6 +62,18 @@
        </div>
        <footer class="status"><span>Saved</span><span>Code ref</span></footer>
      </div>
+
+     The title bar reads left to right: sidebar toggle (only if the tool
+     has a sidebar), name and version, then the tool's controls. No logo,
+     no grooves. Every tool has a status bar.
+
+   Sidebar toggle (the panel icon; keep aria-expanded in step with the sidebar)
+
+     <button class="btn side-toggle" aria-expanded="true" aria-controls="side"
+             aria-label="Show or hide the sidebar" title="Sidebar">
+       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
+            aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+     </button>
 
    Buttons
 
@@ -133,7 +147,7 @@
 
      <div class="backdrop">
        <div class="dialog" role="dialog" aria-labelledby="dlg-title">
-         <div class="dialog-head"><div class="grooves"></div><h2 id="dlg-title">Save as</h2><div class="grooves"></div></div>
+         <div class="dialog-head"><h2 id="dlg-title">Save as</h2></div>
          <div class="dialog-body"> ... </div>
          <div class="dialog-foot">
            <button class="btn">Cancel</button>
@@ -332,26 +346,18 @@ kbd {
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
+  min-height: 44px;
+  box-sizing: border-box;
   padding: 7px 12px;
   background: linear-gradient(#f9fafb, var(--sp-chrome));
   border-bottom: 1px solid var(--sp-line);
   box-shadow: var(--sp-highlight), 0 1px 3px rgba(20, 30, 40, 0.06);
 }
 
-/* Faint pinstripe grooves either side of the name */
-.grooves {
-  flex: 0 1 140px;
-  min-width: 16px;
-  height: 9px;
-  background: repeating-linear-gradient(
-    to bottom,
-    #cdd3da 0,       #cdd3da 1px,
-    #ffffff 1px,     #ffffff 2px,
-    transparent 2px, transparent 4px
-  );
-}
-
+/* Name and version sit at the left, straight after the sidebar toggle */
 .brand {
+  flex: none;
+  margin-right: 6px;
   font-weight: 600;
   font-size: var(--sp-size);
   padding: 0 2px;
@@ -421,6 +427,33 @@ kbd {
   min-height: 24px;
   padding: 1px 8px;
   font-size: var(--sp-size-tiny);
+}
+
+
+/* ----- Sidebar toggle: held down while the sidebar is showing ----- */
+
+.btn.side-toggle,
+.icon-btn.side-toggle {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+
+.side-toggle svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.btn.side-toggle[aria-expanded="true"],
+.icon-btn.side-toggle[aria-expanded="true"] {
+  color: var(--sp-accent-text);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
 }
 
 
@@ -954,8 +987,6 @@ kbd {
   border-bottom: 1px solid var(--sp-line);
 }
 
-.dialog-head .grooves { flex: 1; }
-
 .dialog-head h2 {
   margin: 0;
   font-size: var(--sp-size);
@@ -1103,12 +1134,6 @@ button {
 
 .brand a:hover {
   color: var(--sp-accent-text);
-}
-
-/* Same width as the toggle on the left, so the name sits centred */
-.titlebar-balance {
-  width: 30px;
-  flex-shrink: 0;
 }
 
 
@@ -1923,7 +1948,23 @@ button {
 
 .cal-arrow {
   min-width: 26px;
-  padding: 0 6px;
+  padding: 0 4px;
+  display: inline-grid;
+  place-items: center;
+}
+
+.cal-arrow svg,
+.notes-btn svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
+.person-chip-icon svg {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  vertical-align: -1px;
 }
 
 .cal-grid {
@@ -2260,27 +2301,20 @@ button {
   <!-- ── Title bar ── -->
   <header class="titlebar">
 
-    <button class="icon-btn" id="sidebar-toggle" title="Toggle sidebar" aria-label="Toggle sidebar">
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
-        <rect x="2" y="3" width="12" height="10" rx="1.5"/>
-        <path d="M6 3v10"/>
-      </svg>
+    <button class="btn side-toggle" id="sidebar-toggle" aria-expanded="true" aria-controls="sidebar"
+            aria-label="Show or hide the sidebar" title="Sidebar">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
     </button>
 
-    <div class="spacer"></div>
-    <div class="grooves" aria-hidden="true"></div>
     <div class="brand"><a href="index.html">Todo</a><span class="ver" id="app-version"></span></div>
-    <div class="grooves" aria-hidden="true"></div>
     <div class="spacer"></div>
-
-    <span class="titlebar-balance" aria-hidden="true"></span>
 
   </header>
 
   <div class="workspace">
 
     <!-- ── Left panel ── -->
-    <div class="panel-left">
+    <div class="panel-left" id="sidebar">
 
       <div class="proj-list-panel" id="proj-list"></div>
 
@@ -2291,9 +2325,7 @@ button {
 
           <div class="proj-popover" id="proj-popover">
             <div class="dialog-head">
-              <div class="grooves" aria-hidden="true"></div>
               <h2 id="proj-popover-title">New project</h2>
-              <div class="grooves" aria-hidden="true"></div>
             </div>
             <div class="proj-popover-section">
               <span class="popover-label">Project name</span>
@@ -2365,9 +2397,7 @@ button {
             <!-- New-task popover -->
             <div class="popover" id="popover">
               <div class="dialog-head">
-                <div class="grooves" aria-hidden="true"></div>
                 <h2>New task</h2>
-                <div class="grooves" aria-hidden="true"></div>
               </div>
               <div class="popover-section">
                 <span class="popover-label">Task</span>
@@ -2432,6 +2462,13 @@ button {
 </div>
 
 <script>
+// Small line icons for buttons (16px box, same stroke as the panel icon)
+const svgIcon = d => '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+const ICON_PREV   = svgIcon('<path d="M10 3.5L5.5 8l4.5 4.5"/>');
+const ICON_NEXT   = svgIcon('<path d="M6 3.5L10.5 8 6 12.5"/>');
+const ICON_NOTES  = svgIcon('<path d="M3 4.5h10M3 8h10M3 11.5h6"/>');
+const ICON_PERSON = svgIcon('<circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.6-2.4 2.6-3.8 5-3.8s4.4 1.4 5 3.8"/>');
+
 // ─────────────────────────────────────────────────────────────────────────────
 // App version
 //
@@ -2885,9 +2922,9 @@ function renderCal(targetId) {
   const prevDays    = new Date(calYear, calMonth, 0).getDate();
 
   let html = `<div class="cal-nav">
-    <button class="btn sm cal-arrow" id="cal-prev">&#8249;</button>
+    <button class="btn sm cal-arrow" id="cal-prev" aria-label="Previous month" title="Previous month">${ICON_PREV}</button>
     <span class="cal-title">${MONTHS[calMonth]} ${calYear}</span>
-    <button class="btn sm cal-arrow" id="cal-next">&#8250;</button>
+    <button class="btn sm cal-arrow" id="cal-next" aria-label="Next month" title="Next month">${ICON_NEXT}</button>
   </div><div class="cal-grid">`;
 
   DOWS.forEach(d => { html += `<div class="cal-dow">${d}</div>`; });
@@ -3119,9 +3156,9 @@ function openDeadlineEditor(itemId, anchorEl) {
     const prevDays    = new Date(calYear, calMonth, 0).getDate();
 
     let html = `<div class="cal-nav">
-      <button class="btn sm cal-arrow" id="ic-prev">&#8249;</button>
+      <button class="btn sm cal-arrow" id="ic-prev" aria-label="Previous month" title="Previous month">${ICON_PREV}</button>
       <span class="cal-title">${MONTHS[calMonth]} ${calYear}</span>
-      <button class="btn sm cal-arrow" id="ic-next">&#8250;</button>
+      <button class="btn sm cal-arrow" id="ic-next" aria-label="Next month" title="Next month">${ICON_NEXT}</button>
     </div><div class="cal-grid">`;
     DOWS.forEach(d => { html += `<div class="cal-dow">${d}</div>`; });
     for (let i = startDow - 1; i >= 0; i--) html += `<div class="cal-day other-month">${prevDays - i}</div>`;
@@ -3479,14 +3516,18 @@ function renderCalView() {
   nav.className = 'cv-nav';
   const prev = document.createElement('button');
   prev.className = 'btn sm cal-arrow';
-  prev.textContent = '‹';
+  prev.innerHTML = ICON_PREV;
+  prev.setAttribute('aria-label', 'Previous month');
+  prev.title = 'Previous month';
   prev.addEventListener('click', () => {
     calViewMonth--; if (calViewMonth < 0) { calViewMonth = 11; calViewYear--; }
     renderCalView();
   });
   const next = document.createElement('button');
   next.className = 'btn sm cal-arrow';
-  next.textContent = '›';
+  next.innerHTML = ICON_NEXT;
+  next.setAttribute('aria-label', 'Next month');
+  next.title = 'Next month';
   next.addEventListener('click', () => {
     calViewMonth++; if (calViewMonth > 11) { calViewMonth = 0; calViewYear++; }
     renderCalView();
@@ -3600,7 +3641,7 @@ function openSubProjEditPopover(projId, subId, anchorEl) {
 
   const head = document.createElement('div');
   head.className = 'dialog-head';
-  head.innerHTML = '<div class="grooves" aria-hidden="true"></div><h2>Edit phase</h2><div class="grooves" aria-hidden="true"></div>';
+  head.innerHTML = '<h2>Edit phase</h2>';
   pop.appendChild(head);
 
   const sec = document.createElement('div');
@@ -3815,7 +3856,8 @@ function makePillToggle(value, opts, onChange) {
     // notes toggle button
     const notesBtn = document.createElement('button');
     notesBtn.className = 'notes-btn' + (item.notes ? ' has-notes' : '');
-    notesBtn.textContent = '☰';
+    notesBtn.innerHTML = ICON_NOTES;
+    notesBtn.setAttribute('aria-label', 'Notes');
     notesBtn.title = item.notes ? 'Notes (click to expand)' : 'Add notes';
     notesBtn.addEventListener('click', e => {
       e.stopPropagation();
@@ -3848,7 +3890,7 @@ function makePillToggle(value, opts, onChange) {
     personChip.title = item.person ? 'Click to change person' : 'Assign a person';
     const personIcon = document.createElement('span');
     personIcon.className = 'person-chip-icon';
-    personIcon.textContent = '◔';
+    personIcon.innerHTML = ICON_PERSON;
     personChip.appendChild(personIcon);
     personChip.appendChild(document.createTextNode(item.person || '+ person'));
     personChip.addEventListener('click', e => {
@@ -3985,7 +4027,7 @@ function render() {
   allSw.classList.add('hollow');
   const allNm = document.createElement('span');
   allNm.className = 'proj-row-name';
-  allNm.textContent = 'All Tasks';
+  allNm.textContent = 'All tasks';
   const allCnt = document.createElement('span');
   allCnt.className = 'proj-row-count';
   allCnt.textContent = items.filter(i => !i.done).length;
@@ -4022,7 +4064,7 @@ function render() {
   weekSw.classList.add('amber');
   const weekNm = document.createElement('span');
   weekNm.className = 'proj-row-name';
-  weekNm.textContent = 'Due This Week';
+  weekNm.textContent = 'Due this week';
   const weekCnt = document.createElement('span');
   weekCnt.className = 'proj-row-count';
   weekCnt.textContent = items.filter(i => !i.done && isThisWeek(i.deadline)).length;
@@ -4107,7 +4149,7 @@ function render() {
   const statusLabel = { all:'All tasks', open:'Active tasks', done:'Completed tasks' }[filter];
   const projLabel =
     projectFilter === 'inbox'       ? 'Inbox'
-    : projectFilter === 'this-week' ? 'Due This Week'
+    : projectFilter === 'this-week' ? 'Due this week'
     : dateFilter ? (() => { const d = new Date(dateFilter+'T00:00:00'); return d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}); })()
     : activeProj ? (activeProj.number ? activeProj.name + ' — ' + activeProj.number : activeProj.name)
     : statusLabel;
@@ -4152,7 +4194,7 @@ function render() {
     allSw.classList.add('hollow');
     const allNm = document.createElement('span');
     allNm.className = 'proj-row-name';
-    allNm.textContent = 'All Tasks';
+    allNm.textContent = 'All tasks';
     const allCnt = document.createElement('span');
     allCnt.className = 'proj-row-count';
     allCnt.textContent = items.filter(i => i.projectId === activeProj.id && !i.done).length;
@@ -4171,7 +4213,7 @@ function render() {
     weekSw.classList.add('amber');
     const weekNm = document.createElement('span');
     weekNm.className = 'proj-row-name';
-    weekNm.textContent = 'Due This Week';
+    weekNm.textContent = 'Due this week';
     const weekCnt = document.createElement('span');
     weekCnt.className = 'proj-row-count';
     weekCnt.textContent = projWeekItems.length;
@@ -4675,6 +4717,7 @@ function setSidebarCollapsed(collapsed) {
   localStorage.setItem('todo_sidebar_collapsed', collapsed);
   sidebar.classList.toggle('collapsed', collapsed);
   mainResizer.classList.toggle('collapsed', collapsed);
+  document.getElementById('sidebar-toggle').setAttribute('aria-expanded', String(!collapsed));
 }
 
 const savedSidebarW = localStorage.getItem('todo_sidebar_width');
