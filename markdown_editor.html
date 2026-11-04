@@ -4,6 +4,52 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Markdown Editor</title>
+<script>
+/* Work Tools theme: Soft Platinum (default) or GitHub light.
+   One choice for every tool in this browser (localStorage "worktools.theme").
+   Runs in the <head> so the page draws in the right theme straight away,
+   then adds the Platinum / GitHub switch to the end of the status bar. */
+(function () {
+  var KEY = 'worktools.theme';
+  function read() {
+    try { return localStorage.getItem(KEY) === 'github' ? 'github' : 'platinum'; } catch (e) { return 'platinum'; }
+  }
+  function apply(theme) {
+    var root = document.documentElement;
+    if (theme === 'github') { if (root.getAttribute('data-theme') !== 'github') root.setAttribute('data-theme', 'github'); }
+    else if (root.hasAttribute('data-theme')) root.removeAttribute('data-theme');
+    var buttons = document.querySelectorAll('.theme-switch button');
+    for (var i = 0; i < buttons.length; i++) {
+      var on = buttons[i].getAttribute('data-choice') === theme;
+      buttons[i].classList.toggle('on', on);
+      buttons[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+  apply(read());
+  // Another tool open in this browser changed the theme
+  window.addEventListener('storage', function (e) { if (e.key === KEY) apply(read()); });
+  document.addEventListener('DOMContentLoaded', function () {
+    var bar = document.querySelector('footer.status');
+    if (!bar || bar.querySelector('.theme-switch')) return;
+    var seg = document.createElement('div');
+    seg.className = 'seg theme-switch';
+    seg.setAttribute('role', 'group');
+    seg.setAttribute('aria-label', 'Theme');
+    seg.innerHTML = '<button type="button" data-choice="platinum" title="Soft Platinum theme">Platinum</button>' +
+                    '<button type="button" data-choice="github" title="GitHub light theme">GitHub</button>';
+    seg.addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b) return;
+      var theme = b.getAttribute('data-choice');
+      try { localStorage.setItem(KEY, theme); } catch (x) {}
+      apply(theme);
+    });
+    bar.appendChild(seg);
+    apply(read());
+  });
+})();
+</script>
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
@@ -1816,6 +1862,293 @@
     background: var(--sp-pressed);
     box-shadow: inset 0 1px 1px rgba(20, 30, 40, 0.12);
   }
+
+
+/* ==========================================================================
+
+   GITHUB LIGHT SKIN — v1  (Nov 2026)   for Soft Platinum v2
+
+   Switched on with <html data-theme="github">. Same layout, same class
+   names; only the finish changes: flat white surfaces, hairline borders,
+   no raised or sunken shading, GitHub's own button, switch, tab and
+   menu looks. Everything is scoped to :root[data-theme="github"], so the
+   Platinum look is untouched when the attribute is absent.
+
+   HOW TO USE: paste this block at the END of the tool's main <style>
+   (after the tool's own rules, so it wins ties), and paste the small
+   "Work Tools theme" <script> into the <head>. The script puts a
+   Platinum / GitHub switch at the right end of the status bar and
+   shares the choice across every tool in this browser
+   (localStorage key "worktools.theme"; Platinum is the default).
+   Tool-specific controls that don't use the theme's classes get their
+   own :root[data-theme="github"] rules straight after this block.
+
+   ========================================================================== */
+
+/* ----- 1. Tokens: most of the swap happens here ----- */
+
+:root[data-theme="github"] {
+  --sp-ground:     #ffffff;
+  --sp-chrome:     #f6f8fa;
+  --sp-panel:      #ffffff;
+  --sp-well:       #ffffff;
+  --sp-pressed:    #eff2f5;
+
+  --sp-line:        #d1d9e0;
+  --sp-line-card:   #d1d9e0;
+  --sp-line-ctrl:   #d1d9e0;
+  --sp-line-field:  #d1d9e0;
+  --sp-line-soft:   #d1d9e0;
+  --sp-line-row:    #d8dee4;
+  --sp-ring:        #0969da;
+
+  --sp-text-label:  #1f2328;
+
+  --sp-selection:     #ddf4ff;
+  --sp-selection-hov: #f6f8fa;
+
+  --sp-green-top:     #1f883d;
+
+  --sp-highlight:     0 0 transparent;
+  --sp-raised:        0 1px 0 rgba(31, 35, 40, 0.04);
+  --sp-sunken:        0 0 transparent;
+  --sp-held:          0 0 transparent;
+  --sp-card-shadow:   0 0 transparent;
+  --sp-float-shadow:  0 1px 3px rgba(31, 35, 40, 0.12), 0 8px 24px rgba(66, 74, 83, 0.12);
+  --sp-dialog-shadow: 0 1px 3px rgba(31, 35, 40, 0.12), 0 8px 24px rgba(66, 74, 83, 0.12);
+
+  --sp-face:          #f6f8fa;
+  --sp-face-hover:    #eff2f5;
+
+  --sp-r-ctrl:   6px;
+  --sp-r-card:   6px;
+  --sp-r-field:  6px;
+  --sp-r-dialog: 12px;
+}
+
+
+/* ----- 2. The few places Platinum paints a finish directly ----- */
+
+/* Bars: flat grey, hairline border */
+:root[data-theme="github"] .titlebar,
+:root[data-theme="github"] .dialog-head {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+:root[data-theme="github"] .status {
+  color: var(--sp-text-muted);
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+:root[data-theme="github"] .side { box-shadow: none; }
+
+/* Buttons: flat face, no 1 px press */
+:root[data-theme="github"] .btn:active,
+:root[data-theme="github"] .icon-btn:active {
+  transform: none;
+  background: #e6eaef;
+}
+
+:root[data-theme="github"] .btn.primary {
+  background: #1f883d;
+  border-color: rgba(31, 35, 40, 0.15);
+  box-shadow: 0 1px 0 rgba(31, 35, 40, 0.1);
+}
+:root[data-theme="github"] .btn.primary:hover  { background: #1c8139; }
+:root[data-theme="github"] .btn.primary:active { background: #197935; box-shadow: none; }
+
+/* No default-button ring on GitHub: drop the frame, keep the spacing neutral */
+:root[data-theme="github"] .ring {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+/* Sidebar toggle "on": GitHub's selected icon button */
+:root[data-theme="github"] .btn.side-toggle[aria-expanded="true"],
+:root[data-theme="github"] .icon-btn.side-toggle[aria-expanded="true"] {
+  color: var(--sp-accent);
+  background: #ddf4ff;
+  border-color: #54aeff66;
+  box-shadow: none;
+}
+
+/* Switches: GitHub segmented control — grey track, chosen option a white chip.
+   Sizes are left exactly as Platinum has them, so no tool's layout shifts. */
+:root[data-theme="github"] .seg {
+  background: #eff2f5;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px #d1d9e0;
+}
+:root[data-theme="github"] .seg button {
+  border-color: transparent;
+  border-radius: 6px !important;
+  background: transparent;
+  box-shadow: none;
+}
+:root[data-theme="github"] .seg button:hover { background: #e6eaef; }
+:root[data-theme="github"] .seg button.on,
+:root[data-theme="github"] .seg button[aria-pressed="true"] {
+  color: var(--sp-text);
+  font-weight: 600;
+  background: #ffffff;
+  border-color: #d1d9e0;
+  box-shadow: 0 1px 0 rgba(31, 35, 40, 0.04);
+}
+
+/* Wells, fields, cards: flat, hairline only */
+:root[data-theme="github"] .well,
+:root[data-theme="github"] .inp,
+:root[data-theme="github"] .card h3,
+:root[data-theme="github"] .menu-sep {
+  box-shadow: none;
+}
+:root[data-theme="github"] .inp:focus-within {
+  border-color: var(--sp-accent);
+  box-shadow: inset 0 0 0 1px var(--sp-accent);
+}
+
+/* Tables: GitHub header row */
+:root[data-theme="github"] .table th {
+  background: #f6f8fa;
+  border-bottom: 1px solid #d1d9e0;
+  border-right: 0;
+  box-shadow: none;
+}
+:root[data-theme="github"] .table tbody tr:hover td { background: #f6f8fa; }
+
+/* Meters: solid bar on a grey track, no stripes */
+:root[data-theme="github"] .meter {
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: #eff2f5;
+  box-shadow: none;
+  overflow: hidden;
+}
+:root[data-theme="github"] .meter span       { border-radius: 0; background: #1f883d; box-shadow: none; }
+:root[data-theme="github"] .meter.warn span  { background: #bf8700; }
+:root[data-theme="github"] .meter.fail span  { background: #cf222e; }
+
+/* Badges: GitHub labels — pill, tinted, no lamp glow */
+:root[data-theme="github"] .badge {
+  border-radius: 2em;
+  border-color: #1a7f3766;
+  background: #dafbe1;
+  box-shadow: none;
+}
+:root[data-theme="github"] .badge.warn { border-color: #bf870066; background: #fff8c5; }
+:root[data-theme="github"] .badge.fail { border-color: #cf222e66; background: #ffebe9; }
+:root[data-theme="github"] .lamp { box-shadow: none !important; background: currentColor !important; }
+
+/* Tabs: GitHub underline nav instead of folder tabs */
+:root[data-theme="github"] .tabs {
+  border-bottom: 1px solid var(--sp-line);
+}
+:root[data-theme="github"] .tab {
+  margin-bottom: -1px;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+:root[data-theme="github"] .tab:hover { border-bottom-color: #d1d9e0; }
+:root[data-theme="github"] .tab.on {
+  background: transparent;
+  border-bottom-color: #fd8c73;
+}
+:root[data-theme="github"] .tab-panel {
+  border: 0;
+  border-radius: 0;
+  padding: 14px 0;
+  background: transparent;
+}
+
+/* Toggle buttons that stay on (a .btn with .on): GitHub's selected look */
+:root[data-theme="github"] .btn.on {
+  color: var(--sp-accent);
+  background: #ddf4ff;
+  border-color: #54aeff66;
+  box-shadow: none;
+}
+
+/* Menus: grey hover, not the Platinum solid blue */
+:root[data-theme="github"] .menu button:hover,
+:root[data-theme="github"] .menu button:focus-visible {
+  color: var(--sp-text);
+  background: #eff2f5;
+}
+
+/* Keyboard keys */
+:root[data-theme="github"] kbd {
+  background: #f6f8fa;
+  box-shadow: inset 0 -1px 0 #d1d9e0;
+}
+
+
+/* ----- 3. The theme switch in the status bar (both themes) ----- */
+
+/* The switch is added as the status bar's last item; the first item
+   keeps the left, everything else lines up on the right */
+.status { justify-content: flex-start; align-items: center; }
+.status > :first-child { margin-right: auto; }
+
+/* Styled in full here, so it looks the same even in a tool whose own
+   switches don't use the theme's .seg rules */
+.status .theme-switch {
+  flex: none;
+  display: inline-flex;
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: none;
+}
+.status .theme-switch button {
+  font: inherit;
+  font-size: var(--sp-size-tiny);
+  line-height: 16px;
+  min-height: 18px;
+  margin: 0 0 0 -1px;
+  padding: 0 8px;
+  color: var(--sp-text);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: 0;
+  box-shadow: var(--sp-highlight);
+  cursor: pointer;
+}
+.status .theme-switch button:first-child { margin-left: 0; border-radius: var(--sp-r-ctrl) 0 0 var(--sp-r-ctrl); }
+.status .theme-switch button:last-child  { border-radius: 0 var(--sp-r-ctrl) var(--sp-r-ctrl) 0; }
+.status .theme-switch button:hover { background: var(--sp-face-hover); }
+.status .theme-switch button.on {
+  color: var(--sp-accent-text);
+  font-weight: 600;
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+@media print { .theme-switch { display: none !important; } }
+
+/* GitHub light: the editor's own Edit / Split / Read switch, drawn like the theme's .seg */
+:root[data-theme="github"] #view-switcher {
+  background: #eff2f5;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px #d1d9e0;
+}
+:root[data-theme="github"] .view-btn {
+  border-color: transparent;
+  border-radius: 6px !important;
+  background: transparent;
+  box-shadow: none;
+}
+:root[data-theme="github"] .view-btn:hover { background: #e6eaef; }
+:root[data-theme="github"] .view-btn.active {
+  color: var(--sp-text);
+  background: #ffffff;
+  border-color: #d1d9e0;
+  box-shadow: 0 1px 0 rgba(31, 35, 40, 0.04);
+}
 </style>
 </head>
 <body class="heading-numbers">
