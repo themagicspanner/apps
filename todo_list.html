@@ -1637,6 +1637,40 @@ button {
   min-width: 0;
 }
 
+/* The project tag's slot keeps a fixed width so the dates line up */
+.todo-proj-slot {
+  min-width: 110px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* A narrow list (both sidebars open on a small screen): long tags shorten
+   with "…" rather than spilling out of the row */
+.todo-list { container-type: inline-size; }
+@container (max-width: 520px) {
+  .todo-proj-slot { min-width: 0; max-width: 100%; }
+  .todo-meta { max-width: 100%; }
+  .todo-meta .proj-badge,
+  .todo-meta .sub-proj-chip,
+  .todo-meta .person-chip {
+    display: inline-block;
+    flex-shrink: 1;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .todo-meta .proj-badge-dot { display: inline-block; margin-right: 4px; vertical-align: 1px; }
+  .todo-meta .person-chip-icon { margin-right: 4px; }
+}
+
+/* The calendar's columns share the width equally, however long a task name,
+   and its header and the project's footer buttons wrap when space runs out */
+.cv-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.cv-header { flex-wrap: wrap; gap: 6px 10px; }
+.proj-delete-zone,
+.sub-proj-delete-zone { flex-wrap: wrap; }
+
 /* The list's title and filters wrap rather than running off the edge */
 .list-top,
 .list-filters,
@@ -4326,7 +4360,7 @@ function makePillToggle(value, opts, onChange) {
 
     // project badge / assign chip — fixed min-width so dates align regardless
     const projSlot = document.createElement('div');
-    projSlot.style.cssText = 'min-width:110px;display:flex;justify-content:flex-end;';
+    projSlot.className = 'todo-proj-slot';
 
     if (proj) {
       const badge = document.createElement('span');
