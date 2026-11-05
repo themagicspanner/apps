@@ -1373,8 +1373,8 @@ body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-sel
 .crow .cdesc small { color: var(--muted); }
 .crow input { width: 78px; height: 24px; font-family: var(--font-mono); font-size: 12px; padding: 0 5px; border: 1px solid var(--sp-line-field); border-radius: var(--sp-r-field); background: var(--sp-well); box-shadow: var(--sp-sunken); text-align: right; }
 .crow .ref { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
-.x { border: 0; background: none; cursor: pointer; color: var(--muted); line-height: 0; padding: 0; width: 20px; height: 20px; display: grid; place-items: center; justify-self: center; border-radius: 4px; }
-.x svg { display: block; width: 14px; height: 14px; stroke-width: 1.6; }   /* dense constraint/dimension rows: 20×20 button, 14 px icon drawn at 1.4 px */
+.x { border: 0; background: none; cursor: pointer; color: var(--muted); line-height: 0; padding: 0; width: 24px; height: 24px; margin: -2px 0; display: grid; place-items: center; justify-self: center; border-radius: 4px; }
+.x svg { display: block; width: 16px; height: 16px; }   /* row delete: 24×24 with the 16 px bin, like the other tools; the negative margin keeps the rows' height */
 .x:hover { color: var(--danger); background: var(--danger-soft); }
 .summary table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .summary select { width: 100%; min-width: 118px; height: 26px; font-size: 12px; padding: 0 2px; }
@@ -4834,6 +4834,8 @@ function kernelFactory(post) {
 /* ------------------------------------------------------------------------------ */
 const $ = (id) => document.getElementById(id);
 const X_SVG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
+// Delete (bin), as in every other tool: constraint and dimension rows
+const BIN_SVG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 const EXAMPLE = $('example-model').textContent;
@@ -6372,7 +6374,7 @@ function conRow(c, s, a) {
     val = el('input'); val.id = 'dv_' + c.id; val.value = shown(); val.inputMode = c.type === 'angle' ? 'decimal' : 'text'; val.setAttribute('aria-label', `${label} value`);
     val.onchange = () => applyDimension(c.id, val.value, () => { val.value = shown(); });
   } else val = el('span', 'ref', isDim ? `(${dimText(c)})` : '');
-  const x = el('button', 'x'); x.innerHTML = X_SVG; x.type = 'button'; x.title = 'Delete constraint'; x.setAttribute('aria-label', `Delete ${label}`);
+  const x = el('button', 'x'); x.innerHTML = BIN_SVG; x.type = 'button'; x.title = 'Delete constraint'; x.setAttribute('aria-label', `Delete ${label}`);
   x.onclick = () => { s.constraints = s.constraints.filter((k) => k !== c); sel = sel.filter((q) => !(q.k === 'con' && q.id === c.id)); solveSketch(s); commit(); };
   const gl = el('span', 'glyph'); if (CON_ICON[c.type]) gl.innerHTML = ICON[CON_ICON[c.type]]; else gl.textContent = g;
   row.append(gl, desc, val, x);
@@ -13583,7 +13585,7 @@ function inspDView(box, sh, v) {
     desc.onclick = () => { dwSelDim = dm.id; renderDrawing(); renderInspector(); };
     const fx = el('input'); fx.placeholder = 'note'; fx.value = dm.suf || ''; fx.title = 'Text after the value, e.g. TYP.'; fx.setAttribute('aria-label', 'Text after the value'); fx.style.width = '64px';
     fx.onchange = () => { dm.suf = fx.value ? ' ' + fx.value.trim() : ''; commit({ rebuild: false }); renderDrawing(); };
-    const x = el('button', 'x'); x.innerHTML = X_SVG; x.setAttribute('aria-label', 'Delete dimension'); x.type = 'button'; x.title = 'Delete dimension'; x.onclick = () => deleteDim(dm.id);
+    const x = el('button', 'x'); x.innerHTML = BIN_SVG; x.setAttribute('aria-label', 'Delete dimension'); x.type = 'button'; x.title = 'Delete dimension'; x.onclick = () => deleteDim(dm.id);
     const gl = el('span', 'glyph'); gl.innerHTML = ICON[DTOOL_ICON[dm.t]]; row.append(gl, desc, fx, x); list.append(row);
   }
   sec.append(list);
