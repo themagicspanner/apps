@@ -1524,7 +1524,7 @@ kbd {
   border-color: var(--gh-sel-line);
   box-shadow: none;
 }
-.settings { position: relative; flex: none; }
+.settings { position: relative; flex: none; display: flex; align-items: center; }  /* flex, not block: a block wrapper sits the button on a text baseline, a pixel high */
 .settings-btn svg { width: 16px; height: 16px; display: block; }
 .settings-btn[aria-expanded="true"] {
   background: var(--sp-pressed);
