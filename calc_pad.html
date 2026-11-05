@@ -1581,6 +1581,19 @@ dialog p {
   background: var(--fail);
 }
 /* Open-calcs menu at the right of the toolbar */
+
+/* A hairline between the toolbar's buttons and the open-calcs menu */
+.tb-sep {
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: 18px;
+  margin: 0 2px;
+  background: var(--sp-line);
+  box-shadow: 1px 0 0 #ffffff;
+}
+:root[data-theme^="github"] .tb-sep { box-shadow: none; }
+
 .dm {
   position: relative;
 }
@@ -3567,6 +3580,7 @@ sup {
   <button class="btn sm" id="btnHelp" aria-expanded="false" aria-controls="help">Syntax</button>
   <button class="btn sm" id="btnOutline" aria-haspopup="menu" aria-expanded="false" aria-controls="outline" title="Jump to a heading in the source, or fold sections on the sheet">Outline</button>
   <button class="btn sm" id="btnRef" aria-expanded="false" aria-controls="ref">Reference</button>
+  <div class="tb-sep" aria-hidden="true"></div>
   <div class="dm" id="dm">
     <button class="btn sm dm-btn empty" id="dmBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="dmMenu" title="Open calcs">
       <span class="dm-name" id="dmName">No calc open</span><span class="dm-count" id="dmCount">0</span>
@@ -8496,6 +8510,20 @@ paper.addEventListener('click', e => {
 document
   .querySelectorAll('.pane-tabs button')
   .forEach(b => b.addEventListener('click', () => setPane(b.dataset.pane)));
+// The divider before the open-calcs menu only makes sense while the two share a row.
+// When the toolbar wraps and the menu drops to the next row, the divider is hidden.
+// (visibility, not display, so hiding it can't change how the toolbar wraps.)
+(() => {
+  const sep = document.querySelector('header .tb-sep'),
+    dm = $('#dm');
+  if (!sep || !dm || typeof ResizeObserver === 'undefined') return;
+  const place = () => {
+    const sameRow = Math.abs(sep.getBoundingClientRect().top + 9 - (dm.getBoundingClientRect().top + dm.offsetHeight / 2)) < 8;
+    sep.style.visibility = sameRow ? '' : 'hidden';
+  };
+  new ResizeObserver(place).observe(sep.parentElement);
+  place();
+})();
 subSel.value = store.get('calcpad.sub') || 'units';
 SUBMODE = subSel.value;
 subSel.addEventListener('change', () => {
