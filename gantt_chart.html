@@ -2720,7 +2720,6 @@ const _svg = d =>
 const ICON = {
   close:    _svg('<path d="M4 4l8 8M12 4l-8 8"/>'),
   pencil:   _svg('<path d="M10.5 2.5l3 3L6 13H3v-3z"/>'),
-  download: _svg('<path d="M8 2.5v8M4.5 7L8 10.5 11.5 7M3 13.5h10"/>'),
   up:       _svg('<path d="M4 10l4-4 4 4"/>'),
   down:     _svg('<path d="M4 6l4 4 4-4"/>'),
   right:    _svg('<path d="M6 4l4 4-4 4"/>'),
@@ -2798,12 +2797,6 @@ function refreshProjectList() {
     renameBtn.setAttribute('aria-label', 'Rename');
     renameBtn.addEventListener('click', (e) => { e.stopPropagation(); renameProject(name); });
 
-    const exportBtn = document.createElement('button');
-    exportBtn.title = 'Export';
-    exportBtn.innerHTML = ICON.download;
-    exportBtn.setAttribute('aria-label', 'Export');
-    exportBtn.addEventListener('click', (e) => { e.stopPropagation(); exportNamedProject(name); });
-
     const deleteBtn = document.createElement('button');
     deleteBtn.title = 'Delete';
     deleteBtn.innerHTML = ICON.close;
@@ -2813,7 +2806,6 @@ function refreshProjectList() {
     const actions = document.createElement('div');
     actions.className = 'psb-item-actions';
     actions.appendChild(renameBtn);
-    actions.appendChild(exportBtn);
     actions.appendChild(deleteBtn);
 
     item.appendChild(nameEl);
@@ -2840,18 +2832,6 @@ function renameProject(oldName) {
     }
     refreshProjectList();
   });
-}
-
-function exportNamedProject(name) {
-  const all = getAllProjects();
-  const p   = all[name];
-  if (!p) return;
-  const json = JSON.stringify({ ...p, name }, null, 2);
-  const blob = new Blob([json], { type: 'application/json' });
-  const url  = URL.createObjectURL(blob);
-  const a    = document.createElement('a');
-  a.href = url; a.download = name.replace(/[^a-z0-9_-]/gi,'_').toLowerCase() + '.json';
-  a.click(); URL.revokeObjectURL(url);
 }
 
 function deleteNamedProject(name) {
