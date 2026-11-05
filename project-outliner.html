@@ -6,49 +6,60 @@
 <title>Project Outliner — NEC Registers</title>
 <script>
 /* Work Tools theme: Soft Platinum (default), GitHub light or GitHub dark.
-   One choice for every tool in this browser (localStorage "worktools.theme":
-   "github" or "github-dark"; anything else means Platinum).
-   Runs in the <head> so the page draws in the right theme straight away,
-   then adds the Platinum / Light / Dark switch to the end of the status bar. */
+   Each tool keeps its own choice (localStorage "worktools.theme:<file name>",
+   value "github" or "github-dark"; anything else means Platinum). A tool
+   that has never been set falls back to the old shared "worktools.theme".
+   Runs in the <head> so the page draws in the right theme straight away.
+   The tool's settings menu holds an element with [data-theme-choice];
+   this script fills it with the Platinum / Light / Dark switch. */
 (function () {
-  var KEY = 'worktools.theme';
+  var file = (location.pathname.split('/').pop() || 'index').replace(/\.html?$/i, '');
+  var KEY = 'worktools.theme:' + file, OLD = 'worktools.theme';
+  function valid(v) { return v === 'github' || v === 'github-dark' ? v : 'platinum'; }
   function read() {
-    var v = null;
-    try { v = localStorage.getItem(KEY); } catch (e) {}
-    return v === 'github' || v === 'github-dark' ? v : 'platinum';
+    try {
+      var v = localStorage.getItem(KEY);
+      return valid(v !== null ? v : localStorage.getItem(OLD));
+    } catch (e) { return 'platinum'; }
   }
   function apply(theme) {
     var root = document.documentElement;
     if (theme === 'platinum') { if (root.hasAttribute('data-theme')) root.removeAttribute('data-theme'); }
     else if (root.getAttribute('data-theme') !== theme) root.setAttribute('data-theme', theme);
-    var buttons = document.querySelectorAll('.theme-switch button');
+    var buttons = document.querySelectorAll('[data-theme-choice] button');
     for (var i = 0; i < buttons.length; i++) {
       var on = buttons[i].getAttribute('data-choice') === theme;
       buttons[i].classList.toggle('on', on);
       buttons[i].setAttribute('aria-pressed', on ? 'true' : 'false');
     }
   }
+  function set(theme) {
+    theme = valid(theme);
+    try { localStorage.setItem(KEY, theme); } catch (e) {}
+    apply(theme);
+  }
+  window.WorkToolsTheme = { get: read, set: set, key: KEY };
   apply(read());
-  // Another tool open in this browser changed the theme
+  // The same tool open in another tab changed its theme
   window.addEventListener('storage', function (e) { if (e.key === KEY) apply(read()); });
   document.addEventListener('DOMContentLoaded', function () {
-    var bar = document.querySelector('footer.status');
-    if (!bar || bar.querySelector('.theme-switch')) return;
-    var seg = document.createElement('div');
-    seg.className = 'seg theme-switch';
-    seg.setAttribute('role', 'group');
-    seg.setAttribute('aria-label', 'Theme');
-    seg.innerHTML = '<button type="button" data-choice="platinum" title="Soft Platinum theme">Platinum</button>' +
-                    '<button type="button" data-choice="github" title="GitHub light theme">Light</button>' +
-                    '<button type="button" data-choice="github-dark" title="GitHub dark theme">Dark</button>';
-    seg.addEventListener('click', function (e) {
-      var b = e.target.closest('button');
-      if (!b) return;
-      var theme = b.getAttribute('data-choice');
-      try { localStorage.setItem(KEY, theme); } catch (x) {}
-      apply(theme);
-    });
-    bar.appendChild(seg);
+    var slots = document.querySelectorAll('[data-theme-choice]');
+    for (var i = 0; i < slots.length; i++) {
+      var slot = slots[i];
+      if (slot.querySelector('button')) continue;
+      slot.classList.add('seg', 'theme-choice');
+      slot.setAttribute('role', 'group');
+      slot.setAttribute('aria-label', 'Theme');
+      slot.innerHTML = '<button type="button" data-choice="platinum">Platinum</button>' +
+                       '<button type="button" data-choice="github">Light</button>' +
+                       '<button type="button" data-choice="github-dark">Dark</button>';
+      slot.addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-choice]');
+        if (!b) return;
+        e.stopPropagation();          // choosing a theme keeps the menu open
+        set(b.getAttribute('data-choice'));
+      });
+    }
     apply(read());
   });
 })();
@@ -1560,10 +1571,10 @@
 
    HOW TO USE: paste this block at the END of the tool's main <style>
    (after the tool's own rules, so it wins ties), and paste the small
-   "Work Tools theme" <script> into the <head>. The script puts a
-   theme switch at the right end of the status bar and shares the choice
-   across every tool in this browser (localStorage key
-   "worktools.theme"; Platinum is the default). Tool-specific controls
+   "Work Tools theme" <script> into the <head>. The script fills the
+   theme switch in the tool's settings menu (section 3) and keeps each
+   tool's own choice (localStorage key "worktools.theme:<file name>";
+   Platinum is the default). Tool-specific controls
    that don't use the theme's classes get their own rules straight after
    this block.
 
@@ -1852,45 +1863,57 @@
 }
 
 
-/* ----- 3. The theme switch in the status bar (both themes) ----- */
+/* ----- 3. Settings menu: gear at the right end of the title bar (both themes) ----- */
 
-/* The switch is added as the status bar's last item; the first item
-   keeps the left, everything else lines up on the right */
-.status { justify-content: flex-start; align-items: center; }
-.status > :first-child { margin-right: auto; }
-
-/* Styled in full here, so it looks the same even in a tool whose own
-   switches don't use the theme's .seg rules */
-.status .theme-switch {
-  flex: none;
-  display: inline-flex;
-  border-radius: var(--sp-r-ctrl);
-  box-shadow: none;
-}
-.status .theme-switch button {
-  font: inherit;
-  font-size: var(--sp-size-tiny);
-  line-height: 16px;
-  min-height: 18px;
-  margin: 0 0 0 -1px;
-  padding: 0 8px;
-  color: var(--sp-text);
-  background: var(--sp-face);
-  border: 1px solid var(--sp-line-ctrl);
-  border-radius: 0;
-  box-shadow: var(--sp-highlight);
-  cursor: pointer;
-}
-.status .theme-switch button:first-child { margin-left: 0; border-radius: var(--sp-r-ctrl) 0 0 var(--sp-r-ctrl); }
-.status .theme-switch button:last-child  { border-radius: 0 var(--sp-r-ctrl) var(--sp-r-ctrl) 0; }
-.status .theme-switch button:hover { background: var(--sp-face-hover); }
-.status .theme-switch button.on {
-  color: var(--sp-accent-text);
-  font-weight: 600;
+/* Markup, as the last item in the title bar:
+     <div class="settings">
+       <button class="icon-btn settings-btn" aria-haspopup="menu" aria-expanded="false"
+               aria-controls="settingsMenu" aria-label="Settings" title="Settings"> gear svg </button>
+       <div class="menu settings-menu" id="settingsMenu" role="menu" hidden>
+         <div class="menu-head">Theme</div>
+         <div data-theme-choice></div>          (filled by the theme script)
+         <div class="menu-sep"></div>
+         <div class="menu-head">Data</div>
+         <button role="menuitem">Back up…</button>  …
+       </div>
+     </div>                                                                  */
+.settings { position: relative; flex: none; }
+.settings-btn svg { width: 16px; height: 16px; display: block; }
+.settings-btn[aria-expanded="true"] {
   background: var(--sp-pressed);
   box-shadow: var(--sp-held);
 }
-@media print { .theme-switch { display: none !important; } }
+.settings-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  min-width: 220px;
+}
+.settings-menu[hidden] { display: none; }
+.menu-head {
+  padding: 6px 10px 4px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-muted);
+}
+.menu .theme-choice { display: flex; margin: 2px 6px 6px; }
+.menu .theme-choice button {
+  flex: 1;
+  width: auto;
+  text-align: center;
+  padding: 3px 8px;
+  min-height: 26px;
+  font-size: var(--sp-size-small);
+}
+/* menu rows hover blue in Platinum; the theme switch is a switch, not a row */
+.menu .theme-choice button:hover,
+.menu .theme-choice button:focus-visible { color: var(--sp-text); background: var(--sp-face-hover); }
+.menu .theme-choice button.on,
+.menu .theme-choice button.on:hover { color: var(--sp-accent-text); background: var(--sp-pressed); }
+:root[data-theme^="github"] .menu .theme-choice button:hover { background: var(--gh-hover); }
+:root[data-theme^="github"] .menu .theme-choice button.on,
+:root[data-theme^="github"] .menu .theme-choice button.on:hover { color: var(--sp-text); background: var(--gh-chip); }
 
 
 /* ----- GitHub dark: project-outliner's own colours ----- */
@@ -1986,22 +2009,22 @@
     </svg>
   </button>
   <div class="settings">
-    <button class="btn icon" id="settingsBtn" aria-label="Settings" aria-haspopup="true" aria-expanded="false" title="Settings">
-      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
-        <path fill="currentColor" d="M8 10.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zm0-1.5a1 1 0 1 0 0-2 1 1 0 0 0 0 2z"/>
-        <path fill="currentColor" d="M6.94.75a.75.75 0 0 0-.74.63l-.2 1.2a5.6 5.6 0 0 0-.98.57l-1.14-.43a.75.75 0 0 0-.9.33l-1.06 1.84a.75.75 0 0 0 .16.94l.94.78a5.7 5.7 0 0 0 0 1.13l-.94.78a.75.75 0 0 0-.16.94l1.06 1.84c.18.31.55.45.9.33l1.14-.43c.3.22.63.41.98.57l.2 1.2c.06.36.38.63.74.63h2.12c.36 0 .68-.27.74-.63l.2-1.2c.35-.16.68-.35.98-.57l1.14.43c.35.12.72-.02.9-.33l1.06-1.84a.75.75 0 0 0-.16-.94l-.94-.78a5.7 5.7 0 0 0 0-1.13l.94-.78a.75.75 0 0 0 .16-.94l-1.06-1.84a.75.75 0 0 0-.9-.33l-1.14.43a5.6 5.6 0 0 0-.98-.57l-.2-1.2a.75.75 0 0 0-.74-.63H6.94zm.63 1.5h.86l.16.98a.75.75 0 0 0 .52.6c.42.13.8.35 1.14.64a.75.75 0 0 0 .76.13l.94-.35.43.74-.77.64a.75.75 0 0 0-.26.72 4.2 4.2 0 0 1 0 1.32.75.75 0 0 0 .26.72l.77.64-.43.74-.94-.35a.75.75 0 0 0-.76.13c-.34.29-.72.51-1.14.64a.75.75 0 0 0-.52.6l-.16.98h-.86l-.16-.98a.75.75 0 0 0-.52-.6 4.1 4.1 0 0 1-1.14-.64.75.75 0 0 0-.76-.13l-.94.35-.43-.74.77-.64a.75.75 0 0 0 .26-.72 4.2 4.2 0 0 1 0-1.32.75.75 0 0 0-.26-.72l-.77-.64.43-.74.94.35a.75.75 0 0 0 .76-.13c.34-.29.72-.51 1.14-.64a.75.75 0 0 0 .52-.6l.16-.98z"/>
-      </svg>
-    </button>
-    <div class="menu" id="settingsMenu" role="menu" hidden>
-      <button role="menuitem" id="widthBtn">Full width</button>
+    <button class="icon-btn settings-btn" id="settingsBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="settingsMenu" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+    <div class="menu settings-menu" id="settingsMenu" role="menu" aria-label="Settings" hidden>
+      <div class="menu-head">Theme</div>
+      <div data-theme-choice></div>
       <div class="menu-sep"></div>
-      <button role="menuitem" id="periodsBtn">Response periods…</button>
-      <div class="menu-sep"></div>
-      <button role="menuitem" id="orgsBtn">Organisations</button>
-      <button role="menuitem" id="peopleBtn">People</button>
-      <div class="menu-sep"></div>
+      <div class="menu-head">Data</div>
       <button role="menuitem" id="importBtn">Import project…</button>
       <button role="menuitem" id="exportBtn">Export project</button>
+      <div class="menu-sep"></div>
+      <div class="menu-head">View</div>
+      <button role="menuitem" id="widthBtn">Full width</button>
+      <div class="menu-sep"></div>
+      <div class="menu-head">Project</div>
+      <button role="menuitem" id="periodsBtn">Response periods…</button>
+      <button role="menuitem" id="orgsBtn">Organisations</button>
+      <button role="menuitem" id="peopleBtn">People</button>
     </div>
   </div>
   <input type="file" id="importFile" accept="application/json" class="hidden">
@@ -6801,6 +6824,7 @@ const projBtn  = document.getElementById("projBtn");
 function closeProjMenu(){ projMenu.hidden = true; projBtn.setAttribute("aria-expanded","false"); }
 projBtn.onclick = e=>{
   e.stopPropagation();
+  closeSettings();
   const open = projMenu.hidden;
   projMenu.hidden = !open;
   projBtn.setAttribute("aria-expanded", String(open));
@@ -6831,23 +6855,41 @@ projMenu.addEventListener("click", async e=>{
   if(btn.id === "projDelete") deleteActiveProject();
 });
 
-/* settings menu */
+/* settings menu (gear, last in the title bar): theme, data, view and project settings */
 const settingsMenu = document.getElementById("settingsMenu");
 const settingsBtn = document.getElementById("settingsBtn");
-function closeSettings(){
+const settingsItems = ()=> [...settingsMenu.querySelectorAll("button")];
+function closeSettings(refocus){
+  if(settingsMenu.hidden) return;
   settingsMenu.hidden = true;
-  settingsBtn.classList.remove("open");
   settingsBtn.setAttribute("aria-expanded","false");
+  if(refocus) settingsBtn.focus();
 }
 function toggleSettings(){
-  const open = settingsMenu.hidden;
-  settingsMenu.hidden = !open;
-  settingsBtn.classList.toggle("open", open);
-  settingsBtn.setAttribute("aria-expanded", String(open));
+  if(!settingsMenu.hidden){ closeSettings(true); return; }
+  closeProjMenu();
+  settingsMenu.hidden = false;
+  settingsBtn.setAttribute("aria-expanded","true");
+  settingsMenu.style.right = "";
+  const r = settingsMenu.getBoundingClientRect();   // a wrapped title bar can leave the gear near the left edge: keep the menu on screen
+  if(r.left < 8) settingsMenu.style.right = (r.left - 8) + "px";
+  const first = settingsMenu.querySelector("button.on") || settingsItems()[0];
+  if(first) first.focus();
 }
 settingsBtn.onclick = e=>{ e.stopPropagation(); toggleSettings(); };
-settingsMenu.addEventListener("click", ()=> closeSettings());
-document.addEventListener("click", e=>{ if(!settingsMenu.hidden && !e.target.closest(".settings")) closeSettings(); });
+// choosing an item closes the menu (the theme switch stops its own clicks, so it stays open)
+settingsMenu.addEventListener("click", e=>{ if(e.target.closest('[role="menuitem"]')) closeSettings(); });
+settingsMenu.addEventListener("keydown", e=>{
+  if(!["ArrowDown","ArrowUp","Home","End"].includes(e.key)) return;
+  e.preventDefault();
+  const items = settingsItems(), i = items.indexOf(document.activeElement);
+  const j = e.key==="Home" ? 0 : e.key==="End" ? items.length-1 : (i + (e.key==="ArrowDown" ? 1 : -1) + items.length) % items.length;
+  items[j].focus();
+});
+document.addEventListener("click", e=>{
+  if(settingsMenu.hidden || e.target.closest(".settings")) return;
+  closeSettings(document.activeElement === document.body);   // back to the gear, unless the click put focus somewhere else
+});
 
 /* content width toggle (kept separate from project data) */
 const WIDTH_KEY = "project-outliner-width";
@@ -7643,7 +7685,7 @@ document.addEventListener("keydown", e=>{
   if(e.key==="Escape" && document.getElementById("pickOverlay").classList.contains("open")){ closePicker(); return; }
   if(e.key==="Escape" && document.getElementById("csvOverlay").classList.contains("open")){ closeCsv(); return; }
   if(e.key==="Escape" && document.getElementById("helpOverlay").classList.contains("open")){ closeHelp(); return; }
-  if(e.key==="Escape" && !document.getElementById("settingsMenu").hidden){ closeSettings(); return; }
+  if(e.key==="Escape" && !document.getElementById("settingsMenu").hidden){ closeSettings(true); return; }
   if(e.key==="Escape" && document.getElementById("orgsOverlay").classList.contains("open")){ closeOrgs(); return; }
   if(e.key==="Escape" && document.getElementById("peopleOverlay").classList.contains("open")){ closePeople(); return; }
   if(e.key==="Escape" && document.getElementById("depsOverlay").classList.contains("open")){ closeDeps(); return; }
