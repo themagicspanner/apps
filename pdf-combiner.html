@@ -1402,7 +1402,11 @@ kbd {
 
 .btn-remove {
   flex-shrink: 0;
-  padding: 2px 4px;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
   line-height: 0;
   border: 0;
   border-radius: 4px;
@@ -1549,8 +1553,8 @@ kbd {
   position: absolute;
   top: 8px;
   right: 8px;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   display: flex;
   align-items: center;
@@ -1568,7 +1572,7 @@ kbd {
   transition: opacity 0.12s, color 0.12s;
 }
 
-.page-rot { right: 34px; }
+.page-rot { right: 36px; }
 
 .page-card:hover .page-del,
 .page-card:hover .page-rot { opacity: 1; }
@@ -2091,6 +2095,33 @@ kbd {
          <button role="menuitem">Back up…</button>  …
        </div>
      </div>                                                                  */
+/* Icon-only buttons in the title bar are the same size as the sidebar toggle */
+.titlebar .icon-btn,
+.titlebar .settings-btn,
+.titlebar .help-btn {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+.titlebar .icon-btn svg { display: block; width: 16px; height: 16px; }
+/* Help: one question-mark icon button, just left of the gear, in every tool that has help */
+.help-btn[aria-expanded="true"],
+.help-btn.on {
+  color: var(--sp-accent-text);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+:root[data-theme^="github"] .help-btn[aria-expanded="true"],
+:root[data-theme^="github"] .help-btn.on {
+  color: var(--sp-accent);
+  background: var(--gh-sel-bg);
+  border-color: var(--gh-sel-line);
+  box-shadow: none;
+}
 .settings { position: relative; flex: none; }
 .settings-btn svg { width: 16px; height: 16px; display: block; }
 .settings-btn[aria-expanded="true"] {
@@ -2193,8 +2224,8 @@ kbd {
             <div class="dropzone" id="dropzone">
               <input type="file" id="fileInput" accept=".pdf" multiple>
               <div class="dropzone-icon">
-                <svg width="24" height="24" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                  <path d="M8.53 1.22a.75.75 0 0 0-1.06 0L3.72 4.97a.75.75 0 0 0 1.06 1.06l2.47-2.47v6.69a.75.75 0 0 0 1.5 0V3.56l2.47 2.47a.75.75 0 1 0 1.06-1.06L8.53 1.22ZM2.75 12a.75.75 0 0 0-.75.75v.5A2.75 2.75 0 0 0 4.75 16h6.5A2.75 2.75 0 0 0 14 13.25v-.5a.75.75 0 0 0-1.5 0v.5c0 .69-.56 1.25-1.25 1.25h-6.5c-.69 0-1.25-.56-1.25-1.25v-.5a.75.75 0 0 0-.75-.75Z"/>
+                <svg width="24" height="24" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1" aria-hidden="true">
+                  <path d="M8 10V3M5 6l3-3 3 3M3 11v2h10v-2"/>
                 </svg>
               </div>
               <div class="dropzone-label">Drop PDFs here</div>
@@ -2255,8 +2286,8 @@ kbd {
             <div class="dropzone" id="baseDropzone">
               <input type="file" id="baseInput" accept=".pdf">
               <div class="dropzone-icon">
-                <svg width="24" height="24" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                  <path d="M2 1.75C2 .784 2.784 0 3.75 0h6.586c.464 0 .909.184 1.237.513l2.914 2.914c.329.328.513.773.513 1.237v9.586A1.75 1.75 0 0 1 13.25 16h-9.5A1.75 1.75 0 0 1 2 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v12.5c0 .138.112.25.25.25h9.5a.25.25 0 0 0 .25-.25V6h-2.75A1.75 1.75 0 0 1 9 4.25V1.5Zm6.75.062V4.25c0 .138.112.25.25.25h2.688l-.011-.013-2.914-2.914-.013-.011Z"/>
+                <svg width="24" height="24" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1" aria-hidden="true">
+                  <path d="M4 2h5l3 3v9H4z"/><path d="M9 2v3h3"/>
                 </svg>
               </div>
               <div class="dropzone-label">Drop the document to edit here</div>
@@ -2269,7 +2300,7 @@ kbd {
               <section class="card">
                 <h3>
                   <span class="file-icon">
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 1.75C2 .784 2.784 0 3.75 0h6.586c.464 0 .909.184 1.237.513l2.914 2.914c.329.328.513.773.513 1.237v9.586A1.75 1.75 0 0 1 13.25 16h-9.5A1.75 1.75 0 0 1 2 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v12.5c0 .138.112.25.25.25h9.5a.25.25 0 0 0 .25-.25V6h-2.75A1.75 1.75 0 0 1 9 4.25V1.5Zm6.75.062V4.25c0 .138.112.25.25.25h2.688l-.011-.013-2.914-2.914-.013-.011Z"/></svg>
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4" aria-hidden="true"><path d="M4 2h5l3 3v9H4z"/><path d="M9 2v3h3"/></svg>
                   </span>
                   <span class="h3-name" id="baseName">—</span>
                   <span class="count" id="pageTotal">0 pages</span>
@@ -2368,9 +2399,9 @@ pdfjsLib.GlobalWorkerOptions.workerSrc =
 
 
 const ICON_GRIP = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M10 13a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm0-4a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm0-4a1 1 0 1 1 0-2 1 1 0 0 1 0 2ZM6 13a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm0-4a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm0-4a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"/></svg>';
-const ICON_FILE = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M2 1.75C2 .784 2.784 0 3.75 0h6.586c.464 0 .909.184 1.237.513l2.914 2.914c.329.328.513.773.513 1.237v9.586A1.75 1.75 0 0 1 13.25 16h-9.5A1.75 1.75 0 0 1 2 14.25Zm1.75-.25a.25.25 0 0 0-.25.25v12.5c0 .138.112.25.25.25h9.5a.25.25 0 0 0 .25-.25V6h-2.75A1.75 1.75 0 0 1 9 4.25V1.5Zm6.75.062V4.25c0 .138.112.25.25.25h2.688l-.011-.013-2.914-2.914-.013-.011Z"/></svg>';
-const ICON_X    = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"/></svg>';
-const ICON_PLUS = '<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M7.75 2a.75.75 0 0 1 .75.75V7h4.25a.75.75 0 0 1 0 1.5H8.5v4.25a.75.75 0 0 1-1.5 0V8.5H2.75a.75.75 0 0 1 0-1.5H7V2.75A.75.75 0 0 1 7.75 2Z"/></svg>';
+const ICON_FILE = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4" aria-hidden="true"><path d="M4 2h5l3 3v9H4z"/><path d="M9 2v3h3"/></svg>';
+const ICON_X    = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
+const ICON_PLUS = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.87" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>';
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -2740,8 +2771,10 @@ combineBtn.addEventListener('click', async () => {
 const SOURCE_COLOURS = ['#8250df', '#bc4c00', '#1b7c83', '#bf3989', '#9a6700', '#0969da'];
 const BASE_COLOUR    = '#afb8c1';
 
-const ICON_ROTATE  = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 8a4.5 4.5 0 1 1-1.4-3.3"/><path d="M11.5 1.8v3h-3"/></svg>';
-const ICON_X_SMALL = '<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"/></svg>';
+const ICON_ROTATE  = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4" aria-hidden="true"><path d="M12.5 8a4.5 4.5 0 1 1-1.4-3.3"/><path d="M11.5 1.8v3h-3"/></svg>';
+// Inside a legend chip the cross stays small; stroke raised so it draws at 1.4px (1.4 x 16 / 12)
+const ICON_X_CHIP  = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.87" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
+const ICON_X_SMALL = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
 
 
 let sources     = new Map();   // srcId -> source
@@ -3097,7 +3130,7 @@ function renderLegend() {
       <span class="chip-meta">${source.isBase ? 'original · ' : ''}${meta}</span>
       ${source.isBase ? '' :
         `<button class="chip-x" data-src="${source.id}" title="Remove all pages from this file"
-                 aria-label="Remove this file">${ICON_X_SMALL}</button>`}
+                 aria-label="Remove this file">${ICON_X_CHIP}</button>`}
     `;
 
     legendEl.appendChild(chip);

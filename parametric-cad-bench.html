@@ -1226,6 +1226,7 @@ button, input, select { font: inherit; color: inherit; }
 .btn.sm { padding: 1px 9px; }
 .btn.armed, .btn.armed:hover { color: #ffffff; background: var(--sp-red); border-color: #a40e26; box-shadow: var(--sp-held); }
 .btn.icon { width: 30px; padding: 0; }
+.titlebar .btn.icon { height: 24px; min-height: 24px; display: inline-grid; place-items: center; }
 .btn.side-toggle { flex: none; }
 
 /* The tree and Properties widths come from --treeW / --inspW once the user drags a grip;
@@ -1296,7 +1297,7 @@ body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-sel
 .tlabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tlabel small { color: var(--muted); margin-left: 6px; font-size: 11.5px; font-weight: 400; }
 .tmeta { color: var(--muted); font-size: 11.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.tmeta .eye { margin-left: 6px; padding: 2px; border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; vertical-align: middle; line-height: 0; }
+.tmeta .eye { margin-left: 6px; padding: 4px; border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; vertical-align: middle; line-height: 0; }
 .tmeta .eye:hover { background: var(--border-muted); color: var(--fg); }
 .tmeta .eye.off { color: var(--fg); }
 .tmeta.ok { color: var(--ok); } .tmeta.free { color: var(--sk-free); } .tmeta.err { color: var(--danger); } .tmeta.dimc { color: var(--sk-dim); font-family: var(--font-mono); }
@@ -1372,8 +1373,8 @@ body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-sel
 .crow .cdesc small { color: var(--muted); }
 .crow input { width: 78px; height: 24px; font-family: var(--font-mono); font-size: 12px; padding: 0 5px; border: 1px solid var(--sp-line-field); border-radius: var(--sp-r-field); background: var(--sp-well); box-shadow: var(--sp-sunken); text-align: right; }
 .crow .ref { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
-.x { border: 0; background: none; cursor: pointer; color: var(--muted); line-height: 0; padding: 3px; border-radius: 4px; }
-.x svg { display: block; width: 14px; height: 14px; }
+.x { border: 0; background: none; cursor: pointer; color: var(--muted); line-height: 0; padding: 0; width: 20px; height: 20px; display: grid; place-items: center; justify-self: center; border-radius: 4px; }
+.x svg { display: block; width: 14px; height: 14px; stroke-width: 1.6; }   /* dense constraint/dimension rows: 20×20 button, 14 px icon drawn at 1.4 px */
 .x:hover { color: var(--danger); background: var(--danger-soft); }
 .summary table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .summary select { width: 100%; min-width: 118px; height: 26px; font-size: 12px; padding: 0 2px; }
@@ -1854,6 +1855,33 @@ details.fold[open] > summary .fcaret { transform: rotate(90deg); }
          <button role="menuitem">Back up…</button>  …
        </div>
      </div>                                                                  */
+/* Icon-only buttons in the title bar are the same size as the sidebar toggle */
+.titlebar .icon-btn,
+.titlebar .settings-btn,
+.titlebar .help-btn {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+.titlebar .icon-btn svg { display: block; width: 16px; height: 16px; }
+/* Help: one question-mark icon button, just left of the gear, in every tool that has help */
+.help-btn[aria-expanded="true"],
+.help-btn.on {
+  color: var(--sp-accent-text);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+:root[data-theme^="github"] .help-btn[aria-expanded="true"],
+:root[data-theme^="github"] .help-btn.on {
+  color: var(--sp-accent);
+  background: var(--gh-sel-bg);
+  border-color: var(--gh-sel-line);
+  box-shadow: none;
+}
 .settings { position: relative; flex: none; }
 .settings-btn svg { width: 16px; height: 16px; display: block; }
 .settings-btn[aria-expanded="true"] {
@@ -1974,15 +2002,15 @@ details.fold[open] > summary .fcaret { transform: rotate(90deg); }
 <div class="app">
   <header class="titlebar">
     <button class="btn side-toggle" id="sideToggle" aria-expanded="true" aria-controls="treePanel" aria-label="Show or hide the sidebar" title="Sidebar">
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
     </button>
     <div class="brand">Parametric CAD Bench<span class="ver">v69</span></div>
     <span class="model" id="modelName"></span>
     <span class="savestate" id="saveState" role="status" aria-live="polite"></span>
     <div class="spacer"></div>
     <div class="actions">
-      <button class="btn icon" id="undoBtn" type="button" title="Undo (Ctrl+Z)" aria-label="Undo" disabled><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5 2.5 6.5l3 3"/><path d="M2.5 6.5h7a4 4 0 0 1 0 8H7"/></svg></button>
-      <button class="btn icon" id="redoBtn" type="button" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m10.5 3.5 3 3-3 3"/><path d="M13.5 6.5h-7a4 4 0 0 0 0 8H9"/></svg></button>
+      <button class="btn icon" id="undoBtn" type="button" title="Undo (Ctrl+Z)" aria-label="Undo" disabled><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3.5L2.5 6.5l3 3"/><path d="M2.5 6.5H10a3.5 3.5 0 0 1 0 7H8"/></svg></button>
+      <button class="btn icon" id="redoBtn" type="button" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 3.5l3 3-3 3"/><path d="M13.5 6.5H6a3.5 3.5 0 0 0 0 7h2"/></svg></button>
       <button class="btn" id="modelsBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="libMenu" title="Your saved models">Models</button>
       <button class="btn" id="backAsm" type="button" hidden>Back to assembly</button>
       <button class="btn" id="newBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="newMenu" title="Start a blank part or assembly (the current model stays under Models)">New</button>
@@ -2017,7 +2045,7 @@ details.fold[open] > summary .fcaret { transform: rotate(90deg); }
       <div class="colhead">
         <h2>Model</h2>
         <button class="btn sm" id="addFeature" type="button" title="New sketch on the selected plane (Top if none)">Sketch</button>
-        <button class="btn sm" id="addMenuBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="addMenu">Feature <svg class="caret-dd" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg></button>
+        <button class="btn sm" id="addMenuBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="addMenu">Feature <svg class="caret-dd" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg></button>
         <button class="btn sm" id="insertComp" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="insMenu" title="Bring a part from your Models into this assembly" hidden>Insert part</button>
         <button class="btn sm" id="mateBtn" type="button" title="Tie two components together: pick a face or edge on each" hidden>Mate</button>
         <div class="menu" id="addMenu" role="menu" hidden>
@@ -4805,7 +4833,7 @@ function kernelFactory(post) {
 
 /* ------------------------------------------------------------------------------ */
 const $ = (id) => document.getElementById(id);
-const X_SVG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
+const X_SVG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 const EXAMPLE = $('example-model').textContent;
@@ -6002,31 +6030,31 @@ let treeSel = activeId ? { key: 'f:' + activeId, kind: 'sketch', fid: activeId }
 const expanded = (() => { let v = null; try { v = JSON.parse(store.get('pcb3.tree') || 'null'); } catch {} return new Set(Array.isArray(v) ? v : ['model', 'bodies', 'f:' + activeId, 's:' + activeId]); })();
 const saveExpanded = () => store.set('pcb3.tree', JSON.stringify([...expanded]));
 const TICON = {
-  model: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2.8 20 7.4v9.2l-8 4.6-8-4.6V7.4z"/><path d="M4 7.4l8 4.6 8-4.6M12 12v9.2"/></svg>',
-  origin: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="3.5"/><path d="M8 1v14M1 8h14"/></svg>',
-  plane: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M4.5 3.5h10l-3 9h-10z"/></svg>',
-  extrude: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M2.5 13.5h8v-8h-8z"/><path d="M2.5 5.5l3-3h8l-3 3M10.5 13.5l3-3v-8"/></svg>',
-  cut: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M2.5 13.5h8v-8h-8z"/><path d="M2.5 5.5l3-3h8l-3 3M10.5 13.5l3-3v-8"/><path d="M5 9.5h3" stroke-linecap="round"/></svg>',
-  sketch: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M2.5 13.5h11M3.5 11.5l7-7 2 2-7 7h-2z"/></svg>',
-  folder: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M1.5 4.5v8h13v-7h-6l-1.5-2h-5.5z"/></svg>',
-  line: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 13 13 3"/></svg>',
-  arc: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 13a10.5 10.5 0 0 1 10.5-10.5"/></svg>',
-  circle: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="5.5"/></svg>',
-  revolve: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M8 1.5v13" stroke-dasharray="2 1.6"/><ellipse cx="8" cy="5" rx="5.5" ry="2"/><path d="M2.5 5v6c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2V5"/></svg>',
-  fillet: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2.5 14v-1.5a10 10 0 0 1 10-10H14"/><path d="M2.5 14h11.5" opacity=".5"/></svg>',
-  chamfer: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M2.5 14v-3.5l8-8H14"/><path d="M2.5 14h11.5" opacity=".5"/></svg>',
-  shell: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M1.5 3.5v10h13v-10M4.5 3.5v7h7v-7"/></svg>',
-  mirror: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.5v13" stroke-dasharray="1.6 1.4"/><path d="M6 4 2 12h4zM10 4l4 8h-4z"/></svg>',
-  lpattern: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="5.5" width="3.5" height="5"/><rect x="6.25" y="5.5" width="3.5" height="5"/><rect x="11" y="5.5" width="3.5" height="5"/></svg>',
-  cpattern: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="3" r="1.6"/><circle cx="13" cy="8" r="1.6"/><circle cx="8" cy="13" r="1.6"/><circle cx="3" cy="8" r="1.6"/><circle cx="8" cy="8" r="2.8" stroke-dasharray="1.5 1.5"/></svg>',
-  loft: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M1.5 14.5h9v-4h-9zM5 2.5h4v2.5H5z"/><path d="M1.5 10.5 5 5M10.5 10.5 9 5M10.5 14.5 14 9V7.5L9 5"/></svg>',
-  axis: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 14 14 2" stroke-dasharray="4 2 1 2"/></svg>',
-  sweep: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M1.5 9.5h4v4h-4z"/><path d="M5.5 13.5c5 0 8.5-3 8.5-9M5.5 9.5c3 0 4.5-2 4.5-5M10 4.5h4"/></svg>',
-  sheet: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M1.5 3.5h13v9h-13z"/><path d="M9 12.5V9.5h5.5"/></svg>',
-  bar: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 8h12"/></svg>',
-  ref: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M6.5 9.5l3-3M5 7.5 3.5 9a2.1 2.1 0 0 0 3 3L8 10.5M8 5.5 9.5 4a2.1 2.1 0 0 1 3 3L11 8.5"/></svg>',
+  model: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8 13.8 5v6.3L8 14.5 2.2 11.3V5z"/><path d="M2.2 5 8 8.2 13.8 5M8 8.2v6.3"/></svg>',
+  origin: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="3.5"/><path d="M8 1v14M1 8h14"/></svg>',
+  plane: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 3.5h10l-3 9h-10z"/></svg>',
+  extrude: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 13.5h8v-8h-8z"/><path d="M2.5 5.5l3-3h8l-3 3M10.5 13.5l3-3v-8"/></svg>',
+  cut: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 13.5h8v-8h-8z"/><path d="M2.5 5.5l3-3h8l-3 3M10.5 13.5l3-3v-8"/><path d="M5 9.5h3"/></svg>',
+  sketch: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 13.5h11M3.5 11.5l7-7 2 2-7 7h-2z"/></svg>',
+  folder: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 4.5v8h13v-7h-6l-1.5-2h-5.5z"/></svg>',
+  line: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13 13 3"/></svg>',
+  arc: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 13a10.5 10.5 0 0 1 10.5-10.5"/></svg>',
+  circle: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/></svg>',
+  revolve: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.5v13" stroke-dasharray="2 1.6"/><ellipse cx="8" cy="5" rx="5.5" ry="2"/><path d="M2.5 5v6c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2V5"/></svg>',
+  fillet: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 14v-1.5a10 10 0 0 1 10-10H14"/><path d="M2.5 14h11.5" opacity=".5"/></svg>',
+  chamfer: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 14v-3.5l8-8H14"/><path d="M2.5 14h11.5" opacity=".5"/></svg>',
+  shell: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 3.5v10h13v-10M4.5 3.5v7h7v-7"/></svg>',
+  mirror: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.5v13" stroke-dasharray="1.6 1.4"/><path d="M6 4 2 12h4zM10 4l4 8h-4z"/></svg>',
+  lpattern: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="5.5" width="3.5" height="5"/><rect x="6.25" y="5.5" width="3.5" height="5"/><rect x="11" y="5.5" width="3.5" height="5"/></svg>',
+  cpattern: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="3" r="1.6"/><circle cx="13" cy="8" r="1.6"/><circle cx="8" cy="13" r="1.6"/><circle cx="3" cy="8" r="1.6"/><circle cx="8" cy="8" r="2.8" stroke-dasharray="1.5 1.5"/></svg>',
+  loft: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 14.5h9v-4h-9zM5 2.5h4v2.5H5z"/><path d="M1.5 10.5 5 5M10.5 10.5 9 5M10.5 14.5 14 9V7.5L9 5"/></svg>',
+  axis: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 14 14 2" stroke-dasharray="4 2 1 2"/></svg>',
+  sweep: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 9.5h4v4h-4z"/><path d="M5.5 13.5c5 0 8.5-3 8.5-9M5.5 9.5c3 0 4.5-2 4.5-5M10 4.5h4"/></svg>',
+  sheet: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 3.5h13v9h-13z"/><path d="M9 12.5V9.5h5.5"/></svg>',
+  bar: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8h12"/></svg>',
+  ref: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 9.5l3-3M5 7.5 3.5 9a2.1 2.1 0 0 0 3 3L8 10.5M8 5.5 9.5 4a2.1 2.1 0 0 1 3 3L11 8.5"/></svg>',
 };
-const CARET = '<svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><path d="M3 1.5 7.5 5 3 8.5z"/></svg>';
+const CARET = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 2 6.5 5 3.5 8"/></svg>';
 
 function treeNodes() {
   if (isAsm()) return asmTreeNodes();
@@ -6088,8 +6116,8 @@ function canvasItemFor(n) {
   if (n.kind === 'ref') { const Rf = doc.features.find((f) => f.id === n.fid).sketch.refs[n.id]; return { k: Rf && Rf.kind === 'point' ? 'pt' : 'ent', id: n.id }; }
   return null;
 }
-const EYE_OPEN = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg>';
-const EYE_SHUT = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 8s2.4-4.5 6.5-4.5c1.3 0 2.4.4 3.3 1M14.5 8s-2.4 4.5-6.5 4.5c-1.3 0-2.4-.4-3.3-1"/><path d="M2.5 13.5l11-11"/></svg>';
+const EYE_OPEN = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg>';
+const EYE_SHUT = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 8s2.4-4.5 6.5-4.5c1.3 0 2.4.4 3.3 1M14.5 8s-2.4 4.5-6.5 4.5c-1.3 0-2.4-.4-3.3-1"/><path d="M2.5 13.5l11-11"/></svg>';
 
 const IN_SKETCH = new Set(['sketch', 'group', 'entity', 'point', 'constraint', 'ref', 'selection']);
 const rowKey = (t) => (t.fid && IN_SKETCH.has(t.kind) ? 'f:' + t.fid : t.key);
@@ -6558,8 +6586,8 @@ function inspLoft(box, form, f) {
     const lab = el('span', null, `${i + 1}. ${g ? g.name : 'deleted sketch'}`); lab.style.flex = '1'; if (!g) lab.style.color = 'var(--danger)';
     const b = (svg, title, fn, dis) => { const x = el('button', 'btn sm'); x.innerHTML = svg; x.setAttribute('aria-label', title); x.type = 'button'; x.title = title; x.disabled = !!dis; x.onclick = fn; row.append(x); };
     row.append(lab);
-    b('<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4"/></svg>', 'Earlier in the loft', () => { [f.profiles[i - 1], f.profiles[i]] = [f.profiles[i], f.profiles[i - 1]]; commit(); }, i === 0);
-    b('<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M4 9l4 4 4-4"/></svg>', 'Later in the loft', () => { [f.profiles[i + 1], f.profiles[i]] = [f.profiles[i], f.profiles[i + 1]]; commit(); }, i === f.profiles.length - 1);
+    b('<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4"/></svg>', 'Earlier in the loft', () => { [f.profiles[i - 1], f.profiles[i]] = [f.profiles[i], f.profiles[i - 1]]; commit(); }, i === 0);
+    b('<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M4 9l4 4 4-4"/></svg>', 'Later in the loft', () => { [f.profiles[i + 1], f.profiles[i]] = [f.profiles[i], f.profiles[i + 1]]; commit(); }, i === f.profiles.length - 1);
     b(X_SVG, 'Remove from the loft', () => { f.profiles.splice(i, 1); commit(); });
     list.append(row);
   });
@@ -13977,8 +14005,8 @@ const ICN = (body, extra = '') => `<svg class="ic" width="16" height="16" viewBo
 const icDot = (x, y, r = 1.3) => `<circle cx="${x}" cy="${y}" r="${r}" fill="currentColor" stroke="none"/>`;
 const ICON_GROUPS = {
   'Header': {
-    undo: ['Undo', ICN('<path d="M5.5 3.5 2.5 6.5l3 3"/><path d="M2.5 6.5h7a4 4 0 0 1 0 8H7"/>')],
-    redo: ['Redo', ICN('<path d="m10.5 3.5 3 3-3 3"/><path d="M13.5 6.5h-7a4 4 0 0 0 0 8H9"/>')],
+    undo: ['Undo', ICN('<path d="M5.5 3.5L2.5 6.5l3 3"/><path d="M2.5 6.5H10a3.5 3.5 0 0 1 0 7H8"/>')],
+    redo: ['Redo', ICN('<path d="M10.5 3.5l3 3-3 3"/><path d="M13.5 6.5H6a3.5 3.5 0 0 0 0 7h2"/>')],
     models: ['Models', ICN('<path d="M8 1.8 14.2 5 8 8.2 1.8 5z"/><path d="M1.8 8 8 11.2 14.2 8M1.8 11 8 14.2 14.2 11"/>')],
     new: ['New', ICN('<path d="M3.5 1.5h6l3 3v10h-9z"/><path d="M9.5 1.5v3h3M8 7.5v5M5.5 10h5"/>')],
     open: ['Open', ICN('<path d="M1.5 4.5v8h11l2-5.5h-11l-2 5.5M1.5 4.5v-1.5h4.5l1.5 1.5h4.5v2.5"/>')],
@@ -13999,45 +14027,45 @@ const ICON_GROUPS = {
     construction: ['Construction', ICN('<path d="M2.5 13.5l11-11" stroke-dasharray="2.2 1.8"/>')],
     convert: ['Convert to sketch', ICN('<path d="M2.5 5.5h11" stroke-dasharray="2 1.6"/><path d="M2.5 12.5h11"/><path d="M8 7v3.5M6.3 9 8 10.7 9.7 9"/>')],
     infinite: ['Infinite', ICN('<path d="M1.5 8h13M4 5.5 1.5 8 4 10.5M12 5.5 14.5 8 12 10.5"/>')],
-    sFillet: ['Fillet', ICN('<path d="M2.5 13.5V12a9 9 0 0 1 9-9h2"/>' + '<path d="M2.5 4v1.5M4 2.5h1.5" stroke-width="1"/>')],
-    sChamfer: ['Chamfer', ICN('<path d="M2.5 13.5V10l7-7h4"/>' + '<path d="M2.5 4v1.5M4 2.5h1.5" stroke-width="1"/>')],
-    trim: ['Trim', ICN('<path d="M8 1.5v13"/><path d="M1.5 8h4" /><path d="M10.5 8h4" stroke-dasharray="1.6 1.4"/><path d="M5.5 5.5l5 5M10.5 5.5l-5 5" stroke-width="1.1"/>')],
+    sFillet: ['Fillet', ICN('<path d="M2.5 13.5V12a9 9 0 0 1 9-9h2"/>' + '<path d="M2.5 4v1.5M4 2.5h1.5"/>')],
+    sChamfer: ['Chamfer', ICN('<path d="M2.5 13.5V10l7-7h4"/>' + '<path d="M2.5 4v1.5M4 2.5h1.5"/>')],
+    trim: ['Trim', ICN('<path d="M8 1.5v13"/><path d="M1.5 8h4" /><path d="M10.5 8h4" stroke-dasharray="1.6 1.4"/><path d="M5.5 5.5l5 5M10.5 5.5l-5 5"/>')],
     extend: ['Extend', ICN('<path d="M13.5 1.5v13"/><path d="M1.5 8h5"/><path d="M6.5 8h4.5" stroke-dasharray="1.6 1.4"/><path d="m9.5 5.5 2.5 2.5-2.5 2.5"/>')],
-    dimension: ['Dimension', ICN('<path d="M2.5 3v7M13.5 3v7M2.5 7.5h11"/><path d="M1.5 8.5l2-2M12.5 8.5l2-2" stroke-width="1.6"/><path d="M6 13h4" stroke-width="1"/>')],
+    dimension: ['Dimension', ICN('<path d="M2.5 3v7M13.5 3v7M2.5 7.5h11"/><path d="M1.5 8.5l2-2M12.5 8.5l2-2"/><path d="M6 13h4"/>')],
   },
   'Sketch relations': {
     coincident: ['Coincident', ICN('<circle cx="6" cy="8" r="3.5"/><circle cx="10" cy="8" r="3.5"/>' + icDot(8, 8, 1.2))],
-    horizontal: ['Horizontal', ICN('<path d="M2 11.5h12"/><path d="M5 3.5v5M11 3.5v5M5 6h6" stroke-width="1.2"/>')],
-    vertical: ['Vertical', ICN('<path d="M11.5 2v12"/><path d="M3 4l2.5 7L8 4" stroke-width="1.2"/>')],
+    horizontal: ['Horizontal', ICN('<path d="M2 11.5h12"/><path d="M5 3.5v5M11 3.5v5M5 6h6"/>')],
+    vertical: ['Vertical', ICN('<path d="M11.5 2v12"/><path d="M3 4l2.5 7L8 4"/>')],
     parallel: ['Parallel', ICN('<path d="M3 13 9 3M7 13l6-10"/>')],
-    perpendicular: ['Perpendicular', ICN('<path d="M2.5 13.5h11M8 13.5V2.5"/><path d="M8 10.5h3v3" stroke-width="1"/>')],
+    perpendicular: ['Perpendicular', ICN('<path d="M2.5 13.5h11M8 13.5V2.5"/><path d="M8 10.5h3v3"/>')],
     collinear: ['Collinear', ICN('<path d="M1.5 12 6 9.3M9.5 7.2 14.5 4"/>' + icDot(6, 9.3, 1.1) + icDot(9.5, 7.2, 1.1))],
-    equal: ['Equal', ICN('<path d="M2.5 5.5h11M2.5 10.5h11"/><path d="M7 3.5v4M9 3.5v4M7 8.5v4M9 8.5v4" stroke-width="1"/>')],
+    equal: ['Equal', ICN('<path d="M2.5 5.5h11M2.5 10.5h11"/><path d="M8 3.5v4M8 8.5v4"/>')],
     tangent: ['Tangent', ICN('<circle cx="8" cy="9" r="4.5"/><path d="M1.5 4.5h13"/>')],
     concentric: ['Concentric', ICN('<circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="3"/>' + icDot(8, 8, 0.9))],
     onLine: ['On line', ICN('<path d="M2 13 14 3"/><circle cx="8" cy="8" r="2" fill="var(--bg,#fff)"/>')],
-    midpoint: ['Midpoint', ICN('<path d="M1.5 9.5h13"/><path d="M4.5 7v5M11.5 7v5" stroke-width="1"/>' + icDot(8, 9.5, 1.5))],
+    midpoint: ['Midpoint', ICN('<path d="M1.5 9.5h13"/><path d="M4.5 7v5M11.5 7v5"/>' + icDot(8, 9.5, 1.5))],
     onCircle: ['On circle', ICN('<circle cx="8" cy="8.5" r="5"/><circle cx="11.6" cy="5" r="1.8" fill="var(--bg,#fff)"/>')],
-    atCentre: ['At centre', ICN('<circle cx="8" cy="8" r="5.5"/><path d="M8 5v6M5 8h6" stroke-width="1.1"/>')],
+    atCentre: ['At centre', ICN('<circle cx="8" cy="8" r="5.5"/><path d="M8 5v6M5 8h6"/>')],
     symmetric: ['Symmetric', ICN('<path d="M8 1.5v13" stroke-dasharray="2 1.5"/><path d="M5.5 5 2.5 8l3 3M10.5 5l3 3-3 3"/>')],
     mirror: ['Mirror', ICN('<path d="M8 1.5v13" stroke-dasharray="2 1.5"/><path d="M5.5 4.5h-3v7h3z"/><path d="M10.5 4.5h3v7h-3z" stroke-dasharray="1.5 1.2"/>')],
     fix: ['Fix', ICN('<path d="M8 9.5v5M5 2.5h6M6 2.5v4l-2 3h8l-2-3v-4"/>')],
   },
   '3D view': {
     iso: ['Iso', ICN('<path d="M8 1.8 13.8 5v6.3L8 14.5 2.2 11.3V5z"/><path d="M2.2 5 8 8.2 13.8 5M8 8.2v6.3"/>')],
-    front: ['Front', ICN('<path d="M8 1.8 13.8 5v6.3L8 14.5 2.2 11.3V5z" stroke-width="1"/><path d="M2.2 5 8 8.2v6.3L2.2 11.3z" fill="currentColor" fill-opacity=".55"/>')],
-    top: ['Top', ICN('<path d="M8 1.8 13.8 5v6.3L8 14.5 2.2 11.3V5z" stroke-width="1"/><path d="M2.2 5 8 1.8 13.8 5 8 8.2z" fill="currentColor" fill-opacity=".55"/>')],
-    right: ['Right', ICN('<path d="M8 1.8 13.8 5v6.3L8 14.5 2.2 11.3V5z" stroke-width="1"/><path d="M8 8.2 13.8 5v6.3L8 14.5z" fill="currentColor" fill-opacity=".55"/>')],
+    front: ['Front', ICN('<path d="M8 1.8 13.8 5v6.3L8 14.5 2.2 11.3V5z"/><path d="M2.2 5 8 8.2 13.8 5M8 8.2v6.3"/><path d="M3.8 7.6 6.4 9.05v2.85L3.8 10.45z"/>')],
+    top: ['Top', ICN('<path d="M8 1.8 13.8 5v6.3L8 14.5 2.2 11.3V5z"/><path d="M2.2 5 8 8.2 13.8 5M8 8.2v6.3"/><path d="M5.4 5 8 3.55 10.6 5 8 6.45z"/>')],
+    right: ['Right', ICN('<path d="M8 1.8 13.8 5v6.3L8 14.5 2.2 11.3V5z"/><path d="M2.2 5 8 8.2 13.8 5M8 8.2v6.3"/><path d="M9.6 9.05 12.2 7.6v2.85l-2.6 1.45z"/>')],
     fit: ['Fit', ICN('<path d="M1.5 5V1.5H5M11 1.5h3.5V5M14.5 11v3.5H11M5 14.5H1.5V11"/><path d="M5.5 5.5h5v5h-5z"/>')],
-    ortho: ['Ortho', ICN('<path d="M2.5 4.5h7v7h-7zM6.5 2.5h7v7h-7"/><path d="M2.5 4.5l4-2M9.5 4.5l4-2M9.5 11.5l4-2" stroke-width="1"/>')],
+    ortho: ['Ortho', ICN('<path d="M2.5 4.5h7v7h-7zM6.5 2.5h7v7h-7"/><path d="M2.5 4.5l4-2M9.5 4.5l4-2M9.5 11.5l4-2"/>')],
     edges: ['Edges', ICN('<path d="M8 1.8 13.8 5v6.3L8 14.5 2.2 11.3V5z"/><path d="M2.2 5 8 8.2 13.8 5M8 8.2v6.3" stroke-dasharray="1.6 1.4"/>')],
     planes: ['Planes', ICN('<path d="M4.5 3.5h10l-3 9h-10z"/>')],
     finish: ['Finish sketch', ICN('<path d="M3 8.5l3.2 3.2L13 4.8"/>')],
     normalTo: ['Normal To', ICN('<path d="M3.5 3.5h9v9h-9z"/><path d="M8 1v4M6.5 3.5 8 5l1.5-1.5"/>')],
     hiddenLines: ['Hidden lines', ICN('<path d="M2.5 5.5h8v8h-8z"/><path d="M5.5 5.5v-3h8v8h-3" stroke-dasharray="1.8 1.5"/>')],
-    tangent: ['Tangent edges', ICN('<path d="M2.5 14V9.5a7 7 0 0 1 7-7H14"/><path d="M1 9.5h3M9.5 1v3" stroke-width="1.1"/>')],
-    showSketch: ['Sketch', ICN('<path d="M4.5 3.5h10l-3 9h-10z" stroke-width="1"/><path d="M5.5 10.5l4-4 1.5 1.5-4 4H5.5z"/>')],
-    sketchOnFace: ['Sketch on face', ICN('<path d="M8 1.8 13.8 5v6.3L8 14.5 2.2 11.3V5z" stroke-width="1"/><path d="M2.2 5 8 1.8 13.8 5 8 8.2z" fill="currentColor" fill-opacity=".2"/><path d="M6.5 6.5 9 4" stroke-width="1.6"/>')],
+    tangent: ['Tangent edges', ICN('<path d="M2.5 14V9.5a7 7 0 0 1 7-7H14"/><path d="M1 9.5h3M9.5 1v3"/>')],
+    showSketch: ['Sketch', ICN('<path d="M4.5 3.5h10l-3 9h-10z"/><path d="M5.5 10.5l4-4 1.5 1.5-4 4H5.5z"/>')],
+    sketchOnFace: ['Sketch on face', ICN('<path d="M8 1.8 13.8 5v6.3L8 14.5 2.2 11.3V5z"/><path d="M2.2 5 8 8.2 13.8 5M8 8.2v6.3"/><path d="M5.9 5h4.2"/>')],
   },
   'Features': {
     fSketch: ['Sketch', ICN('<path d="M2.5 13.5h11M3.5 11.5l7-7 2 2-7 7h-2z"/>')],
@@ -14057,30 +14085,30 @@ const ICON_GROUPS = {
   'Drawing': {
     sheet: ['Sheet', ICN('<path d="M1.5 3.5h13v9h-13z"/><path d="M9 12.5V9.5h5.5"/>')],
     addSheet: ['+ Sheet', ICN('<path d="M1.5 3.5h9M1.5 3.5v9h13v-3"/><path d="M13 1.5v5M10.5 4h5"/>')],
-    fitSheet: ['Fit sheet', ICN('<path d="M1.5 5V1.5H5M11 1.5h3.5V5M14.5 11v3.5H11M5 14.5H1.5V11"/><path d="M4.5 5.5h7v5h-7z"/><path d="M8.5 10.5v-2h3" stroke-width="1"/>')],
+    fitSheet: ['Fit sheet', ICN('<path d="M1.5 5V1.5H5M11 1.5h3.5V5M14.5 11v3.5H11M5 14.5H1.5V11"/><path d="M4.5 5.5h7v5h-7z"/><path d="M8.5 10.5v-2h3"/>')],
     pdf: ['PDF', ICN('<path d="M3.5 1.5h6l3 3v10h-9z"/><path d="M9.5 1.5v3h3"/><path d="M8 6.5v5M5.8 9.3 8 11.5l2.2-2.2"/>')],
     vPlan: ['Plan', ICN('<path d="M2.5 2.5h11v11h-11z"/><circle cx="8" cy="8" r="2.5"/>')],
     vElev: ['Elevation', ICN('<path d="M1.5 13.5h13"/><path d="M3.5 13.5v-6h9v6M3.5 7.5l4.5-4 4.5 4"/>')],
     vIso: ['Isometric', ICN('<path d="M8 1.8 13.8 5v6.3L8 14.5 2.2 11.3V5z"/><path d="M2.2 5 8 8.2 13.8 5M8 8.2v6.3"/>')],
-    vSection: ['Section', ICN('<path d="M2.5 2.5h11v11h-11z"/><path d="M2.5 9.5l7-7M2.5 13.5l11-11M6.5 13.5l7-7" stroke-width="1"/>')],
+    vSection: ['Section', ICN('<path d="M2.5 2.5h11v11h-11z"/><path d="M2.5 9.5l7-7M2.5 13.5l11-11M6.5 13.5l7-7"/>')],
     vEnd: ['End elevation', ICN('<path d="M1.5 13.5h13"/><path d="M5.5 13.5v-7h5v7M5.5 6.5 8 3.5l2.5 3"/>')],
-    lineWeights: ['Line weights', ICN('<path d="M2 3.5h12" stroke-width="0.8"/><path d="M2 8h12" stroke-width="1.6"/><path d="M2 12.5h12" stroke-width="2.6"/>')],
-    refit: ['Re-fit views', ICN('<path d="M1.5 5V1.5H5M11 1.5h3.5V5M14.5 11v3.5H11M5 14.5H1.5V11"/><path d="M4.5 4.5h4v3h-4zM4.5 9.5h4v2h-4zM10 4.5h1.5v3H10z" stroke-width="1"/>')],
+    lineWeights: ['Line weights', ICN('<path d="M2 3.5h12"/><path d="M2 8h12" stroke-width="2"/><path d="M2 12.5h12" stroke-width="2.6"/>')],
+    refit: ['Re-fit views', ICN('<path d="M1.5 5V1.5H5M11 1.5h3.5V5M14.5 11v3.5H11M5 14.5H1.5V11"/><path d="M4.5 4.5h4v3h-4zM4.5 9.5h4v2h-4zM10 4.5h1.5v3H10z"/>')],
     more: ['More', ICN(icDot(3.5, 8, 1.2) + icDot(8, 8, 1.2) + icDot(12.5, 8, 1.2))],
     plus: ['New sheet', ICN('<path d="M8 3v10M3 8h10"/>')],
-    vDatum: ['View on a datum plane', ICN('<path d="M4.5 3.5h10l-3 9h-10z" stroke-width="1"/><path d="M2 8c1.5-2 3-3 4.5-3S9.5 6 11 8c-1.5 2-3 3-4.5 3S3.5 10 2 8z"/><circle cx="6.5" cy="8" r="1.2" fill="currentColor"/>')],
+    vDatum: ['View on a datum plane', ICN('<path d="M4.5 3.5h10l-3 9h-10z"/><path d="M2 8c1.5-2 3-3 4.5-3S9.5 6 11 8c-1.5 2-3 3-4.5 3S3.5 10 2 8z"/><circle cx="6.5" cy="8" r="1"/>')],
     dSelect: ['Select / move', ICN('<path d="M3.5 2.5v10l2.8-2.6 1.9 4.1 1.8-.8-1.9-4.1 3.9-.2z"/>')],
-    dimH: ['Horizontal dimension', ICN('<path d="M2.5 3v9M13.5 3v9M2.5 6.5h11"/><path d="M1.5 7.5l2-2M12.5 7.5l2-2" stroke-width="1.6"/>')],
-    dimV: ['Vertical dimension', ICN('<path d="M3 2.5h9M3 13.5h9M6.5 2.5v11"/><path d="M5.5 3.5l2-2M5.5 14.5l2-2" stroke-width="1.6"/>')],
-    dimA: ['Aligned dimension', ICN('<path d="M3 13 13 3"/><path d="M1.5 10.5l3 3M10.5 1.5l3 3"/><path d="M2.4 12.6l1.3-1.3M12.3 2.7 11 4" stroke-width="1.6"/>')],
+    dimH: ['Horizontal dimension', ICN('<path d="M2.5 3v9M13.5 3v9M2.5 6.5h11"/><path d="M1.5 7.5l2-2M12.5 7.5l2-2"/>')],
+    dimV: ['Vertical dimension', ICN('<path d="M3 2.5h9M3 13.5h9M6.5 2.5v11"/><path d="M5.5 3.5l2-2M5.5 14.5l2-2"/>')],
+    dimA: ['Aligned dimension', ICN('<path d="M3 13 13 3"/><path d="M1.5 10.5l3 3M10.5 1.5l3 3"/><path d="M2.4 12.6l1.3-1.3M12.3 2.7 11 4"/>')],
     dimR: ['Radius', ICN('<circle cx="7" cy="9" r="5"/>' + icDot(7, 9, 0.9) + '<path d="M7 9l3.5-3.5L13 3h2"/>')],
     dimD: ['Diameter', ICN('<circle cx="7" cy="9" r="5"/><path d="M3.5 12.5l7-7L13 3h2"/>')],
-    level: ['Level', ICN('<path d="M1.5 11.5h13"/><path d="M3 6.5h5l-2.5 5z"/><path d="M10 8.5h4" stroke-width="1.1"/>')],
+    level: ['Level', ICN('<path d="M1.5 11.5h13"/><path d="M3 6.5h5l-2.5 5z"/><path d="M10 8.5h4"/>')],
   },
 };
 
 ICON_GROUPS.Extra = {
-  grid: ['Grid snap', ICN('<path d="M2.5 2.5h11v11h-11zM6.2 2.5v11M9.8 2.5v11M2.5 6.2h11M2.5 9.8h11" stroke-width="1"/>')],
+  grid: ['Grid snap', ICN('<path d="M2.5 2.5h11v11h-11zM6.2 2.5v11M9.8 2.5v11M2.5 6.2h11M2.5 9.8h11"/>')],
   refs: ['References', ICN('<path d="M6.5 9.5l3-3M5 7.5 3.5 9a2.1 2.1 0 0 0 3 3L8 10.5M8 5.5 9.5 4a2.1 2.1 0 0 1 3 3L11 8.5"/>')],
 };
 const ICON = Object.fromEntries(Object.values(ICON_GROUPS).flatMap((g) => Object.entries(g).map(([k, v]) => [k, v[1]])));

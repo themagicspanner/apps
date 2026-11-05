@@ -1207,9 +1207,9 @@ kbd {
   .ic {
     display: inline-block;
     flex: none;
-    width: 14px;
-    height: 14px;
-    vertical-align: -2px;
+    width: 16px;
+    height: 16px;
+    vertical-align: -3px;
   }
 
   .btn .ic {
@@ -1229,20 +1229,42 @@ kbd {
     transform: rotate(180deg);
   }
 
+  /* Row and list action buttons: 24x24 with a 16px icon */
+  .del-btn,
+  .indent-btn,
+  .psb-item-actions button,
+  .group-hdr-inner > button.grp-collapse {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+  }
+
   .del-btn .ic,
   .indent-btn .ic,
   .psb-item-actions .ic,
   .group-hdr-inner > button .ic,
   .gantt-collapse .ic {
     display: block;
-    width: 12px;
-    height: 12px;
+    width: 16px;
+    height: 16px;
+  }
+
+  /* Group move up/down: stacked in a 34px row, so 24x24 cannot fit —
+     20px-wide buttons with a 14px icon, line raised to 1.6 (14 x 1.6 / 16 = 1.4px) */
+  .group-hdr-row td:first-child button {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 14px;
   }
 
   .group-hdr-row td:first-child button .ic {
     display: block;
-    width: 10px;
-    height: 10px;
+    width: 14px;
+    height: 14px;
+    stroke-width: 1.6;
   }
 
   .group-picker-btn .ic.caret {
@@ -1311,7 +1333,6 @@ kbd {
     cursor: pointer;
     font-size: 11px;
     line-height: 1;
-    padding: 2px 5px;
   }
 
   .psb-item-actions button:hover {
@@ -1554,7 +1575,6 @@ kbd {
     cursor: pointer;
     font-size: 12px;
     line-height: 1;
-    padding: 2px 4px;
   }
 
   .indent-btn:hover:not(:disabled) {
@@ -1577,7 +1597,6 @@ kbd {
     cursor: pointer;
     font-size: 14px;
     line-height: 1;
-    padding: 2px 4px;
     transition: color 0.1s;
   }
 
@@ -2401,6 +2420,33 @@ kbd {
          <button role="menuitem">Back up…</button>  …
        </div>
      </div>                                                                  */
+/* Icon-only buttons in the title bar are the same size as the sidebar toggle */
+.titlebar .icon-btn,
+.titlebar .settings-btn,
+.titlebar .help-btn {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+.titlebar .icon-btn svg { display: block; width: 16px; height: 16px; }
+/* Help: one question-mark icon button, just left of the gear, in every tool that has help */
+.help-btn[aria-expanded="true"],
+.help-btn.on {
+  color: var(--sp-accent-text);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+:root[data-theme^="github"] .help-btn[aria-expanded="true"],
+:root[data-theme^="github"] .help-btn.on {
+  color: var(--sp-accent);
+  background: var(--gh-sel-bg);
+  border-color: var(--gh-sel-line);
+  box-shadow: none;
+}
 .settings { position: relative; flex: none; }
 .settings-btn svg { width: 16px; height: 16px; display: block; }
 .settings-btn[aria-expanded="true"] {
@@ -2549,7 +2595,7 @@ kbd {
   <header class="titlebar">
     <button class="btn side-toggle" id="sidebar-toggle" onclick="toggleSidebar()" aria-expanded="true"
             aria-controls="proj-sidebar" aria-label="Show or hide the sidebar" title="Sidebar">
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
     </button>
     <div class="brand">Gantt Chart<span class="ver" id="app-version"></span></div>
     <div class="spacer"></div>
@@ -2585,7 +2631,7 @@ kbd {
       <div class="well psb-list" id="psb-list"></div>
 
       <div class="psb-footer">
-        <button class="btn sm" onclick="newProject()"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>New</button>
+        <button class="btn sm" onclick="newProject()"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>New</button>
       </div>
 
     </nav>
@@ -2606,15 +2652,15 @@ kbd {
         </div>
 
         <div class="sec-toolbar-right">
-          <button class="btn sm" onclick="addTask()"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Task</button>
-          <button class="btn sm" onclick="addMilestone()"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5L13.5 8 8 13.5 2.5 8z"/></svg>Milestone</button>
-          <button class="btn sm" onclick="addGroup()"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Group</button>
+          <button class="btn sm" onclick="addTask()"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Task</button>
+          <button class="btn sm" onclick="addMilestone()"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5L13.5 8 8 13.5 2.5 8z"/></svg>Milestone</button>
+          <button class="btn sm" onclick="addGroup()"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Group</button>
           <button class="btn sm" onclick="compactSchedule()" title="Move all tasks to earliest possible dates"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3v10M13.5 8H5M8 5L5 8l3 3"/></svg>Compact</button>
 
           <div class="sec-toolbar-divider"></div>
 
-          <button class="btn sm mono-btn" id="btn-undo" onclick="undo()" disabled title="Undo (Ctrl+Z)" aria-label="Undo"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3.5L2.5 6.5l3 3"/><path d="M2.5 6.5H10a3.5 3.5 0 0 1 0 7H7"/></svg><span class="n">0</span></button>
-          <button class="btn sm mono-btn" id="btn-redo" onclick="redo()" disabled title="Redo (Ctrl+Y)" aria-label="Redo"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 3.5l3 3-3 3"/><path d="M13.5 6.5H6a3.5 3.5 0 0 0 0 7h3"/></svg><span class="n">0</span></button>
+          <button class="btn sm mono-btn" id="btn-undo" onclick="undo()" disabled title="Undo (Ctrl+Z)" aria-label="Undo"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3.5L2.5 6.5l3 3"/><path d="M2.5 6.5H10a3.5 3.5 0 0 1 0 7H8"/></svg><span class="n">0</span></button>
+          <button class="btn sm mono-btn" id="btn-redo" onclick="redo()" disabled title="Redo (Ctrl+Y)" aria-label="Redo"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 3.5l3 3-3 3"/><path d="M13.5 6.5H6a3.5 3.5 0 0 0 0 7h2"/></svg><span class="n">0</span></button>
 
           <div class="sec-toolbar-divider"></div>
 
@@ -2729,13 +2775,14 @@ const _svg = d =>
   `<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON = {
   close:    _svg('<path d="M4 4l8 8M12 4l-8 8"/>'),
-  pencil:   _svg('<path d="M10.5 2.5l3 3L6 13H3v-3z"/>'),
+  pencil:   _svg('<path d="M11.2 2.6l2.2 2.2L6 12.2l-3 .8.8-3z"/>'),
+  bin:      _svg('<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/>'),
   up:       _svg('<path d="M4 10l4-4 4 4"/>'),
   down:     _svg('<path d="M4 6l4 4 4-4"/>'),
   right:    _svg('<path d="M6 4l4 4-4 4"/>'),
   outdent:  _svg('<path d="M3 3v10M13 8H6M9 5L6 8l3 3"/>'),
   indent:   _svg('<path d="M13 3v10M3 8h7M7 5l3 3-3 3"/>'),
-  caret:    '<svg class="ic caret" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg>',
+  caret:    '<svg class="ic caret" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg>',
 };
 
 // ── Project sidebar ────────────────────────────────────────────────────────
@@ -2809,7 +2856,7 @@ function refreshProjectList() {
 
     const deleteBtn = document.createElement('button');
     deleteBtn.title = 'Delete';
-    deleteBtn.innerHTML = ICON.close;
+    deleteBtn.innerHTML = ICON.bin;
     deleteBtn.setAttribute('aria-label', 'Delete');
     deleteBtn.addEventListener('click', (e) => { e.stopPropagation(); deleteNamedProject(name); });
 
@@ -4189,7 +4236,7 @@ function _doRenderTable() {
 
   const smallBtn = disabled =>
     `background:none;border:none;color:${disabled ? '#d0d7de' : '#8c959f'};` +
-    `cursor:${disabled ? 'default' : 'pointer'};font-size:9px;line-height:1;padding:1px 3px;border-radius:1px`;
+    `cursor:${disabled ? 'default' : 'pointer'};font-size:9px;line-height:1;padding:0;border-radius:3px`;
 
 
   // ── Task / milestone row ─────────────────────────────────────────────────
@@ -4224,7 +4271,7 @@ function _doRenderTable() {
           onclick="openGroupPicker(event,${t.id})">${ICON.caret}</button>
       </div></td>`;
 
-    const deleteCell = `<td><button class="del-btn" title="Delete task" aria-label="Delete task" onclick="confirmRemoveTask(${t.id})">${ICON.close}</button></td>`;
+    const deleteCell = `<td><button class="del-btn" title="Delete task" aria-label="Delete task" onclick="confirmRemoveTask(${t.id})">${ICON.bin}</button></td>`;
 
     if (isMilestone) {
       tr.style.background = 'var(--gc-milestone-row)';
@@ -4313,8 +4360,8 @@ function _doRenderTable() {
       <td>
         <div class="group-hdr-inner" style="padding-left:${depth * INDENT}px">
           ${hasKids
-            ? `<button onclick="toggleGroupCollapse(${g.id})" title="${collapsed ? 'Expand' : 'Collapse'}" style="background:none;border:none;color:var(--gc-ink-3);cursor:pointer;font-size:9px;padding:0 4px 0 0;line-height:1;flex-shrink:0;width:14px">${collapsed ? ICON.right : ICON.down}</button>`
-            : '<span style="display:inline-block;width:14px;flex-shrink:0"></span>'}
+            ? `<button class="grp-collapse" onclick="toggleGroupCollapse(${g.id})" title="${collapsed ? 'Expand' : 'Collapse'}" style="background:none;border:none;color:var(--gc-ink-3);cursor:pointer;font-size:9px;line-height:1;flex-shrink:0">${collapsed ? ICON.right : ICON.down}</button>`
+            : '<span style="display:inline-block;width:24px;flex-shrink:0"></span>'}
           <input type="text" value="${escHtml(g.name)}" class="group-hdr-name"
             style="border:1px solid transparent;border-radius:2px;padding:2px 4px;flex:1"
             onfocus="beginEdit()"
@@ -4346,7 +4393,7 @@ function _doRenderTable() {
       <td style="text-align:center;padding:0"><div style="display:flex;justify-content:center;align-items:center;height:100%">
         <button class="col-btn" style="background:${g.color}" onclick="openColourPicker(event,${g.id},'group')"></button>
       </div></td>
-      <td><button class="del-btn" title="Delete group" aria-label="Delete group" onclick="confirmRemoveGroup(${g.id})">${ICON.close}</button></td>
+      <td><button class="del-btn" title="Delete group" aria-label="Delete group" onclick="confirmRemoveGroup(${g.id})">${ICON.bin}</button></td>
     `;
 
     tbody.appendChild(tr);
@@ -4568,7 +4615,7 @@ function _renderGantt() {
 
       const arrow = hasChildren ? (collapsed ? ICON.right : ICON.down) : '';
       label.innerHTML =
-        `<span class="gantt-collapse" style="color:var(--gc-ink-3);margin-right:5px;flex-shrink:0;width:12px;display:inline-flex;cursor:pointer">${arrow}</span>` +
+        `<span class="gantt-collapse" style="color:var(--gc-ink-3);margin-right:5px;flex-shrink:0;width:16px;display:inline-flex;cursor:pointer">${arrow}</span>` +
         `<span class="task-num" style="min-width:22px">G${groupNumber(g)}</span>` +
         `<span style="width:8px;height:8px;border-radius:2px;background:${g.color};margin-right:7px;flex-shrink:0;display:inline-block"></span>` +
         `<span style="overflow:hidden;text-overflow:ellipsis">${escHtml(g.name)}</span>`;

@@ -1777,7 +1777,12 @@ button {
 .notes-btn {
   position: relative;
   flex-shrink: 0;
-  padding: 2px 4px;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -3px 0; /* 24px target without making the row taller */
+  padding: 0;
   font-size: 14px;
   line-height: 1;
   color: var(--sp-line-ctrl);
@@ -1798,8 +1803,8 @@ button {
 .notes-btn.has-notes::after {
   content: '';
   position: absolute;
-  top: 1px;
-  right: 1px;
+  top: 3px;
+  right: 2px;
   width: 5px;
   height: 5px;
   border-radius: 50%;
@@ -2069,15 +2074,17 @@ button {
 .cal-arrow svg,
 .notes-btn svg {
   display: block;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
 }
 
+/* Chip icon stays small; stroke raised so the line still draws at 1.4px (1.4 x 16 / 11) */
 .person-chip-icon svg {
   display: inline-block;
   width: 11px;
   height: 11px;
   vertical-align: -1px;
+  stroke-width: 2.04;
 }
 
 .cal-grid {
@@ -2728,6 +2735,33 @@ button {
          <button role="menuitem">Back up…</button>  …
        </div>
      </div>                                                                  */
+/* Icon-only buttons in the title bar are the same size as the sidebar toggle */
+.titlebar .icon-btn,
+.titlebar .settings-btn,
+.titlebar .help-btn {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+.titlebar .icon-btn svg { display: block; width: 16px; height: 16px; }
+/* Help: one question-mark icon button, just left of the gear, in every tool that has help */
+.help-btn[aria-expanded="true"],
+.help-btn.on {
+  color: var(--sp-accent-text);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+:root[data-theme^="github"] .help-btn[aria-expanded="true"],
+:root[data-theme^="github"] .help-btn.on {
+  color: var(--sp-accent);
+  background: var(--gh-sel-bg);
+  border-color: var(--gh-sel-line);
+  box-shadow: none;
+}
 .settings { position: relative; flex: none; }
 .settings-btn svg { width: 16px; height: 16px; display: block; }
 .settings-btn[aria-expanded="true"] {
@@ -2840,7 +2874,7 @@ button {
 
     <button class="btn side-toggle" id="sidebar-toggle" aria-expanded="true" aria-controls="sidebar"
             aria-label="Show or hide the sidebar" title="Sidebar">
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
     </button>
 
     <div class="brand"><a href="index.html">Todo</a><span class="ver" id="app-version"></span></div>
@@ -3009,8 +3043,8 @@ button {
 <script>
 // Small line icons for buttons (16px box, same stroke as the panel icon)
 const svgIcon = d => '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
-const ICON_PREV   = svgIcon('<path d="M10 3.5L5.5 8l4.5 4.5"/>');
-const ICON_NEXT   = svgIcon('<path d="M6 3.5L10.5 8 6 12.5"/>');
+const ICON_PREV   = svgIcon('<path d="M10 4l-4 4 4 4"/>');
+const ICON_NEXT   = svgIcon('<path d="M6 4l4 4-4 4"/>');
 const ICON_NOTES  = svgIcon('<path d="M3 4.5h10M3 8h10M3 11.5h6"/>');
 const ICON_PERSON = svgIcon('<circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.6-2.4 2.6-3.8 5-3.8s4.4 1.4 5 3.8"/>');
 

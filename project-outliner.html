@@ -169,6 +169,10 @@
   .btn.ghost:hover{background:var(--grey-bg);border-color:transparent}
   .btn.icon{display:inline-flex;align-items:center;justify-content:center;padding:5px 8px;color:var(--fg-muted)}
   .btn.icon:hover,.btn.icon.open{color:var(--fg)}
+  /* title-bar icon buttons (gear, help): the same raised face as .btn, as in the other tools */
+  .icon-btn{font:inherit;color:var(--sp-text);background:var(--sp-face);border:1px solid var(--sp-line-ctrl);border-radius:var(--sp-r-ctrl);box-shadow:var(--sp-raised);cursor:pointer}
+  .icon-btn:hover{background:var(--sp-face-hover)}
+  .icon-btn:active{transform:translateY(1px);background:var(--sp-pressed);box-shadow:var(--sp-held)}
 
   /* dropdown menus (project switcher + settings) */
   .settings{position:relative}
@@ -201,9 +205,9 @@
   .pt-row.drop-before{box-shadow:inset 0 2px 0 0 var(--accent)}
   .pt-row.drop-after{box-shadow:inset 0 -2px 0 0 var(--accent)}
   .pt-row.drop-into{box-shadow:inset 0 0 0 2px var(--accent);border-radius:var(--radius)}
-  .pt-acts{display:inline-flex;gap:2px;margin-left:8px;opacity:0;transition:opacity .12s}
+  .pt-acts{display:inline-flex;gap:2px;margin:-2px 0 -2px 8px;opacity:0;transition:opacity .12s}
   .pt-row:hover .pt-acts{opacity:1}
-  .pt-acts button{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:20px;border:none;background:transparent;color:var(--fg-muted);padding:1px 5px;border-radius:4px;font-size:12px;cursor:pointer}
+  .pt-acts button{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:none;background:transparent;color:var(--fg-muted);padding:0;border-radius:4px;font-size:12px;cursor:pointer}
   .pt-acts button:hover{background:var(--grey-bg);color:var(--fg)}
   .table-empty{padding:24px 16px;text-align:center;color:var(--fg-muted);font-size:13px}
 
@@ -217,7 +221,7 @@
   .nav-item:hover{background:var(--canvas);color:var(--fg)}
   .nav-item.active{background:var(--accent-bg);color:var(--accent);font-weight:600}
   .nav-ico{flex:0 0 auto;width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center}
-  .nav-ico svg{width:17px;height:17px}
+  .nav-ico svg{width:16px;height:16px;display:block}
   .nav-label{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .nav-badge{flex:0 0 auto;font-family:var(--mono);font-size:11px;min-width:18px;text-align:center;padding:0 6px;border-radius:20px;
     background:var(--grey-bg);color:var(--fg-muted);line-height:18px;font-weight:600}
@@ -383,7 +387,9 @@
   .task-due.empty{border-style:dashed;opacity:0;transition:opacity .12s}
   .task-row:hover .task-due.empty{opacity:.65}
   .task-due-hit:hover .task-due.empty{opacity:1}
-  .task-due-clear{border:none;background:none;color:var(--fg-muted);cursor:pointer;font-size:11px;line-height:1;padding:0 2px;opacity:0}
+  .task-due-clear{display:inline-grid;place-items:center;width:20px;height:20px;margin:-3px 0;border:none;background:none;color:var(--fg-muted);cursor:pointer;font-size:11px;line-height:1;padding:0;opacity:0;border-radius:4px}
+  .task-due-clear .ico{width:14px;height:14px}
+  .task-due-clear .ico path{stroke-width:1.6}
   .task-dur{flex:0 0 auto;border:1px solid var(--border);background:var(--bg);color:var(--fg-muted);border-radius:20px;
     font-size:11px;padding:1px 8px;cursor:pointer;white-space:nowrap;font-family:var(--mono);box-shadow:0 1px 2px rgba(31,35,40,.12)}
   .task-dur:hover{border-color:var(--fg-muted);color:var(--fg)}
@@ -420,12 +426,12 @@
   .task-state{flex:0 0 auto;font-size:11px;padding:1px 7px;border-radius:9px;border:1px solid var(--border-muted);color:var(--fg-muted)}
   .task-state-available{color:var(--green);border-color:var(--green)}
   .task-state-blocked{color:var(--red);border-color:var(--red)}
-  .task-del{flex:0 0 auto;border:none;background:none;color:var(--fg-muted);cursor:pointer;font-size:12px;opacity:0;padding:2px 4px;border-radius:4px}
+  .task-del{flex:0 0 auto;display:inline-grid;place-items:center;width:24px;height:24px;margin:-3px 0;border:none;background:none;color:var(--fg-muted);cursor:pointer;font-size:12px;opacity:0;padding:0;border-radius:4px}
   .task-row:hover .task-del{opacity:1}
   .task-del:hover{color:var(--red);background:var(--red-bg)}
   .task-note{font-size:12px;color:var(--red);margin-top:8px}
   /* Tasks-tab list: aligned columns */
-  .tk-pane-list .task-row{display:grid;grid-template-columns:14px 20px minmax(60px,1fr) 54px 96px 46px 38px minmax(0,148px) 82px 18px;gap:9px;align-items:center;padding:4px 8px}
+  .tk-pane-list .task-row{display:grid;grid-template-columns:14px 20px minmax(60px,1fr) 54px 96px 46px 38px minmax(0,148px) 82px 24px;gap:9px;align-items:center;padding:4px 8px}
   .tk-pane-list .tkc{display:flex;align-items:center;min-width:0}
   .tk-pane-list .tkc-grip,.tk-pane-list .tkc-check,.tk-pane-list .tkc-del{justify-content:center}
   .tk-pane-list .tkc-name{overflow:hidden}
@@ -566,10 +572,10 @@
   .lopt.inherited .inherit-tag{display:inline}
   .lopt.inherited input{opacity:.55}
   /* Small inline SVG icons inside buttons (replace text glyphs) */
-  button .ico{width:14px;height:14px;flex:none;vertical-align:-2px}
+  button .ico{width:16px;height:16px;flex:none;vertical-align:-3px}
   button .ico + *{margin-left:0}
   .btn > .ico:first-child{margin-right:4px}
-  .tl-addtask > .ico:first-child{margin-right:3px}
+  .tl-addtask > .ico:first-child{margin:-1px 3px -1px 0}
   /* Sentence case for labels whose text is stored lower-case (flex items, so ::first-letter applies) */
   .task-state::first-letter,.links-box .lopt .kind::first-letter,.lopt .inherit-tag::first-letter,.pt-lbl::first-letter{text-transform:uppercase}
   .lopt-all{border-bottom:1px solid var(--border);margin-bottom:2px;padding-bottom:6px!important}
@@ -641,7 +647,7 @@
   .hist-fixed-status{padding:5px 8px;font-weight:500;color:var(--fg)}
   .hist-lock{font-size:11px;color:var(--fg-muted);border:1px solid var(--border);border-radius:10px;padding:0 6px}
   .hist-row input,.hist-row select{padding:5px 8px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);color:var(--fg);width:100%}
-  .hist-del{border:none;background:transparent;color:var(--fg-muted);cursor:pointer;padding:2px 6px;border-radius:4px}
+  .hist-del{display:inline-grid;place-items:center;width:24px;height:24px;border:none;background:transparent;color:var(--fg-muted);cursor:pointer;padding:0;border-radius:4px}
   .hist-del:hover{background:var(--red-bg);color:var(--red)}
   .hist-est{font-size:11px;color:var(--yellow);border:1px solid var(--yellow);border-radius:10px;padding:0 6px;white-space:nowrap}
   .hist-timeline{list-style:none;margin:0;padding:0;display:grid;gap:5px}
@@ -781,7 +787,7 @@
   .tlpop[hidden]{display:none}
   .tlpop-head{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--border)}
   .tlpop-title{font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .tlpop-close{border:none;background:none;cursor:pointer;color:var(--fg-muted);font-size:14px;padding:0 2px}
+  .tlpop-close{display:inline-grid;place-items:center;width:24px;height:24px;border:none;background:none;cursor:pointer;color:var(--fg-muted);font-size:14px;padding:0;border-radius:4px}
   .tlpop-close:hover{color:var(--fg)}
   .tlpop-body{padding:10px;display:flex;flex-direction:column;gap:8px}
   .tlpop-row{display:flex;align-items:center;gap:8px}
@@ -791,7 +797,7 @@
   .tlpop-row input[type=text],.tlpop-row select{flex:1;min-width:0;padding:3px 6px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);color:var(--fg);font-family:inherit;font-size:12px}
   .tlpop-due{display:flex;align-items:center;gap:4px;flex:1;min-width:0}
   .tlpop-due input{flex:1;min-width:0}
-  .tlpop-nudge{flex:0 0 auto;border:1px solid var(--border);background:var(--bg);color:var(--fg-muted);border-radius:var(--radius);width:22px;height:23px;line-height:1;cursor:pointer;font-size:15px;padding:0}
+  .tlpop-nudge{flex:0 0 auto;border:1px solid var(--border);background:var(--bg);color:var(--fg-muted);border-radius:var(--radius);width:24px;height:24px;display:inline-grid;place-items:center;line-height:1;cursor:pointer;font-size:15px;padding:0}
   .tlpop-nudge:hover{border-color:var(--fg-muted);color:var(--fg)}
   .tlpop-row input[type=number]{width:56px}
   .tlpop-unit{color:var(--fg-muted);font-size:12px}
@@ -957,7 +963,7 @@
   .sel-col input{cursor:pointer;margin:0}
   /* expandable submission rows */
   .exp-col{width:1%;padding-right:0}
-  .exp-btn{border:none;background:transparent;color:var(--fg-muted);cursor:pointer;padding:2px 4px;
+  .exp-btn{display:inline-grid;place-items:center;width:24px;height:24px;border:none;background:transparent;color:var(--fg-muted);cursor:pointer;padding:0;
            border-radius:4px;font-size:11px;transition:transform .12s}
   .exp-btn:hover{background:var(--grey-bg);color:var(--fg)}
   .exp-btn.open{transform:rotate(90deg)}
@@ -1877,6 +1883,33 @@
          <button role="menuitem">Back up…</button>  …
        </div>
      </div>                                                                  */
+/* Icon-only buttons in the title bar are the same size as the sidebar toggle */
+.titlebar .icon-btn,
+.titlebar .settings-btn,
+.titlebar .help-btn {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+.titlebar .icon-btn svg { display: block; width: 16px; height: 16px; }
+/* Help: one question-mark icon button, just left of the gear, in every tool that has help */
+.help-btn[aria-expanded="true"],
+.help-btn.on {
+  color: var(--sp-accent-text);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+:root[data-theme^="github"] .help-btn[aria-expanded="true"],
+:root[data-theme^="github"] .help-btn.on {
+  color: var(--sp-accent);
+  background: var(--gh-sel-bg);
+  border-color: var(--gh-sel-line);
+  box-shadow: none;
+}
 .settings { position: relative; flex: none; }
 .settings-btn svg { width: 16px; height: 16px; display: block; }
 .settings-btn[aria-expanded="true"] {
@@ -2001,23 +2034,18 @@
 <header class="titlebar">
   <button class="btn side-toggle" id="sideToggle" aria-expanded="true"
           aria-controls="sidebar" aria-label="Show or hide the sidebar" title="Sidebar">
-    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
   </button>
   <div class="brand">Project Outliner<span class="ver">v1</span></div>
   <div class="proj">
     <button class="proj-btn" id="projBtn" aria-haspopup="true" aria-expanded="false">
       <span id="projName" class="proj-name"></span>
-      <span class="proj-caret"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg></span>
+      <span class="proj-caret"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg></span>
     </button>
     <div class="menu" id="projMenu" role="menu" hidden></div>
   </div>
   <div class="spacer"></div>
-  <button class="btn icon" id="helpBtn" aria-label="How it works" title="How it works">
-    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
-      <path fill="currentColor" d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8z"/>
-      <path fill="currentColor" d="M6.3 6.1c.1-.9.9-1.7 2-1.7 1.2 0 2.1.8 2.1 1.9 0 .9-.5 1.3-1.1 1.7-.5.4-.7.6-.7 1.1v.3H7.4v-.4c0-.9.4-1.4 1-1.8.5-.4.8-.6.8-1 0-.5-.4-.8-.9-.8s-.9.3-.9.8H6.3zm1.1 5.3a.8.8 0 1 1 1.6 0 .8.8 0 0 1-1.6 0z"/>
-    </svg>
-  </button>
+  <button class="icon-btn help-btn" id="helpBtn" type="button" aria-label="Help" title="Help" aria-haspopup="dialog" aria-controls="helpOverlay"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.25"/><path d="M6.3 6.3a1.75 1.75 0 0 1 3.4.6c0 1.15-1.7 1.45-1.7 2.6"/><path d="M8 11.5v.05"/></svg></button>
   <div class="settings">
     <button class="icon-btn settings-btn" id="settingsBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="settingsMenu" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
     <div class="menu settings-menu" id="settingsMenu" role="menu" aria-label="Settings" hidden>
@@ -2046,8 +2074,8 @@
   <div class="timebar-inner">
     <span class="timebar-label">Viewing as at <b id="timebarDate"></b></span>
     <div class="timebar-nav">
-      <button class="btn small" id="timePrev" title="Previous key date" aria-label="Previous key date"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg></button>
-      <button class="btn small" id="timeNext" title="Next key date" aria-label="Next key date"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button>
+      <button class="btn small" id="timePrev" title="Previous key date" aria-label="Previous key date"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4l-4 4 4 4"/></svg></button>
+      <button class="btn small" id="timeNext" title="Next key date" aria-label="Next key date"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></button>
     </div>
     <span class="timebar-note">Read-only. Item states are historical; the outline structure is not versioned.</span>
     <button class="btn small primary" id="timeToday">Return to today</button>
@@ -3147,23 +3175,23 @@ const TAB_GROUPS = [
 ];
 let groupLast = { "g-project":"project", "g-contract":"rfi", "g-deliverables":"tasks", "g-audit":"activity" };
 let navCollapsed = localStorage.getItem("po_navCollapsed")==="1";
-const SVGI = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const SVGI = p => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const NAV_ICONS = {
-  project: SVGI('<rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/>'),
-  tasks: SVGI('<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 5.5l1.2 1.2L7.6 4.3M4 11.5l1.2 1.2L7.6 10.3M4 17.5l1.2 1.2L7.6 16.3"/>'),
-  todo: SVGI('<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M8 12.3l2.5 2.5 5.4-5.9"/>'),
-  blockers: SVGI('<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>'),
-  timeline: SVGI('<path d="M4 4v16"/><path d="M4 8h11M4 13h15M4 18h7"/><circle cx="16" cy="8" r="1.4"/><circle cx="20" cy="13" r="1.4"/><circle cx="12" cy="18" r="1.4"/>'),
-  activity: SVGI('<circle cx="12" cy="12" r="9"/><path d="M12 7.3V12l3 1.9"/>'),
-  report: SVGI('<path d="M4 20h16"/><rect x="5.2" y="12" width="3.2" height="6" rx="0.6"/><rect x="10.4" y="6.5" width="3.2" height="11.5" rx="0.6"/><rect x="15.6" y="9.5" width="3.2" height="8.5" rx="0.6"/>'),
-  issues: SVGI('<path d="M4 15v3.5A1.5 1.5 0 005.5 20h13a1.5 1.5 0 001.5-1.5V15"/><path d="M12 3.5v11M7.8 7.7L12 3.5l4.2 4.2"/>'),
-  rfi: SVGI('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.5 2.5 0 114.6 1.2c-.6 1-2.1 1.2-2.1 2.8"/><circle cx="12" cy="16.6" r="0.6" fill="currentColor" stroke="none"/>'),
-  ew: SVGI('<path d="M12 3.5L2.5 20h19L12 3.5z"/><path d="M12 10v4.2"/><circle cx="12" cy="17" r="0.6" fill="currentColor" stroke="none"/>'),
-  ce: SVGI('<circle cx="12" cy="12" r="9"/><path d="M13.6 8.6c-.6-.6-1.5-.9-2.4-.7-1.2.2-1.8 1-1.7 2 .3 2.3 4.7 1.3 5 3.6.1 1-.6 2-1.9 2.2-1 .2-2-.1-2.7-.8M8.8 12.8h5.2"/>'),
-  info: SVGI('<path d="M4 6.5h9M4 11h9M4 15.5h5.5"/><circle cx="17.5" cy="15.5" r="4.2"/><path d="M16.4 14.4a1.15 1.15 0 111.75 1c-.45.32-.85.5-.85 1.1"/><circle cx="17.5" cy="18.4" r="0.5" fill="currentColor" stroke="none"/>'),
-  notes: SVGI('<path d="M6 3.5h8.5L18 7v11.5a1.5 1.5 0 01-1.5 1.5h-9A1.5 1.5 0 016 18.5z"/><path d="M13.5 3.5V7H17"/><path d="M8.5 11h7M8.5 14.5h4.5"/>'),
-  doc: SVGI('<path d="M13 3H6.6A1.6 1.6 0 005 4.6v14.8A1.6 1.6 0 006.6 21h10.8a1.6 1.6 0 001.6-1.6V9z"/><path d="M13 3v6h6M8.6 13.5h6.8M8.6 16.8h6.8"/>'),
-  sub: SVGI('<path d="M12 3.2l8 4v9.6l-8 4-8-4V7.2z"/><path d="M4 7.2l8 4 8-4M12 11.2v9.6"/>'),
+  project: SVGI('<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/>'),
+  tasks: SVGI('<path d="M7.5 4h6M7.5 8h6M7.5 12h6"/><path d="M2.5 4l1 1 1.8-2M2.5 8l1 1 1.8-2M2.5 12l1 1 1.8-2"/>'),
+  todo: SVGI('<rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M5.4 8.2l1.8 1.8 3.4-3.8"/>'),
+  blockers: SVGI('<circle cx="8" cy="8" r="5.75"/><path d="M3.9 3.9l8.2 8.2"/>'),
+  timeline: SVGI('<path d="M2.5 2.5v11"/><path d="M5 4.5h5M7 8h6.5M5 11.5h3.5"/>'),
+  activity: SVGI('<circle cx="8" cy="8" r="5.75"/><path d="M8 5v3l2 1.3"/>'),
+  report: SVGI('<path d="M2.5 13.5h11"/><path d="M4.75 11V7.5M8 11V3M11.25 11V5.5"/>'),
+  issues: SVGI('<path d="M8 10V3M5 6l3-3 3 3M3 11v2h10v-2"/>'),
+  rfi: SVGI('<circle cx="8" cy="8" r="6.25"/><path d="M6.3 6.3a1.75 1.75 0 0 1 3.4.6c0 1.15-1.7 1.45-1.7 2.6"/><path d="M8 11.5v.05"/>'),
+  ew: SVGI('<path d="M8 2.5l6 10.5H2z"/><path d="M8 6.5v3"/><path d="M8 11.5v.05"/>'),
+  ce: SVGI('<circle cx="8" cy="8" r="6.25"/><path d="M10 6.1c-.4-.5-1.1-.8-1.9-.8-1 0-1.8.6-1.8 1.4 0 1.8 3.6 1.1 3.6 2.9 0 .8-.8 1.4-1.8 1.4-.8 0-1.5-.3-1.9-.8M8 4v1.3M8 10.7V12"/>'),
+  info: SVGI('<path d="M2.5 4h11M2.5 8h5M2.5 12h4.5"/><path d="M9.7 8.4a1.75 1.75 0 0 1 3.4.6c0 1.15-1.7 1.45-1.7 2.6"/><path d="M11.4 13.6v.05"/>'),
+  notes: SVGI('<rect x="3" y="2.5" width="10" height="11" rx="1.5"/><path d="M5.5 6h5M5.5 8.5h5M5.5 11h3"/>'),
+  doc: SVGI('<path d="M4 2h5l3 3v9H4z"/><path d="M9 2v3h3"/>'),
+  sub: SVGI('<path d="M8 2l5.5 3v6L8 14l-5.5-3V5z"/><path d="M2.5 5L8 8l5.5-3M8 8v6"/>'),
 };
 function navBadge(b){
   if(b.hot) return b.n ? `<span class="nav-badge hot">${b.n}</span>` : `<span class="nav-hotdot"></span>`;
@@ -4206,9 +4234,9 @@ function renderTlPop(){
       <div class="tlpop-row"><label>Name</label><input type="text" data-tlpopname value="${esc(t.name)}" placeholder="Task name"${dis}></div>
       <div class="tlpop-row"><label>Area</label><select data-tlpoparea${dis}>${areaOptionsHtml(f.node.id)}</select></div>
       <div class="tlpop-row"><label>Due</label><div class="tlpop-due">
-        ${ro ? "" : `<button class="tlpop-nudge" data-tlpopnudge="-1" title="Back one day" aria-label="Back one day"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg></button>`}
+        ${ro ? "" : `<button class="tlpop-nudge" data-tlpopnudge="-1" title="Back one day" aria-label="Back one day"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4l-4 4 4 4"/></svg></button>`}
         <input type="date" data-tlpopdue value="${t.due||""}"${dis}>
-        ${ro ? "" : `<button class="tlpop-nudge" data-tlpopnudge="1" title="Forward one day" aria-label="Forward one day"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button>`}
+        ${ro ? "" : `<button class="tlpop-nudge" data-tlpopnudge="1" title="Forward one day" aria-label="Forward one day"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></button>`}
       </div></div>
       <div class="tlpop-row"><label>Type</label><div class="tlpop-kind">
         ${kindBtn("eng", "Eng", !(t.kind==="dwg"||t.kind==="client"))}
@@ -5085,14 +5113,11 @@ function ptNode(n, depth){
             return `<span class="pt-tasks${p.done===p.total?" done":avail?" avail":""}" title="${p.done}/${p.total} design tasks done${avail?` · ${p.total-p.done} available`:""}">✓ ${p.done}/${p.total}</span>`; })()}
           <span class="pt-acts"${isReadOnly()?' hidden':''}>
             <button data-editdeps="${n.id}" title="Dependencies" aria-label="Edit dependencies">
-              <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false">
-                <path fill="currentColor" d="M7.06 4.94a3.5 3.5 0 0 1 4.95 4.95l-1.77 1.77a.75.75 0 1 1-1.06-1.06l1.77-1.77a2 2 0 0 0-2.83-2.83L6.35 7.77A.75.75 0 1 1 5.29 6.7l1.77-1.77z"/>
-                <path fill="currentColor" d="M8.94 11.06a3.5 3.5 0 0 1-4.95-4.95l1.77-1.77a.75.75 0 0 1 1.06 1.06L5.05 7.17a2 2 0 0 0 2.83 2.83l1.77-1.77a.75.75 0 1 1 1.06 1.06l-1.77 1.77z"/>
-              </svg>
+              <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.6 9.4l2.8-2.8"/><path d="M7.3 4.5l1.2-1.2a2.5 2.5 0 0 1 3.5 3.5l-1.2 1.2"/><path d="M8.7 11.5l-1.2 1.2a2.5 2.5 0 0 1-3.5-3.5l1.2-1.2"/></svg>
             </button>
             <button data-add="${n.id}" title="Add sub-area" aria-label="Add sub-area"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button>
-            <button data-rename="${n.id}" title="Rename" aria-label="Rename"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2.5l3 3L6 13H3v-3z"/><path d="M9 4l3 3"/></svg></button>
-            <button data-del="${n.id}" title="Delete" aria-label="Delete"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4h11M6.5 4V2.5h3V4M4 4l.7 9.5h6.6L12 4"/><path d="M6.8 6.5v4.5M9.2 6.5v4.5"/></svg></button>
+            <button data-rename="${n.id}" title="Rename" aria-label="Rename"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.2 2.6l2.2 2.2L6 12.2l-3 .8.8-3z"/></svg></button>
+            <button data-del="${n.id}" title="Delete" aria-label="Delete"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg></button>
           </span>
         </span>
         <span class="pt-evs">${evCols}</span>
@@ -5470,7 +5495,7 @@ function cell(it, c, def, reg){
   if(c.type==="expander"){
     const open = subExpanded.has(it.id);
     return `<td class="exp-col"><button class="exp-btn${open?" open":""}" data-expand="${it.id}"
-      title="${open?"Collapse":"Expand"}" aria-expanded="${open}" aria-label="${open?"Collapse":"Expand"}"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button></td>`;
+      title="${open?"Collapse":"Expand"}" aria-expanded="${open}" aria-label="${open?"Collapse":"Expand"}"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></button></td>`;
   }
   if(c.type==="selectbox") return isReadOnly() ? `<td class="sel-col"></td>`
     : `<td class="sel-col"><input type="checkbox" data-docsel="${it.id}" ${docSel.has(it.id)?"checked":""}></td>`;
@@ -5908,7 +5933,7 @@ function openReading(id, reg, opts){
   const rcb = document.getElementById("readCloseBtn"); if(rcb) rcb.textContent = back ? "Back" : "Close";
   document.getElementById("readOverlay").classList.add("open");
 }
-const RC_CLOSE_SVG = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>', RC_BACK_SVG = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg>';
+const RC_CLOSE_SVG = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>', RC_BACK_SVG = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4l-4 4 4 4"/></svg>';
 function closeReading(){
   if(readStack.length){ const prev = readStack.pop(); openReading(prev.id, prev.reg, {back:true}); return; }
   closeReadingFull();
@@ -6598,7 +6623,7 @@ function renderPkgList(){
         <span class="pkgdoc-num">${esc(d.ref)}${warn}</span>
         <span class="pkgdoc-title">${esc(d.title||"\u2014")}</span>
         ${revCtl}
-        ${editable?`<button type="button" class="hist-del" data-pkgremove="${d.id}" title="Remove from package">\u2715</button>`:`<span></span>`}
+        ${editable?`<button type="button" class="hist-del" data-pkgremove="${d.id}" title="Remove from package" aria-label="Remove from package"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>`:`<span></span>`}
       </div>`;
     }).join("");
 }
