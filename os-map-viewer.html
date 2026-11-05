@@ -1723,19 +1723,29 @@ kbd {
   color: var(--sp-text-muted);
 }
 .menu .theme-choice { display: flex; margin: 2px 6px 6px; }
+/* Drawn in full here: the theme's ".menu button" rule (no border, flat,
+   left-aligned rows) would otherwise strip the switch's buttons */
 .menu .theme-choice button {
   flex: 1;
   width: auto;
   text-align: center;
   padding: 3px 8px;
   min-height: 26px;
+  margin: 0 0 0 -1px;
   font-size: var(--sp-size-small);
+  color: var(--sp-text);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: 0;
+  box-shadow: var(--sp-highlight);
 }
+.menu .theme-choice button:first-child { margin-left: 0; border-radius: var(--sp-r-ctrl) 0 0 var(--sp-r-ctrl); }
+.menu .theme-choice button:last-child  { border-radius: 0 var(--sp-r-ctrl) var(--sp-r-ctrl) 0; }
 /* menu rows hover blue in Platinum; the theme switch is a switch, not a row */
 .menu .theme-choice button:hover,
 .menu .theme-choice button:focus-visible { color: var(--sp-text); background: var(--sp-face-hover); }
 .menu .theme-choice button.on,
-.menu .theme-choice button.on:hover { color: var(--sp-accent-text); background: var(--sp-pressed); }
+.menu .theme-choice button.on:hover { color: var(--sp-accent-text); font-weight: 600; background: var(--sp-pressed); box-shadow: var(--sp-held); }
 :root[data-theme^="github"] .menu .theme-choice button:hover { background: var(--gh-hover); }
 :root[data-theme^="github"] .menu .theme-choice button.on,
 :root[data-theme^="github"] .menu .theme-choice button.on:hover { color: var(--sp-text); background: var(--gh-chip); }
