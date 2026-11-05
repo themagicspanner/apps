@@ -2418,6 +2418,42 @@ sup {
 .frac .frac {
   font-size: 0.94em;
 }
+/* Vectors and matrices: values in a grid between square brackets drawn as borders, so they
+   stretch to any height and print in the text colour. */
+.mat {
+  display: inline-flex;
+  vertical-align: middle;
+  align-items: stretch;
+  margin: 0.15em 0.1em;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.mat .mg {
+  display: inline-grid;
+  column-gap: 0.85em;
+  padding: 0.05em 0.3em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.mat .mb {
+  width: 0.28em;
+  border: 1px solid currentColor;
+}
+.mat .ml {
+  border-right: 0;
+}
+.mat .mr {
+  border-left: 0;
+}
+.msz {
+  font: 0.72em var(--sans);
+  color: var(--ink-2);
+  margin-left: 0.5em;
+  white-space: nowrap;
+}
+.ix {
+  font-style: normal;
+}
 .sqrt {
   white-space: nowrap;
 }
@@ -2590,6 +2626,12 @@ sup {
 .ct tr.gov td {
   font-weight: 600;
   background: #f2f6fa;
+}
+/* The 'total' row under a table */
+.ct tr.tot td {
+  font-weight: 600;
+  border-top: 1.5px solid var(--ink);
+  border-bottom: 0;
 }
 .ct tr.active td {
   background: var(--active);
@@ -3615,7 +3657,11 @@ sup {
       <dt><code>table route hide HGL, x</code></dt><dd>Still works out the hidden columns and row calcs, but leaves them out of the table. The governing row's working still shows them. Tables too wide for the page shrink slightly, then split into stacked parts with the row labels repeated.</dd>
       <dt><code>OD = pick(bore, 63 mm)</code></dt><dd>An input chosen from a menu on the sheet: the row values of a lookup table, or a list such as <code>pick(2, 4, 6; 4)</code>. Labels work too: <code>fluid = pick(rho_fl, water)</code>, then <code>rho_fl(fluid, T)</code>.</dd>
       <dt><code>lookup rho_fl</code></dt><dd>A reference table read like a function: heading row <code>| fluid \ T [degC] | 10 | 20 |</code> then rows, and <code>rho_fl(water, T)</code> interpolates. <code>.step</code>, <code>.stepup</code>, <code>.clamp</code> and <code>.exact</code> change how it reads; <code>[unit]</code> after the name sets the cell unit; <code>hidden</code> keeps it off the sheet.</dd>
-      <dt><code>max(route.p)</code>, <code>route.p[C]</code></dt><dd>Use a table's column or a single row's value anywhere else in the calc.</dd>
+      <dt><code>table beam for x from 0 m to L step 1 m</code></dt><dd>A generated table: one row per value, with no <code>|</code> rows. Also <code>for x in [2, 4, 8] m</code>, and <code>for b in [200, 250] mm, h in [400, 500] mm</code> for every combination.</dd>
+      <dt><code>table loads total G, Q</code></dt><dd>A Total row under those columns. Combines with <code>hide</code> and <code>noworking</code>.</dd>
+      <dt><code>max(route.p)</code>, <code>route.p[C]</code></dt><dd>Use a table's column or a single row's value anywhere else in the calc. A whole column <code>route.p</code> is a vector, so <code>sum(route.p)</code>, <code>mean(route.p)</code> and the rest work on it. In a generated table, <code>beam.M[3]</code> is the third row.</dd>
+      <dt><code>v = [1, 2, 3] m</code>, <code>A = [2, 1; 1, 3]</code></dt><dd>A vector (a column) and a matrix: commas between values, <code>;</code> between rows, a unit after the bracket for them all. <code>v[2]</code> and <code>A[2, 1]</code> pick a value, counting from 1.</dd>
+      <dt><code>A*B</code>, <code>A^-1</code>, <code>A^T</code>, <code>solve(A, b)</code></dt><dd>Matrix product (two vectors give the dot product), inverse, transpose, and the x that solves A x = b. <code>+</code> and <code>-</code> work value by value, and functions such as <code>sqrt</code> apply to each value.</dd>
       <dt><code>interp(x, t.x, t.y)</code></dt><dd>Linear interpolation in a table's columns. Values outside the table are flagged rather than extrapolated.</dd>
       <dt><code>plot x from 0 m to R</code></dt><dd>Graph functions of x. Put each curve on an indented line underneath, like <code>y = x*tan(theta) - g_n*x^2/(2*v_0^2*cos(theta)^2) -&gt; m</code> or just <code>h_wall</code> for a limit line. Curves in the same units share a graph; others get their own graph stacked below. The largest value on each curve is marked.</dd>
       <dt><code>plot x in route</code></dt><dd>Graph a table's rows against one of its columns, using its columns and row calcs, e.g. <code>HGL</code> and <code>z_g</code> on indented lines.</dd>
@@ -3627,6 +3673,7 @@ sup {
       <dt>Saving</dt><dd>Save gives an HTML calc sheet that anyone can open and print in a browser, with the source inside so Calc pad can open it again. The arrow beside Save offers the plain-text source (Ctrl+Shift+S) and a live sheet: the calc with its inputs editable on the sheet, for someone without Calc pad to try values in.</dd>
       <dt><code>// note</code> at the start of a line</dt><dd>A note that stays out of the calc.</dd>
       <dt>Functions</dt><dd>sqrt abs min max sin cos tan asin acos atan atan2 ln log exp floor ceil round if(test, a, b) interp</dd>
+      <dt>Vector functions</dt><dd>sum mean stdev count product cumsum det inv transpose solve identity zeros ones dot cross norm rows cols length range reverse sort row col</dd>
     </dl>
     <p><button class="btn sm" id="btnHelpRef">Open the full reference</button> Every function, unit and symbol, with examples you can insert.</p>
     <p><button class="btn sm" id="btnExample">Add the example calc</button> It opens as a new calc in the current project.</p>
@@ -3702,13 +3749,25 @@ let liveIssued = ''; // the source as issued, to show what has been changed and 
                                 e.g. a force is [1, 1, -2, 0]
                             h = display hint: the unit it should be shown in
                                 {label, f, d}, where f converts SI -> that unit
+     Array      {m:true, r, c, a, d, h}   a vector (r × 1, a column as in
+                            Mathcad) or matrix: values a[] in SI, row by row,
+                            sharing one d and h. A 1 × 1 result is a Quantity.
+                            isArr(q) tells them apart; one(q) refuses an array
+                            where a single value is needed (checks, if tests,
+                            table cells and row calcs, graphs, lookups).
      Unit       {label, f, d}  e.g. kN = {label:'kN', f:1000, d:[1,1,-2,0]}
-     AST node   {t:'num'|'qty'|'var'|'neg'|'bin'|'cmp'|'call', ...}
+     AST node   {t:'num'|'qty'|'var'|'neg'|'bin'|'cmp'|'call'|'mat'|'idx'|'tr', ...}
+                 'mat' is [a, b; c, d] (values in .args), 'idx' is v[i] or
+                 A[i, j], 'tr' is A^T. Vector maths is arrBin() and vecFn().
      Statement  {type:'calc'|'check'|'table'|'lookup'|'plot'|'heading'|
                  'prose'|'list'|'note'|'rule'|'blank', line, end, ...}
                  A 'note' is a line that only carries a message, such as a
                  'section UKB ...' line from the section library Calc pad
                  no longer has.
+     Table      rows written as | rows, or generated by 'for x from a to b
+                 step s' / 'for x in v' (t.gen; rows made by genRows() in
+                 evaluateDoc). A whole column t.c evaluates to a vector
+                 (tableRef); 'total a, b' adds a footer row (t.totals).
 
    FILE LAYOUT
      Units and dimensions       unit table, display-unit rules
@@ -3963,6 +4022,7 @@ function lookupHint(d, f) {
 // Decides which unit to show a quantity in. A unit the user typed is kept where sensible;
 // otherwise the AUTO table picks one (kN, kNm, MPa, mm...). Plain numbers get no unit,
 // except angles and percentages, which keep °, rad or %.
+// A vector or matrix is shown in one unit, chosen from its largest value.
 function chooseDisplay(q) {
   if (isDimless(q.d)) {
     if (q.h && ['deg', '%', 'rad'].includes(q.h.label)) return q.h;
@@ -3970,7 +4030,7 @@ function chooseDisplay(q) {
   }
   const a = AUTO[dkey(q.d)];
   if (q.h && dimEq(q.h.d, q.d) && (q.h.lit || !a || a.list.includes(q.h.label))) return q.h;
-  if (a) return parseUnit(a.pick(q.v));
+  if (a) return parseUnit(a.pick(q.m ? Math.max(...q.a.map(Math.abs)) : q.v));
   return siUnit(q.d);
 }
 
@@ -4053,7 +4113,7 @@ function tokenize(s) {
       i += 2;
       continue;
     }
-    if ('+-*/^(),<>;'.includes(c) || CHARMAP[c]) {
+    if ('+-*/^(),<>;[]'.includes(c) || CHARMAP[c]) {
       toks.push({ t: 'op', v: CHARMAP[c] || c, p: i });
       i++;
       continue;
@@ -4085,8 +4145,41 @@ const FUNCS = {
   floor: [1, 1],
   ceil: [1, 1],
   round: [1, 1],
-  if: [3, 3]
+  if: [3, 3],
+  // Vectors and matrices (v41). A function the calc defines with one of these names takes its
+  // place, so a calc written before they existed keeps working.
+  sum: [1, 99],
+  mean: [1, 99],
+  count: [1, 99],
+  stdev: [1, 99],
+  product: [1, 99],
+  cumsum: [1, 1],
+  det: [1, 1],
+  inv: [1, 1],
+  transpose: [1, 1],
+  solve: [2, 2],
+  identity: [1, 1],
+  zeros: [1, 2],
+  ones: [1, 2],
+  dot: [2, 2],
+  cross: [2, 2],
+  norm: [1, 1],
+  rows: [1, 1],
+  cols: [1, 1],
+  length: [1, 1],
+  range: [2, 3],
+  reverse: [1, 1],
+  sort: [1, 1],
+  row: [2, 2],
+  col: [2, 2]
 };
+// The vector and matrix functions added in v41, which a function the calc defines may replace.
+const VEC_FUNCS = new Set(['sum', 'mean', 'count', 'stdev', 'product', 'cumsum', 'det', 'inv', 'transpose', 'solve', 'identity', 'zeros', 'ones', 'dot', 'cross', 'norm', 'rows', 'cols', 'length', 'range', 'reverse', 'sort', 'row', 'col']);
+// The [min, max] arguments of the built-in function a call to `name` means, or undefined when
+// there is none (or the calc's own function of that name replaces it).
+const builtinFn = name => (Object.hasOwn(FUNCS, name) && !(VEC_FUNCS.has(name) && userFns.has(name)) ? FUNCS[name] : undefined);
+// True for a built-in function name the calc can't use for a function of its own.
+const fixedFn = name => Object.hasOwn(FUNCS, name) && !VEC_FUNCS.has(name);
 
 // Functions the user defines with `name(a, b) = expression`, by name. Rebuilt on every parse.
 // A definition line is: name, then a bracketed list of value names, then = and the expression.
@@ -4101,7 +4194,9 @@ const FUNC_DEF_RE = new RegExp(
 const CMPS = ['<', '<=', '>', '>=', '==', '!='];
 
 // Parses one expression into an AST by recursive descent. Precedence, lowest first:
-//   comparison  <  + -  <  * /  <  unary minus  <  ^  <  numbers, names, calls, brackets
+//   comparison  <  + -  <  * /  <  unary minus  <  ^  <  numbers, names, calls, brackets, [ ]
+// [1, 2, 3] is a vector and [1, 2; 3, 4] a matrix (node 'mat'), v[2] and A[2, 1] pick one value
+// (node 'idx'), and A^T is the transpose (node 'tr').
 // `vars` is every name the calc defines. A defined name always beats a unit of the same name,
 // so once t is a thickness, '2 t' means 2 × t, not 2 tonnes.
 function parseExpr(src, vars) {
@@ -4158,6 +4253,14 @@ function parseExpr(src, vars) {
   function pow() {
     const b = primary();
     if (isOp('^')) {
+      // A^T is the transpose. Where the calc defines a value T, the parser can't tell, so it
+      // reads a power and ev() transposes when the left side turns out to be a matrix.
+      const nt = toks[k + 1],
+        after = toks[k + 2];
+      if (nt && nt.t === 'id' && nt.v === 'T' && !vars.has('T') && !(after && after.t === 'op' && after.v === '(')) {
+        k += 2;
+        return { t: 'tr', a: b };
+      }
       next();
       return { t: 'bin', op: '^', a: b, b: unary() };
     }
@@ -4203,6 +4306,36 @@ function parseExpr(src, vars) {
   // The smallest pieces: a number (perhaps with units), a name, a function call or a bracketed expression.
   function primary() {
     const t = peek();
+    // A vector or matrix: values split by commas, rows by semicolons, then perhaps a unit for
+    // them all. A single row is a vector, which is a column as in Mathcad, so [1, 2, 3] and
+    // [1; 2; 3] are the same.
+    if (isOp('[')) {
+      next();
+      if (isOp(']')) throw new CalcError('[ ] needs at least one value, like [1, 2, 3]');
+      const rows = [[]];
+      for (;;) {
+        rows[rows.length - 1].push(cmp());
+        if (isOp(',')) {
+          next();
+          continue;
+        }
+        if (isOp(';')) {
+          next();
+          rows.push([]);
+          continue;
+        }
+        break;
+      }
+      expect(']');
+      if (rows.some(r => r.length !== rows[0].length)) throw new CalcError('Every row of a matrix needs the same number of values');
+      const one = rows.length === 1;
+      const node = { t: 'mat', r: one ? rows[0].length : rows.length, c: one ? 1 : rows[0].length, args: rows.flat() };
+      // Exactly as after a number: a unit applies to every value, and a name or bracket that
+      // isn't a unit (a defined name always beats a unit) multiplies: [1, 2] k is [1, 2] × k.
+      if (isUnitId(peek())) node.unit = unitExpr();
+      else if (peek().t === 'id' || isOp('(')) return { t: 'bin', op: '*', a: node, b: pow(), implicit: true };
+      return node;
+    }
     if (t.t === 'num') {
       next();
       // A number followed by a unit is a single quantity, e.g. 12 kN/m.
@@ -4267,7 +4400,7 @@ function parseExpr(src, vars) {
         return { t: 'lcall', table: lk[1], mode, args };
       }
       if (isOp('(')) {
-        if (!FUNCS[t.v] && !userFns.has(t.v)) throw new CalcError(`There's no function called ${t.v}()`);
+        if (!Object.hasOwn(FUNCS, t.v) && !userFns.has(t.v)) throw new CalcError(`There's no function called ${t.v}()`);
         next();
         const args = [];
         if (!isOp(')')) {
@@ -4280,12 +4413,32 @@ function parseExpr(src, vars) {
         expect(')');
         // Built-in functions are checked for the right number of values here, so a definition
         // such as f(x) = sqrt() is refused on its own line rather than failing when drawn.
-        const ar = FUNCS[t.v];
+        const ar = builtinFn(t.v);
         if (ar && (args.length < ar[0] || args.length > ar[1]))
           throw new CalcError(
             `${t.v}() takes ${ar[0] === ar[1] ? ar[0] : ar[0] + ' or more'} value${ar[1] === 1 ? '' : 's'}`
           );
         return { t: 'call', fn: t.v, args };
+      }
+      // v[2] or A[2, 1]: one value of a vector or matrix. A table reference such as t.p[C]
+      // keeps its row label as text and stays a name.
+      const bi = t.v.indexOf('[');
+      if (bi > 0 && !t.v.slice(0, bi).includes('.')) {
+        const inner = t.v.slice(bi + 1, -1),
+          parts = [];
+        let depth = 0,
+          from = 0;
+        for (let j = 0; j <= inner.length; j++) {
+          const ch = inner[j];
+          if (ch === '(') depth++;
+          else if (ch === ')') depth--;
+          else if (j === inner.length || (ch === ',' && depth === 0)) {
+            parts.push(inner.slice(from, j).trim());
+            from = j + 1;
+          }
+        }
+        if (parts.some(x => !x)) throw new CalcError(`Put a number in the brackets, like ${t.v.slice(0, bi)}[2] or ${t.v.slice(0, bi)}[2, 1]`);
+        return { t: 'idx', a: { t: 'var', name: t.v.slice(0, bi) }, args: parts.map(x => parseExpr(x, vars)), raw: inner.trim() };
       }
       return { t: 'var', name: t.v };
     }
@@ -4330,17 +4483,17 @@ function parseDesc(c) {
 function needsMore(code) {
   let depth = 0;
   for (const ch of code) {
-    if (ch === '(') depth++;
-    else if (ch === ')') depth--;
+    if (ch === '(' || ch === '[') depth++;
+    else if (ch === ')' || ch === ']') depth--;
   }
-  return depth > 0 || /(\+|-|\*|\/|\^|,|=|<|·|×)\s*$/.test(code);
+  return depth > 0 || /(\+|-|\*|\/|\^|,|;|=|<|·|×)\s*$/.test(code);
 }
 
 // Works out what kind of line this is from how it starts. The order matters.
 // A line that merely begins with a keyword ("check the pump...", "plot the results...",
 // "table 1 shows...") is prose unless it has the keyword's shape, or, for
 // table and plot, the next line continues it (a pipe row or an indented curve).
-const TABLE_SHAPE_RE = new RegExp(`^table\\s+${ID_RE_SRC}\\s*(hide\\b|noworking\\b|//|$)`);
+const TABLE_SHAPE_RE = new RegExp(`^table\\s+${ID_RE_SRC}\\s*(hide\\b|noworking\\b|total\\b|for\\s+${ID_RE_SRC}\\s+(from|in)\\b|//|$)`);
 const LOOKUP_SHAPE_RE = new RegExp(`^lookup\\s+${ID_RE_SRC}\\s*(\\[|hidden\\b|//|$)`);
 // Matches 'lookup name [unit] [hidden] [// comment]'.
 const LOOKUP_RE = new RegExp(`^lookup\\s+(${ID_RE_SRC})(?:\\s*\\[([^\\]]+)\\])?(?:\\s+(hidden))?\\s*(?://(.*))?$`);
@@ -4411,14 +4564,75 @@ function pageSetup(meta) {
   };
 }
 
-// Matches 'table name [hide a, b] [noworking] [// comment]'. The two options can come in either order.
-const TABLE_RE = new RegExp(
-  `^table\\s+(${ID_RE_SRC})` +
-    `(?:\\s+noworking\\b)?` +
-    `(?:\\s+hide\\s+(${ID_RE_SRC}(?:\\s*,\\s*${ID_RE_SRC})*))?` +
-    `(?:\\s+noworking\\b)?` +
-    `\\s*(?://(.*))?$`
-);
+// A table line: 'table name [for ...] [hide a, b] [total a, b] [noworking] [// comment]'.
+// The options can come in any order. 'for x from a to b step s' or 'for x in v' (several, split
+// by commas, for every combination) makes a generated table, with one row per value.
+const TABLE_HEAD_RE = new RegExp(`^table\\s+(${ID_RE_SRC})(.*)$`);
+const TABLE_OPT_RE = new RegExp(`^\\s+(?:(noworking)\\b|(hide|total)\\s+(${ID_RE_SRC}(?:\\s*,\\s*${ID_RE_SRC})*))`);
+// Returns {name, com, hide, total, noWorking, genSrc}, or null if the line isn't understood.
+function parseTableHead(line) {
+  const [code, com] = splitComment(line.trim());
+  const m = TABLE_HEAD_RE.exec(code.trimEnd());
+  if (!m) return null;
+  const out = { name: m[1], com, hide: [], total: [], noWorking: false, genSrc: null };
+  const rest = m[2];
+  // The options start at the first hide, total or noworking outside brackets.
+  let depth = 0,
+    at = rest.length;
+  for (let i = 0; i < rest.length; i++) {
+    const ch = rest[i];
+    if (ch === '(' || ch === '[') depth++;
+    else if (ch === ')' || ch === ']') depth--;
+    else if (depth === 0 && /\s/.test(ch) && /^\s+(hide|total|noworking)\b/.test(rest.slice(i))) {
+      at = i;
+      break;
+    }
+  }
+  let opts = rest.slice(at);
+  while (opts.trim()) {
+    const o = TABLE_OPT_RE.exec(opts);
+    if (!o) return null;
+    if (o[1]) out.noWorking = true;
+    else out[o[2]].push(...o[3].split(/\s*,\s*/));
+    opts = opts.slice(o[0].length);
+  }
+  const gen = rest.slice(0, at).trim();
+  if (gen) {
+    if (!/^for\s/.test(gen)) return null;
+    out.genSrc = gen.replace(/^for\s+/, '');
+  }
+  return out;
+}
+// Splits the part after 'for' into loops: [{name, kind: 'from'|'in', srcs: [expression text]}].
+const LOOP_FROM_RE = new RegExp(`^(${ID_RE_SRC})\\s+from\\s+(.+?)\\s+to\\s+(.+?)(?:\\s+step\\s+(.+))?$`);
+const LOOP_IN_RE = new RegExp(`^(${ID_RE_SRC})\\s+in\\s+(.+)$`);
+function splitLoops(src) {
+  const parts = [];
+  let depth = 0,
+    from = 0;
+  for (let i = 0; i <= src.length; i++) {
+    const ch = src[i];
+    if (ch === '(' || ch === '[') depth++;
+    else if (ch === ')' || ch === ']') depth--;
+    else if (i === src.length || (ch === ',' && depth === 0)) {
+      parts.push(src.slice(from, i).trim());
+      from = i + 1;
+    }
+  }
+  const usage = 'Write it like: table t for x from 0 m to 10 m step 1 m, or table t for x in [2, 4, 8] m, y in [1, 2]';
+  const loops = parts.map(p => {
+    let m;
+    if ((m = LOOP_FROM_RE.exec(p))) {
+      if (m[4] == null) throw new CalcError(`Give ${m[1]} a step, like: for ${m[1]} from ${m[2]} to ${m[3]} step 1`);
+      return { name: m[1], kind: 'from', srcs: [m[2], m[3], m[4]] };
+    }
+    if ((m = LOOP_IN_RE.exec(p))) return { name: m[1], kind: 'in', srcs: [m[2]] };
+    throw new CalcError(usage);
+  });
+  const twice = loops.find((l, i) => loops.findIndex(x => x.name === l.name) !== i);
+  if (twice) throw new CalcError(`${twice.name} is used twice in the table line`);
+  return loops;
+}
 
 // A table heading cell: a name with optional units in brackets, e.g. Q [m^3/h].
 const COLHEAD_RE = new RegExp(`^(${ID_RE_SRC})\\s*(?:\\[([^\\]]+)\\])?$`);
@@ -4454,6 +4668,13 @@ function parseDoc(text) {
     if (m) vars.add(m[2]);
     const pm = classify(t, lines[i + 1] || '') === 'plot' && PLOT_VAR_RE.exec(t);
     if (pm) vars.add(pm[1]);
+    // The loop values of a generated table are its columns.
+    if (/^table\s+\S+\s+for\s/.test(t) && classify(t, lines[i + 1] || '') === 'table') {
+      const th = parseTableHead(t);
+      try {
+        if (th && th.genSrc != null) splitLoops(th.genSrc).forEach(l => vars.add(l.name));
+      } catch {}
+    }
     if (/^table\s/.test(t) && i + 1 < lines.length && /^\s*\|/.test(lines[i + 1]))
       splitRow(lines[i + 1])
         .slice(1)
@@ -4478,7 +4699,7 @@ function parseDoc(text) {
     if (classify(t, lines[i + 1] || '') !== 'func') continue;
     const m = FUNC_DEF_RE.exec(t);
     const params = m[2] ? m[2].split(',').map(x => x.trim()) : [];
-    const clash = FUNCS[m[1]] || m[1] === 'pick' || vars.has(m[1]) || userFns.has(m[1]) || new Set(params).size < params.length;
+    const clash = fixedFn(m[1]) || m[1] === 'pick' || vars.has(m[1]) || userFns.has(m[1]) || new Set(params).size < params.length;
     if (!clash) userFns.set(m[1], { name: m[1], line: i, params });
   }
 
@@ -4553,7 +4774,7 @@ function parseDoc(text) {
     };
     try {
       const first = userFns.get(s.name);
-      if (FUNCS[s.name]) throw new CalcError(`${s.name}() is a built-in function, so it can't be redefined`);
+      if (fixedFn(s.name)) throw new CalcError(`${s.name}() is a built-in function, so it can't be redefined`);
       if (first && first.line !== start) throw new CalcError(`${s.name}() is already defined on line ${first.line + 1}`);
       if (vars.has(s.name)) throw new CalcError(`${s.name} is already used as a value, so it can't also be a function`);
       const twice = s.params.find((p, k) => s.params.indexOf(p) !== k);
@@ -4738,24 +4959,42 @@ function parseDoc(text) {
 
   // Parses a 'table' line, its pipe rows, and the indented calc and check lines that run per row.
   function parseTable(start) {
-    const m = TABLE_RE.exec(lines[start].trim());
+    const m = parseTableHead(lines[start]);
     const t = {
       type: 'table',
       line: start,
-      name: (m && m[1]) || '',
-      ...parseDesc(m ? m[3] : splitComment(lines[start])[1]),
+      name: (m && m.name) || '',
+      ...parseDesc(m ? m.com : splitComment(lines[start])[1]),
       cols: [],
       rows: [],
       items: [],
       errs: [],
-      hide: new Set(m && m[2] ? m[2].split(/\s*,\s*/) : []),
-      noWorking: !!m && /\bnoworking\b/.test(lines[start].split('//')[0])
+      hide: new Set(m ? m.hide : []),
+      total: m ? [...new Set(m.total)] : [],
+      noWorking: !!m && m.noWorking,
+      // A generated table: [{name, kind, srcs, asts}], one per loop. Its rows are made in evalTable().
+      gen: null
     };
-    if (!m) t.errs.push({ line: start, msg: 'Write it like: table cases, table cases hide x, or table cases noworking' });
+    if (!m) t.errs.push({ line: start, msg: 'Write it like: table cases, table cases hide x, table cases noworking, or table cases for x from 0 m to 10 m step 1 m' });
+    const isGen = !!m && m.genSrc != null;
+    if (isGen) {
+      try {
+        t.gen = splitLoops(m.genSrc).map(l => ({ ...l, asts: l.srcs.map(x => parseExpr(x, vars)) }));
+        t.cols = t.gen.map(l => ({ name: l.name, unitSrc: null, gen: true }));
+      } catch (e) {
+        t.errs.push({ line: start, msg: errText(e), fatal: true });
+      }
+    }
     let i = start + 1,
       header = false;
     while (i < lines.length && /^\s*\|/.test(lines[i])) {
       kinds[i] = 'trow';
+      if (isGen) {
+        if (!header) t.errs.push({ line: i, msg: "A generated table can't also have | rows. Remove them, or the for part of the table line", fatal: true });
+        header = true;
+        i++;
+        continue;
+      }
       const cells = splitRow(lines[i]);
       if (!isSepRow(cells)) {
         if (!header) {
@@ -4805,7 +5044,7 @@ function parseDoc(text) {
       }
       i++;
     }
-    if (!header)
+    if (!header && !isGen)
       t.errs.push({
         line: start,
         msg: 'Add a heading row under the table line, like | case | Q [m^3/h] |'
@@ -4980,7 +5219,188 @@ function compose(a, b, op, d) {
   return null;
 }
 
-// Evaluates an AST node to a quantity {v, d, h}. Units are checked at every step.
+/* ---- Vectors and matrices ----
+   An array value is {m: true, r, c, a, d, h}: r rows by c columns, the values a[] in SI units
+   row by row, and one dimension d and display hint h shared by every value (Mathcad's rule:
+   one kind of quantity per array). A vector is a column, r × 1. A 1 × 1 result is a single
+   value, so v*w for two vectors of the same length is their dot product. */
+const isArr = q => !!q && q.m === true;
+function mkArr(r, c, a, d, h) {
+  return r === 1 && c === 1 ? { v: a[0], d, h } : { m: true, r, c, a, d, h };
+}
+const isVec = q => q.c === 1 || q.r === 1;
+// 'a vector of 3 values', 'a 2×3 matrix': for messages.
+const shapeName = q => (!isArr(q) ? 'a single value' : q.c === 1 ? `a vector of ${q.r} values` : `a ${q.r}×${q.c} matrix`);
+// Every value of an array as a quantity, or a single value as a list of one.
+const elems = q => (isArr(q) ? q.a.map(v => ({ v, d: q.d, h: q.h })) : [q]);
+// Refuses an array where only a single value makes sense.
+function one(q, msg) {
+  if (isArr(q)) throw new CalcError(msg || `This needs a single value, not ${shapeName(q)}`);
+  return q;
+}
+// Applies fn (quantity -> quantity) to every value, keeping the shape.
+function mapArr(q, fn) {
+  const out = q.a.map(v => fn({ v, d: q.d, h: q.h }));
+  return mkArr(q.r, q.c, out.map(x => x.v), out[0].d, out[0].h);
+}
+function transposeQ(q) {
+  if (!isArr(q)) return q;
+  const a = new Array(q.a.length);
+  for (let i = 0; i < q.r; i++) for (let j = 0; j < q.c; j++) a[j * q.r + i] = q.a[i * q.c + j];
+  return mkArr(q.c, q.r, a, q.d, q.h);
+}
+// Matrix product of raw arrays {r, c, a}.
+function matMul(x, y) {
+  const a = new Array(x.r * y.c).fill(0);
+  for (let i = 0; i < x.r; i++)
+    for (let k = 0; k < x.c; k++) {
+      const xv = x.a[i * x.c + k];
+      if (xv) for (let j = 0; j < y.c; j++) a[i * y.c + j] += xv * y.a[k * y.c + j];
+    }
+  return { r: x.r, c: y.c, a };
+}
+// Gaussian elimination with partial pivoting. Solves A X = B for a square A; with no B it only
+// works out the determinant. Returns {det, x}, or {det: 0} when A is singular.
+function gauss(A, B) {
+  const n = A.r,
+    m = B ? B.c : 0,
+    M = [],
+    big = Math.max(...A.a.map(Math.abs));
+  for (let i = 0; i < n; i++) M.push([...A.a.slice(i * n, i * n + n), ...(B ? B.a.slice(i * m, i * m + m) : [])]);
+  let det = 1;
+  for (let col = 0; col < n; col++) {
+    let p = col;
+    for (let i = col + 1; i < n; i++) if (Math.abs(M[i][col]) > Math.abs(M[p][col])) p = i;
+    if (!(Math.abs(M[p][col]) > 1e-12 * big)) return { det: 0 };
+    if (p !== col) {
+      [M[p], M[col]] = [M[col], M[p]];
+      det = -det;
+    }
+    det *= M[col][col];
+    for (let i = col + 1; i < n; i++) {
+      const f = M[i][col] / M[col][col];
+      if (f) for (let j = col; j < n + m; j++) M[i][j] -= f * M[col][j];
+    }
+  }
+  if (!B) return { det };
+  const x = new Array(n * m).fill(0);
+  for (let j = 0; j < m; j++)
+    for (let i = n - 1; i >= 0; i--) {
+      let sum = M[i][n + j];
+      for (let k = i + 1; k < n; k++) sum -= M[i][k] * x[k * m + j];
+      x[i * m + j] = sum / M[i][i];
+    }
+  return { det, x };
+}
+// The display hint for 1/q: kN/m becomes m/kN, kN becomes 1/kN.
+function invHint(h, d) {
+  if (!h) return null;
+  const known = lookupHint(d, 1 / h.f);
+  if (known) return known;
+  const parts = h.label.split('/');
+  let label;
+  if (parts.length === 1) label = '1/' + h.label;
+  else if (parts.length === 2 && !parts[1].includes('*')) label = parts[0] === '1' ? parts[1] : parts[1] + '/' + parts[0];
+  else return null;
+  return { label, f: 1 / h.f, d };
+}
+// What a matrix is called in a message: its name when it is one, else 'The matrix'.
+const matName = n => (n && n.t === 'var' ? n.name : 'The matrix');
+function inverseQ(q, name) {
+  if (!isArr(q)) {
+    if (q.v === 0) throw new CalcError('Division by zero');
+    const d = dpow(q.d, -1);
+    return { v: 1 / q.v, d, h: isDimless(d) ? null : invHint(q.h, d) };
+  }
+  if (q.r !== q.c) throw new CalcError(`Only a square matrix has an inverse; ${name} is ${q.r}×${q.c}`);
+  const n = q.r,
+    I = { r: n, c: n, a: Array.from({ length: n * n }, (_, k) => (k % (n + 1) === 0 ? 1 : 0)) };
+  const g = gauss(q, I);
+  if (!g.det) throw new CalcError(`${name} is singular (det = 0)`);
+  const d = dpow(q.d, -1);
+  return mkArr(n, n, g.x, d, isDimless(d) ? null : invHint(q.h, d));
+}
+// A scalar to a power (the rules of ^ for single values).
+function powQ(a, e) {
+  if (isDimless(a.d)) return { v: a.v ** e, d: D0, h: null };
+  const d = dpow(a.d, e);
+  if (hasFrac(d)) throw new CalcError(`Raising ${qname(a.d)} to ${e} gives fractional units`);
+  return { v: a.v ** e, d, h: a.h ? lookupHint(d, a.h.f ** e) : null };
+}
+// + - * / ^ where at least one side is a vector or matrix. `n` is the operator's AST node.
+function arrBin(n, a, b) {
+  const op = n.op;
+  const at = (q, i) => (isArr(q) ? q.a[i] : q.v);
+  switch (op) {
+    case '+':
+    case '-': {
+      if (!dimEq(a.d, b.d))
+        throw new CalcError(op === '+' ? `Can't add ${qname(b.d)} to ${qname(a.d)}` : `Can't subtract ${qname(b.d)} from ${qname(a.d)}`);
+      if (isArr(a) && isArr(b) && (a.r !== b.r || a.c !== b.c))
+        throw new CalcError(`Can't ${op === '+' ? 'add' : 'subtract'} ${shapeName(b)} ${op === '+' ? 'to' : 'from'} ${shapeName(a)}: they must be the same size`);
+      const s = isArr(a) ? a : b;
+      return mkArr(s.r, s.c, s.a.map((_, i) => (op === '+' ? at(a, i) + at(b, i) : at(a, i) - at(b, i))), a.d, a.h || b.h);
+    }
+    case '*': {
+      const d = dmul(a.d, b.d),
+        h = compose(a, b, '*', d);
+      if (!isArr(a)) return mkArr(b.r, b.c, b.a.map(x => a.v * x), d, h);
+      if (!isArr(b)) return mkArr(a.r, a.c, a.a.map(x => x * b.v), d, h);
+      if (a.c === b.r) {
+        const p = matMul(a, b);
+        return mkArr(p.r, p.c, p.a, d, h);
+      }
+      // Two vectors of the same length: the dot product.
+      if (a.c === 1 && b.c === 1 && a.r === b.r) return { v: a.a.reduce((t, x, i) => t + x * b.a[i], 0), d, h };
+      throw new CalcError(`Can't multiply ${shapeName(a)} by ${shapeName(b)}: the first needs as many columns as the second has rows`);
+    }
+    case '/': {
+      if (isArr(b)) throw new CalcError("Can't divide by a vector or matrix. Use inv(A) or solve(A, b)");
+      if (b.v === 0) throw new CalcError('Division by zero');
+      const d = ddiv(a.d, b.d);
+      return mkArr(a.r, a.c, a.a.map(x => x / b.v), d, compose(a, b, '/', d));
+    }
+    case '^': {
+      if (isArr(b) || !isDimless(b.d)) throw new CalcError('A power must be a single plain number');
+      const e = b.v,
+        name = matName(n.a);
+      // A vector's values are raised one by one; a square matrix is multiplied by itself.
+      if (a.r !== a.c) {
+        if (isVec(a)) return mapArr(a, x => powQ(x, e));
+        throw new CalcError(`Only a square matrix can be raised to a power; ${name} is ${a.r}×${a.c}`);
+      }
+      if (!Number.isInteger(e)) throw new CalcError('A matrix can only be raised to a whole-number power');
+      let base = e < 0 ? inverseQ(a, name) : a;
+      if (e === 0) return mkArr(a.r, a.c, a.a.map((_, k) => (k % (a.r + 1) === 0 ? 1 : 0)), D0, null);
+      let out = base;
+      for (let i = 1; i < Math.abs(e); i++) out = arrBin({ op: '*' }, out, base);
+      const d = dpow(a.d, e);
+      return { ...out, d, h: e === -1 ? base.h : a.h ? lookupHint(d, a.h.f ** e) : null };
+    }
+  }
+  throw new CalcError('Unknown expression');
+}
+// Values from a to b in steps of s, both ends included when b lands on a step. Used by range()
+// and generated tables, with the most values allowed and what to call the range in messages.
+function rangeVals(a, b, s, limit, what) {
+  for (const q of [a, b, s]) one(q, `${what} needs single values for its start, end and step`);
+  if (!dimEq(a.d, b.d)) throw new CalcError(`${what} runs from ${qname(a.d)} to ${qname(b.d)}`);
+  if (!dimEq(a.d, s.d)) throw new CalcError(`${what} runs over ${qname(a.d)}, but the step is ${qname(s.d)}`);
+  if (s.v === 0) throw new CalcError(`${what} needs a step that isn't zero`);
+  const span = (b.v - a.v) / s.v;
+  if (span < -1e-9) throw new CalcError(`${what}'s step goes away from the end, so it would never get there`);
+  const n = Math.floor(span + 1e-9) + 1;
+  if (n > limit) throw new CalcError(`${what} would have ${n} values; the most it can have is ${limit}`);
+  const out = [];
+  for (let k = 0; k < n; k++) {
+    const v = a.v + k * s.v;
+    out.push(Math.abs(v) < 1e-12 * Math.abs(s.v) ? 0 : v);
+  }
+  return out;
+}
+
+// Evaluates an AST node to a quantity {v, d, h}, or an array value (see above). Units are
+// checked at every step.
 // `env` holds the definitions, tables and, inside a table row or graph, the local values.
 function ev(n, env) {
   switch (n.t) {
@@ -5011,6 +5431,7 @@ function ev(n, env) {
           throw new CalcError(
             `${n.name} is the choice ${s.value.label}, not a value, so it can only be used in a lookup, like ${s.value.table}(${n.name}, ...)`
           );
+        if (isArr(s.value)) return { ...s.value, h: s.display };
         return { v: s.value.v, d: s.value.d, h: s.display };
       }
       if (n.name === 'pi' || n.name === 'π') return { v: Math.PI, d: D0, h: null };
@@ -5030,19 +5451,66 @@ function ev(n, env) {
     }
     case 'neg': {
       const a = ev(n.a, env);
+      if (isArr(a)) return mkArr(a.r, a.c, a.a.map(x => -x), a.d, a.h);
       return { v: -a.v, d: a.d, h: a.h };
     }
+    case 'mat': {
+      // Every value must be single and of one kind; a unit after the bracket multiplies them all.
+      const vals = n.args.map(x => ev(x, env));
+      vals.forEach((q, i) => {
+        if (q.label != null) throw new CalcError(`${q.label} is a choice of label, not a value, so it can't go in a matrix`);
+        one(q, `Each value in [ ] must be a single value, but value ${i + 1} is ${shapeName(q)}`);
+        if (!dimEq(q.d, vals[0].d))
+          throw new CalcError(`All values in a matrix must be the same kind of quantity: value 1 is ${qname(vals[0].d)}, but value ${i + 1} is ${qname(q.d)}`);
+      });
+      let out = vals;
+      if (n.unit) {
+        const u = { v: n.unit.f, d: n.unit.d, h: { label: n.unit.label, f: n.unit.f, d: n.unit.d, lit: true } };
+        out = vals.map(q => {
+          const d = dmul(q.d, u.d);
+          return { v: q.v * u.v, d, h: compose(q, u, '*', d) };
+        });
+      }
+      return mkArr(n.r, n.c, out.map(q => q.v), out[0].d, (out.find(q => q.h) || out[0]).h);
+    }
+    case 'idx': {
+      const q = ev(n.a, env),
+        name = n.a.name;
+      if (!isArr(q)) throw new CalcError(`${name} is a single value, not a vector or matrix, so it has no ${name}[${n.raw}]`);
+      const ix = n.args.map(x => {
+        const k = one(ev(x, env), 'An index must be a single whole number');
+        const r = Math.round(k.v);
+        if (!isDimless(k.d) || Math.abs(k.v - r) > 1e-9 || r < 1) throw new CalcError(`An index counts from 1, so it must be a whole number 1 or more, not ${String(fmt(k.v)).replace(/<[^>]+>/g, '')}`);
+        return r;
+      });
+      let i, j;
+      if (ix.length === 1) {
+        if (!isVec(q)) throw new CalcError(`${name} is ${shapeName(q)}, so give a row and a column, like ${name}[1, 2]`);
+        if (ix[0] > q.a.length) throw new CalcError(`${name} has ${q.a.length} values, so there's no ${name}[${ix[0]}]`);
+        return { v: q.a[ix[0] - 1], d: q.d, h: q.h };
+      }
+      if (ix.length !== 2) throw new CalcError(`${name}[${n.raw}] has too many indexes: give a row, then a column`);
+      [i, j] = ix;
+      if (i > q.r || j > q.c) throw new CalcError(`${name} is ${q.r}×${q.c}, so there's no ${name}[${i}, ${j}]`);
+      return { v: q.a[(i - 1) * q.c + j - 1], d: q.d, h: q.h };
+    }
+    case 'tr':
+      return transposeQ(ev(n.a, env));
     case 'cmp': {
       const a = ev(n.a, env),
         b = ev(n.b, env);
+      if (isArr(a) || isArr(b)) throw new CalcError('A comparison needs single values. Use max(v) or min(v)');
       if (!dimEq(a.d, b.d)) throw new CalcError(`Can't compare ${qname(a.d)} with ${qname(b.d)}`);
       return { v: cmpTest(n.op, a.v, b.v) ? 1 : 0, d: D0, h: null };
     }
     case 'call':
       return callFn(n, env);
     case 'bin': {
-      const a = ev(n.a, env),
-        b = ev(n.b, env);
+      const a = ev(n.a, env);
+      // A^T, where the calc also defines a value T: a matrix is transposed.
+      if (n.op === '^' && isArr(a) && n.b.t === 'var' && n.b.name === 'T') return transposeQ(a);
+      const b = ev(n.b, env);
+      if (isArr(a) || isArr(b)) return arrBin(n, a, b);
       switch (n.op) {
         case '+':
         case '-':
@@ -5064,11 +5532,7 @@ function ev(n, env) {
         }
         case '^': {
           if (!isDimless(b.d)) throw new CalcError('A power must be a plain number');
-          const e = b.v;
-          if (isDimless(a.d)) return { v: a.v ** e, d: D0, h: null };
-          const d = dpow(a.d, e);
-          if (hasFrac(d)) throw new CalcError(`Raising ${qname(a.d)} to ${e} gives fractional units`);
-          return { v: a.v ** e, d, h: a.h ? lookupHint(d, a.h.f ** e) : null };
+          return powQ(a, b.v);
         }
       }
     }
@@ -5181,7 +5645,7 @@ function axisArg(ax, arg, env, name, what) {
     if (i < 0) throw new CalcError(`${name} has no ${what} called ${label}`);
     return { i, j: i, f: 0 };
   }
-  const q = ev(arg, env);
+  const q = one(ev(arg, env), `${name}() needs a single value for its ${what}. Use one value, such as v[2]`);
   const d = ax.unit ? ax.unit.d : D0;
   if (!dimEq(q.d, d))
     throw new CalcError(`${name}'s ${what} is in ${ax.unit ? prettyUnit(ax.unit.label) : 'plain numbers'}, but this is ${qname(q.d)}`);
@@ -5258,7 +5722,7 @@ function evalPick(s, env) {
       return { v: 0, d: D0, h: null, label, table: t.name };
     }
 
-    const q = ev(n.def, env);
+    const q = one(ev(n.def, env), 'pick() chooses a single value');
     const d = ax.unit ? ax.unit.d : D0,
       f = ax.unit ? ax.unit.f : 1;
     if (!dimEq(q.d, d))
@@ -5278,9 +5742,9 @@ function evalPick(s, env) {
   }
 
   // An inline list: pick(2, 4, 6, 8; 4).
-  const vals = n.options.map(o => ev(o, env));
+  const vals = n.options.map(o => one(ev(o, env), 'pick() chooses between single values'));
   if (vals.some(v => !dimEq(v.d, vals[0].d))) throw new CalcError('The choices in pick() must all be the same kind of quantity');
-  const q = ev(n.def, env);
+  const q = one(ev(n.def, env), 'pick() chooses a single value');
   if (!dimEq(q.d, vals[0].d)) throw new CalcError(`The choice is ${qname(q.d)}, but the list is ${qname(vals[0].d)}`);
   const idx = vals.findIndex(v => Math.abs(v.v - q.v) <= 1e-9 * Math.max(1, Math.abs(v.v)));
   if (idx < 0) throw new CalcError(`The choice isn't one of the list: ${list(n.optSrc)}`);
@@ -5288,48 +5752,57 @@ function evalPick(s, env) {
   return q;
 }
 
+// One linear interpolation for interp(): x looked up in the quantities xs, giving ys.
+function interpAt(x, xs, ys) {
+  if (!dimEq(x.d, xs[0].d))
+    throw new CalcError(`interp() is looking up ${qname(x.d)} in a column of ${qname(xs[0].d)}`);
+  const pts = xs.map((q, i) => [q.v, ys[i]]).sort((a, b) => a[0] - b[0]);
+  const lo = pts[0][0],
+    hi = pts[pts.length - 1][0],
+    tol = 1e-9 * Math.max(Math.abs(lo), Math.abs(hi), 1);
+  if (x.v < lo - tol || x.v > hi + tol)
+    throw new CalcError(
+      `${fmt(x.v / (xs[0].h?.f || 1)).replace(/<[^>]+>/g, '')} is outside the table, which runs from ${fmt(lo / (xs[0].h?.f || 1)).replace(/<[^>]+>/g, '')} to ${fmt(hi / (xs[0].h?.f || 1)).replace(/<[^>]+>/g, '')}`
+    );
+  let k = 0;
+  while (k < pts.length - 2 && x.v > pts[k + 1][0]) k++;
+  const [x0, y0] = pts[k],
+    [x1, y1] = pts[Math.min(k + 1, pts.length - 1)];
+  const v = x1 === x0 ? y0.v : y0.v + ((y1.v - y0.v) * (x.v - x0)) / (x1 - x0);
+  return { v, d: y0.d, h: y0.h };
+}
+
 // Evaluates a built-in function call, checking the units of its arguments.
 function callFn(n, env) {
-  if (userFns.has(n.fn) && !FUNCS[n.fn]) return callUser(n, env);
+  if (userFns.has(n.fn) && !builtinFn(n.fn)) return callUser(n, env);
   const f = n.fn,
     ar = FUNCS[f];
   if (n.args.length < ar[0] || n.args.length > ar[1])
     throw new CalcError(
       `${f}() takes ${ar[0] === ar[1] ? ar[0] : ar[0] + ' or more'} value${ar[1] === 1 ? '' : 's'}`
     );
-  // interp(x, table.xcol, table.ycol): linear interpolation, refusing to extrapolate.
+  // interp(x, table.xcol, table.ycol): linear interpolation, refusing to extrapolate. The two
+  // columns can also be vectors, and x a vector of values to look up.
   if (f === 'interp') {
     const colOf = a => {
-      if (a.t !== 'var' || !TREF_RE.test(a.name) || a.name.includes('['))
-        throw new CalcError('interp() needs a value then two table columns, like interp(x, t.x, t.y)');
-      return tableRef(a.name, env, true);
+      if (a.t === 'var' && TREF_RE.test(a.name) && !a.name.includes('[')) return tableRef(a.name, env, true);
+      const q = ev(a, env);
+      if (!isArr(q) || !isVec(q)) throw new CalcError('interp() needs a value then two table columns or vectors, like interp(x, t.x, t.y)');
+      return elems(q);
     };
-    const x = ev(n.args[0], env),
+    const x0 = ev(n.args[0], env),
       xs = colOf(n.args[1]),
       ys = colOf(n.args[2]);
     if (!xs.length) throw new CalcError('That table has no rows');
-    if (!dimEq(x.d, xs[0].d))
-      throw new CalcError(`interp() is looking up ${qname(x.d)} in a column of ${qname(xs[0].d)}`);
-    const pts = xs.map((q, i) => [q.v, ys[i]]).sort((a, b) => a[0] - b[0]);
-    const lo = pts[0][0],
-      hi = pts[pts.length - 1][0],
-      tol = 1e-9 * Math.max(Math.abs(lo), Math.abs(hi), 1);
-    if (x.v < lo - tol || x.v > hi + tol)
-      throw new CalcError(
-        `${fmt(x.v / (xs[0].h?.f || 1)).replace(/<[^>]+>/g, '')} is outside the table, which runs from ${fmt(lo / (xs[0].h?.f || 1)).replace(/<[^>]+>/g, '')} to ${fmt(hi / (xs[0].h?.f || 1)).replace(/<[^>]+>/g, '')}`
-      );
-    let k = 0;
-    while (k < pts.length - 2 && x.v > pts[k + 1][0]) k++;
-    const [x0, y0] = pts[k],
-      [x1, y1] = pts[Math.min(k + 1, pts.length - 1)];
-    const v = x1 === x0 ? y0.v : y0.v + ((y1.v - y0.v) * (x.v - x0)) / (x1 - x0);
-    return { v, d: y0.d, h: y0.h };
+    if (xs.length !== ys.length) throw new CalcError(`interp() needs two columns of the same length, not ${xs.length} and ${ys.length} values`);
+    if (isArr(x0)) return mapArr(x0, x => interpAt(x, xs, ys));
+    return interpAt(x0, xs, ys);
   }
   // if(test, a, b): only the branch that is taken gets evaluated, so a guard such as
   // if(N > 0 kN, M/N, 0) works when N is zero. The other branch is still evaluated
   // quietly, if it can be, so that mismatched units between the branches are reported.
   if (f === 'if') {
-    const test = ev(n.args[0], env);
+    const test = one(ev(n.args[0], env), 'if() needs a single value or comparison as its test. Use max(v) or min(v)');
     if (!isDimless(test.d)) throw new CalcError(`if() needs a plain number or comparison as its test, not ${qname(test.d)}`);
     const takenAst = n.args[test.v ? 1 : 2],
       otherAst = n.args[test.v ? 2 : 1];
@@ -5357,6 +5830,17 @@ function callFn(n, env) {
     else args.push(ev(a, env));
   }
   if (!args.length) throw new CalcError('That table has no rows');
+  if (VEC_FUNCS.has(f)) return vecFn(f, args, n);
+  // min() and max() take the largest or smallest value of any vectors among their values.
+  if (f === 'min' || f === 'max') return scalarFn(f, args.flatMap(elems));
+  // The other functions work on each value of a vector or matrix in turn.
+  if (isArr(args[0]) && f !== 'atan2') return mapArr(args[0], e => scalarFn(f, [e]));
+  args.forEach(a => one(a, `${f}() needs single values, not ${shapeName(a)}`));
+  return scalarFn(f, args);
+}
+
+// The built-in functions of single values: sqrt, abs, min, max, sin ... round.
+function scalarFn(f, args) {
   const x = args[0];
   const plain = i => {
     if (!isDimless(args[i].d)) throw new CalcError(`${f}() needs a plain number, not ${qname(args[i].d)}`);
@@ -5391,6 +5875,144 @@ function callFn(n, env) {
       return { v: Math[f](x.v), d: D0, h: null };
   }
 }
+
+// The vector and matrix functions: sums and statistics, matrix algebra and building arrays.
+// `args` are the worked-out values, `n` the call's AST node (for the names in messages).
+function vecFn(f, args, n) {
+  const nameOf = i => matName(n.args[i]);
+  // A vector (or a single value, which counts as a vector of one).
+  const vec = i => {
+    const q = args[i];
+    if (isArr(q) && !isVec(q)) throw new CalcError(`${f}() needs a vector, but ${nameOf(i)} is ${q.r}×${q.c}`);
+    return q;
+  };
+  const whole = (i, what) => {
+    const q = one(args[i], `${f}() needs a whole number for ${what}`);
+    const r = Math.round(q.v);
+    if (!isDimless(q.d) || Math.abs(q.v - r) > 1e-9 || r < 1) throw new CalcError(`${f}() needs a whole number, 1 or more, for ${what}`);
+    return r;
+  };
+  const filled = (r, c, fill) => {
+    if (r * c > 10000) throw new CalcError(`${f}() would make ${r * c} values; the most an array can have is 10000`);
+    return mkArr(r, c, Array.from({ length: r * c }, (_, k) => fill(Math.floor(k / c), k % c)), D0, null);
+  };
+  switch (f) {
+    case 'sum':
+    case 'mean':
+    case 'count':
+    case 'stdev':
+    case 'product': {
+      const list = args.flatMap(elems),
+        N = list.length,
+        x = list[0];
+      if (f === 'count') return { v: N, d: D0, h: null };
+      for (const q of list) if (!dimEq(q.d, x.d)) throw new CalcError(`${f}() values must all be the same kind of quantity`);
+      const total = list.reduce((t, q) => t + q.v, 0);
+      if (f === 'sum') return { v: total, d: x.d, h: x.h };
+      if (f === 'mean') return { v: total / N, d: x.d, h: x.h };
+      if (f === 'stdev') {
+        if (N < 2) throw new CalcError('stdev() needs at least two values');
+        const m = total / N;
+        return { v: Math.sqrt(list.reduce((t, q) => t + (q.v - m) ** 2, 0) / (N - 1)), d: x.d, h: x.h };
+      }
+      const d = dpow(x.d, N);
+      if (hasFrac(d)) throw new CalcError(`The product has fractional units`);
+      return { v: list.reduce((t, q) => t * q.v, 1), d, h: isDimless(d) ? null : x.h ? lookupHint(d, x.h.f ** N) : null };
+    }
+    case 'cumsum': {
+      const q = vec(0);
+      if (!isArr(q)) return q;
+      let t = 0;
+      return mkArr(q.r, q.c, q.a.map(x => (t += x)), q.d, q.h);
+    }
+    case 'det': {
+      const q = args[0];
+      if (!isArr(q)) return q;
+      if (q.r !== q.c) throw new CalcError(`det() needs a square matrix; ${nameOf(0)} is ${q.r}×${q.c}`);
+      const d = dpow(q.d, q.r);
+      return { v: gauss(q).det, d, h: isDimless(d) ? null : q.h ? lookupHint(d, q.h.f ** q.r) : null };
+    }
+    case 'inv':
+      return inverseQ(args[0], nameOf(0));
+    case 'transpose':
+      return transposeQ(args[0]);
+    case 'solve': {
+      const A = args[0],
+        b = args[1];
+      if (!isArr(A) || A.r !== A.c) throw new CalcError(`solve(A, b) needs a square matrix A; ${nameOf(0)} is ${isArr(A) ? A.r + '×' + A.c : 'a single value'}`);
+      if (!isArr(b) || b.r !== A.r)
+        throw new CalcError(`solve(A, b) needs b to have as many rows as A: ${nameOf(0)} is ${A.r}×${A.c}, but ${nameOf(1) === 'The matrix' ? 'b' : nameOf(1)} is ${shapeName(b)}`);
+      const g = gauss(A, b);
+      if (!g.det) throw new CalcError(`${nameOf(0)} is singular (det = 0)`);
+      const d = ddiv(b.d, A.d);
+      return mkArr(b.r, b.c, g.x, d, compose(b, A, '/', d));
+    }
+    case 'identity': {
+      const k = whole(0, 'its size');
+      return filled(k, k, (i, j) => (i === j ? 1 : 0));
+    }
+    case 'zeros':
+    case 'ones':
+      return filled(whole(0, 'the rows'), args.length > 1 ? whole(1, 'the columns') : 1, () => (f === 'ones' ? 1 : 0));
+    case 'dot':
+    case 'cross': {
+      const [a, b] = [vec(0), vec(1)];
+      const la = isArr(a) ? a.a.length : 1,
+        lb = isArr(b) ? b.a.length : 1;
+      const d = dmul(a.d, b.d),
+        h = compose(a, b, '*', d);
+      if (f === 'dot') {
+        if (la !== lb) throw new CalcError(`dot() needs two vectors of the same length, not ${la} and ${lb} values`);
+        return { v: elems(a).reduce((t, q, i) => t + q.v * elems(b)[i].v, 0), d, h };
+      }
+      if (la !== 3 || lb !== 3) throw new CalcError('cross() needs two vectors of 3 values');
+      const [x1, y1, z1] = a.a,
+        [x2, y2, z2] = b.a;
+      return mkArr(3, 1, [y1 * z2 - z1 * y2, z1 * x2 - x1 * z2, x1 * y2 - y1 * x2], d, h);
+    }
+    case 'norm': {
+      const q = args[0];
+      return { v: Math.sqrt(elems(q).reduce((t, e) => t + e.v * e.v, 0)), d: q.d, h: q.h };
+    }
+    case 'rows':
+    case 'cols':
+      return { v: isArr(args[0]) ? (f === 'rows' ? args[0].r : args[0].c) : 1, d: D0, h: null };
+    case 'length': {
+      const q = args[0];
+      if (isArr(q) && !isVec(q)) throw new CalcError(`length() needs a vector; ${nameOf(0)} is ${q.r}×${q.c}, so use rows() and cols()`);
+      return { v: isArr(q) ? q.a.length : 1, d: D0, h: null };
+    }
+    case 'range': {
+      const [a, b] = args;
+      let st = args[2];
+      if (!st) {
+        if (!isDimless(one(a).d)) throw new CalcError('range() needs a step when the values have units, like range(0 m, 10 m, 0.5 m)');
+        st = { v: 1, d: D0, h: null };
+      }
+      const vals = rangeVals(a, b, st, 10000, 'range()');
+      return mkArr(vals.length, 1, vals, a.d, a.h || b.h || st.h);
+    }
+    case 'reverse':
+    case 'sort': {
+      const q = vec(0);
+      if (!isArr(q)) return q;
+      const a = f === 'reverse' ? [...q.a].reverse() : [...q.a].sort((x, y) => x - y);
+      return mkArr(q.r, q.c, a, q.d, q.h);
+    }
+    case 'row':
+    case 'col': {
+      const A = args[0];
+      if (!isArr(A)) throw new CalcError(`${f}() needs a matrix, not a single value`);
+      const k = whole(1, f === 'row' ? 'the row' : 'the column'),
+        most = f === 'row' ? A.r : A.c;
+      if (k > most) throw new CalcError(`${nameOf(0)} has ${most} ${f === 'row' ? 'row' : 'column'}${most === 1 ? '' : 's'}, so there's no ${f} ${k}`);
+      if (f === 'row') return mkArr(1, A.c, A.a.slice((k - 1) * A.c, k * A.c), A.d, A.h);
+      return mkArr(A.r, 1, Array.from({ length: A.r }, (_, i) => A.a[i * A.c + k - 1]), A.d, A.h);
+    }
+  }
+  throw new CalcError(`There's no function called ${f}()`);
+}
+
 let curTables = new Map(),
   curLocal = null,
   curEnv = null;
@@ -5425,6 +6047,9 @@ function refs(n, out = new Set(), extra = null) {
   if (n.args) n.args.forEach(a => refs(a, out, extra));
   return out;
 }
+
+// True if an expression calls a lookup table.
+const hasLookup = n => !!n && (n.t === 'lcall' || [n.a, n.b, ...(n.args || [])].some(hasLookup));
 
 // The first clamp warning left on a lookup call in an expression, or null.
 function lookupWarn(n) {
@@ -5468,13 +6093,18 @@ function unknownName(n, params, defs) {
   return null;
 }
 
+// A check on a vector or matrix.
+const CHECK_ONE = 'A check compares single values. Use max(v) or min(v)';
+
 // Utilisation of a check: left ÷ right for <= and <, right ÷ left for >= and >.
 function utilOf(op, a, b) {
   const u = op === '<=' || op === '<' ? (b !== 0 ? a / b : null) : a !== 0 ? b / a : null;
   return u != null && isFinite(u) && u >= 0 ? u : null;
 }
 
-// Looks up table.column[row], or a whole column when wholeColumn is set (for max(), min(), interp()).
+// Looks up table.column[row]. A whole column, table.column, is a vector; wholeColumn asks for it
+// as a list of the rows' own quantities instead (as max(), min() and interp() have always used).
+// In a generated table a whole number in the brackets is a row number, 1 for the first row.
 function tableRef(name, env, wholeColumn) {
   const m = TREF_RE.exec(name);
   const [, tn, cn, rl] = m,
@@ -5489,11 +6119,23 @@ function tableRef(name, env, wholeColumn) {
   };
   if (rl == null) {
     if (wholeColumn) return t.res.map(pick);
-    throw new CalcError(`${name} is a whole column. Pick a row with ${name}[row], or use max(${name})`);
+    const list = t.res.map(pick);
+    if (!list.length) throw new CalcError(`Table ${tn} has no rows`);
+    const col = t.cols.find(c => c && c.name === cn),
+      item = t.items.find(s => s.type === 'calc' && s.name === cn);
+    return mkArr(list.length, 1, list.map(q => q.v), list[0].d, (col ? col.display : item && item.display) || list[0].h);
   }
   const want = rl.trim();
+  if (t.gen && /^\d+$/.test(want)) {
+    const k = Number(want);
+    if (k < 1 || k > t.res.length) throw new CalcError(`Table ${tn} has ${t.res.length} rows, so there's no row ${k}`);
+    return pick(t.res[k - 1]);
+  }
+  const norm = x => x.replace(/\s+/g, ' ').toLowerCase();
   const r =
-    t.res.find(r => r.label === want) || t.res.find(r => r.label.toLowerCase() === want.toLowerCase());
+    t.res.find(r => r.label === want) ||
+    t.res.find(r => r.label.toLowerCase() === want.toLowerCase()) ||
+    t.res.find(r => r.alt && r.alt.some(a => norm(a) === norm(want)));
   if (!r) throw new CalcError(`Table ${tn} has no row called ${want}`);
   return pick(r);
 }
@@ -5554,8 +6196,10 @@ function evaluateDoc(doc) {
   // the line that defined N.
   const shadowedUnit = n => {
     if (!n) return null;
-    if (n.t === 'bin' && n.implicit && n.a.t === 'num' && n.b.t === 'var' && UNITS[n.b.name] && defs.has(n.b.name))
-      return `"${n.a.raw} ${n.b.name}" here means ${n.a.raw} × ${n.b.name}, because ${n.b.name} is defined on line ${defs.get(n.b.name).line + 1}. Write ${n.a.raw}*${n.b.name} if that is what you mean`;
+    if (n.t === 'bin' && n.implicit && (n.a.t === 'num' || n.a.t === 'mat') && n.b.t === 'var' && UNITS[n.b.name] && defs.has(n.b.name)) {
+      const raw = n.a.t === 'num' ? n.a.raw : '[…]';
+      return `"${raw} ${n.b.name}" here means ${raw} × ${n.b.name}, because ${n.b.name} is defined on line ${defs.get(n.b.name).line + 1}. Write ${raw}*${n.b.name} if that is what you mean`;
+    }
     for (const c of [n.a, n.b, ...(n.args || [])]) {
       const w = shadowedUnit(c);
       if (w) return w;
@@ -5642,7 +6286,7 @@ function evaluateDoc(doc) {
           throw new CalcError('Temperatures are differences only here, so degC and K are the same size and -> would only relabel the value. Write it in the unit you want');
         disp = u;
       } else disp = chooseDisplay(q);
-      if (!isFinite(q.v)) throw new CalcError('The result is not a finite number');
+      if (isArr(q) ? !q.a.every(isFinite) : !isFinite(q.v)) throw new CalcError('The result is not a finite number');
       s.value = q;
       s.display = disp;
       laterWarn(s);
@@ -5660,14 +6304,21 @@ function evaluateDoc(doc) {
   // Evaluates one table row: the input cells, then each indented calc and check in order.
   function evalRow(t, r) {
     const local = new Map(),
-      res = { label: r.label, line: r.line, vals: new Map(), checks: [], errs: [], local };
+      res = { label: r.label, labelHTML: r.labelHTML, alt: r.alt, line: r.line, vals: new Map(), checks: [], errs: [], local };
     const renv = { ...env, local };
     t.cols.forEach((c, ci) => {
       if (!c) return;
+      // A generated row already holds its loop values.
+      if (c.gen) {
+        local.set(c.name, r.gen.get(c.name));
+        res.vals.set(c.name, r.gen.get(c.name));
+        return;
+      }
       try {
         if (r.cellErr[ci]) throw new CalcError(r.cellErr[ci]);
         if (!r.asts[ci]) throw new CalcError('Missing value');
         let q = ev(r.asts[ci], env);
+        if (isArr(q)) throw new CalcError(`a table cell needs a single value, not ${shapeName(q)}`);
         if (c.unit) {
           // A plain number takes the column's unit, so 5 under [kNm] is 5 kNm and 5 under [%] is 5 %.
           if (isDimless(q.d) && !q.h) q = { v: q.v * c.unit.f, d: c.unit.d, h: { ...c.unit, lit: true } };
@@ -5698,6 +6349,7 @@ function evaluateDoc(doc) {
           if (early) throw new CalcError(`Uses ${early} before it is worked out. Move that line above this one`);
           pending.delete(s.name);
           const q = ev(s.ast, renv);
+          if (isArr(q)) throw new CalcError(`a row calc needs a single value, not ${shapeName(q)}. Use sum(), max() or an index such as v[2]`);
           if (!isFinite(q.v)) throw new CalcError('the result is not a finite number');
           if (!s.dispSet) {
             if (s.target) {
@@ -5718,6 +6370,7 @@ function evaluateDoc(doc) {
         } else {
           const a = ev(s.ast.a, renv),
             b = ev(s.ast.b, renv);
+          if (isArr(a) || isArr(b)) throw new CalcError(CHECK_ONE);
           if (!dimEq(a.d, b.d)) throw new CalcError(`can't compare ${qname(a.d)} with ${qname(b.d)}`);
           res.checks.push({
             item: s,
@@ -5738,6 +6391,47 @@ function evaluateDoc(doc) {
     }
     return res;
   }
+  // The rows of a generated table: one per loop value, or per combination when there are several
+  // loops (the first loop changing slowest). Each row is labelled with its values, 'x = 2.5 m'.
+  function genRows(t) {
+    const loops = t.gen.map(l => {
+      let vals, d, disp;
+      if (l.kind === 'from') {
+        const [a, b, st] = l.asts.map(x => ev(x, env));
+        vals = rangeVals(a, b, st, 100000, `The range of ${l.name}`);
+        d = a.d;
+        disp = chooseDisplay(b.h ? b : a.h ? a : st);
+      } else {
+        const q = ev(l.asts[0], env);
+        if (q.label != null) throw new CalcError(`${l.name} needs values, not the choice ${q.label}`);
+        if (isArr(q) && !isVec(q)) throw new CalcError(`${l.name} needs a vector of values, but this is ${shapeName(q)}`);
+        vals = isArr(q) ? q.a : [q.v];
+        d = q.d;
+        disp = chooseDisplay(q);
+      }
+      return { name: l.name, vals, d, disp };
+    });
+    const count = loops.reduce((n, l) => n * l.vals.length, 1);
+    if (count > 1000) throw new CalcError(`A generated table can have at most 1000 rows; this one would have ${count}`);
+    let combos = [[]];
+    for (const l of loops) combos = combos.flatMap(c => l.vals.map(v => [...c, v]));
+    // withUnit: true for the printed unit (m³/h), 'typed' for the unit as typed (m^3/h).
+    const show = (l, v, withUnit) => {
+      const u = l.disp && withUnit ? (['deg', '%', 'degC'].includes(l.disp.label) ? '' : ' ') + (withUnit === 'typed' ? l.disp.label : prettyUnit(l.disp.label)) : '';
+      return fmt(l.disp ? v / l.disp.f : v).replace(/×10<sup>(.*?)<\/sup>/, '×10^$1') + u;
+    };
+    return combos.map(c => ({
+      line: t.line,
+      gen: new Map(loops.map((l, k) => [l.name, { v: c[k], d: l.d, h: l.disp }])),
+      label: loops.map((l, k) => `${l.name} = ${show(l, c[k], true)}`).join(', '),
+      // The same for the sheet, with the names printed as names: q_f = 3 m³/h as q with subscript f.
+      labelHTML: loops.map((l, k) => `${nameHTML(l.name)} = ${valueHTML({ v: c[k], d: l.d }, l.disp)}`).join(', '),
+      // Other ways to write the row in t.col[...]: its values with or without units.
+      alt: [true, 'typed', false].map(w => loops.map((l, k) => show(l, c[k], w)).join(', ')),
+      asts: [],
+      cellErr: []
+    }));
+  }
   // Evaluates every row of a table and finds the governing row (highest utilisation).
   function evalTable(t) {
     if (t.done) return;
@@ -5756,6 +6450,7 @@ function evaluateDoc(doc) {
             line: t.line,
             msg: `Can't hide ${h}: the table has no column or row calc with that name`
           });
+      if (t.gen) t.rows = genRows(t);
       t.res = t.rows.map(r => evalRow(t, r));
       for (const c of t.cols) {
         if (!c) continue;
@@ -5796,6 +6491,19 @@ function evaluateDoc(doc) {
       );
       if (t.gov == null && t.res.length) t.gov = 0;
       t.rowErrs = t.res.flatMap(r => r.errs);
+      // 'total a, b': the column sums for the footer row. A row with a problem leaves a dash.
+      // A generated table has no label column: its first loop value shows there instead.
+      t.lead = t.gen ? t.cols.find(c => c && c.gen && !t.hide.has(c.name)) || null : null;
+      t.totals = new Map();
+      for (const nm of t.total) {
+        if (t.lead && nm === t.lead.name) t.errs.push({ line: t.line, msg: `Can't total ${nm}: it is the first column, where the word Total goes` });
+        else if (!t.colNames.has(nm)) t.errs.push({ line: t.line, msg: `Can't total ${nm}: the table has no column or row calc with that name` });
+        else if (t.hide.has(nm)) t.errs.push({ line: t.line, msg: `Can't total ${nm}: it is hidden, so there's no column for the total` });
+        else {
+          const qs = t.res.map(r => r.vals.get(nm));
+          if (qs.length && qs.every(Boolean)) t.totals.set(nm, { v: qs.reduce((a, q) => a + q.v, 0), d: qs[0].d, h: qs[0].h });
+        }
+      }
     } catch (e) {
       t.res = null;
       const msg = t.cycle || errText(e);
@@ -5816,8 +6524,8 @@ function evaluateDoc(doc) {
     try {
       const samples = [];
       if (s.mode === 'range') {
-        const a = ev(s.fromAst, env),
-          b = ev(s.toAst, env);
+        const a = one(ev(s.fromAst, env), 'The range needs single values, not a vector or matrix'),
+          b = one(ev(s.toAst, env), 'The range needs single values, not a vector or matrix');
         if (!dimEq(a.d, b.d)) throw new CalcError(`The range runs from ${qname(a.d)} to ${qname(b.d)}`);
         if (!(b.v > a.v)) throw new CalcError('The end of the range must be greater than the start');
         s.xDisp = chooseDisplay(b.h ? b : a);
@@ -5853,6 +6561,7 @@ function evaluateDoc(doc) {
           }
           try {
             const q = ev(it.ast, renv);
+            if (isArr(q)) throw new CalcError(`needs a single value at each point, not ${shapeName(q)}`);
             if (!isFinite(q.v)) throw new CalcError('is not a finite number at some points');
             if (!se.d) se.d = q.d;
             else if (!dimEq(se.d, q.d))
@@ -5899,6 +6608,7 @@ function evaluateDoc(doc) {
     try {
       const a = ev(s.ast.a, env),
         b = ev(s.ast.b, env);
+      if (isArr(a) || isArr(b)) throw new CalcError(CHECK_ONE);
       if (!dimEq(a.d, b.d)) throw new CalcError(`Can't compare ${qname(a.d)} with ${qname(b.d)}`);
       s.a = a;
       s.b = b;
@@ -5958,11 +6668,60 @@ function unitSpan(label) {
   return `<span class="u">${tight ? '' : '&nbsp;'}${esc(prettyUnit(label))}</span>`;
 }
 
-// A quantity converted to its display unit, e.g. '349.5 kNm'.
+// A quantity converted to its display unit, e.g. '349.5 kNm'. A vector or matrix comes out on
+// one line, [1, 2, 3] m or [2, 1; 1, 3], shortened with … when it has more than 8 values.
 function valueHTML(q, disp) {
   if (q.label != null) return esc(q.label); // a choice of label, such as a fluid
+  if (isArr(q)) {
+    const f = disp ? disp.f : 1,
+      x = matNum(q, f);
+    let body;
+    if (q.a.length <= 8) {
+      const rows = [];
+      for (let i = 0; i < q.r; i++) rows.push(q.a.slice(i * q.c, i * q.c + q.c).map(x).join(', '));
+      body = q.c === 1 ? rows.join(', ') : rows.join('; ');
+    } else body = `${q.a.slice(0, 4).map(x).join(', ')}, …, ${x(q.a[q.a.length - 1])}`;
+    const size = q.a.length > 8 ? `<span class="msz">${q.c === 1 ? q.r + ' values' : q.r + '×' + q.c}</span>` : '';
+    return `[${body}]` + (disp ? unitSpan(disp.label) : '') + size;
+  }
   return fmt(disp ? q.v / disp.f : q.v) + (disp ? unitSpan(disp.label) : '');
 }
+
+// Formats one value of an array in a unit with factor f. A value that is only rounding noise
+// beside the largest one, such as the 1e-16 off the diagonal of A·A⁻¹, prints as 0.
+function matNum(q, f) {
+  const big = Math.max(...q.a.map(Math.abs));
+  return v => fmt(Math.abs(v) <= 1e-13 * big ? 0 : v / f);
+}
+
+// Cells (HTML strings, row by row) laid out in square brackets, Mathcad style.
+function matGrid(cells, c) {
+  return `<span class="mat"><span class="mb ml"></span><span class="mg" style="grid-template-columns:repeat(${c},auto)">${cells.map(h => `<span>${h}</span>`).join('')}</span><span class="mb mr"></span></span>`;
+}
+
+// A vector or matrix for the sheet, in brackets with its unit once after them. More than 12
+// rows show the first 6 and the last 3 with ⋮ between, and more than 8 columns are cut the
+// same way, with the size noted after the unit.
+function matHTML(q, disp, withUnit = true) {
+  const x = matNum(q, disp ? disp.f : 1);
+  const pick = (n, max, head, tail) => (n > max ? [...Array(head).keys(), -1, ...Array.from({ length: tail }, (_, k) => n - tail + k)] : [...Array(n).keys()]);
+  const rows = pick(q.r, 12, 6, 3),
+    cols = pick(q.c, 8, 5, 2),
+    cells = [];
+  for (const i of rows)
+    for (const j of cols) cells.push(i < 0 ? (j < 0 ? '⋱' : '⋮') : j < 0 ? '⋯' : x(q.a[i * q.c + j]));
+  const cut = rows.length < q.r || cols.length < q.c;
+  return (
+    matGrid(cells, cols.length) +
+    (withUnit && disp ? unitSpan(disp.label) : '') +
+    (cut ? `<span class="msz">${q.c === 1 ? q.r + ' values' : q.r + '×' + q.c}</span>` : '')
+  );
+}
+// True when an array is small enough to show in the working: no more than 3 × 3.
+const smallArr = q => q.r <= 3 && q.c <= 3;
+// Set while substituting values into a formula when an array too big to show was met, so the
+// line is written formula then result instead.
+let subBig = false;
 
 // Greek letter names that print as symbols: rho_w -> ρ_w.
 const GREEK = {
@@ -6041,7 +6800,7 @@ function varKind(name) {
 
 // Wraps rendered maths in brackets, using tall brackets around fractions.
 function paren(r) {
-  return r.h.includes('class="frac"')
+  return r.h.includes('class="frac"') || r.h.includes('class="mat"')
     ? `<span class="pa">(</span>${r.h}<span class="pa">)</span>`
     : `(${r.h})`;
 }
@@ -6088,6 +6847,13 @@ function R(n, mode, ctx = {}) {
       }
       if (!sub || !q) return { h: label, p: 5 };
       if (q.label != null) return { h: esc(q.label), p: 5 };
+      if (isArr(q)) {
+        if (!smallArr(q)) {
+          subBig = true;
+          return { h: label, p: 5 };
+        }
+        return { h: matHTML(q, disp, SUBMODE === 'units'), p: 5 };
+      }
       const x = disp ? q.v / disp.f : q.v;
       const u = disp && SUBMODE === 'units' ? unitSpan(disp.label) : '';
       return { h: fmt(x) + u, p: u ? 2.5 : x < 0 ? 3 : 5, neg: x < 0 };
@@ -6101,6 +6867,31 @@ function R(n, mode, ctx = {}) {
       const a = R(n.a, mode, ctx),
         b = R(n.b, mode, ctx);
       return { h: `${a.h}<span class="op">${CMPSYM[n.op]}</span>${b.h}`, p: 0 };
+    }
+    case 'mat': {
+      // A matrix written out: its values in brackets, then the unit for them all.
+      if (sub && !smallArr(n)) subBig = true;
+      const cells = n.args.map(x => R(x, mode, { ...ctx, inline: true }).h);
+      const u = n.unit && !(sub && SUBMODE === 'numbers') ? unitSpan(n.unit.label) : '';
+      return { h: matGrid(cells, n.c) + u, p: u ? 2.5 : 5 };
+    }
+    case 'idx': {
+      // v[2], A[2, 1]: the name with its index, or once substituted, the value it picks.
+      if (sub) {
+        try {
+          const q = ev(n, curLocal ? { ...curEnv, local: curLocal } : curEnv);
+          const disp = q.h;
+          const x = disp ? q.v / disp.f : q.v;
+          const u = disp && SUBMODE === 'units' ? unitSpan(disp.label) : '';
+          return { h: fmt(x) + u, p: u ? 2.5 : x < 0 ? 3 : 5, neg: x < 0 };
+        } catch {}
+      }
+      const ix = n.args.map(x => R(x, 'sym', { ...ctx, inline: true }).h).join(', ');
+      return { h: `${R(n.a, 'sym', ctx).h}<span class="ix">[${ix}]</span>`, p: 5 };
+    }
+    case 'tr': {
+      const a = R(n.a, mode, ctx);
+      return { h: `${a.p < 5 || a.neg ? paren(a) : a.h}<sup>T</sup>`, p: 4 };
     }
     case 'pick': {
       const args = n.table ? [{ h: nameHTML(n.table) }, R(n.def, mode, ctx)] : n.args.map(x => R(x, mode, ctx));
@@ -6187,6 +6978,7 @@ function R(n, mode, ctx = {}) {
 // Shared pieces for building equation lines.
 const EQ = '<span class="eqs">=</span>';
 const isLiteral = n => n.t === 'num' || n.t === 'qty' || (n.t === 'neg' && isLiteral(n.a));
+const isMatLiteral = n => n.t === 'mat' && n.args.every(isLiteral);
 
 // Joins equation parts with '=' so a long line wraps between parts, not inside them.
 const segs = (parts, sep = EQ) =>
@@ -6290,7 +7082,7 @@ function calcRowHTML(s) {
     return `<div class="line"><span class="eq">${nameHTML(s.name || '?')}${EQ}<span class="srcx">${esc(s.src || '')}</span></span>${desc}</div><div class="msg err">${esc(s.error)}</div>`;
   }
   const parts = [nameHTML(s.name)];
-  const res = `<span class="res">${valueHTML(s.value, s.display)}</span>`;
+  const res = `<span class="res">${isArr(s.value) ? matHTML(s.value, s.display) : valueHTML(s.value, s.display)}</span>`;
   if (s.ast.t === 'lcall' && s.ast.places) {
     // A value read off a lookup table: the value, then where it came from in words.
     const t = curEnv && curEnv.lookups && curEnv.lookups.get(s.ast.table);
@@ -6312,7 +7104,10 @@ function calcRowHTML(s) {
     if (s.warn) hp += `<div class="msg warn">${esc(s.warn)}</div>`;
     return hp;
   }
-  if (isLiteral(s.ast)) {
+  if (isMatLiteral(s.ast)) {
+    // A vector or matrix of plain numbers is an input too: just its value.
+    parts.push(res);
+  } else if (isLiteral(s.ast)) {
     // A plain number is an input, which can be edited on the sheet (one-line statements only).
     let lit = R(s.ast, 'sym').h;
     if (s.line === s.end) lit = `<span class="vin" data-l="${s.line}">${lit}</span>`;
@@ -6321,9 +7116,11 @@ function calcRowHTML(s) {
   } else {
     const symH = R(s.ast, 'sym').h;
     parts.push(symH);
-    if (s.ast.t !== 'var' && refs(s.ast).size > 0 && SUBMODE !== 'off') {
+    if (s.ast.t !== 'var' && s.ast.t !== 'idx' && refs(s.ast).size > 0 && SUBMODE !== 'off') {
+      subBig = false;
       const subH = R(s.ast, 'sub').h;
-      if (subH !== symH) parts.push(subH);
+      if (subH !== symH && !subBig) parts.push(subH);
+      subBig = false;
     }
     parts.push(res);
   }
@@ -6422,14 +7219,15 @@ function checkRowHTML(s) {
 // The governing row is bold, and its full working is shown underneath.
 function tableHTML(t) {
   let h = t.desc ? `<div class="line"><span class="desc">${esc(t.desc)}</span></div>` : '';
-  const cols = t.cols.filter(c => c && !t.hide.has(c.name));
+  const cols = t.cols.filter(c => c && !t.hide.has(c.name)),
+    lead = t.res ? t.lead : null; // a generated table's first loop value, shown as the row label
   const calcs = t.items.filter(s => s.type === 'calc' && !s.error && !t.hide.has(s.name)),
     checks = t.items.filter(s => s.type === 'check' && !s.error);
   if (t.res && cols.length) {
     const th = (name, unit, cls) =>
       `<th class="${cls || ''}">${nameHTML(name)}<span class="thu">${unit ? esc(prettyUnit(unit)) : '&nbsp;'}</span></th>`;
-    let head = `<th>${esc(t.labelHead || '')}</th>`;
-    cols.forEach(c => (head += th(c.name, c.display?.label)));
+    let head = lead ? th(lead.name, lead.display?.label) : `<th>${esc(t.labelHead || '')}</th>`;
+    cols.forEach(c => c !== lead && (head += th(c.name, c.display?.label)));
     calcs.forEach((s, i) => (head += th(s.name, s.display?.label, i === 0 ? 'g' : '')));
     checks.forEach(
       (s, i) =>
@@ -6444,9 +7242,9 @@ function tableHTML(t) {
     };
     const body = t.res
       .map((r, ri) => {
-        let tds = `<td>${esc(r.label)}</td>`;
+        let tds = `<td>${lead ? cell(r.vals.get(lead.name), lead.display) : esc(r.label)}</td>`;
         t.cols.forEach((c, ci) => {
-          if (!c || t.hide.has(c.name)) return;
+          if (!c || t.hide.has(c.name) || c === lead) return;
           tds += `<td>${inCell(t.rows[ri], ci, cell(r.vals.get(c.name), c.display))}</td>`;
         });
         calcs.forEach(
@@ -6465,7 +7263,18 @@ function tableHTML(t) {
         return `<tr data-l="${r.line}" class="${ri === t.gov && checks.length ? 'gov' : ''}">${tds}</tr>`;
       })
       .join('');
-    h += `<div class="tblwrap"><table class="ct"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+    // 'total a, b': a footer row with the sums under those columns.
+    let foot = '';
+    if (t.total.length && t.totals) {
+      const tot = (name, disp) => (t.totals.has(name) ? cell(t.totals.get(name), disp) : '');
+      foot = '<td>Total</td>';
+      cols.forEach(c => c !== lead && (foot += `<td>${tot(c.name, c.display)}</td>`));
+      calcs.forEach((s, i) => (foot += `<td class="${i === 0 ? 'g' : ''}">${tot(s.name, s.display)}</td>`));
+      checks.forEach((s, i) => (foot += `<td class="${i === 0 ? 'g' : ''}"></td>`));
+      if (checks.length) foot += '<td class="vd"></td>';
+      foot = `<tr data-l="${t.line}" class="tot">${foot}</tr>`;
+    }
+    h += `<div class="tblwrap"><table class="ct"><thead><tr>${head}</tr></thead><tbody>${body}${foot}</tbody></table></div>`;
     const r = t.res[t.gov];
     if (r && t.items.length && SUBMODE !== 'off' && !t.noWorking) {
       curLocal = r.local;
@@ -6475,6 +7284,12 @@ function tableHTML(t) {
           w += s.type === 'calc' ? calcRowHTML(s) : checkRowHTML(s);
           continue;
         }
+        // A lookup call keeps notes on where its last value came from, which is the last row
+        // worked out; work it out again for this row so the working describes this row.
+        if (hasLookup(s.ast))
+          try {
+            ev(s.ast, { ...curEnv, local: r.local });
+          } catch {}
         if (s.type === 'calc') {
           const q = r.vals.get(s.name);
           if (!q) continue;
@@ -6496,7 +7311,7 @@ function tableHTML(t) {
       }
       curLocal = null;
       if (w)
-        h += `<div class="twork"><div class="tcap">Working for ${esc(r.label)}${checks.length ? ', which governs' : ''}</div>${w}</div>`;
+        h += `<div class="twork"><div class="tcap">Working for ${r.labelHTML || esc(r.label)}${checks.length ? ', which governs' : ''}</div>${w}</div>`;
     }
   }
   const errs = [...t.errs, ...(t.rowErrs || [])];
@@ -7053,10 +7868,11 @@ function renderView(doc) {
       case 'table': {
         let oc = '';
         if (t_hasChecks(s)) {
-          const gl = s.res[s.gov]?.label;
+          const gr = s.res[s.gov],
+            gl = gr ? gr.labelHTML || esc(gr.label) : null;
           oc =
             `<span class="util" title="Highest utilisation">${fmtUtil(s.maxU)}</span><span class="verdict ${s.fails ? 'fails' : 'ok'}">${s.fails ? 'Fails' : 'OK'}</span>` +
-            `<div class="govn">${s.fails ? `${s.fails} of ${s.checkCount} fail` : gl != null ? `${esc(gl)} governs` : ''}</div>`;
+            `<div class="govn">${s.fails ? `${s.fails} of ${s.checkCount} fail` : gl != null ? `${gl} governs` : ''}</div>`;
         }
         out.push(row(s, 'tbl', esc(s.ref), tableHTML(s), oc));
         break;
@@ -7154,7 +7970,14 @@ function hlCode(code, vars) {
       continue;
     }
     if ((m = idRe.exec(rest))) {
-      const w = m[0];
+      const w = m[0],
+        bi = w.indexOf('[');
+      // v[2], A[i, j]: the name, then the index coloured as an expression.
+      if (bi > 0 && !w.slice(0, bi).includes('.')) {
+        out += hlCode(w.slice(0, bi), vars) + '[' + hlCode(w.slice(bi + 1, -1), vars) + ']';
+        i += w.length;
+        continue;
+      }
       const cls = vars.has(w) ? '' : (FUNCS[w] || userFns.has(w) || w === 'pick') && rest[w.length] === '(' ? 't-fn' : UNITS[w] ? 't-u' : '';
       out += cls ? `<span class="${cls}">${esc(w)}</span>` : esc(w);
       i += w.length;
@@ -7235,9 +8058,18 @@ function hlLine(raw, kind, vars, i) {
       return esc(raw);
     case 'table':
       if ((m = /^(\s*)(table)(\s+)([^\s/]*)(.*)$/.exec(raw))) {
-        // The options hide and noworking are keywords; everything else is names and the comment.
-        const rest = m[5].replace(/(\s+)(hide|noworking)\b/g, (_, sp, kw) => `${sp}\u0000${kw}\u0000`);
-        const opts = hlWithComment(rest, vars).replace(/\u0000(hide|noworking)\u0000/g, '<span class="t-kw">$1</span>');
+        // The options hide, total and noworking are keywords, and so are for, from, to, step and
+        // in in a generated table, whose loop names are definitions. The rest is expressions,
+        // names and the comment.
+        const [code, com] = splitComment(m[5]);
+        const gen = /^\s+for\s/.test(code);
+        const kw = gen ? 'hide|noworking|total|for|from|to|step|in' : 'hide|noworking|total';
+        let rest = gen ? code.replace(new RegExp(`(^|\\s|,)(${ID_RE_SRC})(?=\\s+(?:from|in)\\b)`, 'g'), '$1\u0001$2\u0001') : code;
+        rest = rest.replace(new RegExp(`(\\s+)(${kw})\\b`, 'g'), (_, sp, k) => `${sp}\u0000${k}\u0000`);
+        const opts =
+          hlCode(rest, vars)
+            .replace(new RegExp(`\u0000(${kw})\u0000`, 'g'), '<span class="t-kw">$1</span>')
+            .replace(/\u0001([^\u0001]*)\u0001/g, '<span class="t-def">$1</span>') + hlComment(com);
         return esc(m[1]) + '<span class="t-kw">table</span>' + esc(m[3]) + `<span class="t-def">${esc(m[4])}</span>` + opts;
       }
       return esc(raw);
@@ -8106,6 +8938,24 @@ plot q from 1 m^3/h to 18 m^3/h       // System curve against the pump curve
   H_sys(q, d) -> m                    // System
   pump(q) -> m                        // Pump
 
+The same curves at a few flows, to see where the duty point lies.
+
+table duty for q_f from 3 m^3/h to 15 m^3/h step 3 m^3/h   // Pump and system head
+  H_s = H_sys(q_f, d) -> m            // System head
+  H_pf = pump(q_f) -> m               // Pump head
+  dH = H_pf - H_s -> m                // Head in hand
+
+## Pump curve fit
+
+A quadratic through three points of the datasheet, H = c₁ + c₂·q + c₃·q² with q in m³/h, checks the head read off the pump curve at the design flow.
+
+M_q = [1, 0, 0; 1, 8, 64; 1, 16, 256]  // Rows of 1, q and q² at 0, 8 and 16 m³/h
+H_pt = [62, 56, 39] m                  // Head at those flows [Pump datasheet]
+c = solve(M_q, H_pt)                   // Coefficients of the quadratic
+x_Q = Q/(1 m^3/h)                      // Design flow as a plain number
+H_fit = dot(c, [1, x_Q, x_Q^2]) -> m   // Pump head from the fitted curve
+check abs(H_fit - H_p) <= 0.5 m        // Fit agrees with the datasheet
+
 # Pressure along the route
 
 Levels from the route survey. The fittings loss is taken at the pump.
@@ -8129,6 +8979,24 @@ plot x in route                        // Hydraulic grade line over the ground p
   z_g                                  // Pipe level
 
 The lowest pressure is at the tank inlet, where $route.p[E inlet]$ = {route.p[E inlet]}.
+
+# Daily pumping
+
+The header tank is filled to meet the daily demand. The pump runs at the design flow, so its running time follows from the daily volume.
+
+table demand total t_p, V              // Daily demand profile [Brief]
+| period  | t_p [h] | Q_p [m^3/h] |
+| night   | 8       | 3           |
+| morning | 4       | 8           |
+| day     | 8       | 6           |
+| evening | 4       | 8           |
+  V = Q_p*t_p -> m^3                   // Volume used
+
+V_day = sum(demand.V)                  // Daily volume
+t_run = V_day/Q -> h                   // Pump running time
+t_max = 20 h                           // [Client standard]
+check t_run <= t_max                   // Running time
+check max(demand.Q_p) <= Q             // Peak demand within the design flow
 
 summary // Design summary
 `;
@@ -9431,7 +10299,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 40;
+const APP_VERSION = 41;
 $('#appVersion').textContent = 'v' + APP_VERSION;
 $('#appVersion').title = 'Calc pad version ' + APP_VERSION;
 
@@ -9493,6 +10361,10 @@ const REF_SECTIONS = [
           ['Check', '~check v <= v_max~', 'Checks'],
           ['List every check in one table', '~summary~', 'Checks'],
           ['Run checks for many cases', '~table route~ then ~| point | x [m] | z_g [m] |~ rows', 'Tables'],
+          ['Make a row for each value', '~table beam for x from 0 m to L step 1 m~', 'Tables'],
+          ['Total or average a column', '~total V~ on the table line, ~sum(t.V)~, ~mean(t.V)~', 'Tables'],
+          ['Vector or matrix', '~v = [1, 2, 3] m~, ~A = [2, 1; 1, 3]~, ~v[2]~, ~A[2, 1]~', 'Vectors and matrices'],
+          ['Solve linear equations', '~u = solve(K, F)~', 'Vectors and matrices'],
           ['Read a value off a reference table', '~lookup rho_fl~ then ~| fluid \\ T [degC] | 10 | 20 |~ rows, and ~rho_fl(water, T)~', 'Lookup tables'],
           ['Draw a graph', '~plot x from 0 m to L~ with indented curves', 'Plots'],
           ['Define your own function', '~vel(q, D) = 4*q/(pi*D^2)~', 'Functions'],
@@ -9936,13 +10808,41 @@ const REF_SECTIONS = [
           ['~exp(x)~', '1', 'e to the power x', 'Plain number.'],
           ['~floor(x)~ ~ceil(x)~ ~round(x)~', '1', 'Rounded value', 'Plain number. ~round~ rounds halves up.'],
           ['~if(test, a, b)~', '3', '~a~ if ~test~ is true, else ~b~', 'See below.'],
-          ['~interp(x, t.xcol, t.ycol)~', '3', 'Linear interpolation', 'See below.']
+          ['~interp(x, t.xcol, t.ycol)~', '3', 'Linear interpolation', 'See below. The columns can be vectors, and ~x~ a vector of values to look up.']
         ]
       ),
+      P('The functions above take a vector or matrix too: ~sqrt~, ~abs~, the trigonometric functions, ~ln~, ~log~, ~exp~, ~floor~, ~ceil~ and ~round~ work on each value in turn, and ~min~ and ~max~ give the smallest or largest value.'),
+      H('Vector and matrix functions'),
+      TBL(
+        ['Function', 'Args', 'Returns', 'Notes'],
+        [
+          ['~sum(v)~', '1 or more', 'Total', 'Vectors, matrices, table columns or single values, all the same kind. Keeps the unit.'],
+          ['~mean(v)~', '1 or more', 'Average', 'Keeps the unit.'],
+          ['~stdev(v)~', '1 or more', 'Sample standard deviation', 'Divides by n − 1, so it needs at least two values. Keeps the unit.'],
+          ['~count(v)~', '1 or more', 'Number of values', 'A plain number.'],
+          ['~product(v)~', '1 or more', 'All values multiplied', 'The unit is multiplied too: ~product([2, 3] m)~ is 6 m².'],
+          ['~cumsum(v)~', '1', 'Running total', 'A vector the same length as ~v~.'],
+          ['~det(A)~', '1', 'Determinant', 'Square matrix. The unit is raised to the size.'],
+          ['~inv(A)~', '1', 'Inverse', 'Same as ~A^-1~. Square, not singular. The unit is inverted: kN/m becomes m/kN.'],
+          ['~transpose(A)~', '1', 'Transpose', 'Same as ~A^T~.'],
+          ['~solve(A, b)~', '2', 'x with A x = b', 'A square, b with as many rows. Unit of b ÷ unit of A. “A is singular (det = 0)” when there is no single answer.'],
+          ['~identity(n)~', '1', 'n×n identity matrix', ''],
+          ['~zeros(m, n)~ ~ones(m, n)~', '1 or 2', 'm×n of 0 or 1', 'With one value, a vector of m.'],
+          ['~dot(a, b)~', '2', 'Dot product', 'Vectors of the same length. Same as ~a*b~.'],
+          ['~cross(a, b)~', '2', 'Cross product', 'Vectors of 3 values.'],
+          ['~norm(v)~', '1', 'Length of the vector', 'Square root of the sum of squares. Keeps the unit.'],
+          ['~rows(A)~ ~cols(A)~', '1', 'Number of rows or columns', 'A plain number.'],
+          ['~length(v)~', '1', 'Number of values in a vector', 'For a matrix use ~rows~ and ~cols~.'],
+          ['~range(a, b, step)~', '2 or 3', 'Vector from a to b', 'Both ends included when b lands on a step. The step can be left out for plain numbers (it is then 1). At most 10000 values.'],
+          ['~reverse(v)~ ~sort(v)~', '1', 'Vector', 'In reverse order, or smallest first.'],
+          ['~row(A, i)~ ~col(A, j)~', '2', 'One row or column', 'Counting from 1.']
+        ]
+      ),
+      P('A function you define with the name of one of these takes its place, so a calc that already had its own ~sum()~ keeps working.'),
       H('if(test, a, b)'),
-      P('The test is a comparison or plain number (non-zero is true). Only the branch that is taken is calculated, so a guard like ~if(Q > 0 m^3/h, V/Q, 0)~ is safe when ~Q~ is zero. A bare ~0~ as either result takes the other result’s units. Otherwise the other branch is still tried quietly so that mismatched units between the two branches are reported: “if() needs both results to be the same kind of quantity”.'),
+      P('The test is a comparison or plain number (non-zero is true), and must be a single value. The results can be vectors or matrices. Only the branch that is taken is calculated, so a guard like ~if(Q > 0 m^3/h, V/Q, 0)~ is safe when ~Q~ is zero. A bare ~0~ as either result takes the other result’s units. Otherwise the other branch is still tried quietly so that mismatched units between the two branches are reported: “if() needs both results to be the same kind of quantity”.'),
       H('interp(x, t.xcol, t.ycol)'),
-      P('Looks ~x~ up in column ~xcol~ of table ~t~ and returns the matching linear interpolation of column ~ycol~. Rows are sorted by ~xcol~ first, so they can be in any order. ~x~ must be the same kind of quantity as the ~xcol~ values. It never extrapolates: a value outside the table gives “5.2 is outside the table, which runs from 0 to 5”. The result takes the units of ~ycol~.'),
+      P('Looks ~x~ up in column ~xcol~ of table ~t~ (or in a vector) and returns the matching linear interpolation of column ~ycol~ (or the second vector). Rows are sorted by ~xcol~ first, so they can be in any order. ~x~ must be the same kind of quantity as the ~xcol~ values. It never extrapolates: a value outside the table gives “5.2 is outside the table, which runs from 0 to 5”. The result takes the units of ~ycol~.'),
       H('Your own functions'),
       P('Write ~name(a, b) = expression~ to define a function, then use it like a built-in one. The values in brackets exist only inside the function. Any other name in the expression is read from the calc, so a function can use ~g_n~ or ~nu~ without being given them.'),
       EX([
@@ -9965,7 +10865,7 @@ const REF_SECTIONS = [
     id: 'checks',
     title: 'Checks',
     blocks: [
-      EX(['check left <= right   [// description [reference]]']),
+      P('Write ~check left <= right~, then if you like ~// description [reference]~.'),
       P('A check compares two values of the same kind and reports a utilisation and a pass or fail. The operators are ~<=~, ~<~, ~>=~ and ~>~ (also ≤ and ≥). A single ~=~ is refused with “A check compares with <=, <, >= or > ...”, and ~==~ with “A check needs <=, <, >= or > between two values”.'),
       TBL(
         ['Part', 'Behaviour'],
@@ -10000,6 +10900,83 @@ const REF_SECTIONS = [
 
   /* ------------------------------------------------------------------ */
   {
+    id: 'vectors',
+    title: 'Vectors and matrices',
+    blocks: [
+      P('A name can hold a vector or a matrix as well as a single value. Write the values in square brackets, with commas between values and semicolons between rows. A unit after the closing bracket applies to every value.'),
+      EX([
+        'v = [1, 2, 3] m                // A vector: the unit applies to every value',
+        'w = [1 m, 250 mm, 2 m]         // Each value with its own unit',
+        'A = [2, 1; 1, 3]               // A 2×2 matrix: ; starts a new row',
+        'x = v[2]                       // One value, counting from 1',
+        'a = A[2, 1]                    // Row 2, column 1',
+        'L = sum(v)',
+        'B = inv(A)                     // The inverse',
+        'C = A*B                        // The matrix product, here the identity',
+        'd_A = det(A)'
+      ]),
+      H('Writing vectors and matrices'),
+      TBL(
+        ['Write', 'Gives'],
+        [
+          ['~[1, 2, 3]~', 'A vector of three values. A vector is a column, as in Mathcad, so ~[1; 2; 3]~ is the same. A long one can carry on to the next line after a comma.'],
+          ['~[1, 2; 3, 4]~', 'A 2×2 matrix. Every row needs the same number of values.'],
+          ['~[1, 2, 3] kN~', 'A unit after the closing bracket multiplies every value: 1, 2 and 3 kN.'],
+          ['~[1 m, 250 mm, 2 m]~', 'Each value with its own unit. All the values must be the same kind of quantity, so ~[1 m, 2 kN]~ gives “All values in a matrix must be the same kind of quantity: value 1 is a length (mm), but value 2 is a force (kN)”.'],
+          ['~v[2]~ ~A[2, 1]~', 'One value. Indexes count from 1 and can be expressions, such as ~v[i + 1]~. Outside the array is refused: “v has 3 values, so there’s no v[5]”, “A is 2×2, so there’s no A[3, 1]”.'],
+          ['~row(A, 2)~ ~col(A, 1)~', 'A whole row (as a 1×n row) or column (as a vector).'],
+          ['~range(0 m, 10 m, 0.5 m)~', 'The values from 0 to 10 m in steps of 0.5 m, like a Mathcad range variable. Both ends are included when the end lands on a step.'],
+          ['~t.col~', 'A whole column of a table, as a vector. See Tables.']
+        ]
+      ),
+      H('Arithmetic'),
+      TBL(
+        ['Write', 'Gives'],
+        [
+          ['~v + w~ ~v - w~', 'Value by value. Both must be the same size: “Can’t add a vector of 2 values to a vector of 3 values: they must be the same size”. A single value is added to every value: ~v + 1 m~.'],
+          ['~2*v~ ~v/2~', 'Every value multiplied or divided by a single value.'],
+          ['~A*B~', 'The matrix product. The first needs as many columns as the second has rows, or “Can’t multiply a 2×2 matrix by a 3×2 matrix ...”. A 1×1 result is a single value.'],
+          ['~v*w~', 'For two vectors of the same length, the dot product: a single value. Also ~dot(v, w)~.'],
+          ['~A^-1~ ~inv(A)~', 'The inverse of a square matrix. A singular one gives “A is singular (det = 0)”.'],
+          ['~A^T~ ~transpose(A)~', 'The transpose. ~^T~ transposes even where you have defined a value T, as long as the left side is a vector or matrix.'],
+          ['~A^2~', 'A square matrix multiplied by itself; any whole-number power works, and negative powers use the inverse. For a vector, ~v^2~ squares each value.'],
+          ['~sqrt(v)~ ~abs(v)~ ~sin(v)~ ...', 'Functions of one value work on each value in turn: sqrt, abs, sin, cos, tan, asin, acos, atan, ln, log, log10, exp, floor, ceil and round. So does a minus sign.'],
+          ['~1/v~', 'Refused: “Can’t divide by a vector or matrix. Use inv(A) or solve(A, b)”.']
+        ]
+      ),
+      P('Units go through the maths as usual. An array holds one kind of quantity, so a stiffness matrix in kN/m has an inverse in m/kN, and ~solve(K_s, F)~ with ~F~ in kN gives lengths.'),
+      H('Solving equations'),
+      EX([
+        'K_s = [10, 2, 1; 2, 8, 3; 1, 3, 6] kN/mm   // Stiffness matrix',
+        'F = [12, 13, 10] kN                        // Loads',
+        'u = solve(K_s, F) -> mm                    // Displacements, from K u = F',
+        'R = K_s*u                                  // Back-substituted: equals F'
+      ]),
+      H('Sums and statistics'),
+      P('~sum~, ~mean~, ~stdev~ (sample standard deviation), ~min~ and ~max~ keep the unit of the values; ~product~ multiplies the units, ~count~ is a plain number and ~cumsum~ gives the running total as a vector. They take vectors, matrices, table columns or single values.'),
+      EX([
+        'F = [12, 18, 9, 15] kN         // Loads on four bearings',
+        'F_tot = sum(F)',
+        'F_mean = mean(F)',
+        'F_sd = stdev(F)',
+        'F_max = max(F)',
+        'n_F = count(F)',
+        'F_run = cumsum(F)'
+      ]),
+      H('On the sheet'),
+      UL([
+        'A vector or matrix shows in square brackets, Mathcad style, with its unit once after them. The values follow ~@sf~, and the unit is chosen from the largest value unless you give one with ~-> unit~, which converts every value.',
+        'One written as plain numbers is an input: the sheet shows just its value.',
+        'The working shows the formula, the values put in, then the result, as for single values, but only when every array involved is 3×3 or smaller. Bigger ones show the formula, then the result. The working selector applies as usual.',
+        'More than 12 rows show the first six and the last three with ⋮ between, and the size after the unit, such as “20 values”. More than 8 columns are cut the same way.',
+        'In the Output column and in text, ~{v}~ prints the values on one line, [1, 2, 3] m, cut short with … after 8 values.',
+        'A check needs single values: ~check v <= 5 m~ gives “A check compares single values. Use max(v) or min(v)”. So do the test in ~if()~, a table cell, a row calc, a curve on a graph and a lookup.'
+      ])
+    ]
+  },
+
+  /* ------------------------------------------------------------------ */
+  {
     id: 'tables',
     title: 'Tables',
     blocks: [
@@ -10025,14 +11002,15 @@ const REF_SECTIONS = [
       TBL(
         ['Part', 'Rules'],
         [
-          ['~table name~ line', 'The name is required and must be unique (“There’s already a table called X on line N”). Description and ~[reference]~ go after ~//~. Add ~hide a, b~ to leave columns out of the printed table.'],
+          ['~table name~ line', 'The name is required and must be unique (“There’s already a table called X on line N”). Description and ~[reference]~ go after ~//~. Add ~hide a, b~ to leave columns out of the printed table, ~total a, b~ for a Total row, or ~for ...~ to make the rows (see Generated tables below).'],
           ['Heading row', 'The first pipe row. Its first cell is the heading of the label column and can be anything. Every other cell is a column name with optional units in square brackets: ~z_g [m]~. Names follow the usual naming rules, and no name may appear twice. A plain number in a cell takes the column’s unit, including ~[%]~ and ~[deg]~. A column with no unit takes its kind from the first row, and every row must match it.'],
           ['Separator row', 'Lines like ~|---|---|~ are ignored.'],
           ['Data rows', 'One per case. The first cell is the row label and can be any text. The other cells are expressions, so they can use names defined elsewhere (~0.5*L~) and units. A row must have as many values as there are columns.'],
           ['Column units', 'A plain number in a cell takes the column’s unit. A cell with its own units must match the column’s kind of quantity.'],
           ['Row calcs and checks', 'Indented ~name = expression~ and ~check ...~ lines under the rows. They run once per row, in order, and can use the row’s columns, earlier row calcs and any name defined outside. A row calc must come out in the same kind of quantity in every row.'],
           ['~hide a, b~', 'Names of columns or row calcs to leave out of the printed table. They are still calculated and can be used. The governing row’s working still shows them. Hiding a name that doesn’t exist is an error.'],
-          ['~noworking~', 'Leaves out the “Working for …” block under the table, on screen and in print. The rows, checks and governing-row highlight stay. Can be combined with ~hide~ in either order: ~table route hide HGL noworking~.']
+          ['~noworking~', 'Leaves out the “Working for …” block under the table, on screen and in print. The rows, checks and governing-row highlight stay. Can be combined with ~hide~ in either order: ~table route hide HGL noworking~.'],
+          ['~total a, b~', 'A Total row under the table, in bold below a rule, with the sum of each named column or row calc. Combines with ~hide~ and ~noworking~ in any order. A hidden column can’t be totalled.']
         ]
       ),
       P('Pasting cells copied from Excel (tab separated) into the source turns them into aligned pipe rows.'),
@@ -10052,12 +11030,53 @@ const REF_SECTIONS = [
         ['Write', 'Gives'],
         [
           ['~route.p[C]~', 'One value: column ~p~, row labelled ~C~. The row label is matched exactly first, then ignoring case.'],
+          ['~route.p~', 'The whole column as a vector, so anything that works on a vector works on it, such as ~route.p*2~ or ~sum(route.p)~. To pick its n-th value, name it first: ~p_all = route.p~, then ~p_all[2]~.'],
           ['~max(route.p)~', 'The largest of a whole column. Also ~min(...)~.'],
+          ['~sum(route.p)~', 'The total of a column. Also ~mean~, ~stdev~, ~count~, ~product~ and ~cumsum~, with units kept.'],
           ['~interp(x, route.x, route.z_g)~', 'Interpolates between rows.'],
           ['~plot x in route~', 'Graphs the rows.']
         ]
       ),
-      P('A whole column on its own is an error: “route.p is a whole column. Pick a row with route.p[row], or use max(route.p)”. Row calcs can be referenced the same way as columns.'),
+      P('Row calcs can be referenced the same way as columns. In ~route.p[C]~ the brackets hold a row label, as written in the table, so ~route.p[2]~ looks for a row labelled 2; only a generated table reads a whole number there as a row number.'),
+      H('Columns as vectors, sums and totals'),
+      P('A whole column is a vector, so everything that works on vectors works on columns. Add ~total~ to the table line to print the sums under the table, and use ~sum(t.a)~ to use one elsewhere.'),
+      EX([
+        'table loads total G, Q, F_d        // Loads on the slab [Load schedule]',
+        '| item     | G [kN] | Q [kN] |',
+        '| slab     | 120    | 0      |',
+        '| finishes | 18     | 0      |',
+        '| imposed  | 0      | 75     |',
+        '  F_d = 1.35*G + 1.5*Q -> kN       // Design load',
+        'G_k = sum(loads.G)',
+        'F_mean = mean(loads.F_d)',
+        'n_items = count(loads.G)',
+        'F_all = loads.F_d                  // The column as a vector'
+      ]),
+      H('Generated tables'),
+      P('Instead of writing the rows out, a table can make them. ~for x from a to b step s~ makes one row for each value, both ends included when the end lands on a step, and ~for x in v~ one row for each value of a vector. Several loops, split by commas, make a row for every combination, the first loop changing slowest.'),
+      EX([
+        'w = 12 kN/m                                       // Load on a simply supported beam',
+        'L_b = 6 m                                         // Span',
+        'table beam for x from 0 m to L_b step 1 m        // Along the span',
+        '  M = w*x*(L_b - x)/2 -> kNm                      // Bending moment',
+        '  V = w*(L_b/2 - x) -> kN                         // Shear',
+        '  check M <= 60 kNm                               // Moment capacity',
+        '',
+        'table sec for b in [200, 250] mm, h in [400, 500, 600] mm   // Every combination',
+        '  Z = b*h^2/6 -> cm^3                             // Section modulus',
+        '',
+        'q_d = 7.5 kN/m^2                                  // Floor load',
+        'table floors for A_f in [420, 420, 380, 300] m^2 total N_f   // Load from each floor',
+        '  N_f = q_d*A_f -> kN'
+      ]),
+      UL([
+        'The loop names are the table’s input columns, with their units in the heading. The first one takes the place of the label column.',
+        'Each row is labelled with its values, such as “x = 2 m” or “b = 250 mm, h = 400 mm”. That is what the working (“Working for x = 3 m, which governs”) and the checks summary show.',
+        'The values can be any expressions, and ~in~ takes any vector: ~[2, 4, 8] m~, ~range(0 m, L, 0.5 m)~ or another table’s column.',
+        'Row calcs and checks, ~hide~, ~total~, ~noworking~, the governing row, splitting when too wide and ~plot x in beam~ all work as for a written table.',
+        'In a generated table a whole number in the brackets is a row number: ~beam.M[3]~ is the third row. ~beam.M[2 m]~ or ~beam.M[x = 2 m]~ picks a row by its value; with two loops give both, ~sec.Z[250 mm, 400 mm]~.',
+        'A generated table has at most 1000 rows: “A generated table can have at most 1000 rows; this one would have 2001”. It can’t also have | rows. A ~from~ loop needs a ~step~.'
+      ]),
       H('Tables too wide for the page'),
       P('They are never scrolled. The text shrinks to as little as 80%. If it still doesn’t fit, the columns split into stacked parts, each repeating the row labels. The verdict column stays with the last part. This is redone when the window, sidebar or print layout changes width.')
     ]
@@ -10407,9 +11426,10 @@ const REF_SECTIONS = [
           ['Functions', 'There’s no function called f(); f() takes N values; f() needs a plain number, not a force; f() values must all be the same kind of quantity; if() needs both results to be the same kind of quantity; Square root of a negative number'],
           ['Names', 'X isn’t defined. Did you mean Y?; X() is already defined on line N; X is already used as a value, so it can’t also be a function; X is defined again (first on line N). The lines below use this value; Circular reference: a → b → a; Uses X (line N), which has a problem'],
           ['Units', 'Can’t add / subtract / compare a force to a length; A power must be a plain number; Raising a force to 0.5 gives fractional units; A unit can’t be raised to 0.5; “foo” isn’t a unit I recognise; The result is a moment, so it can’t be shown in kN; Division by zero; The result is not a finite number'],
-          ['Checks', 'A check compares with <=, <, >= or >, not =; A check needs <=, <, >= or > between two values'],
-          ['Tables', 'There’s no table called T; Table T has no column called C; Table T has no row called R; T.C is a whole column. Pick a row with ...; There’s already a table called T on line N; Write it like: table cases, table cases hide x, or table cases noworking; Add a heading row under the table line; “X” isn’t a column name. Use a name with optional units, like Q [m^3/h]; Row R has n values, but the table has m columns; Missing value; this is a force, but the column is in mm; X comes out in different units in different rows; The column X appears twice; Row R, X: this is a length, but row S has a force. Give the column a unit; Circular reference: s → s; Uses X before it is worked out. Move that line above this one; X is a column of T, so outside the table write T.X[row] or max(T.X); Can’t hide X: the table has no column or row calc with that name; X couldn’t be worked out for this row'],
-          ['Interpolation', 'interp() needs a value then two table columns, like interp(x, t.x, t.y); That table has no rows; interp() is looking up a length in a column of a force; 5.2 is outside the table, which runs from 0 to 5'],
+          ['Checks', 'A check compares with <=, <, >= or >, not =; A check needs <=, <, >= or > between two values; A check compares single values. Use max(v) or min(v)'],
+          ['Vectors and matrices', 'All values in a matrix must be the same kind of quantity: value 1 is a length (mm), but value 2 is a force (kN); Every row of a matrix needs the same number of values; [ ] needs at least one value; Each value in [ ] must be a single value; v has 3 values, so there’s no v[5]; A is 2×2, so there’s no A[3, 1]; A is a 2×2 matrix, so give a row and a column; An index counts from 1, so it must be a whole number 1 or more; s is a single value, not a vector or matrix, so it has no s[1]; Can’t add a vector of 2 values to a vector of 3 values: they must be the same size; Can’t multiply a 2×2 matrix by a 3×2 matrix: the first needs as many columns as the second has rows; Can’t divide by a vector or matrix. Use inv(A) or solve(A, b); A is singular (det = 0); Only a square matrix has an inverse; Only a square matrix can be raised to a power; A matrix can only be raised to a whole-number power; det() needs a square matrix; solve(A, b) needs b to have as many rows as A; cross() needs two vectors of 3 values; dot() needs two vectors of the same length; length() needs a vector; stdev() needs at least two values; range() needs a step when the values have units; range()’s step goes away from the end; range() would have N values; the most it can have is 10000; A comparison needs single values. Use max(v) or min(v); f() needs single values, not a vector of 3 values'],
+          ['Tables', 'There’s no table called T; Table T has no column called C; Table T has no row called R; T.C is a whole column. Pick a row with ...; There’s already a table called T on line N; Write it like: table cases, table cases hide x, or table cases noworking; Add a heading row under the table line; “X” isn’t a column name. Use a name with optional units, like Q [m^3/h]; Row R has n values, but the table has m columns; Missing value; this is a force, but the column is in mm; X comes out in different units in different rows; The column X appears twice; Row R, X: this is a length, but row S has a force. Give the column a unit; Circular reference: s → s; Uses X before it is worked out. Move that line above this one; X is a column of T, so outside the table write T.X[row] or max(T.X); Can’t hide X: the table has no column or row calc with that name; X couldn’t be worked out for this row; a table cell needs a single value, not a vector of 2 values; a row calc needs a single value; Can’t total X: the table has no column or row calc with that name; Can’t total X: it is hidden; Can’t total x: it is the first column, where the word Total goes; A generated table can have at most 1000 rows; this one would have N; A generated table can’t also have | rows; Give x a step; x needs a vector of values, but this is a 2×2 matrix; x is used twice in the table line; Table T has 12 rows, so there’s no row 13'],
+          ['Interpolation', 'interp() needs a value then two table columns or vectors, like interp(x, t.x, t.y); interp() needs two columns of the same length; That table has no rows; interp() is looking up a length in a column of a force; 5.2 is outside the table, which runs from 0 to 5'],
           ['Plots', 'See Plots'],
           ['Old calcs', 'Calc pad no longer has a section library. Define the properties you need as values. Shown on a line such as “section UKB 457x191x67” written for an earlier version.']
         ]
@@ -10444,6 +11464,10 @@ const REF_SECTIONS = [
           ['Plot curve styles', '6, then they repeat'],
           ['Plot width', 'Follows the column, up to 960 px'],
           ['Table errors listed', '4, then “...and n more”'],
+          ['Rows of a generated table', '1000'],
+          ['Values made by range(), zeros() or ones()', '10000'],
+          ['Rows of a vector or matrix shown on the sheet', '12; a longer one shows its first 6 and last 3 rows. Columns: 8, then the first 5 and last 2'],
+          ['Arrays substituted into the working', 'Up to 3×3'],
           ['Sidebar width', '180 to 480 px'],
           ['Autosave delay', '0.4 s after typing stops'],
           ['Edit lock', 'Refreshed every 20 s, abandoned after 3 min'],
@@ -10468,7 +11492,8 @@ const REF_SECTIONS = [
       H('Known gaps'),
       UL([
         'Units are metric and limited to those listed under Units. There are no imperial units and no user-defined units.',
-        'There are no loops, matrices or text variables, and a function is a single expression. Each name holds a single value at any point in the calc, plus tables.',
+        'There are no loops other than generated tables, and no text variables, and a function is a single expression. Each name holds a single value, a vector or a matrix at any point in the calc, plus tables.',
+        'Every value in a vector or matrix is the same kind of quantity, so a matrix that mixes, say, kN and kNm can’t be written; work in consistent plain numbers instead. There are no nested arrays, and an index can’t itself contain square brackets.',
         'Graphs plot values as calculated, with no automatic sign convention.',
         'Recently deleted keeps the last 20 deleted calcs and projects for 30 days. After that, or after Delete forever or Empty, they are gone, so take a backup first when in doubt.',
         'Page numbers in the printed footer rely on a print feature that not every browser supports. The calc itself prints correctly without it.',
@@ -10806,14 +11831,17 @@ const findBar = $('#findbar'),
 
 const NAME_CHARS = `${ID_CH}0-9_`;
 const NAME_RE = new RegExp(`^${ID_RE_SRC}$`);
-const KEYWORDS = ['check', 'table', 'lookup', 'plot', 'summary', 'hide', 'hidden', 'noworking', 'from', 'to', 'in', 'step', 'stepup', 'clamp', 'exact'];
+const KEYWORDS = ['check', 'table', 'lookup', 'plot', 'summary', 'hide', 'hidden', 'noworking', 'from', 'to', 'in', 'step', 'stepup', 'clamp', 'exact', 'for'];
 const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 let fbMatches = [],
   fbIndex = -1,
   fbError = '';
 
-const isBuiltinName = n => Object.hasOwn(FUNCS, n) || KEYWORDS.includes(n) || n === 'pi' || n === 'π' || n === 'pick';
+// The vector functions added in v41 count as built in only where the calc doesn't already use
+// the name for something of its own, so an older calc can still rename its 'count' or 'length'.
+const isBuiltinName = n =>
+  fixedFn(n) || (VEC_FUNCS.has(n) && !(doc && nameTaken(n))) || KEYWORDS.includes(n) || n === 'pi' || n === 'π' || n === 'pick';
 
 // Is this name already used for something in the calc?
 function nameTaken(name) {
@@ -10842,8 +11870,27 @@ function outsideBrackets(line, from, to) {
   return out;
 }
 
-// The parts of one line where a name counts as a name.
-function nameRanges(line, kind, inBlock) {
+// Splits [from, to) of a code line into the parts outside the row labels of table references:
+// the C in route.p[C] is a label, but the names in v[i] and [a, b] are names.
+const TREF_END_RE = new RegExp(`${ID_RE_SRC}\\.${ID_RE_SRC}$`);
+function codeRanges(line, from, to) {
+  const out = [];
+  let start = from;
+  for (let i = from; i < to; i++) {
+    if (line[i] !== '[' || !TREF_END_RE.test(line.slice(from, i))) continue;
+    const j = line.indexOf(']', i),
+      end = j < 0 || j >= to ? to : j + 1;
+    if (i > start) out.push([start, i]);
+    start = end;
+    i = end - 1;
+  }
+  if (start < to) out.push([start, to]);
+  return out;
+}
+
+// The parts of one line where a name counts as a name. isHeader is true for a table's heading
+// row, whose square brackets hold units, and null when it isn't known.
+function nameRanges(line, kind, inBlock, isHeader = null) {
   const t = line.trim();
   if (!t || kind === 'comment' || kind === 'blank' || kind === 'rule' || kind === 'meta') return [];
 
@@ -10854,7 +11901,7 @@ function nameRanges(line, kind, inBlock) {
     const out = [];
     for (let k = 1; k < bars.length; k++) {
       const to = k + 1 < bars.length ? bars[k + 1] : line.length;
-      out.push(...outsideBrackets(line, bars[k] + 1, to));
+      out.push(...(isHeader === false ? codeRanges(line, bars[k] + 1, to) : outsideBrackets(line, bars[k] + 1, to)));
     }
     return out;
   }
@@ -10868,9 +11915,9 @@ function nameRanges(line, kind, inBlock) {
     return out;
   }
 
-  // Everything else is code, up to the start of a comment.
+  // Everything else is code, up to the start of a comment. A lookup line's brackets hold its unit.
   const c = line.indexOf('//');
-  return outsideBrackets(line, 0, c < 0 ? line.length : c);
+  return kind === 'lookup' ? outsideBrackets(line, 0, c < 0 ? line.length : c) : codeRanges(line, 0, c < 0 ? line.length : c);
 }
 
 // Every match of the search text, as { start, end } offsets in the source.
@@ -10907,7 +11954,7 @@ function findMatches() {
     if (kind === 'table' || kind === 'plot' || kind === 'lookup') inBlock = true;
     else if (!t || (!/^\s/.test(line) && !t.startsWith('|'))) inBlock = false;
 
-    for (const [a, b] of nameRanges(line, kind, inBlock)) {
+    for (const [a, b] of nameRanges(line, kind, inBlock, kinds ? doc.headerLines.has(i) : null)) {
       const part = line.slice(a, b);
       re.lastIndex = 0;
       let m;
@@ -11648,6 +12695,7 @@ function acNames() {
     if (s.type === 'table' && s.name) {
       add(s.name, `table, line ${s.line + 1}`);
       for (const c of s.cols) if (c) add(`${s.name}.${c.name}`, `column of ${s.name}`);
+      for (const it of s.items) if (it.type === 'calc' && it.name) add(`${s.name}.${it.name}`, `row calc of ${s.name}`);
     }
   }
   for (const v of doc.vars) add(v, 'value');
