@@ -5,19 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Box Culvert Drafter</title>
 <script>
-/* Work Tools theme: Soft Platinum (default) or GitHub light.
-   One choice for every tool in this browser (localStorage "worktools.theme").
+/* Work Tools theme: Soft Platinum (default), GitHub light or GitHub dark.
+   One choice for every tool in this browser (localStorage "worktools.theme":
+   "github" or "github-dark"; anything else means Platinum).
    Runs in the <head> so the page draws in the right theme straight away,
-   then adds the Platinum / GitHub switch to the end of the status bar. */
+   then adds the Platinum / Light / Dark switch to the end of the status bar. */
 (function () {
   var KEY = 'worktools.theme';
   function read() {
-    try { return localStorage.getItem(KEY) === 'github' ? 'github' : 'platinum'; } catch (e) { return 'platinum'; }
+    var v = null;
+    try { v = localStorage.getItem(KEY); } catch (e) {}
+    return v === 'github' || v === 'github-dark' ? v : 'platinum';
   }
   function apply(theme) {
     var root = document.documentElement;
-    if (theme === 'github') { if (root.getAttribute('data-theme') !== 'github') root.setAttribute('data-theme', 'github'); }
-    else if (root.hasAttribute('data-theme')) root.removeAttribute('data-theme');
+    if (theme === 'platinum') { if (root.hasAttribute('data-theme')) root.removeAttribute('data-theme'); }
+    else if (root.getAttribute('data-theme') !== theme) root.setAttribute('data-theme', theme);
     var buttons = document.querySelectorAll('.theme-switch button');
     for (var i = 0; i < buttons.length; i++) {
       var on = buttons[i].getAttribute('data-choice') === theme;
@@ -36,7 +39,8 @@
     seg.setAttribute('role', 'group');
     seg.setAttribute('aria-label', 'Theme');
     seg.innerHTML = '<button type="button" data-choice="platinum" title="Soft Platinum theme">Platinum</button>' +
-                    '<button type="button" data-choice="github" title="GitHub light theme">GitHub</button>';
+                    '<button type="button" data-choice="github" title="GitHub light theme">Light</button>' +
+                    '<button type="button" data-choice="github-dark" title="GitHub dark theme">Dark</button>';
     seg.addEventListener('click', function (e) {
       var b = e.target.closest('button');
       if (!b) return;
@@ -2042,26 +2046,29 @@ dialog::backdrop {
 
 /* ==========================================================================
 
-   GITHUB LIGHT SKIN — v1  (Nov 2026)   for Soft Platinum v2
+   GITHUB SKIN — v2  (Nov 2026)   for Soft Platinum v2
+   Light:  <html data-theme="github">
+   Dark:   <html data-theme="github-dark">
 
-   Switched on with <html data-theme="github">. Same layout, same class
-   names; only the finish changes: flat white surfaces, hairline borders,
-   no raised or sunken shading, GitHub's own button, switch, tab and
-   menu looks. Everything is scoped to :root[data-theme="github"], so the
-   Platinum look is untouched when the attribute is absent.
+   Same layout, same class names; only the finish changes: flat surfaces,
+   hairline borders, no raised or sunken shading, GitHub's own button,
+   switch, tab and menu looks. The shared rules match both modes with
+   :root[data-theme^="github"]; each mode only sets colour values (the
+   --sp-* theme tokens plus a few --gh-* ones used below). With no
+   data-theme the Platinum look is untouched.
 
    HOW TO USE: paste this block at the END of the tool's main <style>
    (after the tool's own rules, so it wins ties), and paste the small
    "Work Tools theme" <script> into the <head>. The script puts a
-   Platinum / GitHub switch at the right end of the status bar and
-   shares the choice across every tool in this browser
-   (localStorage key "worktools.theme"; Platinum is the default).
-   Tool-specific controls that don't use the theme's classes get their
-   own :root[data-theme="github"] rules straight after this block.
+   theme switch at the right end of the status bar and shares the choice
+   across every tool in this browser (localStorage key
+   "worktools.theme"; Platinum is the default). Tool-specific controls
+   that don't use the theme's classes get their own rules straight after
+   this block.
 
    ========================================================================== */
 
-/* ----- 1. Tokens: most of the swap happens here ----- */
+/* ----- 1a. GitHub light colours ----- */
 
 :root[data-theme="github"] {
   --sp-ground:     #ffffff;
@@ -2085,16 +2092,99 @@ dialog::backdrop {
 
   --sp-green-top:     #1f883d;
 
-  --sp-highlight:     0 0 transparent;
   --sp-raised:        0 1px 0 rgba(31, 35, 40, 0.04);
-  --sp-sunken:        0 0 transparent;
-  --sp-held:          0 0 transparent;
-  --sp-card-shadow:   0 0 transparent;
   --sp-float-shadow:  0 1px 3px rgba(31, 35, 40, 0.12), 0 8px 24px rgba(66, 74, 83, 0.12);
   --sp-dialog-shadow: 0 1px 3px rgba(31, 35, 40, 0.12), 0 8px 24px rgba(66, 74, 83, 0.12);
 
   --sp-face:          #f6f8fa;
   --sp-face-hover:    #eff2f5;
+
+  --gh-track:       #eff2f5;   /* switch track                         */
+  --gh-chip:        #ffffff;   /* chosen option in a switch            */
+  --gh-hover:       #e6eaef;   /* hovered switch option / menu row     */
+  --gh-sel-bg:      #ddf4ff;   /* an "on" toggle button                */
+  --gh-sel-line:    rgba(84, 174, 255, 0.4);
+  --gh-green:       #1f883d;
+  --gh-green-hover: #1c8139;
+  --gh-green-down:  #197935;
+  --gh-btn-line:    rgba(31, 35, 40, 0.15);
+  --gh-tab:         #fd8c73;   /* underline under the open tab         */
+  --gh-ok-bg:   #dafbe1;  --gh-ok-line:   rgba(26, 127, 55, 0.4);
+  --gh-warn-bg: #fff8c5;  --gh-warn-line: rgba(191, 135, 0, 0.4);
+  --gh-fail-bg: #ffebe9;  --gh-fail-line: rgba(207, 34, 46, 0.4);
+}
+
+
+/* ----- 1b. GitHub dark colours ----- */
+
+:root[data-theme="github-dark"] {
+  color-scheme: dark;
+
+  --sp-ground:     #0d1117;
+  --sp-chrome:     #151b23;
+  --sp-panel:      #0d1117;
+  --sp-well:       #0d1117;
+  --sp-pressed:    #212830;
+
+  --sp-line:        #3d444d;
+  --sp-line-card:   #3d444d;
+  --sp-line-ctrl:   #3d444d;
+  --sp-line-field:  #3d444d;
+  --sp-line-soft:   #3d444d;
+  --sp-line-row:    #262c36;
+  --sp-ring:        #4493f8;
+
+  --sp-text:        #f0f6fc;
+  --sp-text-label:  #f0f6fc;
+  --sp-text-muted:  #9198a1;
+
+  --sp-accent:        #4493f8;
+  --sp-accent-text:   #4493f8;
+  --sp-selection:     rgba(56, 139, 253, 0.15);
+  --sp-selection-hov: #151b23;
+
+  --sp-green:         #238636;
+  --sp-green-top:     #238636;
+  --sp-green-line:    rgba(240, 246, 252, 0.1);
+  --sp-green-text:    #3fb950;
+
+  --sp-amber:         #d29922;
+  --sp-amber-text:    #d29922;
+
+  --sp-red:           #da3633;
+  --sp-red-text:      #f85149;
+
+  --sp-raised:        0 0 transparent;
+  --sp-float-shadow:  0 0 0 1px #3d444d, 0 8px 24px rgba(1, 4, 9, 0.8);
+  --sp-dialog-shadow: 0 0 0 1px #3d444d, 0 8px 24px rgba(1, 4, 9, 0.8);
+  --sp-focus:         0 0 0 3px rgba(31, 111, 235, 0.4);
+
+  --sp-face:          #212830;
+  --sp-face-hover:    #262c36;
+
+  --gh-track:       #151b23;
+  --gh-chip:        #2a313c;
+  --gh-hover:       #262c36;
+  --gh-sel-bg:      rgba(56, 139, 253, 0.15);
+  --gh-sel-line:    rgba(56, 139, 253, 0.4);
+  --gh-green:       #238636;
+  --gh-green-hover: #29903b;
+  --gh-green-down:  #2e9a40;
+  --gh-btn-line:    rgba(240, 246, 252, 0.1);
+  --gh-tab:         #f78166;
+  --gh-ok-bg:   rgba(46, 160, 67, 0.15);  --gh-ok-line:   rgba(46, 160, 67, 0.4);
+  --gh-warn-bg: rgba(187, 128, 9, 0.15);  --gh-warn-line: rgba(187, 128, 9, 0.4);
+  --gh-fail-bg: rgba(248, 81, 73, 0.1);   --gh-fail-line: rgba(248, 81, 73, 0.4);
+}
+
+
+/* ----- 1c. Shared by both GitHub modes ----- */
+
+:root[data-theme^="github"] {
+  --sp-highlight:     0 0 transparent;
+  --sp-sunken:        0 0 transparent;
+  --sp-held:          0 0 transparent;
+  --sp-card-shadow:   0 0 transparent;
 
   --sp-r-ctrl:   6px;
   --sp-r-card:   6px;
@@ -2105,126 +2195,129 @@ dialog::backdrop {
 
 /* ----- 2. The few places Platinum paints a finish directly ----- */
 
-/* Bars: flat grey, hairline border */
-:root[data-theme="github"] .titlebar,
-:root[data-theme="github"] .dialog-head {
+/* Bars: flat, hairline border */
+:root[data-theme^="github"] .titlebar,
+:root[data-theme^="github"] .dialog-head {
   background: var(--sp-chrome);
   box-shadow: none;
 }
 
-:root[data-theme="github"] .status {
+:root[data-theme^="github"] .status {
   color: var(--sp-text-muted);
   background: var(--sp-chrome);
   box-shadow: none;
 }
 
-:root[data-theme="github"] .side { box-shadow: none; }
+:root[data-theme^="github"] .side { box-shadow: none; }
 
 /* Buttons: flat face, no 1 px press */
-:root[data-theme="github"] .btn:active,
-:root[data-theme="github"] .icon-btn:active {
+:root[data-theme^="github"] .btn:active,
+:root[data-theme^="github"] .icon-btn:active {
   transform: none;
-  background: #e6eaef;
+  background: var(--gh-hover);
 }
 
-:root[data-theme="github"] .btn.primary {
-  background: #1f883d;
-  border-color: rgba(31, 35, 40, 0.15);
+:root[data-theme^="github"] .btn.primary {
+  color: #ffffff;
+  background: var(--gh-green);
+  border-color: var(--gh-btn-line);
   box-shadow: 0 1px 0 rgba(31, 35, 40, 0.1);
 }
-:root[data-theme="github"] .btn.primary:hover  { background: #1c8139; }
-:root[data-theme="github"] .btn.primary:active { background: #197935; box-shadow: none; }
+:root[data-theme^="github"] .btn.primary:hover  { background: var(--gh-green-hover); }
+:root[data-theme^="github"] .btn.primary:active { background: var(--gh-green-down); box-shadow: none; }
 
-/* No default-button ring on GitHub: drop the frame, keep the spacing neutral */
-:root[data-theme="github"] .ring {
+/* No default-button ring on GitHub: drop the frame */
+:root[data-theme^="github"] .ring {
   padding: 0;
   border: 0;
   box-shadow: none;
 }
 
-/* Sidebar toggle "on": GitHub's selected icon button */
-:root[data-theme="github"] .btn.side-toggle[aria-expanded="true"],
-:root[data-theme="github"] .icon-btn.side-toggle[aria-expanded="true"] {
+/* Sidebar toggle "on", and any toggle button left on: GitHub's selected look */
+:root[data-theme^="github"] .btn.side-toggle[aria-expanded="true"],
+:root[data-theme^="github"] .icon-btn.side-toggle[aria-expanded="true"],
+:root[data-theme^="github"] .btn.on {
   color: var(--sp-accent);
-  background: #ddf4ff;
-  border-color: #54aeff66;
+  background: var(--gh-sel-bg);
+  border-color: var(--gh-sel-line);
   box-shadow: none;
 }
 
-/* Switches: GitHub segmented control — grey track, chosen option a white chip.
-   Sizes are left exactly as Platinum has them, so no tool's layout shifts. */
-:root[data-theme="github"] .seg {
-  background: #eff2f5;
+/* Switches: GitHub segmented control — a track, chosen option a raised chip.
+   Sizes stay exactly as Platinum has them, so no tool's layout shifts. */
+:root[data-theme^="github"] .seg {
+  background: var(--gh-track);
   border-radius: 6px;
-  box-shadow: inset 0 0 0 1px #d1d9e0;
+  box-shadow: inset 0 0 0 1px var(--sp-line);
 }
-:root[data-theme="github"] .seg button {
+:root[data-theme^="github"] .seg button {
+  color: var(--sp-text);
   border-color: transparent;
   border-radius: 6px !important;
   background: transparent;
   box-shadow: none;
 }
-:root[data-theme="github"] .seg button:hover { background: #e6eaef; }
-:root[data-theme="github"] .seg button.on,
-:root[data-theme="github"] .seg button[aria-pressed="true"] {
+:root[data-theme^="github"] .seg button:hover { background: var(--gh-hover); }
+:root[data-theme^="github"] .seg button.on,
+:root[data-theme^="github"] .seg button[aria-pressed="true"] {
   color: var(--sp-text);
   font-weight: 600;
-  background: #ffffff;
-  border-color: #d1d9e0;
+  background: var(--gh-chip);
+  border-color: var(--sp-line);
   box-shadow: 0 1px 0 rgba(31, 35, 40, 0.04);
 }
 
 /* Wells, fields, cards: flat, hairline only */
-:root[data-theme="github"] .well,
-:root[data-theme="github"] .inp,
-:root[data-theme="github"] .card h3,
-:root[data-theme="github"] .menu-sep {
+:root[data-theme^="github"] .well,
+:root[data-theme^="github"] .inp,
+:root[data-theme^="github"] .card h3,
+:root[data-theme^="github"] .menu-sep {
   box-shadow: none;
 }
-:root[data-theme="github"] .inp:focus-within {
+:root[data-theme^="github"] .inp:focus-within {
   border-color: var(--sp-accent);
   box-shadow: inset 0 0 0 1px var(--sp-accent);
 }
 
 /* Tables: GitHub header row */
-:root[data-theme="github"] .table th {
-  background: #f6f8fa;
-  border-bottom: 1px solid #d1d9e0;
+:root[data-theme^="github"] .table th {
+  background: var(--sp-chrome);
+  border-bottom: 1px solid var(--sp-line);
   border-right: 0;
   box-shadow: none;
 }
-:root[data-theme="github"] .table tbody tr:hover td { background: #f6f8fa; }
+:root[data-theme^="github"] .table tbody tr:hover td { background: var(--sp-chrome); }
 
-/* Meters: solid bar on a grey track, no stripes */
-:root[data-theme="github"] .meter {
+/* Meters: solid bar on a track, no stripes */
+:root[data-theme^="github"] .meter {
   height: 8px;
   padding: 0;
   border: 0;
   border-radius: 6px;
-  background: #eff2f5;
+  background: var(--gh-track);
   box-shadow: none;
   overflow: hidden;
 }
-:root[data-theme="github"] .meter span       { border-radius: 0; background: #1f883d; box-shadow: none; }
-:root[data-theme="github"] .meter.warn span  { background: #bf8700; }
-:root[data-theme="github"] .meter.fail span  { background: #cf222e; }
+:root[data-theme^="github"] .meter span       { border-radius: 0; background: var(--gh-green); box-shadow: none; }
+:root[data-theme^="github"] .meter.warn span  { background: var(--sp-amber); }
+:root[data-theme^="github"] .meter.fail span  { background: var(--sp-red); }
 
 /* Badges: GitHub labels — pill, tinted, no lamp glow */
-:root[data-theme="github"] .badge {
+:root[data-theme^="github"] .badge {
   border-radius: 2em;
-  border-color: #1a7f3766;
-  background: #dafbe1;
+  border-color: var(--gh-ok-line);
+  background: var(--gh-ok-bg);
   box-shadow: none;
 }
-:root[data-theme="github"] .badge.warn { border-color: #bf870066; background: #fff8c5; }
-:root[data-theme="github"] .badge.fail { border-color: #cf222e66; background: #ffebe9; }
-:root[data-theme="github"] .lamp { box-shadow: none !important; background: currentColor !important; }
+:root[data-theme^="github"] .badge.warn { color: var(--sp-amber-text); border-color: var(--gh-warn-line); background: var(--gh-warn-bg); }
+:root[data-theme^="github"] .badge.fail { color: var(--sp-red-text);   border-color: var(--gh-fail-line); background: var(--gh-fail-bg); }
+:root[data-theme^="github"] .lamp { box-shadow: none !important; background: currentColor !important; }
 
 /* Tabs: GitHub underline nav instead of folder tabs */
-:root[data-theme="github"] .tabs {
+:root[data-theme^="github"] .tabs {
   border-bottom: 1px solid var(--sp-line);
 }
-:root[data-theme="github"] .tab {
+:root[data-theme^="github"] .tab {
   margin-bottom: -1px;
   background: transparent;
   border: 0;
@@ -2232,37 +2325,29 @@ dialog::backdrop {
   border-radius: 0;
   box-shadow: none;
 }
-:root[data-theme="github"] .tab:hover { border-bottom-color: #d1d9e0; }
-:root[data-theme="github"] .tab.on {
+:root[data-theme^="github"] .tab:hover { border-bottom-color: var(--sp-line); }
+:root[data-theme^="github"] .tab.on {
   background: transparent;
-  border-bottom-color: #fd8c73;
+  border-bottom-color: var(--gh-tab);
 }
-:root[data-theme="github"] .tab-panel {
+:root[data-theme^="github"] .tab-panel {
   border: 0;
   border-radius: 0;
   padding: 14px 0;
   background: transparent;
 }
 
-/* Toggle buttons that stay on (a .btn with .on): GitHub's selected look */
-:root[data-theme="github"] .btn.on {
-  color: var(--sp-accent);
-  background: #ddf4ff;
-  border-color: #54aeff66;
-  box-shadow: none;
-}
-
 /* Menus: grey hover, not the Platinum solid blue */
-:root[data-theme="github"] .menu button:hover,
-:root[data-theme="github"] .menu button:focus-visible {
+:root[data-theme^="github"] .menu button:hover,
+:root[data-theme^="github"] .menu button:focus-visible {
   color: var(--sp-text);
-  background: #eff2f5;
+  background: var(--gh-hover);
 }
 
 /* Keyboard keys */
-:root[data-theme="github"] kbd {
-  background: #f6f8fa;
-  box-shadow: inset 0 -1px 0 #d1d9e0;
+:root[data-theme^="github"] kbd {
+  background: var(--sp-chrome);
+  box-shadow: inset 0 -1px 0 var(--sp-line);
 }
 
 
@@ -2306,19 +2391,97 @@ dialog::backdrop {
 }
 @media print { .theme-switch { display: none !important; } }
 
-/* GitHub light: the stage's 3D model / Drawing tabs become underline tabs */
-:root[data-theme="github"] .stagebar .tabs { border-bottom: 0; }
-:root[data-theme="github"] .stagebar .tabs button {
+/* GitHub (light and dark): the stage's 3D model / Drawing tabs become underline tabs */
+:root[data-theme^="github"] .stagebar .tabs { border-bottom: 0; }
+:root[data-theme^="github"] .stagebar .tabs button {
   background: transparent;
   border: 0;
   border-radius: 0;
   box-shadow: inset 0 -2px 0 transparent;
 }
-:root[data-theme="github"] .stagebar .tabs button:hover { box-shadow: inset 0 -2px 0 #d1d9e0; }
-:root[data-theme="github"] .stagebar .tabs button[aria-selected="true"] {
+:root[data-theme^="github"] .stagebar .tabs button:hover { box-shadow: inset 0 -2px 0 var(--sp-line); }
+:root[data-theme^="github"] .stagebar .tabs button[aria-selected="true"] {
   background: transparent;
-  box-shadow: inset 0 -2px 0 #fd8c73;
+  box-shadow: inset 0 -2px 0 var(--gh-tab);
 }
+
+
+/* ----- GitHub dark: box_culvert's own colours ----- */
+
+/* ==========================================================================
+   Box Culvert Drafter — GitHub dark fixes (box_culvert.html)
+   Paste after the GitHub skin. Only the tool's own hard-coded light finish
+   is touched; the drawing sheet (#sheet svg, --paper) stays white paper.
+   The 3D view follows the theme by itself: setTheme3D() re-reads
+   --model-bg / --grid1 / --grid2 whenever data-theme changes.
+   ========================================================================== */
+
+:root[data-theme="github-dark"] {
+  --btn:       var(--sp-face);
+  --btn-hover: var(--sp-face-hover);
+  --model-bg:  #151b23;
+  --grid1:     #3d444d;
+  --grid2:     #262c36;
+}
+
+/* Stage toolbar: flat chrome instead of the light gradient */
+:root[data-theme="github-dark"] .stagebar {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+/* 3D model / Drawing tabs: underline tabs, as in GitHub light */
+:root[data-theme="github-dark"] .stagebar .tabs { border-bottom: 0; }
+:root[data-theme="github-dark"] .stagebar .tabs button {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: inset 0 -2px 0 transparent;
+}
+:root[data-theme="github-dark"] .stagebar .tabs button:hover { box-shadow: inset 0 -2px 0 var(--sp-line); }
+:root[data-theme="github-dark"] .stagebar .tabs button[aria-selected="true"] {
+  background: transparent;
+  box-shadow: inset 0 -2px 0 var(--gh-tab);
+}
+
+/* The white etched line under headings and wells */
+:root[data-theme="github-dark"] .grp h2,
+:root[data-theme="github-dark"] .qty,
+:root[data-theme="github-dark"] .side-list,
+:root[data-theme="github-dark"] .f input[type=number],
+:root[data-theme="github-dark"] .f select,
+:root[data-theme="github-dark"] .f input[type=text],
+:root[data-theme="github-dark"] .preset select,
+:root[data-theme="github-dark"] .side { box-shadow: none; }
+
+/* Warning / error flags: GitHub's tinted flash instead of pale plates */
+:root[data-theme="github-dark"] .flag {
+  color: var(--sp-amber-text);
+  border-color: var(--gh-warn-line);
+  background: var(--gh-warn-bg);
+  box-shadow: none;
+}
+:root[data-theme="github-dark"] .flag::before { background: var(--sp-amber); box-shadow: none; }
+:root[data-theme="github-dark"] .flag.err {
+  color: var(--sp-red-text);
+  border-color: var(--gh-fail-line);
+  background: var(--gh-fail-bg);
+}
+:root[data-theme="github-dark"] .flag.err::before { background: var(--sp-red-text); }
+
+/* The desk behind the 3D view and the paper sheet */
+:root[data-theme="github-dark"] #view3d,
+:root[data-theme="github-dark"] .sheetwrap { background: var(--model-bg); }
+
+/* Toast: a dark plate instead of an inverted light one */
+:root[data-theme="github-dark"] .toast {
+  color: var(--sp-text);
+  background: var(--sp-pressed);
+  border: 1px solid var(--sp-line);
+}
+
+:root[data-theme="github-dark"] dialog::backdrop { background: rgba(1, 4, 9, 0.6); }
+
 </style>
 </head>
 <body>
