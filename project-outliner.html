@@ -2017,6 +2017,7 @@
       <div class="menu-head">Data</div>
       <button role="menuitem" id="importBtn">Import project…</button>
       <button role="menuitem" id="exportBtn">Export project</button>
+      <button role="menuitem" id="docImportMenu">Import documents (CSV)…</button>
       <div class="menu-sep"></div>
       <div class="menu-head">View</div>
       <button role="menuitem" id="widthBtn">Full width</button>
@@ -2055,7 +2056,6 @@
         <button class="btn small" id="resetFilters" hidden title="Show everything again">Reset filters</button>
         <div class="head-right">
           <button class="btn small" id="addArea" hidden><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Area</button>
-          <button class="btn small" id="docImportBtn" hidden>Import CSV</button>
           <button class="btn small" id="docAreaBtn" hidden>Add to area</button>
           <button class="btn small" id="docPkgBtn" hidden>Add to package</button>
           <button class="btn small danger" id="docDeleteBtn" hidden>Delete selected</button>
@@ -2184,7 +2184,7 @@
       <ul>
         <li>A document's current state — revision, suitability, package — is derived from its <b>latest revision by date</b>.</li>
         <li>A revision with no package was issued outside a formal package, or not yet issued.</li>
-        <li><b>Import CSV</b> on the Documents tab takes a spreadsheet and previews what it will do before changing anything. Existing numbers gain a revision rather than duplicating, so a corrected sheet can be re-run safely. <b>Download template</b> gives you the columns.</li>
+        <li><b>Import documents (CSV)…</b> in the settings menu takes a spreadsheet and previews what it will do before changing anything. Existing numbers gain a revision rather than duplicating, so a corrected sheet can be re-run safely. <b>Download template</b> gives you the columns.</li>
         <li>Tick documents in the table for bulk actions: <b>add to areas</b>, <b>add to a package</b> (at each document's latest revision, or as draft contents if it has none), or <b>delete</b>.</li>
       </ul>
 
@@ -3558,7 +3558,6 @@ function renderProjectTree(){
   }
   areaView = null;
   document.getElementById("addArea").hidden = isReadOnly();
-  document.getElementById("docImportBtn").hidden = true;
   document.getElementById("docDeleteBtn").hidden = true;
   renderAreaFilter(false);
   document.getElementById("expandAll").hidden = true;
@@ -3754,7 +3753,6 @@ function todoItems(){
 function renderTodo(){
   document.getElementById("addItem").style.display = "none";
   document.getElementById("addArea").hidden = true;
-  document.getElementById("docImportBtn").hidden = true;
   document.getElementById("docDeleteBtn").hidden = true;
   document.getElementById("docAreaBtn").hidden = true;
   document.getElementById("docPkgBtn").hidden = true;
@@ -3945,7 +3943,7 @@ function tlMarker(m,x,y,color){
 }
 function renderTimeline(){
   document.getElementById("addItem").style.display = "none";
-  ["addArea","docImportBtn","docDeleteBtn","docAreaBtn","docPkgBtn","expandAll","resetFilters"].forEach(id=>{ const el=document.getElementById(id); if(el) el.hidden=true; });
+  ["addArea","docDeleteBtn","docAreaBtn","docPkgBtn","expandAll","resetFilters"].forEach(id=>{ const el=document.getElementById(id); if(el) el.hidden=true; });
   document.getElementById("pvSwitch").hidden = true;
   renderAreaFilter(false);
   const ch = document.querySelector(".card-head"); if(ch) ch.style.display = "none";
@@ -4301,7 +4299,6 @@ function taskPillLabel(node){
 function renderTasks(){
   document.getElementById("addItem").style.display = "none";
   document.getElementById("addArea").hidden = true;
-  document.getElementById("docImportBtn").hidden = true;
   document.getElementById("docDeleteBtn").hidden = true;
   document.getElementById("docAreaBtn").hidden = true;
   document.getElementById("docPkgBtn").hidden = true;
@@ -4485,7 +4482,6 @@ function issueMatrixHtml(uptoId){
 function renderIssues(){
   document.getElementById("addItem").style.display = "none";
   document.getElementById("addArea").hidden = true;
-  document.getElementById("docImportBtn").hidden = true;
   document.getElementById("docDeleteBtn").hidden = true;
   document.getElementById("docAreaBtn").hidden = true;
   document.getElementById("docPkgBtn").hidden = true;
@@ -4628,7 +4624,6 @@ function nodeStateCounts(){
 function renderReport(){
   document.getElementById("addItem").style.display = "none";
   document.getElementById("addArea").hidden = true;
-  document.getElementById("docImportBtn").hidden = true;
   document.getElementById("docDeleteBtn").hidden = true;
   document.getElementById("docAreaBtn").hidden = true;
   document.getElementById("docPkgBtn").hidden = true;
@@ -5395,7 +5390,6 @@ function renderRegisterInner(){
   xa.textContent = subExpanded.size ? "Collapse all" : "Expand all";
   document.getElementById("resetFilters").hidden =
     !(areaFilter || (regFilter !== "all" && activeReg !== "doc"));
-  document.getElementById("docImportBtn").hidden = activeReg !== "doc" || isReadOnly();
   const bulkOn = activeReg === "doc" && !isReadOnly() && docSel.size;
   const delBtn = document.getElementById("docDeleteBtn");
   delBtn.hidden = !bulkOn;
@@ -6868,6 +6862,7 @@ function closeSettings(refocus){
 function toggleSettings(){
   if(!settingsMenu.hidden){ closeSettings(true); return; }
   closeProjMenu();
+  document.getElementById("docImportMenu").disabled = isReadOnly();
   settingsMenu.hidden = false;
   settingsBtn.setAttribute("aria-expanded","true");
   settingsMenu.style.right = "";
@@ -6958,7 +6953,8 @@ document.getElementById("pickAdd").onclick = ()=>{
   renderPkgList();
 };
 
-document.getElementById("docImportBtn").onclick = ()=> document.getElementById("docCsvFile").click();
+// Import documents (CSV): in the settings menu; not while viewing the project as at an earlier date
+document.getElementById("docImportMenu").onclick = ()=>{ if(!isReadOnly()) document.getElementById("docCsvFile").click(); };
 document.getElementById("docAreaBtn").onclick = async ()=>{
   const opts = flatten().map(({node,depth})=>({ value:node.id, label:"— ".repeat(depth) + node.name }));
   if(!opts.length){ uiAlert("No areas", "Add areas to the outline first."); return; }
@@ -7082,6 +7078,11 @@ document.getElementById("csvApply").onclick = ()=>{
   if(!csvPlan) return;
   const { created, revs } = applyDocCSV(csvPlan);
   closeCsv();
+  if(activeReg !== "doc"){   // the import may start from any page: show where the documents went
+    areaView = null; docSel.clear(); issueView = null; editingTaskId = null; resetScroll = true;
+    activeReg = "doc"; groupLast[groupOf("doc").id] = "doc";
+  }
+  render();
   uiAlert("Import complete", `${created} document${created===1?"":"s"} created, ${revs} revision${revs===1?"":"s"} added.`);
 };
 document.getElementById("csvTemplate").onclick = ()=>{
