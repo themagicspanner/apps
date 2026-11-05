@@ -2597,10 +2597,7 @@ sup {
 .row.tbl.active {
   background: none;
 }
-.secname {
-  font-weight: 600;
-}
-/* Graphs and section property blocks */
+/* Graphs */
 .plotsvg {
   display: block;
   width: 100%;
@@ -2620,17 +2617,6 @@ sup {
   height: 10px;
   vertical-align: middle;
   margin-right: 0.35em;
-}
-.props {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(10.5em, 1fr));
-  column-gap: 1.2em;
-  row-gap: 0.05em;
-  margin: 0.15em 0 0.1em;
-  font-size: 0.94em;
-}
-.props > span {
-  white-space: nowrap;
 }
 .rowref {
   font: 0.72em var(--sans);
@@ -3615,35 +3601,32 @@ sup {
     <h2>Syntax <button class="btn sm" id="btnHelpClose">Close</button></h2>
     <dl>
       <dt><code>L = 8.5 m</code></dt><dd>Define a value with units. On the sheet, click the number to change it there (Enter to keep, Esc to cancel, Up and Down to nudge). Units: mm, m, kN, kNm, MPa, N/mm^2, cm^3, kN/m, deg, % and more.</dd>
-      <dt><code>M_Ed = w*L^2/8</code></dt><dd>Calculate. Underscores make subscripts, so <code>W_pl_y</code> prints as W<sub>pl,y</sub>. Greek names such as <code>gamma_M0</code>, <code>chi_LT</code> or <code>lambdabar</code> print as symbols.</dd>
+      <dt><code>v = Q/A</code></dt><dd>Calculate. Underscores make subscripts, so <code>h_f_max</code> prints as h<sub>f,max</sub>. Greek names such as <code>rho</code>, <code>Delta_p</code> or <code>omega_n</code> print as symbols.</dd>
       <dt><code>delta = … -&gt; mm</code></dt><dd>Show the result in the units you choose.</dd>
-      <dt><code>// Design moment [EN 1993-1-1 6.2.5]</code></dt><dd>Description after a calc line. Text in square brackets goes in the Ref column.</dd>
-      <dt><code>&gt; M_Rd = …</code></dt><dd>Also list the result in the Output column.</dd>
+      <dt><code>// Friction loss [CIBSE Guide C 4.2]</code></dt><dd>Description after a calc line. Text in square brackets goes in the Ref column.</dd>
+      <dt><code>&gt; H = …</code></dt><dd>Also list the result in the Output column.</dd>
       <dt>Ctrl+F, Ctrl+H, F2</dt><dd>Find, replace, and rename the name under the cursor everywhere. Tick Names only to leave comments and ordinary words alone.</dd>
       <dt>Autocomplete</dt><dd>Suggestions appear as you type. Tab or Enter accepts while the list is showing, Esc closes it.</dd>
-      <dt><code>Mr(W, f) = W*f/gamma_M0</code></dt><dd>Your own function. Use it as <code>Mr(W_pl_y, f_y)</code>. It can sit anywhere in the calc.</dd>
-      <dt><code>check M_Ed &lt;= M_Rd</code></dt><dd>Utilisation and OK or fails in the Output column. Also <code>&lt;</code>, <code>&gt;=</code>, <code>&gt;</code>.</dd>
+      <dt><code>vel(q, D) = 4*q/(pi*D^2)</code></dt><dd>Your own function. Use it as <code>vel(Q, d)</code>. It can sit anywhere in the calc.</dd>
+      <dt><code>check v &lt;= v_max</code></dt><dd>Utilisation and OK or fails in the Output column. Also <code>&lt;</code>, <code>&gt;=</code>, <code>&gt;</code>.</dd>
       <dt><code>summary</code></dt><dd>A table of every check in the calc, with its utilisation and result, wherever you put the line. Click a row to go to that check. Add a heading after <code>//</code>.</dd>
-      <dt><code>table sections</code></dt><dd>Checks for several rows at once. Follow it with a heading row like <code>| section | M_Ed [kNm] | V_Ed [kN] |</code> and a row per case. The first column names the row. Indented calc and check lines underneath run once per row, and the row that governs gets its working shown. Pasting cells from Excel at the start of a line turns them into rows.</dd>
-      <dt><code>table sections noworking</code></dt><dd>Leaves out the governing row's working under the table.</dd>
-      <dt><code>table sections hide rho, x</code></dt><dd>Still works out the hidden columns and row calcs, but leaves them out of the table. The governing row's working still shows them. Tables too wide for the page shrink slightly, then split into stacked parts with the row labels repeated.</dd>
-      <dt><code>d = pick(bolt, 20 mm)</code></dt><dd>An input chosen from a menu on the sheet: the row values of a lookup table, or a list such as <code>pick(2, 4, 6; 4)</code>. Labels work too: <code>grade = pick(f_y_tab, S355)</code>, then <code>f_y_tab(grade, t)</code>.</dd>
-      <dt><code>lookup k_sigma</code></dt><dd>A reference table read like a function: heading row <code>| psi \ ratio | 1 | 0.5 |</code> then rows, and <code>k_sigma(psi, ratio)</code> interpolates. <code>.step</code>, <code>.stepup</code>, <code>.clamp</code> and <code>.exact</code> change how it reads; <code>[unit]</code> after the name sets the cell unit; <code>hidden</code> keeps it off the sheet.</dd>
-      <dt><code>max(sections.M_Ed)</code>, <code>sections.M_Rd[C]</code></dt><dd>Use a table's column or a single row's value anywhere else in the calc.</dd>
-      <dt><code>section UKB 457x191x67</code></dt><dd>Defines h, b, t_w, t_f, r, A, I_y, I_z, W_el_y, W_pl_y, i_z, I_t, I_w and more. Also UKC, SHS and RHS (add CF for cold-formed), and CHS. <code>section col = UKC 254x254x73</code> names them col.A, col.I_y and so on.</dd>
-      <dt><code>chi(lambdabar, alpha)</code></dt><dd>Flexural buckling reduction factor, EN 1993-1-1 6.3.1.2. <code>chi_LT</code> is the general LTB case (6.3.2.2) and <code>chi_LT_rolled</code> the rolled-section case (6.3.2.3) with the UK NA values λ̄<sub>LT,0</sub> = 0.4 and β = 0.75, without the f modification.</dd>
+      <dt><code>table route</code></dt><dd>Checks for several rows at once. Follow it with a heading row like <code>| point | x [m] | z_g [m] |</code> and a row per case. The first column names the row. Indented calc and check lines underneath run once per row, and the row that governs gets its working shown. Pasting cells from Excel at the start of a line turns them into rows.</dd>
+      <dt><code>table route noworking</code></dt><dd>Leaves out the governing row's working under the table.</dd>
+      <dt><code>table route hide HGL, x</code></dt><dd>Still works out the hidden columns and row calcs, but leaves them out of the table. The governing row's working still shows them. Tables too wide for the page shrink slightly, then split into stacked parts with the row labels repeated.</dd>
+      <dt><code>OD = pick(bore, 63 mm)</code></dt><dd>An input chosen from a menu on the sheet: the row values of a lookup table, or a list such as <code>pick(2, 4, 6; 4)</code>. Labels work too: <code>fluid = pick(rho_fl, water)</code>, then <code>rho_fl(fluid, T)</code>.</dd>
+      <dt><code>lookup rho_fl</code></dt><dd>A reference table read like a function: heading row <code>| fluid \ T [degC] | 10 | 20 |</code> then rows, and <code>rho_fl(water, T)</code> interpolates. <code>.step</code>, <code>.stepup</code>, <code>.clamp</code> and <code>.exact</code> change how it reads; <code>[unit]</code> after the name sets the cell unit; <code>hidden</code> keeps it off the sheet.</dd>
+      <dt><code>max(route.p)</code>, <code>route.p[C]</code></dt><dd>Use a table's column or a single row's value anywhere else in the calc.</dd>
       <dt><code>interp(x, t.x, t.y)</code></dt><dd>Linear interpolation in a table's columns. Values outside the table are flagged rather than extrapolated.</dd>
-      <dt><code>bars(5, 16 mm)</code>, <code>bars_at(16 mm, 200 mm)</code></dt><dd>Area of a number of bars, or per metre at a spacing.</dd>
-      <dt><code>plot x from 0 m to L</code></dt><dd>Graph functions of x. Put each curve on an indented line underneath, like <code>M = w_Ed*x*(L - x)/2 -&gt; kNm</code> or just <code>M_c_Rd</code> for a limit line. Curves in the same units share a graph; others get their own graph stacked below. The largest value on each curve is marked.</dd>
-      <dt><code>plot x in sections</code></dt><dd>Graph a table's rows against one of its columns, using its columns and row calcs, e.g. <code>M_Ed</code> and <code>M_V_Rd</code> on indented lines.</dd>
+      <dt><code>plot x from 0 m to R</code></dt><dd>Graph functions of x. Put each curve on an indented line underneath, like <code>y = x*tan(theta) - g_n*x^2/(2*v_0^2*cos(theta)^2) -&gt; m</code> or just <code>h_wall</code> for a limit line. Curves in the same units share a graph; others get their own graph stacked below. The largest value on each curve is marked.</dd>
+      <dt><code>plot x in route</code></dt><dd>Graph a table's rows against one of its columns, using its columns and row calcs, e.g. <code>HGL</code> and <code>z_g</code> on indented lines.</dd>
       <dt><code># Heading</code> <code>## Sub</code></dt><dd>Numbered sections. Use the arrow on the sheet to collapse one, or the Outline button to jump between them.</dd>
-      <dt><code>{M_Ed}</code> and <code>$M_Ed$</code> in text</dt><dd>A live value, or just the symbol. <code>{x -&gt; mm}</code> sets units. <code>**bold**</code> and <code>*italic*</code> work too.</dd>
+      <dt><code>{H}</code> and <code>$H$</code> in text</dt><dd>A live value, or just the symbol. <code>{x -&gt; mm}</code> sets units. <code>**bold**</code> and <code>*italic*</code> work too.</dd>
       <dt><code>@project</code> <code>@title</code> <code>@job</code> <code>@calc</code> <code>@by</code> <code>@checked</code> <code>@date</code> <code>@rev</code></dt><dd>Title block. <code>@sf 3</code> sets significant figures. <code>@page A3 landscape</code>, <code>@margins 15 mm</code>, <code>@text 90%</code> and <code>@tables fit</code> set up the page.</dd>
       <dt><code>---</code></dt><dd>Page break when printed.</dd>
       <dt>Projects and calcs</dt><dd>Calcs save automatically as you type, in this browser. Back up saves everything to one file, and Restore loads it again. A calc is named from its @calc and @title until you rename it.</dd>
       <dt>Saving</dt><dd>Save gives an HTML calc sheet that anyone can open and print in a browser, with the source inside so Calc pad can open it again. The arrow beside Save offers the plain-text source (Ctrl+Shift+S) and a live sheet: the calc with its inputs editable on the sheet, for someone without Calc pad to try values in.</dd>
       <dt><code>// note</code> at the start of a line</dt><dd>A note that stays out of the calc.</dd>
-      <dt>Functions</dt><dd>sqrt abs min max sin cos tan asin acos atan atan2 ln log exp floor ceil round if(test, a, b) interp chi chi_LT chi_LT_rolled bars bars_at</dd>
+      <dt>Functions</dt><dd>sqrt abs min max sin cos tan asin acos atan atan2 ln log exp floor ceil round if(test, a, b) interp</dd>
     </dl>
     <p><button class="btn sm" id="btnHelpRef">Open the full reference</button> Every function, unit and symbol, with examples you can insert.</p>
     <p><button class="btn sm" id="btnExample">Add the example calc</button> It opens as a new calc in the current project.</p>
@@ -3697,13 +3680,13 @@ let liveIssued = ''; // the source as issued, to show what has been changed and 
 
 /* =====================================================================
    CALC PAD
-   A structural calc tool: plain-text source on the left, a live A4 calc
+   An engineering calc tool: plain-text source on the left, a live A4 calc
    sheet (Ref | Calculations | Output) on the right.
 
    HOW A KEYSTROKE BECOMES A CALC SHEET  (see update())
      1. parseDoc(text)      Splits the source into statements: headings,
-                            prose, calc lines, checks, tables, plots,
-                            sections. Each expression is parsed into a
+                            prose, calc lines, checks, tables, lookups,
+                            plots. Each expression is parsed into a
                             small syntax tree (AST).
      2. evaluateDoc(doc)    Works out every value with units, following
                             dependencies (so lines can be in any order),
@@ -3721,13 +3704,15 @@ let liveIssued = ''; // the source as issued, to show what has been changed and 
                                 {label, f, d}, where f converts SI -> that unit
      Unit       {label, f, d}  e.g. kN = {label:'kN', f:1000, d:[1,1,-2,0]}
      AST node   {t:'num'|'qty'|'var'|'neg'|'bin'|'cmp'|'call', ...}
-     Statement  {type:'calc'|'check'|'table'|'plot'|'section'|'heading'|
-                 'prose'|'list'|'rule'|'blank', line, end, ...}
+     Statement  {type:'calc'|'check'|'table'|'lookup'|'plot'|'heading'|
+                 'prose'|'list'|'note'|'rule'|'blank', line, end, ...}
+                 A 'note' is a line that only carries a message, such as a
+                 'section UKB ...' line from the section library Calc pad
+                 no longer has.
 
    FILE LAYOUT
      Units and dimensions       unit table, display-unit rules
      Tokenizer and parser       expression text -> AST
-     Section library            UKB/UKC tables, hollow-section maths
      Document parsing           source text -> statements
      Evaluation                 statements -> values, checks, tables, plots
      Formatting and rendering   numbers, names and maths as HTML
@@ -3922,7 +3907,7 @@ function prettyUnit(l) {
 const unitCache = new Map();
 
 // Parses a unit expression such as 'kN/m^2' or 'mm^2/m' into {label, f, d}.
-// Used for '-> unit' targets, table column units and section properties.
+// Used for '-> unit' targets and table column units.
 function parseUnit(str) {
   const key = str.trim();
   if (unitCache.has(key)) return unitCache.get(key);
@@ -3997,7 +3982,7 @@ function chooseDisplay(q) {
 const ID_CH = 'A-Za-z\\u0391-\\u03A9\\u03B1-\\u03C9µ';
 const ID_RE_SRC = `[${ID_CH}][${ID_CH}0-9_]*`;
 
-// A name token may also be a table or section reference: col.A, sections.M_Ed, sections.M_Ed[0.5L].
+// A name token may also be a table or lookup reference: route.p, route.p[C], bore.step.
 const TOKID_RE = new RegExp(`^${ID_RE_SRC}(?:\\.${ID_RE_SRC})?(?:\\[[^\\]]*\\])?`);
 
 // Splits a table reference into table name, column name and (optional) row label.
@@ -4093,11 +4078,6 @@ const FUNCS = {
   atan: [1, 1],
   atan2: [2, 2],
   interp: [3, 3],
-  chi: [2, 2],
-  chi_LT: [2, 2],
-  chi_LT_rolled: [2, 2],
-  bars: [2, 2],
-  bars_at: [2, 2],
   ln: [1, 1],
   log: [1, 1],
   log10: [1, 1],
@@ -4237,7 +4217,7 @@ function parseExpr(src, vars) {
       // pick(table, choice) or pick(a, b, c; choice): an input chosen from a list on the sheet.
       if (t.v === 'pick' && isOp('(') && !vars.has('pick')) {
         next();
-        const usage = 'pick() takes a lookup table and the choice, like pick(bolt, 20 mm), or a list then ; and the choice, like pick(2, 4, 6; 4)';
+        const usage = 'pick() takes a lookup table and the choice, like pick(bore, 63 mm), or a list then ; and the choice, like pick(2, 4, 6; 4)';
         const tok = peek(),
           after = toks[k + 1];
         if (tok.t === 'id' && lookupNames.has(tok.v) && after && after.t === 'op' && after.v === ',') {
@@ -4323,429 +4303,6 @@ function parseExpr(src, vars) {
 }
 
 /* =====================================================================
-   Section library
-   ===================================================================== */
-// ---- Section library (dimensions per BS 4-1; properties computed) ----
-// Universal beams by designation: [h, b, t_w, t_f, r] in mm, from BS 4-1.
-// Only dimensions are stored; every property is calculated from them (see propsI).
-const SEC_UKB = {
-  '1016x305x487': [1036.3, 308.5, 30.0, 54.1, 30.0],
-  '1016x305x437': [1026.1, 305.4, 26.9, 49.0, 30.0],
-  '1016x305x393': [1015.9, 303.0, 24.4, 43.9, 30.0],
-  '1016x305x349': [1008.1, 302.0, 21.1, 40.0, 30.0],
-  '1016x305x314': [1000.0, 300.0, 19.1, 35.9, 30.0],
-  '1016x305x272': [990.1, 300.0, 16.5, 31.0, 30.0],
-  '1016x305x249': [980.1, 300.0, 16.5, 26.0, 30.0],
-  '1016x305x222': [970.3, 300.0, 16.0, 21.1, 30.0],
-  '914x419x388': [921.0, 420.5, 21.4, 36.6, 24.1],
-  '914x419x343': [911.8, 418.5, 19.4, 32.0, 24.1],
-  '914x305x289': [926.6, 307.7, 19.5, 32.0, 19.1],
-  '914x305x253': [918.4, 305.5, 17.3, 27.9, 19.1],
-  '914x305x224': [910.4, 304.1, 15.9, 23.9, 19.1],
-  '914x305x201': [903.0, 303.3, 15.1, 20.2, 19.1],
-  '838x292x226': [850.9, 293.8, 16.1, 26.8, 17.8],
-  '838x292x194': [840.7, 292.4, 14.7, 21.7, 17.8],
-  '838x292x176': [834.9, 291.7, 14.0, 18.8, 17.8],
-  '762x267x197': [769.8, 268.0, 15.6, 25.4, 16.5],
-  '762x267x173': [762.2, 266.7, 14.3, 21.6, 16.5],
-  '762x267x147': [754.0, 265.2, 12.8, 17.5, 16.5],
-  '762x267x134': [750.0, 264.4, 12.0, 15.5, 16.5],
-  '686x254x170': [692.9, 255.8, 14.5, 23.7, 15.2],
-  '686x254x152': [687.5, 254.5, 13.2, 21.0, 15.2],
-  '686x254x140': [683.5, 253.7, 12.4, 19.0, 15.2],
-  '686x254x125': [677.9, 253.0, 11.7, 16.2, 15.2],
-  '610x305x238': [635.8, 311.4, 18.4, 31.4, 16.5],
-  '610x305x179': [620.2, 307.1, 14.1, 23.6, 16.5],
-  '610x305x149': [612.4, 304.8, 11.8, 19.7, 16.5],
-  '610x229x140': [617.2, 230.2, 13.1, 22.1, 12.7],
-  '610x229x125': [612.2, 229.0, 11.9, 19.6, 12.7],
-  '610x229x113': [607.6, 228.2, 11.1, 17.3, 12.7],
-  '610x229x101': [602.6, 227.6, 10.5, 14.8, 12.7],
-  '610x178x100': [607.4, 179.2, 11.3, 17.2, 12.7],
-  '610x178x92': [603.0, 178.8, 10.9, 15.0, 12.7],
-  '610x178x82': [598.6, 177.9, 10.0, 12.8, 12.7],
-  '533x210x122': [544.5, 211.9, 12.7, 21.3, 12.7],
-  '533x210x109': [539.5, 210.8, 11.6, 18.8, 12.7],
-  '533x210x101': [536.7, 210.0, 10.8, 17.4, 12.7],
-  '533x210x92': [533.1, 209.3, 10.1, 15.6, 12.7],
-  '533x210x82': [528.3, 208.8, 9.6, 13.2, 12.7],
-  '533x165x85': [534.9, 166.5, 10.3, 16.5, 12.7],
-  '533x165x75': [529.1, 165.9, 9.7, 13.6, 12.7],
-  '533x165x66': [524.7, 165.1, 8.9, 11.4, 12.7],
-  '457x191x98': [467.2, 192.8, 11.4, 19.6, 10.2],
-  '457x191x89': [463.4, 191.9, 10.5, 17.7, 10.2],
-  '457x191x82': [460.0, 191.3, 9.9, 16.0, 10.2],
-  '457x191x74': [457.0, 190.4, 9.0, 14.5, 10.2],
-  '457x191x67': [453.4, 189.9, 8.5, 12.7, 10.2],
-  '457x152x82': [465.8, 155.3, 10.5, 18.9, 10.2],
-  '457x152x74': [462.0, 154.4, 9.6, 17.0, 10.2],
-  '457x152x67': [458.0, 153.8, 9.0, 15.0, 10.2],
-  '457x152x60': [454.6, 152.9, 8.1, 13.3, 10.2],
-  '457x152x52': [449.8, 152.4, 7.6, 10.9, 10.2],
-  '406x178x85': [417.2, 181.9, 10.9, 18.2, 10.2],
-  '406x178x74': [412.8, 179.5, 9.5, 16.0, 10.2],
-  '406x178x67': [409.4, 178.8, 8.8, 14.3, 10.2],
-  '406x178x60': [406.4, 177.9, 7.9, 12.8, 10.2],
-  '406x178x54': [402.6, 177.7, 7.7, 10.9, 10.2],
-  '406x140x53': [406.6, 143.3, 7.9, 12.9, 10.2],
-  '406x140x46': [403.2, 142.2, 6.8, 11.2, 10.2],
-  '406x140x39': [398.0, 141.8, 6.4, 8.6, 10.2],
-  '356x171x67': [363.4, 173.2, 9.1, 15.7, 10.2],
-  '356x171x57': [358.0, 172.2, 8.1, 13.0, 10.2],
-  '356x171x51': [355.0, 171.5, 7.4, 11.5, 10.2],
-  '356x171x45': [351.4, 171.1, 7.0, 9.7, 10.2],
-  '356x127x39': [353.4, 126.0, 6.6, 10.7, 10.2],
-  '356x127x33': [349.0, 125.4, 6.0, 8.5, 10.2],
-  '305x165x54': [310.4, 166.9, 7.9, 13.7, 8.9],
-  '305x165x46': [306.6, 165.7, 6.7, 11.8, 8.9],
-  '305x165x40': [303.4, 165.0, 6.0, 10.2, 8.9],
-  '305x127x48': [311.0, 125.3, 9.0, 14.0, 8.9],
-  '305x127x42': [307.2, 124.3, 8.0, 12.1, 8.9],
-  '305x127x37': [304.4, 123.4, 7.1, 10.7, 8.9],
-  '305x102x33': [312.7, 102.4, 6.6, 10.8, 7.6],
-  '305x102x28': [308.7, 101.8, 6.0, 8.8, 7.6],
-  '305x102x25': [305.1, 101.6, 5.8, 7.0, 7.6],
-  '254x146x43': [259.6, 147.3, 7.2, 12.7, 7.6],
-  '254x146x37': [256.0, 146.4, 6.3, 10.9, 7.6],
-  '254x146x31': [251.4, 146.1, 6.0, 8.6, 7.6],
-  '254x102x28': [260.4, 102.2, 6.3, 10.0, 7.6],
-  '254x102x25': [257.2, 101.9, 6.0, 8.4, 7.6],
-  '254x102x22': [254.0, 101.6, 5.7, 6.8, 7.6],
-  '203x133x30': [206.8, 133.9, 6.4, 9.6, 7.6],
-  '203x133x25': [203.2, 133.2, 5.7, 7.8, 7.6],
-  '203x102x23': [203.2, 101.8, 5.4, 9.3, 7.6],
-  '178x102x19': [177.8, 101.2, 4.8, 7.9, 7.6],
-  '152x89x16': [152.4, 88.7, 4.5, 7.7, 7.6],
-  '127x76x13': [127.0, 76.0, 4.0, 7.6, 7.6]
-};
-
-// Universal columns, in the same format as SEC_UKB.
-const SEC_UKC = {
-  '356x406x634': [474.6, 424.0, 47.6, 77.0, 15.2],
-  '356x406x551': [455.6, 418.5, 42.1, 67.5, 15.2],
-  '356x406x467': [436.6, 412.2, 35.8, 58.0, 15.2],
-  '356x406x393': [419.0, 407.0, 30.6, 49.2, 15.2],
-  '356x406x340': [406.4, 403.0, 26.6, 42.9, 15.2],
-  '356x406x287': [393.6, 399.0, 22.6, 36.5, 15.2],
-  '356x406x235': [381.0, 394.8, 18.4, 30.2, 15.2],
-  '356x368x202': [374.6, 374.7, 16.5, 27.0, 15.2],
-  '356x368x177': [368.2, 372.6, 14.4, 23.8, 15.2],
-  '356x368x153': [362.0, 370.5, 12.3, 20.7, 15.2],
-  '356x368x129': [355.6, 368.6, 10.4, 17.5, 15.2],
-  '305x305x283': [365.3, 322.2, 26.8, 44.1, 15.2],
-  '305x305x240': [352.5, 318.4, 23.0, 37.7, 15.2],
-  '305x305x198': [339.9, 314.5, 19.1, 31.4, 15.2],
-  '305x305x158': [327.1, 310.6, 15.8, 25.0, 15.2],
-  '305x305x137': [320.5, 308.7, 13.8, 21.7, 15.2],
-  '305x305x118': [314.5, 307.4, 12.0, 18.7, 15.2],
-  '305x305x97': [307.9, 305.3, 9.9, 15.4, 15.2],
-  '254x254x167': [289.1, 265.2, 19.2, 31.7, 12.7],
-  '254x254x132': [276.3, 261.3, 15.3, 25.3, 12.7],
-  '254x254x107': [266.7, 258.8, 12.8, 20.5, 12.7],
-  '254x254x89': [260.3, 256.3, 10.3, 17.3, 12.7],
-  '254x254x73': [254.1, 254.6, 8.6, 14.2, 12.7],
-  '203x203x86': [222.2, 209.1, 12.7, 20.5, 10.2],
-  '203x203x71': [215.8, 206.4, 10.0, 17.3, 10.2],
-  '203x203x60': [209.6, 205.8, 9.4, 14.2, 10.2],
-  '203x203x52': [206.2, 204.3, 7.9, 12.5, 10.2],
-  '203x203x46': [203.2, 203.6, 7.2, 11.0, 10.2],
-  '152x152x37': [161.8, 154.4, 8.0, 11.5, 7.6],
-  '152x152x30': [157.6, 152.9, 6.5, 9.4, 7.6],
-  '152x152x23': [152.4, 152.2, 5.8, 6.8, 7.6]
-};
-// Spandrel (fillet or rounded-corner cut-out) of radius r: area, centroid offset from the corner, second moment about its own centroid
-function spandrel(r) {
-  const A = (1 - Math.PI / 4) * r * r,
-    c = (r * (10 - 3 * Math.PI)) / (12 - 3 * Math.PI),
-    I0 = (1 - (5 * Math.PI) / 16) * r ** 4;
-  return { A, c, Ic: I0 - A * c * c };
-}
-// Rolled I and H sections. All in mm.
-// Section properties of a rolled I or H section, including its root fillets. All in mm.
-// I_t uses the SCI formula for rolled sections; I_w = I_z (h - t_f)² / 4.
-function propsI(h, b, tw, tf, r) {
-  const s = spandrel(r),
-    hi = h / 2 - tf;
-  const A = 2 * b * tf + (h - 2 * tf) * tw + 4 * s.A;
-  const Iy = (b * h ** 3 - (b - tw) * (h - 2 * tf) ** 3) / 12 + 4 * (s.Ic + s.A * (hi - s.c) ** 2);
-  const Iz = (2 * tf * b ** 3) / 12 + ((h - 2 * tf) * tw ** 3) / 12 + 4 * (s.Ic + s.A * (tw / 2 + s.c) ** 2);
-  const Wply = b * tf * (h - tf) + tw * hi * hi + 4 * s.A * (hi - s.c);
-  const Wplz = (tf * b * b) / 2 + ((h - 2 * tf) * tw * tw) / 4 + 4 * s.A * (tw / 2 + s.c);
-  const D = ((tf + r) ** 2 + (r + tw / 4) * tw) / (2 * r + tf);
-  const al =
-    -0.042 +
-    (0.2204 * tw) / tf +
-    (0.1355 * r) / tf -
-    (0.0865 * r * tw) / tf ** 2 -
-    (0.0725 * tw ** 2) / tf ** 2;
-  const It = (2 / 3) * b * tf ** 3 + ((h - 2 * tf) * tw ** 3) / 3 + 2 * al * D ** 4 - 0.42 * tf ** 4;
-  const Iw = (Iz * (h - tf) ** 2) / 4;
-  return {
-    h,
-    b,
-    t_w: tw,
-    t_f: tf,
-    r,
-    A,
-    I_y: Iy,
-    I_z: Iz,
-    W_el_y: Iy / (h / 2),
-    W_el_z: Iz / (b / 2),
-    W_pl_y: Wply,
-    W_pl_z: Wplz,
-    i_y: Math.sqrt(Iy / A),
-    i_z: Math.sqrt(Iz / A),
-    I_t: It,
-    I_w: Iw,
-    mass: A * 7850e-6
-  };
-}
-// Rectangle with rounded corners of radius r: area, I about axis parallel to b, plastic modulus about that axis
-function roundRect(b, h, r) {
-  const s = spandrel(r);
-  return {
-    A: b * h - 4 * s.A,
-    I: (b * h ** 3) / 12 - 4 * (s.Ic + s.A * (h / 2 - s.c) ** 2),
-    Wpl: (b * h * h) / 4 - 4 * s.A * (h / 2 - s.c)
-  };
-}
-// Rectangular hollow sections: h = depth, b = width, t = wall; corner radii per EN 10210-2 (HF) or EN 10219-2 (CF)
-// Properties of a rectangular or square hollow section. Hot-finished corner radii are
-// 1.5t outside and t inside (EN 10210-2); cold-formed radii depend on t (EN 10219-2).
-// I_t and W_t follow the thin-walled closed-section formulas used in those standards.
-function propsRHS(h, b, t, cf) {
-  let ro, ri;
-  if (cf) {
-    if (t <= 6) {
-      ro = 2 * t;
-      ri = t;
-    } else if (t <= 10) {
-      ro = 2.5 * t;
-      ri = 1.5 * t;
-    } else {
-      ro = 3 * t;
-      ri = 2 * t;
-    }
-  } else {
-    ro = 1.5 * t;
-    ri = t;
-  }
-  const oy = roundRect(b, h, ro),
-    iy = roundRect(b - 2 * t, h - 2 * t, ri),
-    oz = roundRect(h, b, ro),
-    iz = roundRect(h - 2 * t, b - 2 * t, ri);
-  const A = oy.A - iy.A,
-    Iy = oy.I - iy.I,
-    Iz = oz.I - iz.I;
-  const Rc = (ro + ri) / 2,
-    hp = 2 * (b - t + (h - t)) - 2 * Rc * (4 - Math.PI),
-    Ah = (b - t) * (h - t) - Rc * Rc * (4 - Math.PI),
-    K = (2 * Ah * t) / hp;
-  const It = (t ** 3 * hp) / 3 + 2 * K * Ah,
-    Wt = It / (t + K / t);
-  return {
-    h,
-    b,
-    t,
-    A,
-    I_y: Iy,
-    I_z: Iz,
-    W_el_y: Iy / (h / 2),
-    W_el_z: Iz / (b / 2),
-    W_pl_y: oy.Wpl - iy.Wpl,
-    W_pl_z: oz.Wpl - iz.Wpl,
-    i_y: Math.sqrt(Iy / A),
-    i_z: Math.sqrt(Iz / A),
-    I_t: It,
-    W_t: Wt,
-    mass: A * 7850e-6
-  };
-}
-
-// Properties of a circular hollow section.
-function propsCHS(d, t) {
-  const di = d - 2 * t,
-    A = (Math.PI * (d * d - di * di)) / 4,
-    I = (Math.PI * (d ** 4 - di ** 4)) / 64;
-  return {
-    d,
-    t,
-    A,
-    I,
-    W_el: I / (d / 2),
-    W_pl: (d ** 3 - di ** 3) / 6,
-    i: Math.sqrt(I / A),
-    I_t: 2 * I,
-    W_t: (2 * I) / (d / 2),
-    mass: A * 7850e-6
-  };
-}
-
-// The units each section property is displayed in.
-const SEC_UNITS = {
-  h: 'mm',
-  b: 'mm',
-  d: 'mm',
-  t: 'mm',
-  t_w: 'mm',
-  t_f: 'mm',
-  r: 'mm',
-  A: 'cm^2',
-  I: 'cm^4',
-  I_y: 'cm^4',
-  I_z: 'cm^4',
-  W_el: 'cm^3',
-  W_el_y: 'cm^3',
-  W_el_z: 'cm^3',
-  W_pl: 'cm^3',
-  W_pl_y: 'cm^3',
-  W_pl_z: 'cm^3',
-  i: 'cm',
-  i_y: 'cm',
-  i_z: 'cm',
-  I_t: 'cm^4',
-  I_w: 'dm^6',
-  W_t: 'cm^3',
-  mass: 'kg/m'
-};
-
-// Which property names each section family defines, in display order.
-const SEC_KEYS = {
-  UKB: [
-    'h',
-    'b',
-    't_w',
-    't_f',
-    'r',
-    'A',
-    'I_y',
-    'I_z',
-    'W_el_y',
-    'W_el_z',
-    'W_pl_y',
-    'W_pl_z',
-    'i_y',
-    'i_z',
-    'I_t',
-    'I_w',
-    'mass'
-  ],
-  RHS: [
-    'h',
-    'b',
-    't',
-    'A',
-    'I_y',
-    'I_z',
-    'W_el_y',
-    'W_el_z',
-    'W_pl_y',
-    'W_pl_z',
-    'i_y',
-    'i_z',
-    'I_t',
-    'W_t',
-    'mass'
-  ],
-  CHS: ['d', 't', 'A', 'I', 'W_el', 'W_pl', 'i', 'I_t', 'W_t', 'mass']
-};
-SEC_KEYS.UKC = SEC_KEYS.UKB;
-SEC_KEYS.SHS = SEC_KEYS.RHS;
-
-// Matches 'section [name =] FAMILY dims [HF|CF] [// comment]'.
-const SECTION_RE = new RegExp(
-  `^section\\s+(?:(${ID_RE_SRC})\\s*=\\s*)?([A-Za-z]+)\\s+([\\d.]+(?:\\s*[x×X]\\s*[\\d.]+)*)\\s*(HF|CF|hf|cf)?\\s*(?://(.*))?$`
-);
-
-// A named section prefixes its properties: 'section col = UKC ...' defines col.A, col.I_y ...
-const secPropName = (prefix, k) => (prefix ? prefix + '.' + k : k);
-
-// Turns a 'section' line into a statement holding all of the section's properties as quantities.
-function buildSection(text, line) {
-  const s = { type: 'section', line, end: line, props: [], desc: '', ref: '' };
-  const m = SECTION_RE.exec(text.trim().replace(/\s+\/\/.*$/, x => ' ' + x.trim()));
-  if (!m) {
-    s.error = 'Write it like: section UKB 457x191x67, or section SHS 100x100x5';
-    return s;
-  }
-  s.prefix = m[1] || '';
-  const fam = m[2].toUpperCase();
-  const nums = m[3].split(/\s*[x×X]\s*/).map(Number);
-  const cf = (m[4] || '').toUpperCase() === 'CF';
-  Object.assign(s, parseDesc(m[5]));
-  s.family = fam;
-  try {
-    let p, title;
-    if (fam === 'UKB' || fam === 'UKC') {
-      const tab = fam === 'UKB' ? SEC_UKB : SEC_UKC,
-        key = nums.join('x');
-      if (!tab[key]) {
-        const serial = nums.slice(0, 2).join('x');
-        const alt = Object.keys(tab)
-          .filter(k => k.startsWith(serial + 'x'))
-          .map(k => k.split('x')[2]);
-        throw new CalcError(
-          alt.length
-            ? `There's no ${key} ${fam}. ${serial} comes in ${alt.join(', ')} kg/m`
-            : `There's no ${key} ${fam} in the library`
-        );
-      }
-      p = propsI(...tab[key]);
-      title = `${nums.join(' × ')} ${fam}`;
-      s.defaultRef = 'BS 4-1 dimensions';
-    } else if (fam === 'SHS' || fam === 'RHS') {
-      let h, b, t;
-      if (fam === 'SHS' && nums.length === 2) {
-        [h, t] = nums;
-        b = h;
-      } else if (nums.length === 3) {
-        [h, b, t] = nums;
-      } else throw new CalcError(`Give ${fam} sizes as depth x width x thickness, like 200x100x8`);
-      if (fam === 'SHS' && h !== b)
-        throw new CalcError('An SHS needs equal sides. Use RHS for rectangular sections');
-      if (!(t > 0 && 2 * t < Math.min(h, b)))
-        throw new CalcError('The wall thickness is too large for that size');
-      p = propsRHS(h, b, t, cf);
-      title = `${h} × ${b} × ${t} ${fam}, ${cf ? 'cold-formed' : 'hot-finished'}`;
-      s.defaultRef = cf ? 'BS EN 10219-2 corner radii' : 'BS EN 10210-2 corner radii';
-    } else if (fam === 'CHS') {
-      if (nums.length !== 2) throw new CalcError('Give CHS sizes as diameter x thickness, like 168.3x8');
-      const [d, t] = nums;
-      if (!(t > 0 && 2 * t < d)) throw new CalcError('The wall thickness is too large for that diameter');
-      p = propsCHS(d, t);
-      title = `${d} × ${t} CHS`;
-      s.defaultRef = cf ? 'BS EN 10219-2' : 'BS EN 10210-2';
-    } else throw new CalcError(`Unknown section type ${m[2]}. Use UKB, UKC, SHS, RHS or CHS`);
-    s.title = title;
-    for (const k of SEC_KEYS[fam]) {
-      const u = parseUnit(SEC_UNITS[k]),
-        mm = parseUnit(
-          k === 'mass'
-            ? 'kg/m'
-            : k === 'I_w'
-              ? 'mm^6'
-              : ['A'].includes(k)
-                ? 'mm^2'
-                : /^(I|I_y|I_z|I_t)$/.test(k)
-                  ? 'mm^4'
-                  : /^W/.test(k)
-                    ? 'mm^3'
-                    : 'mm'
-        );
-      s.props.push({
-        key: k,
-        name: secPropName(s.prefix, k),
-        q: { v: p[k] * mm.f, d: mm.d, h: { ...u, lit: true } },
-        unit: u
-      });
-    }
-  } catch (e) {
-    s.error = errText(e);
-  }
-  return s;
-}
-
-/* =====================================================================
    Document parsing
    ===================================================================== */
 
@@ -4780,8 +4337,8 @@ function needsMore(code) {
 }
 
 // Works out what kind of line this is from how it starts. The order matters.
-// A line that merely begins with a keyword ("section properties are...", "check the
-// bearing...", "table 1 shows...") is prose unless it has the keyword's shape, or, for
+// A line that merely begins with a keyword ("check the pump...", "plot the results...",
+// "table 1 shows...") is prose unless it has the keyword's shape, or, for
 // table and plot, the next line continues it (a pipe row or an indented curve).
 const TABLE_SHAPE_RE = new RegExp(`^table\\s+${ID_RE_SRC}\\s*(hide\\b|noworking\\b|//|$)`);
 const LOOKUP_SHAPE_RE = new RegExp(`^lookup\\s+${ID_RE_SRC}\\s*(\\[|hidden\\b|//|$)`);
@@ -4789,7 +4346,10 @@ const LOOKUP_SHAPE_RE = new RegExp(`^lookup\\s+${ID_RE_SRC}\\s*(\\[|hidden\\b|//
 const LOOKUP_RE = new RegExp(`^lookup\\s+(${ID_RE_SRC})(?:\\s*\\[([^\\]]+)\\])?(?:\\s+(hidden))?\\s*(?://(.*))?$`);
 const LOOKUP_MODES = ['interp', 'step', 'stepup', 'clamp', 'exact'];
 const PLOT_SHAPE_RE = new RegExp(`^plot\\s+${ID_RE_SRC}\\s+(from|in)\\b`);
+// A line from the section library Calc pad used to have ('section UKB 457x191x67'), kept only so
+// an old calc says on that line that it has gone, rather than passing it off as prose.
 const SECTION_SHAPE_RE = new RegExp(`^section\\s+(${ID_RE_SRC}\\s*=\\s*)?[A-Za-z]+\\s+\\d`);
+const SECTION_GONE = 'Calc pad no longer has a section library. Define the properties you need as values.';
 const CHECK_SHAPE_RE = /^check\s.*(<=|>=|<|>|==|≤|≥|=)/;
 
 function classify(t, next = '') {
@@ -4860,7 +4420,7 @@ const TABLE_RE = new RegExp(
     `\\s*(?://(.*))?$`
 );
 
-// A table heading cell: a name with optional units in brackets, e.g. M_Ed [kNm].
+// A table heading cell: a name with optional units in brackets, e.g. Q [m^3/h].
 const COLHEAD_RE = new RegExp(`^(${ID_RE_SRC})\\s*(?:\\[([^\\]]+)\\])?$`);
 
 // 'plot x from a to b' samples a range; 'plot x in table' uses a table's rows.
@@ -4892,11 +4452,6 @@ function parseDoc(text) {
     const t = lines[i].trim(),
       m = ASSIGN_RE.exec(t);
     if (m) vars.add(m[2]);
-    const sm = SECTION_RE.exec(t);
-    if (sm) {
-      const fam = sm[2].toUpperCase();
-      (SEC_KEYS[fam] || []).forEach(k => vars.add(secPropName(sm[1] || '', k)));
-    }
     const pm = classify(t, lines[i + 1] || '') === 'plot' && PLOT_VAR_RE.exec(t);
     if (pm) vars.add(pm[1]);
     if (/^table\s/.test(t) && i + 1 < lines.length && /^\s*\|/.test(lines[i + 1]))
@@ -5029,7 +4584,7 @@ function parseDoc(text) {
         s.mode = 'table';
         s.var = m[1];
         s.table = m[2];
-      } else throw new CalcError('Write it like: plot x from 0 m to L, or plot x in sections');
+      } else throw new CalcError('Write it like: plot x from 0 m to L, or plot x in cases');
     } catch (e) {
       s.error = errText(e);
     }
@@ -5067,7 +4622,7 @@ function parseDoc(text) {
       i = g.end + 1;
     }
     if (!s.items.length && !s.error)
-      s.error = 'Put the curves on indented lines underneath, like:   M = w*x*(L - x)/2';
+      s.error = 'Put the curves on indented lines underneath, like:   y = a*x^2';
     s.end = i - 1;
     stmts.push(s);
     return i;
@@ -5093,7 +4648,7 @@ function parseDoc(text) {
       errs: []
     };
     const err = (line, msg) => s.errs.push({ line, msg });
-    if (!m) err(start, 'Write it like: lookup k_sigma, lookup A_bar [mm^2], or lookup q_p [kN/m^2] hidden');
+    if (!m) err(start, 'Write it like: lookup rho_fl, lookup bore [mm], or lookup pump [m] hidden');
     else if (vars.has(s.name) || userFns.has(s.name)) err(start, `${s.name} is already used as a value or function, so it can't also be a lookup table`);
     if (s.unitSrc) {
       try {
@@ -5160,7 +4715,7 @@ function parseDoc(text) {
       }
       i++;
     }
-    if (!header) err(start, 'Add a heading row under the lookup line, like | psi \\ ratio | 1 | 0.5 | 0 |');
+    if (!header) err(start, 'Add a heading row under the lookup line, like | fluid \\ T [degC] | 10 | 20 | 40 |');
     if (s.rows) finishAxis(s.rows);
     if (s.cols) finishAxis(s.cols);
     // Numeric axes are put in ascending order, carrying the cells with them, so a table can be
@@ -5196,7 +4751,7 @@ function parseDoc(text) {
       hide: new Set(m && m[2] ? m[2].split(/\s*,\s*/) : []),
       noWorking: !!m && /\bnoworking\b/.test(lines[start].split('//')[0])
     };
-    if (!m) t.errs.push({ line: start, msg: 'Write it like: table sections, table sections hide rho, or table sections noworking' });
+    if (!m) t.errs.push({ line: start, msg: 'Write it like: table cases, table cases hide x, or table cases noworking' });
     let i = start + 1,
       header = false;
     while (i < lines.length && /^\s*\|/.test(lines[i])) {
@@ -5212,7 +4767,7 @@ function parseDoc(text) {
             if (!h) {
               t.errs.push({
                 line: i,
-                msg: `"${c}" isn't a column name. Use a name with optional units, like M_Ed [kNm]`
+                msg: `"${c}" isn't a column name. Use a name with optional units, like Q [m^3/h]`
               });
               t.cols.push(null);
               return;
@@ -5253,7 +4808,7 @@ function parseDoc(text) {
     if (!header)
       t.errs.push({
         line: start,
-        msg: 'Add a heading row under the table line, like | section | M_Ed [kNm] |'
+        msg: 'Add a heading row under the table line, like | case | Q [m^3/h] |'
       });
     while (i < lines.length && /^\s+\S/.test(lines[i])) {
       const k = classify(lines[i].trim());
@@ -5333,7 +4888,7 @@ function parseDoc(text) {
       continue;
     }
     if (kind === 'section') {
-      stmts.push(buildSection(lines[i], i));
+      stmts.push({ type: 'note', line: i, end: i, error: SECTION_GONE });
       i++;
       continue;
     }
@@ -5434,7 +4989,7 @@ function ev(n, env) {
     case 'lcall':
       return lookupCall(n, env);
     case 'pick':
-      throw new CalcError('pick() has to be the whole of a calc line, like d = pick(bolt, 20 mm)');
+      throw new CalcError('pick() has to be the whole of a calc line, like OD = pick(bore, 63 mm)');
     case 'qty':
       return {
         v: n.v * n.unit.f,
@@ -5459,7 +5014,7 @@ function ev(n, env) {
         return { v: s.value.v, d: s.value.d, h: s.display };
       }
       if (n.name === 'pi' || n.name === 'π') return { v: Math.PI, d: D0, h: null };
-      // A name the calc defines somewhere (a table column, a graph's x, a section property)
+      // A name the calc defines somewhere (a table column, a graph's x)
       // is never read as a unit, even where that definition isn't in reach.
       if (env.vars && env.vars.has(n.name)) {
         const t = [...env.tables.values()].find(t => t.cols.some(c => c && c.name === n.name));
@@ -5615,7 +5170,7 @@ function axisPlace(ax, x, mode, what, name) {
 function axisArg(ax, arg, env, name, what) {
   if (ax.labels) {
     // A label is written as it is in the table, q_p(z, B), or is a name picked from a
-    // list of labels, grade = pick(f_y_tab, S355).
+    // list of labels, fluid = pick(rho_fl, water).
     let label = arg.t === 'var' ? arg.name : arg.t === 'num' ? arg.raw : null;
     if (arg.t === 'var' && env.defs.has(arg.name)) {
       const s = env.resolve(arg.name);
@@ -5824,45 +5379,6 @@ function callFn(n, env) {
       if (!dimEq(args[0].d, args[1].d))
         throw new CalcError('atan2() values must be the same kind of quantity');
       return { v: Math.atan2(args[0].v, args[1].v), d: D0, h: null };
-    // EN 1993-1-1 buckling reduction factors: chi and chi_LT (6.3.1.2, 6.3.2.2), and
-    // chi_LT_rolled (6.3.2.3 with the UK NA values λ̄_LT,0 = 0.4 and β = 0.75, no f modification).
-    case 'chi':
-    case 'chi_LT':
-    case 'chi_LT_rolled': {
-      plain(0);
-      plain(1);
-      const lb = x.v,
-        al = args[1].v;
-      if (!(lb >= 0)) throw new CalcError(`${f}() needs a slenderness of zero or more`);
-      if (!(al > 0 && al < 2)) throw new CalcError(`${f}() needs an imperfection factor between 0 and 2, such as 0.34 for curve b`);
-      if (f === 'chi_LT_rolled') {
-        if (lb <= 0.4) return { v: 1, d: D0, h: null };
-        const ph = 0.5 * (1 + al * (lb - 0.4) + 0.75 * lb * lb);
-        return {
-          v: Math.min(1, 1 / lb ** 2, 1 / (ph + Math.sqrt(ph * ph - 0.75 * lb * lb))),
-          d: D0,
-          h: null
-        };
-      }
-      if (lb <= 0.2) return { v: 1, d: D0, h: null };
-      const ph = 0.5 * (1 + al * (lb - 0.2) + lb * lb);
-      return { v: Math.min(1, 1 / (ph + Math.sqrt(ph * ph - lb * lb))), d: D0, h: null };
-    }
-    case 'bars': {
-      plain(0);
-      if (!dimEq(args[1].d, DL)) throw new CalcError('bars(n, d) needs a bar diameter, like bars(5, 16 mm)');
-      const d = dpow(DL, 2);
-      return {
-        v: (x.v * Math.PI * args[1].v ** 2) / 4,
-        d,
-        h: args[1].h ? lookupHint(d, args[1].h.f ** 2) : null
-      };
-    }
-    case 'bars_at': {
-      if (!dimEq(x.d, DL) || !dimEq(args[1].d, DL))
-        throw new CalcError('bars_at(d, s) needs a bar diameter and a spacing, like bars_at(16 mm, 200 mm)');
-      return { v: (Math.PI * x.v ** 2) / 4 / args[1].v, d: DL, h: { ...parseUnit('mm^2/m'), lit: true } };
-    }
     case 'ln':
       plain(0);
       return { v: Math.log(x.v), d: D0, h: null };
@@ -6002,41 +5518,18 @@ function evaluateDoc(doc) {
         });
       else tables.set(s.name, s);
     }
-    if (s.type === 'section' && !s.error) {
-      const clash = s.props.find(p => defs.has(p.name));
-      if (clash) {
-        s.error = `${clash.name} is already defined on line ${defs.get(clash.name).line + 1}`;
-        continue;
-      }
-      for (const p of s.props)
-        defs.set(p.name, {
-          type: 'prop',
-          name: p.name,
-          line: s.line,
-          end: s.line,
-          value: p.q,
-          display: p.unit,
-          done: true
-        });
-    }
     if (s.type !== 'calc' || !s.name) continue;
     if (defs.has(s.name)) {
+      // Defining a value again is allowed: the lines below use the new value, and the lines
+      // above keep the old one. Handy for trying a different input on a copy of some working.
       const first = defs.get(s.name);
-      if (first.type !== 'calc') {
-        s.error = `${s.name} is already defined on line ${first.line + 1}`;
-        s.done = true;
-      } else {
-        // Defining a value again is allowed: the lines below use the new value, and the lines
-        // above keep the old one. Handy for trying a different input on a copy of some working.
-        defsAll.get(s.name).push(s);
-        s.redefWarn = `${s.name} is defined again (first on line ${first.line + 1}). The lines below use this value`;
-      }
+      defsAll.get(s.name).push(s);
+      s.redefWarn = `${s.name} is defined again (first on line ${first.line + 1}). The lines below use this value`;
     } else {
       defs.set(s.name, s);
       defsAll.set(s.name, [s]);
       // Defining a name that is also a unit (m, N, t, s, g, h, min ...) changes what every
-      // later "5 m" means, so say so on the line that does it. Section properties like
-      // h and t are exempt: they are expected and the sheet shows them.
+      // later "5 m" means, so say so on the line that does it.
       if (UNITS[s.name] && !s.inTable)
         s.unitWarn = `${s.name} is also a unit, so from here on "2 ${s.name}" means 2 × ${s.name}, not 2 ${prettyUnit(s.name)}`;
     }
@@ -6467,11 +5960,11 @@ function unitSpan(label) {
 
 // A quantity converted to its display unit, e.g. '349.5 kNm'.
 function valueHTML(q, disp) {
-  if (q.label != null) return esc(q.label); // a choice of label, such as a steel grade
+  if (q.label != null) return esc(q.label); // a choice of label, such as a fluid
   return fmt(disp ? q.v / disp.f : q.v) + (disp ? unitSpan(disp.label) : '');
 }
 
-// Greek letter names that print as symbols: gamma_M0 -> γ_M0.
+// Greek letter names that print as symbols: rho_w -> ρ_w.
 const GREEK = {
   alpha: 'α',
   beta: 'β',
@@ -6520,7 +6013,7 @@ function nameHTML(name) {
   let base = parts[0];
   const subs = parts.slice(1).filter(Boolean);
   let bar = false;
-  // lambdabar and xbar get an overbar; ordinary words such as rebar don't.
+  // lambdabar and xbar get an overbar; ordinary words such as crowbar don't.
   if (/bar$/.test(base) && base.length > 3 && (GREEK[base.slice(0, -3)] || base.length === 4)) {
     base = base.slice(0, -3);
     bar = true;
@@ -6639,7 +6132,7 @@ function R(n, mode, ctx = {}) {
         };
       }
       if (n.fn === 'abs') return { h: `|${args[0].h}|`, p: 5 };
-      const fname = n.fn.startsWith('chi') || userFns.has(n.fn) ? nameHTML(n.fn) : `<span class="fn">${n.fn}</span>`;
+      const fname = userFns.has(n.fn) ? nameHTML(n.fn) : `<span class="fn">${n.fn}</span>`;
       return { h: `${fname}${paren({ h: args.map(a => a.h).join(', ') })}`, p: 5 };
     }
     case 'bin': {
@@ -6723,7 +6216,7 @@ function inlineHTML(text, doc, line, errs) {
         }
         atLine = line;
         const ast = parseExpr(src.trim(), doc.vars);
-        // A choice of label prints as the label: {grade} gives S355.
+        // A choice of label prints as the label: {fluid} gives water.
         const picked = ast.t === 'var' && curDefs.has(ast.name) ? defFor(ast.name, line) : null;
         if (picked && picked.value && picked.value.label != null) {
           out += `<span class="iv">${esc(picked.value.label)}</span>`;
@@ -6744,7 +6237,7 @@ function inlineHTML(text, doc, line, errs) {
     } else if (m[2] != null) {
       try {
         // A symbol stands for anything the calc defines anywhere: a value, a table column or
-        // row calc, a section property, a lookup or a function value. Only a name defined
+        // row calc, a lookup or a function value. Only a name defined
         // nowhere is flagged.
         const sym = parseExpr(m[2].trim(), doc.vars);
         const known = new Map([...(doc.env ? doc.env.defs : []), ...[...doc.vars].map(v => [v, 0]), ...[...lookupNames].map(v => [v, 0])]);
@@ -6841,7 +6334,7 @@ function calcRowHTML(s) {
   return h;
 }
 
-// Where a looked-up value came from, in words: 'for S355, t_p = 15 mm (row t ≤ 16 mm)'.
+// Where a looked-up value came from, in words: 'for OD = 60 mm (row OD ≤ 63 mm)'.
 function lookupPhrase(n) {
   const AXNAME = new RegExp(`^${ID_RE_SRC}$`);
   const nm = x => (AXNAME.test(x) ? nameHTML(x) : esc(x));
@@ -7162,7 +6655,7 @@ function svgName(name) {
   let base = parts[0];
   const subs = parts.slice(1).filter(Boolean);
   let bar = false;
-  // lambdabar and xbar get an overbar; ordinary words such as rebar don't.
+  // lambdabar and xbar get an overbar; ordinary words such as crowbar don't.
   if (/bar$/.test(base) && base.length > 3 && (GREEK[base.slice(0, -3)] || base.length === 4)) {
     base = base.slice(0, -3);
     bar = true;
@@ -7397,15 +6890,6 @@ function summaryHTML(s, sum) {
   );
 }
 
-// A section's title and its property block.
-function sectionHTML(s) {
-  const lead = s.desc ? `<span class="desc">${esc(s.desc)}</span>` : '';
-  const nm = s.prefix ? `${nameHTML(s.prefix)}${EQ}` : '';
-  if (s.error)
-    return `<div class="line"><span class="srcx">${esc(doc.lines[s.line].trim())}</span>${lead}</div><div class="msg err">${esc(s.error)}</div>`;
-  return `<div class="line"><span class="secname">${nm}${esc(s.title)}</span>${lead}</div><div class="props">${s.props.map(p => `<span>${nameHTML(p.key)}${EQ}${valueHTML(p.q, p.unit)}</span>`).join('')}</div>`;
-}
-
 // The title block, repeated at the top of each printed page (it sits in the table's <thead>).
 function titleBlock(meta) {
   const keys = ['project', 'title', 'job', 'calc', 'by', 'checked', 'date', 'rev'];
@@ -7554,9 +7038,6 @@ function renderView(doc) {
         break;
       case 'plot':
         out.push(row(s, 'plot' + (s.error ? ' err' : ''), esc(s.ref), plotHTML(s)));
-        break;
-      case 'section':
-        out.push(row(s, 'sec' + (s.error ? ' err' : ''), esc(s.ref || s.defaultRef || ''), sectionHTML(s)));
         break;
       case 'func':
         out.push(row(s, 'calc func' + (s.error ? ' err' : ''), esc(s.ref), funcRowHTML(s)));
@@ -7791,18 +7272,6 @@ function hlLine(raw, kind, vars, i) {
         rest +
         hlComment(com)
       );
-    }
-    case 'section': {
-      const [code, com] = splitComment(raw);
-      const mm = /^(\s*)(section)(\s+)(.*)$/.exec(code);
-      if (!mm) return esc(raw);
-      const body = esc(mm[4]).replace(
-        /^([^=]*=\s*)?([A-Za-z]+)(\s+)([\d.xX×\s]+?)(\s+(?:HF|CF|hf|cf))?(\s*)$/,
-        (z, a, f, sp, dims, hc, tr) =>
-          (a ? `<span class="t-def">${a.replace(/=\s*$/, '')}</span>${a.match(/=\s*$/)[0]}` : '') +
-          `<span class="t-fn">${f}</span>${sp}<span class="t-num">${dims}</span>${hc ? `<span class="t-kw">${hc}</span>` : ''}${tr}`
-      );
-      return esc(mm[1]) + '<span class="t-kw">section</span>' + esc(mm[3]) + body + hlComment(com);
     }
     case 'calc':
       if ((m = ASSIGN_RAW.exec(raw)))
@@ -8558,10 +8027,10 @@ $('#btnSave').addEventListener('click', () => saveFile(false));
 
 /* ---------- start ---------- */
 // The example calc, used on first run and by 'Add the example calc'.
-const EXAMPLE = `@project Riverside footbridge
-@title Crossbeam – bending, shear and deflection
-@job 24117
-@calc C-004
+const EXAMPLE = `@project Hillside water supply
+@title Rising main – flow, pressure drop and pump duty
+@job 26041
+@calc H-004
 @by MC
 @checked
 @date 27/09/2026
@@ -8569,78 +8038,99 @@ const EXAMPLE = `@project Riverside footbridge
 
 # Design basis
 
-Simply supported steel crossbeam carrying the deck. The top flange is fully restrained by the deck, so lateral torsional buckling is not considered. Steel is S355.
+Water is pumped from the break tank at the treatment works to a header tank on the hill through a buried PE100 SDR11 main. The pump runs at a fixed duty, so the main is sized for the design flow and checked for velocity, pump head and pipe pressure along the route.
 
-L = 8.5 m                  // Span
-g_k = 12 kN/m              // Permanent load incl. self weight
-q_k = 15 kN/m              // Variable load
-gamma_G = 1.35             // [EN 1990 Table A1.2(B)]
-gamma_Q = 1.5              // [EN 1990 Table A1.2(B)]
-gamma_M0 = 1.0             // [UK NA to EN 1993-1-1]
+Q = 9 m^3/h         // Design flow [Brief]
+L = 420 m           // Length of the main
+z = 38 m            // Static lift
+K_fit = 6.5         // Fittings, sum of K [Schedule]
+rho = 998 kg/m^3    // [CIBSE Guide C 4.2]
+nu = 1.0e-6 m^2/s   // [CIBSE Guide C 4.2]
+g_n = 9.81 m/s^2    // Gravity
+k_s = 0.007 mm      // Roughness [Pipe datasheet]
 
-# Section
+## Pipe
 
-section UKB 457x191x67
-f_y = 355 MPa              // Yield strength, t ≤ 16 mm [EN 10025-2]
-E = 210000 MPa             // [EN 1993-1-1 3.2.6]
+lookup bore [mm]    // Bore, PE100 SDR11 [ISO 4427-2]
+| OD [mm] | d     |
+| 50      | 40.8  |
+| 63      | 51.4  |
+| 75      | 61.4  |
+| 90      | 73.6  |
+| 110     | 90.0  |
 
-## Classification
+OD = pick(bore, 63 mm)   // Outside diameter
+d = bore.exact(OD)
+p_PN = 1.6 MPa      // PN16 rating [ISO 4427-2]
 
-epsilon = sqrt(235 MPa/f_y)            // [Table 5.2]
-c_f = (b - t_w - 2*r)/2                // Flange outstand
-check c_f/t_f <= 9*epsilon             // Flange is Class 1 [Table 5.2]
-c_w = h - 2*t_f - 2*r                  // Web depth between root radii
-check c_w/t_w <= 72*epsilon            // Web is Class 1 [Table 5.2]
+# Flow in the main
 
-# Actions
+A = pi*d^2/4                           // Bore area
+> v = Q/A -> m/s                       // Mean velocity
+Re = v*d/nu                            // Reynolds number
+f_t = 0.25/log(k_s/(3.7*d) + 5.74/Re^0.9)^2   // Turbulent, Swamee–Jain [CIBSE Guide C 4.2]
+f = if(Re < 2300, 64/Re, f_t)          // Friction factor, laminar or turbulent
 
-w_Ed = gamma_G*g_k + gamma_Q*q_k       // ULS load [EN 1990 6.10]
-M_Ed = w_Ed*L^2/8                      // Midspan moment
-V_Ed = w_Ed*L/2                        // End shear
+v_max = 1.5 m/s                        // [Client standard]
+check v <= v_max                       // Velocity
 
-plot x from 0 m to L                   // Bending moment and shear along the span
-  M = w_Ed*x*(L - x)/2 -> kNm          // Bending moment
-  V = w_Ed*(L/2 - x) -> kN             // Shear force
+# Pump duty
 
-# Resistance
+h_f = f*L*v^2/(2*g_n*d) -> m           // Friction loss [CIBSE Guide C 4.2]
+h_K = K_fit*v^2/(2*g_n) -> m           // Loss through fittings
+> H = z + h_f + h_K -> m               // Head the pump must deliver
 
-> M_c_Rd = W_pl_y*f_y/gamma_M0         // Plastic bending resistance [EN 1993-1-1 6.2.5]
-check M_Ed <= M_c_Rd                   // Bending [6.2.5(1)]
+lookup pump [m]                        // Pump head, 2900 rpm [Pump datasheet]
+| Q [m^3/h] | H   |
+| 0         | 62  |
+| 4         | 60  |
+| 8         | 56  |
+| 12        | 49  |
+| 16        | 39  |
+| 20        | 26  |
 
-A_v = A - 2*b*t_f + (t_w + 2*r)*t_f    // Shear area [6.2.6(3)]
-> V_pl_Rd = A_v*(f_y/sqrt(3))/gamma_M0 // Plastic shear resistance [6.2.6(2)]
-check V_Ed <= V_pl_Rd                  // Shear [6.2.6(1)]
+H_p = pump(Q)                          // Pump head at the design flow
+check H <= H_p                         // Pump duty
 
-## Checks along the span
+The pump delivers {Q} against $H$ = {H}, leaving {H_p - H -> m} in hand at the design flow.
 
-Design effects at tenth points from the line beam analysis. The span is symmetric, so half is checked.
+## System and pump curves
 
-h_w = h - 2*t_f                        // Web depth
+The same working as functions of flow and bore, so the system curve can be drawn against the pump curve. The flow is turbulent over the whole range drawn.
 
-table sections                         // Bending with shear, and shear [EN 1993-1-1 6.2.8]
-| point | x [m] | M_Ed [kNm] | V_Ed [kN] |
-| 0.0L  | 0     | 0          | 164.5     |
-| 0.1L  | 0.85  | 125.8      | 131.6     |
-| 0.2L  | 1.7   | 223.7      | 98.7      |
-| 0.3L  | 2.55  | 293.6      | 65.8      |
-| 0.4L  | 3.4   | 335.5      | 32.9      |
-| 0.5L  | 4.25  | 349.5      | 0         |
-  rho = if(V_Ed > 0.5*V_pl_Rd, (2*V_Ed/V_pl_Rd - 1)^2, 0)          // [6.2.8(3)]
-  M_V_Rd = (W_pl_y - rho*h_w^2*t_w/4)*f_y/gamma_M0 -> kNm          // Reduced resistance [6.2.8(5)]
-  check M_Ed <= M_V_Rd                                             // Bending
-  check V_Ed <= V_pl_Rd                                            // Shear
+vel(q, D) = 4*q/(pi*D^2)                                      // Mean velocity
+fric(q, D) = 0.25/log(k_s/(3.7*D) + 5.74/(vel(q, D)*D/nu)^0.9)^2  // Friction factor, turbulent
+H_sys(q, D) = z + (fric(q, D)*L/D + K_fit)*vel(q, D)^2/(2*g_n)    // System head
 
-plot x in sections                     // Moment against reduced resistance
-  M_Ed
-  M_V_Rd
+plot q from 1 m^3/h to 18 m^3/h       // System curve against the pump curve
+  H_sys(q, d) -> m                    // System
+  pump(q) -> m                        // Pump
 
-Bending governs at midspan, where $sections.M_V_Rd[0.5L]$ = {sections.M_V_Rd[0.5L]}.
+# Pressure along the route
 
-# Serviceability
+Levels from the route survey. The fittings loss is taken at the pump.
 
-delta = 5*q_k*L^4/(384*E*I_y) -> mm    // Deflection under variable load
-delta_lim = L/360 -> mm                // [Project specification]
-check delta <= delta_lim               // Deflection
+p_min = 20 kPa                         // Minimum pressure in the main [Client standard]
+
+table route                            // Pressure in the main
+| point       | x [m] | z_g [m] |
+| A pump      | 0     | 0       |
+| B           | 120   | 12      |
+| C           | 240   | 27      |
+| D           | 330   | 33      |
+| E inlet     | 410   | 35      |
+  HGL = H - h_K - h_f*x/L -> m                                     // Hydraulic grade line
+  p = rho*g_n*(HGL - z_g) -> kPa                                   // Pressure in the main
+  check p >= p_min                                                 // Positive pressure
+  check p <= p_PN                                                  // Pipe rating
+
+plot x in route                        // Hydraulic grade line over the ground profile
+  HGL                                  // Hydraulic grade line
+  z_g                                  // Pipe level
+
+The lowest pressure is at the tank inlet, where $route.p[E inlet]$ = {route.p[E inlet]}.
+
+summary // Design summary
 `;
 /* =====================================================================
    FHSidebar — project → calc two-view sidebar
@@ -9941,7 +9431,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 39;
+const APP_VERSION = 40;
 $('#appVersion').textContent = 'v' + APP_VERSION;
 $('#appVersion').title = 'Calc pad version ' + APP_VERSION;
 
@@ -9952,8 +9442,8 @@ $('#appVersion').title = 'Calc pad version ' + APP_VERSION;
    Text markup:   ~code~ is a code chip (click it to insert it at the cursor),
                   **bold** is bold.
    Cells:         a plain string is marked up as above; { html: '...' } is used as it stands.
-   Some tables are built from the app's own data (Greek letters, section properties, the
-   UKB and UKC lists), so they can never disagree with what the app actually does.
+   The Greek letters table is built from the app's own GREEK table, so it can never disagree
+   with what the app actually does.
    ===================================================================== */
 
 // Block builders. Each returns a small object that refBlockHTML() turns into HTML.
@@ -9985,27 +9475,6 @@ function greekRows(isLower) {
   return rows;
 }
 
-// Section library sizes grouped by depth x width, with one chip per mass that inserts a whole section line.
-function libraryRows(table, family) {
-  const groups = {};
-  for (const key of Object.keys(table)) {
-    const [d, b, m] = key.split('x');
-    (groups[d + 'x' + b] ||= []).push({ m, key });
-  }
-  return Object.entries(groups).map(([size, list]) => [
-    size,
-    { html: list.map(x => chip(x.m, `section ${family} ${x.key}`)).join(' ') }
-  ]);
-}
-
-// The properties each section family defines, with their display units, from SEC_KEYS and SEC_UNITS.
-function propertyRows() {
-  return ['UKB', 'RHS', 'CHS'].map(fam => [
-    fam === 'UKB' ? 'UKB, UKC' : fam === 'RHS' ? 'RHS, SHS' : 'CHS',
-    { html: SEC_KEYS[fam].map(k => chip(k) + ' <span class="muted">' + esc(prettyUnit(SEC_UNITS[k])) + '</span>').join(' &nbsp; ') }
-  ]);
-}
-
 const REF_SECTIONS = [
   /* ------------------------------------------------------------------ */
   {
@@ -10017,20 +9486,18 @@ const REF_SECTIONS = [
         ['To do this', 'Write', 'See'],
         [
           ['Define a value', '~L = 8.5 m~', 'Calc lines'],
-          ['Calculate', '~M_Ed = w*L^2/8~', 'Calc lines'],
+          ['Calculate', '~v = Q/A~', 'Calc lines'],
           ['Show in a chosen unit', '~delta = 5*q*L^4/(384*E*I) -> mm~', 'Units'],
-          ['Describe a line and cite a clause', '~// Design moment [EN 1993-1-1 6.2.5]~', 'Source format'],
-          ['Also list a result in the Output column', '~> M_Rd = W_pl_y*f_y/gamma_M0~', 'Calc lines'],
-          ['Check', '~check M_Ed <= M_Rd~', 'Checks'],
+          ['Describe a line and cite a source', '~// Friction loss [CIBSE Guide C 4.2]~', 'Source format'],
+          ['Also list a result in the Output column', '~> H = z + h_f + h_K~', 'Calc lines'],
+          ['Check', '~check v <= v_max~', 'Checks'],
           ['List every check in one table', '~summary~', 'Checks'],
-          ['Run checks for many cases', '~table sections~ then ~| point | M_Ed [kNm] |~ rows', 'Tables'],
-          ['Read a value off a code table', '~lookup k_sigma~ then ~| psi \\ ratio | 1 | 0.5 |~ rows, and ~k_sigma(psi, ratio)~', 'Lookup tables'],
+          ['Run checks for many cases', '~table route~ then ~| point | x [m] | z_g [m] |~ rows', 'Tables'],
+          ['Read a value off a reference table', '~lookup rho_fl~ then ~| fluid \\ T [degC] | 10 | 20 |~ rows, and ~rho_fl(water, T)~', 'Lookup tables'],
           ['Draw a graph', '~plot x from 0 m to L~ with indented curves', 'Plots'],
-          ['Use a steel section', '~section UKB 457x191x67~', 'Section library'],
-          ['Define your own function', '~Mr(W, f) = W*f/gamma_M0~', 'Functions'],
+          ['Define your own function', '~vel(q, D) = 4*q/(pi*D^2)~', 'Functions'],
           ['Conditional value', '~if(test, a, b)~', 'Functions'],
           ['Interpolate in a table', '~interp(x, t.x, t.y)~', 'Functions'],
-          ['Buckling factor', '~chi(lambdabar, alpha)~', 'Functions'],
           ['Numbered headings', '~# Heading~, ~## Sub-heading~', 'Source format'],
           ['Find and replace', 'Ctrl+F or Ctrl+H', 'Find, replace and rename'],
           ['Rename a name everywhere', 'Put the cursor in the name and press F2', 'Find, replace and rename'],
@@ -10038,7 +9505,7 @@ const REF_SECTIONS = [
           ['Collapse a section on the sheet', 'The arrow beside a heading, or the Outline button', 'Overview'],
           ['Title block', '~@project~ ~@title~ ~@job~ ~@calc~ ~@by~ ~@checked~ ~@date~ ~@rev~', 'Source format'],
           ['Significant figures', '~@sf 3~', 'Source format'],
-          ['Live value or symbol in text', '~{M_Ed}~ ~{x -> mm}~ ~$M_Ed$~', 'Source format'],
+          ['Live value or symbol in text', '~{H}~ ~{x -> mm}~ ~$H$~', 'Source format'],
           ['Page break', '~---~', 'Saving and print'],
           ['Private note', '~// text~ at the start of a line', 'Source format']
         ]
@@ -10051,7 +9518,7 @@ const REF_SECTIONS = [
     id: 'overview',
     title: 'Overview',
     blocks: [
-      P('Calc pad is a single-file tool for structural calculations. You type plain text on the left and a live A4 calc sheet with Ref, Calculations and Output columns appears on the right. Every line is one object (a value, a check, a table, a graph, a section), and lines can be in any order because values are worked out from their dependencies.'),
+      P('Calc pad is a single-file tool for engineering and maths calculations. You type plain text on the left and a live A4 calc sheet with Ref, Calculations and Output columns appears on the right. Every line is one object (a value, a check, a table, a graph), and lines can be in any order because values are worked out from their dependencies.'),
       H('Screen layout'),
       TBL(
         ['Area', 'What it does'],
@@ -10081,7 +9548,7 @@ const REF_SECTIONS = [
       ),
       H('The calc sheet'),
       UL([
-        'The Ref column holds the text in square brackets at the end of a comment, such as a code clause.',
+        'The Ref column holds the text in square brackets at the end of a comment, such as a clause of a standard or a page of a handbook.',
         'The Calculations column holds the formula in symbols, then the same formula with values substituted, then the result, then the description in grey. Formulas all start at the left edge.',
         'The Output column holds utilisation and OK or Fails for checks, and the value of any line marked with ~>~.',
         'A plain number on a calc line (~L = 8.5 m~) or in a table cell has a dotted underline on screen: click it to change it there. Click its unit to show the value in another unit of the same kind (~8.5 m~ becomes ~8500 mm~). Click a title-block field to change it; an empty field shows a dash to click. Type the new number and press Enter, or Esc to leave it. Up and Down nudge the last digit, and Tab moves to the next input. The number in the source line is replaced, so Ctrl+Z in the source undoes it. Not available on a read-only copy; never shown in print or saved sheets.',
@@ -10125,7 +9592,7 @@ const REF_SECTIONS = [
         [
           ['Calc lines, checks, function definitions, plot lines and table calcs', 'Yes'],
           ['Table names, table headings and the cells of table rows', 'Yes. The first cell of a row is a label and is left alone'],
-          ['~sections.M_Ed~ and similar', 'Yes, both the table and the column'],
+          ['~route.p~ and similar', 'Yes, both the table and the column'],
           ['~{L}~ and ~$L$~ inside headings, text and bullets', 'Yes'],
           ['Descriptions after ~//~, notes and the ~[reference]~ text', 'No'],
           ['Ordinary words in headings, text and bullets', 'No'],
@@ -10134,24 +9601,25 @@ const REF_SECTIONS = [
       ),
       P('The bar shows how many places and lines would change before you press Rename all. It refuses a rename that would break the calc:'),
       UL([
-        'a name that is built in, such as a function or ~check~, or one a section defines (~h~, ~b~, ~t_w~ and so on);',
+        'a name that is built in, such as a function or ~check~;',
         'a new name that is already used in the calc, which would merge two things into one;',
         'a new name that is a unit, such as ~m~ or ~N~, which would change what “2 m” means everywhere;',
         'a new name that is not a valid name.'
       ]),
-      P('Renaming ~A~ leaves ~col.A~ alone when ~col~ is a section, since that is the section’s own property. Renaming a table column changes ~sections.M_Ed~ references with it.'),
+      P('Renaming a table column changes ~route.p~ references with it.'),
       EX([
-        '// Press F2 on L, type span, press Rename all:',
-        'L = 8.5 m              // L here is a comment and stays',
-        'M_Ed = w*L^2/8         // becomes w*span^2/8'
+        '// Press F2 on L, type length, press Rename all:',
+        'L = 420 m              // L here is a comment and stays',
+        'A = 2075 mm^2',
+        'V = A*L -> m^3         // becomes A*length'
       ]),
       H('Autocomplete'),
       P('Names appear in a popup as you type, with a note saying what each is. Up and Down choose, **Tab** or **Enter** accept, **Esc** closes it. While the popup is closed Tab and Enter work as normal, so it never gets in the way of a new line.'),
       UL([
         'In formulas, checks and table cells it offers your values, tables, columns, your own functions, the built-in functions and ~pi~ after two letters. A function adds its bracket.',
-        'After ~sections.~ it offers that table’s columns, and after a section name it offers its properties.',
+        'After ~route.~ it offers that table’s columns, and after a lookup table’s name it offers ~.step~, ~.stepup~, ~.clamp~ and ~.exact~.',
         'After ~->~ it offers units.',
-        'On an unindented line it offers only the line starters ~check~, ~table~, ~plot~, ~section~ and ~summary~, because you are normally typing a new name there.',
+        'On an unindented line it offers only the line starters ~check~, ~table~, ~lookup~, ~plot~ and ~summary~, because you are normally typing a new name there.',
         'In headings and text it offers names only inside ~{ }~ or ~$ $~, and never inside a comment.'
       ])
     ]
@@ -10175,15 +9643,14 @@ const REF_SECTIONS = [
           ['7', '~lookup name~, ~lookup name [unit]~ or ~lookup name hidden~, or any ~lookup~ line with a pipe row under it', 'Lookup table'],
           ['8', '~table name~, ~table name hide a, b~ or ~table name noworking~, or any ~table~ line with a pipe row under it', 'Table'],
           ['9', '~plot x from ... to ...~ or ~plot x in table~, or ~plot~ followed by an indented line', 'Graph'],
-          ['10', '~section [name =] FAMILY size~', 'Section from the library'],
-          ['11', '~check a <= b~ (also ~<~, ~>=~, ~>~)', 'Check'],
-          ['12', '~name(a, b) = expression~', 'Function definition'],
-          ['13', '~name = expression~', 'Calc line'],
-          ['14', '~- text~', 'Bullet'],
-          ['15', 'Anything else', 'Prose']
+          ['10', '~check a <= b~ (also ~<~, ~>=~, ~>~)', 'Check'],
+          ['11', '~name(a, b) = expression~', 'Function definition'],
+          ['12', '~name = expression~', 'Calc line'],
+          ['13', '~- text~', 'Bullet'],
+          ['14', 'Anything else', 'Prose']
         ]
       ),
-      P('A line that only begins with a keyword is prose unless it has the keyword’s shape. So “section properties are listed below”, “check the bearing” and “table 1 shows” stay as prose. For ~table~ and ~plot~ the next line also counts: a pipe row under ~table~, or an indented line under ~plot~, makes it a table or graph.'),
+      P('A line that only begins with a keyword is prose unless it has the keyword’s shape. So “check the pump”, “plot the results below” and “table 1 shows” stay as prose. For ~table~ and ~plot~ the next line also counts: a pipe row under ~table~, or an indented line under ~plot~, makes it a table or graph.'),
       H('Title block and settings (@)'),
       TBL(
         ['Field', 'Shown as'],
@@ -10214,8 +9681,8 @@ const REF_SECTIONS = [
       H('Comments and references'),
       UL([
         '~// text~ at the start of a line is a private note.',
-        '~// text~ after code on a calc, check, table, plot or section line is its description, printed after the formula and result.',
-        'Text in square brackets at the end of a comment goes in the Ref column: ~// Design moment [EN 1993-1-1 6.2.5]~. With no description, the Ref column carries just the reference.'
+        '~// text~ after code on a calc, check, table or plot line is its description, printed after the formula and result.',
+        'Text in square brackets at the end of a comment goes in the Ref column: ~// Friction loss [CIBSE Guide C 4.2]~. With no description, the Ref column carries just the reference.'
       ]),
       H('Long lines'),
       P('A calc or check line carries on to the next line (and so on) when it ends in an operator (~+ - * / ^ ,~ ~=~ ~<~ ~·~ ~×~) or has an unclosed bracket. A blank line always stops it. If several lines carry comments, the last comment is used.'),
@@ -10241,23 +9708,24 @@ const REF_SECTIONS = [
           ['~// description [reference]~', 'Description after the result, reference in the Ref column.']
         ]
       ),
-      P('A name can be defined again further down. The lines below the second definition use the new value and the lines above keep the old one, so you can copy a block of working, change one input and compare the two on the same sheet. The second definition carries the note “X is defined again (first on line N). The lines below use this value”. A name that a section defines, or that is a function or a table, can’t be defined again: “X is already defined on line N”.'),
+      P('A name can be defined again further down. The lines below the second definition use the new value and the lines above keep the old one, so you can copy a block of working, change one input and compare the two on the same sheet. The second definition carries the note “X is defined again (first on line N). The lines below use this value”. A function’s name can’t also be a value: “X is already used as a value, so it can’t also be a function”.'),
       EX([
-        'L = 8 m',
-        'M = w*L^2/8 -> kNm',
+        'g_n = 9.81 m/s^2',
+        'L = 0.8 m',
+        'T = 2*pi*sqrt(L/g_n) -> s     // Period of a pendulum',
         '',
-        'L = 10 m          // try a longer span: the lines below use this L',
-        'M = w*L^2/8 -> kNm'
+        'L = 1.2 m          // try a longer pendulum: the lines below use this L',
+        'T = 2*pi*sqrt(L/g_n) -> s'
       ]),
       H('Names'),
       UL([
         'Start with a Latin or Greek letter or ~µ~. After that, letters, digits and underscores.',
-        'Case matters: ~M_Ed~ and ~m_ed~ are different.',
-        'Underscores print as subscripts, joined by commas: ~W_pl_y~ prints as W with the subscript pl,y, and ~gamma_M0~ as γ with the subscript M0.',
+        'Case matters: ~H_p~ and ~h_p~ are different.',
+        'Underscores print as subscripts, joined by commas: ~h_f_max~ prints as h with the subscript f,max, and ~rho_w~ as ρ with the subscript w.',
         'Greek words print as symbols. See Greek letters.',
-        'A ~bar~ ending on a Greek letter name or a single letter adds an overbar: ~lambdabar~ prints as λ with a bar, ~xbar~ as x with a bar. Ordinary words such as ~rebar~ print as they are.',
+        'A ~bar~ ending on a Greek letter name or a single letter adds an overbar: ~lambdabar~ prints as λ with a bar, ~xbar~ as x with a bar. Ordinary words such as ~crowbar~ print as they are.',
         'Single-letter names print in italic.',
-        'Dotted names reach into sections and tables: ~col.A~, ~sections.M_Ed~, ~sections.M_Ed[0.5L]~.',
+        'Dotted names reach into tables and lookup tables: ~route.p~, ~route.p[C]~, ~bore.stepup(60 mm)~.',
         'Defined names beat unit names. Once ~t~ is a thickness, ~2 t~ means 2 × t, not 2 tonnes. A warning on the defining line tells you when a name is also a unit.',
         '~pi~ and ~π~ are built in.'
       ]),
@@ -10289,7 +9757,7 @@ const REF_SECTIONS = [
         [
           ['~L = 8.5 m~', '~L = 8.5 m~ (inputs show name and value only)'],
           ['~L = 8.5 m -> mm~', '~L = 8.5 m = 8500 mm~'],
-          ['~M_Ed = w*L^2/8~', 'Symbol form, then values substituted, then the result, e.g. M_Ed = wL²/8 = 38.7 kN/m × (8.5 m)² / 8 = 349.5 kNm']
+          ['~v = Q/A~', 'Symbol form, then values substituted, then the result, e.g. v = Q/A = 9 m³/h / 2075 mm² = 1.205 m/s']
         ]
       ),
       P('With Working as numbers, the substituted line drops units. With Hide working, only the symbol form and the result are shown. Fractions are stacked (up to two levels deep), ~sqrt~ gets a radical sign, and brackets round fractions grow tall.'),
@@ -10368,10 +9836,9 @@ const REF_SECTIONS = [
       TBL(['Type', 'Prints', 'Type', 'Prints'], greekRows(false)),
       H('How they combine'),
       UL([
-        'Underscores make subscripts. ~gamma_M0~ prints as γ with the subscript M0, and ~sigma_Rd~ as σ with the subscript Rd.',
+        'Underscores make subscripts. ~rho_w~ prints as ρ with the subscript w, and ~sigma_max~ as σ with the subscript max.',
         'Greek words in the subscript part convert too, so ~f_alpha~ prints with an α subscript.',
-        'A ~bar~ ending on a Greek letter name or a single letter adds an overbar: ~lambdabar~ is λ with a bar, and ~lambdabar_LT~ adds the LT subscript. ~rebar~ stays as it is.',
-        'The functions ~chi~, ~chi_LT~ and ~chi_LT_rolled~ print with χ.',
+        'A ~bar~ ending on a Greek letter name or a single letter adds an overbar: ~lambdabar~ is λ with a bar, and ~lambdabar_1~ adds the 1 subscript. ~crowbar~ stays as it is.',
         '~pi~ is also the constant 3.14159…',
         'There are no words for omicron, the variant forms (varepsilon, varphi, final sigma) or the capitals that look like Latin letters (Alpha, Beta, Epsilon and so on). Type the letter itself if you need one.'
       ])
@@ -10402,7 +9869,7 @@ const REF_SECTIONS = [
           ['Angle', '~rad~ ~deg~ ~%~ (all plain numbers underneath; ~50%~ is 0.5, ~180 deg~ is π)']
         ]
       ),
-      P('Build any other unit by combining these with ~*~, ~/~ and ~^~: ~kN/m~, ~N/mm^2~, ~kN/m^3~, ~kN*m^2~, ~mm^2/m~, ~m/s^2~, ~1/K~. ~µm~ (also ~um~) is accepted for micrometres. There are no other prefixes: GN and the like are not units, nor are imperial units.'),
+      P('Build any other unit by combining these with ~*~, ~/~ and ~^~: ~kN/m~, ~N/mm^2~, ~kN/m^3~, ~kN*m^2~, ~m^3/h~, ~m/s^2~, ~1/K~. ~µm~ (also ~um~) is accepted for micrometres. There are no other prefixes: GN and the like are not units, nor are imperial units.'),
       H('Which unit a result is shown in'),
       P('A unit you typed on a number is kept where it makes sense. A worked-out result takes the default for its kind (kN, kNm, MPa and so on), even where the arithmetic would land on another listed unit: ~355 N/mm^2 × 5000 mm^2~ shows as 1775 kN, not 1 775 000 N. Use ~-> unit~ to choose.'),
       TBL(
@@ -10433,7 +9900,7 @@ const REF_SECTIONS = [
         '~x = value -> mm~ shows the result in mm. The target must have the same dimension.',
         'In ~{x -> mm}~ inside text, the same rule applies.',
         'In ~plot~, ~->~ on a curve sets its axis unit.',
-        'In a table heading, ~M_Ed [kNm]~ sets the column unit. A plain number in a cell becomes a value in that unit; a cell with its own units must match the column’s dimension.'
+        'In a table heading, ~z_g [m]~ sets the column unit. A plain number in a cell becomes a value in that unit; a cell with its own units must match the column’s dimension.'
       ]),
       H('Dimension errors'),
       P('Messages use plain names for dimensions: a plain number, a length, an area, a volume, a second moment of area, a force, a moment, a stress, a force per length, a unit weight, a mass, a time, a temperature, a flexural stiffness, a density. Anything else is reported in SI units. Typical messages:'),
@@ -10459,7 +9926,7 @@ const REF_SECTIONS = [
         [
           ['~sqrt(x)~', '1', 'Square root', '~x~ must not be negative. Halving the units must leave whole powers, so ~sqrt(25 m^2)~ is 5 m but ~sqrt(5 kN)~ is refused.'],
           ['~abs(x)~', '1', 'Absolute value', 'Keeps the units. Printed as |x|.'],
-          ['~min(a, b, ...)~', '1 or more', 'Smallest', 'All values the same kind of quantity. A table column can be passed: ~min(sections.M_Rd)~.'],
+          ['~min(a, b, ...)~', '1 or more', 'Smallest', 'All values the same kind of quantity. A table column can be passed: ~min(route.p)~.'],
           ['~max(a, b, ...)~', '1 or more', 'Largest', 'As ~min~.'],
           ['~sin(x)~ ~cos(x)~ ~tan(x)~', '1', 'Plain number', '~x~ is an angle or plain number in radians. ~sin(30 deg)~ works.'],
           ['~asin(x)~ ~acos(x)~ ~atan(x)~', '1', 'Plain number (radians)', 'Show in degrees with ~-> deg~.'],
@@ -10469,42 +9936,26 @@ const REF_SECTIONS = [
           ['~exp(x)~', '1', 'e to the power x', 'Plain number.'],
           ['~floor(x)~ ~ceil(x)~ ~round(x)~', '1', 'Rounded value', 'Plain number. ~round~ rounds halves up.'],
           ['~if(test, a, b)~', '3', '~a~ if ~test~ is true, else ~b~', 'See below.'],
-          ['~interp(x, t.xcol, t.ycol)~', '3', 'Linear interpolation', 'See below.'],
-          ['~chi(lambdabar, alpha)~', '2', 'Flexural buckling factor χ', 'See below.'],
-          ['~chi_LT(lambdabar, alpha)~', '2', 'LTB factor, general case', 'See below.'],
-          ['~chi_LT_rolled(lambdabar, alpha)~', '2', 'LTB factor, rolled sections', 'See below.'],
-          ['~bars(n, d)~', '2', 'Area of ~n~ bars of diameter ~d~', '~n~ is a plain number, ~d~ a length. Shown in the diameter’s unit squared.'],
-          ['~bars_at(d, s)~', '2', 'Steel area per metre width', 'Bar diameter and spacing, both lengths. Shown in mm²/m.']
+          ['~interp(x, t.xcol, t.ycol)~', '3', 'Linear interpolation', 'See below.']
         ]
       ),
       H('if(test, a, b)'),
-      P('The test is a comparison or plain number (non-zero is true). Only the branch that is taken is calculated, so a guard like ~if(N > 0 kN, M/N, 0)~ is safe when ~N~ is zero. A bare ~0~ as either result takes the other result’s units. Otherwise the other branch is still tried quietly so that mismatched units between the two branches are reported: “if() needs both results to be the same kind of quantity”.'),
+      P('The test is a comparison or plain number (non-zero is true). Only the branch that is taken is calculated, so a guard like ~if(Q > 0 m^3/h, V/Q, 0)~ is safe when ~Q~ is zero. A bare ~0~ as either result takes the other result’s units. Otherwise the other branch is still tried quietly so that mismatched units between the two branches are reported: “if() needs both results to be the same kind of quantity”.'),
       H('interp(x, t.xcol, t.ycol)'),
       P('Looks ~x~ up in column ~xcol~ of table ~t~ and returns the matching linear interpolation of column ~ycol~. Rows are sorted by ~xcol~ first, so they can be in any order. ~x~ must be the same kind of quantity as the ~xcol~ values. It never extrapolates: a value outside the table gives “5.2 is outside the table, which runs from 0 to 5”. The result takes the units of ~ycol~.'),
-      H('Buckling reduction factors (EN 1993-1-1)'),
-      P('Both arguments are plain numbers. The slenderness λ̄ must be 0 or more and the imperfection factor α must be between 0 and 2 (0.34 is curve b).'),
-      P('~chi~ is the flexural buckling factor (6.3.1.2). ~chi_LT~ uses the same formula for the general lateral torsional buckling case (6.3.2.2). Both give 1 when λ̄ ≤ 0.2.'),
-      EX(['Φ = 0.5 [1 + α(λ̄ − 0.2) + λ̄²]', 'χ = min(1, 1 / (Φ + √(Φ² − λ̄²)))']),
-      P('~chi_LT_rolled~ is the rolled and equivalent welded section case (6.3.2.3) with the UK National Annex values λ̄_LT,0 = 0.4 and β = 0.75, and without the f modification. It gives 1 when λ̄ ≤ 0.4.'),
-      EX(['Φ = 0.5 [1 + α(λ̄ − 0.4) + 0.75 λ̄²]', 'χ = min(1, 1 / λ̄², 1 / (Φ + √(Φ² − 0.75 λ̄²)))']),
       H('Your own functions'),
-      P('Write ~name(a, b) = expression~ to define a function, then use it like a built-in one. The values in brackets exist only inside the function. Any other name in the expression is read from the calc, so a function can use ~f_y~ or ~gamma_M0~ without being given them.'),
+      P('Write ~name(a, b) = expression~ to define a function, then use it like a built-in one. The values in brackets exist only inside the function. Any other name in the expression is read from the calc, so a function can use ~g_n~ or ~nu~ without being given them.'),
       EX([
-        'Mr(W, f) = W*f/gamma_M0     // Moment resistance',
-        'M_c_Rd = Mr(W_pl_y, f_y) -> kNm',
-        'M_z_Rd = Mr(W_pl_z, f_y) -> kNm'
+        'vel(q, D) = 4*q/(pi*D^2)          // Mean velocity in a pipe of bore D',
+        'v_1 = vel(9 m^3/h, 51.4 mm) -> m/s',
+        'v_2 = vel(9 m^3/h, 61.4 mm) -> m/s'
       ]),
       UL([
         'A function can be defined anywhere in the calc, before or after the lines that use it. It can call other functions you have defined, and can be used in tables and plots.',
         'The definition shows on the sheet with its description. A call shows the function name and its working, as for the built-in ones.',
         'A function cannot have the name of a built-in function or of a value, and cannot be defined twice. A function that calls itself, directly or through another, is reported as a circular reference.',
-        'A call with the wrong number of values gives “Mr() takes 2 values”. A call to a function with a problem says which line to fix. Errors inside the expression are prefixed “in Mr():”.',
+        'A call with the wrong number of values gives “vel() takes 2 values”. A call to a function with a problem says which line to fix. Errors inside the expression are prefixed “in vel():”.',
         'A name that is not defined anywhere is flagged at once, so a typo does not wait until it is used.'
-      ]),
-      H('Reinforcement helpers'),
-      EX([
-        'A_s = bars(5, 16 mm)                // 5 bars of 16 mm: 1005 mm²',
-        'A_s_prov = bars_at(16 mm, 200 mm)   // 1005 mm²/m'
       ])
     ]
   },
@@ -10529,15 +9980,18 @@ const REF_SECTIONS = [
       P('Checks may be written before the values they use, with a warning. A check with an error shows the reason in red and is left out of the summary.'),
       P('Every check, including those inside tables, counts toward the toolbar summary: “N checks pass, highest utilisation 0.87” or “N of M checks fail”.'),
       EX([
-        'check M_Ed <= M_c_Rd        // Bending [6.2.5(1)]',
-        'check delta <= L/360        // Deflection'
+        'v = 1.2 m/s',
+        'v_max = 1.5 m/s',
+        'check v <= v_max            // Velocity [Client standard]',
+        'p = 498 kPa',
+        'check p <= 1.6 MPa          // Pipe rating [ISO 4427-2]'
       ]),
       H('Checks summary'),
       P('A line containing only ~summary~ puts a table of every check in the calc at that point, so a reviewer sees them all together. Put it at the top, the end, or both. Add a heading after ~//~, such as ~summary // Design summary~, otherwise it is headed “Checks summary”.'),
       UL([
         'One row per check: its description (or its formula if it has none) with its reference underneath, the utilisation and OK or Fails. Click a row to go to that line in the source.',
-        'A check inside a table gives one row, for the table row where it is highest, with a note such as “0.5L governs, in sections”. If any rows fail, the note says how many.',
-        'The Output column gives the highest utilisation overall and OK or Fails, and a line under the table says “All 17 checks pass” or “2 of 17 checks fail”. These counts match the toolbar.',
+        'A check inside a table gives one row, for the table row where it is highest, with a note such as “E governs, in route”. If any rows fail, the note says how many.',
+        'The Output column gives the highest utilisation overall and OK or Fails, and a line under the table says “All 12 checks pass” or “2 of 12 checks fail”. These counts match the toolbar.',
         'It works wherever it is placed, including above the checks it lists. Checks with errors are left out.',
         'A line that says only “summary” in ordinary text would be read as this. Write “Summary of results” or similar for prose.'
       ])
@@ -10549,29 +10003,36 @@ const REF_SECTIONS = [
     id: 'tables',
     title: 'Tables',
     blocks: [
-      P('A table runs the same calcs and checks for many cases at once, such as every section along a beam.'),
+      P('A table runs the same calcs and checks for many cases at once, such as every point along a pipeline.'),
       EX([
-        'table sections                         // Bending with shear [EN 1993-1-1 6.2.8]',
-        '| point | x [m] | M_Ed [kNm] | V_Ed [kN] |',
-        '| 0.0L  | 0     | 0          | 164.5     |',
-        '| 0.5L  | 4.25  | 349.5      | 0         |',
-        '  rho = if(V_Ed > 0.5*V_pl_Rd, (2*V_Ed/V_pl_Rd - 1)^2, 0)',
-        '  M_V_Rd = (W_pl_y - rho*h_w^2*t_w/4)*f_y/gamma_M0 -> kNm',
-        '  check M_Ed <= M_V_Rd      // Bending',
-        '  check V_Ed <= V_pl_Rd     // Shear'
+        'rho = 998 kg/m^3',
+        'g_n = 9.81 m/s^2',
+        'H_0 = 50 m                    // Hydraulic grade at the pump',
+        'i_f = 0.03                    // Friction loss, metres of head per metre',
+        'p_min = 20 kPa',
+        '',
+        'table route                   // Pressure in the main [Route survey]',
+        '| point | x [m] | z_g [m] |',
+        '| A     | 0     | 0       |',
+        '| C     | 240   | 27      |',
+        '| E     | 410   | 35      |',
+        '  HGL = H_0 - i_f*x -> m      // Hydraulic grade line',
+        '  p = rho*g_n*(HGL - z_g) -> kPa',
+        '  check p >= p_min            // Positive pressure',
+        '  check p <= 1.6 MPa          // Pipe rating'
       ]),
       H('Parts of a table'),
       TBL(
         ['Part', 'Rules'],
         [
           ['~table name~ line', 'The name is required and must be unique (“There’s already a table called X on line N”). Description and ~[reference]~ go after ~//~. Add ~hide a, b~ to leave columns out of the printed table.'],
-          ['Heading row', 'The first pipe row. Its first cell is the heading of the label column and can be anything. Every other cell is a column name with optional units in square brackets: ~M_Ed [kNm]~. Names follow the usual naming rules, and no name may appear twice. A plain number in a cell takes the column’s unit, including ~[%]~ and ~[deg]~. A column with no unit takes its kind from the first row, and every row must match it.'],
+          ['Heading row', 'The first pipe row. Its first cell is the heading of the label column and can be anything. Every other cell is a column name with optional units in square brackets: ~z_g [m]~. Names follow the usual naming rules, and no name may appear twice. A plain number in a cell takes the column’s unit, including ~[%]~ and ~[deg]~. A column with no unit takes its kind from the first row, and every row must match it.'],
           ['Separator row', 'Lines like ~|---|---|~ are ignored.'],
           ['Data rows', 'One per case. The first cell is the row label and can be any text. The other cells are expressions, so they can use names defined elsewhere (~0.5*L~) and units. A row must have as many values as there are columns.'],
           ['Column units', 'A plain number in a cell takes the column’s unit. A cell with its own units must match the column’s kind of quantity.'],
           ['Row calcs and checks', 'Indented ~name = expression~ and ~check ...~ lines under the rows. They run once per row, in order, and can use the row’s columns, earlier row calcs and any name defined outside. A row calc must come out in the same kind of quantity in every row.'],
           ['~hide a, b~', 'Names of columns or row calcs to leave out of the printed table. They are still calculated and can be used. The governing row’s working still shows them. Hiding a name that doesn’t exist is an error.'],
-          ['~noworking~', 'Leaves out the “Working for …” block under the table, on screen and in print. The rows, checks and governing-row highlight stay. Can be combined with ~hide~ in either order: ~table sections hide rho noworking~.']
+          ['~noworking~', 'Leaves out the “Working for …” block under the table, on screen and in print. The rows, checks and governing-row highlight stay. Can be combined with ~hide~ in either order: ~table route hide HGL noworking~.']
         ]
       ),
       P('Pasting cells copied from Excel (tab separated) into the source turns them into aligned pipe rows.'),
@@ -10581,22 +10042,22 @@ const REF_SECTIONS = [
         'A check column is headed with the check’s description, or Check, or Check 1, Check 2 when there are several.',
         'Failing utilisations are red.',
         'The governing row (the one with the highest utilisation) is in bold on a grey band.',
-        'Under the table, the full working of the governing row, headed “Working for 0.5L, which governs”. With no checks, the first row’s working is shown instead. Add ~noworking~ to the table line to leave this block out.',
-        'The Output column shows the highest utilisation, OK or Fails, and either “0.5L governs” or “2 of 12 fail”.',
+        'Under the table, the full working of the governing row, headed “Working for E, which governs”. With no checks, the first row’s working is shown instead. Add ~noworking~ to the table line to leave this block out.',
+        'The Output column shows the highest utilisation, OK or Fails, and either “E governs” or “2 of 12 fail”.',
         'Clicking a table row on the sheet jumps to that row in the source.',
-        'A value that couldn’t be worked out shows as a dash and the reason is listed under the table, “Row 0.1L, M_Ed: ...”. Up to four messages show, then “...and n more”.'
+        'A value that couldn’t be worked out shows as a dash and the reason is listed under the table, “Row C, z_g: ...”. Up to four messages show, then “...and n more”.'
       ]),
       H('Using a table elsewhere'),
       TBL(
         ['Write', 'Gives'],
         [
-          ['~sections.M_Ed[0.5L]~', 'One value: column ~M_Ed~, row labelled ~0.5L~. The row label is matched exactly first, then ignoring case.'],
-          ['~max(sections.M_Ed)~', 'The largest of a whole column. Also ~min(...)~.'],
-          ['~interp(x, sections.x, sections.M_Ed)~', 'Interpolates between rows.'],
-          ['~plot x in sections~', 'Graphs the rows.']
+          ['~route.p[C]~', 'One value: column ~p~, row labelled ~C~. The row label is matched exactly first, then ignoring case.'],
+          ['~max(route.p)~', 'The largest of a whole column. Also ~min(...)~.'],
+          ['~interp(x, route.x, route.z_g)~', 'Interpolates between rows.'],
+          ['~plot x in route~', 'Graphs the rows.']
         ]
       ),
-      P('A whole column on its own is an error: “sections.M_Ed is a whole column. Pick a row with sections.M_Ed[row], or use max(sections.M_Ed)”. Row calcs can be referenced the same way as columns.'),
+      P('A whole column on its own is an error: “route.p is a whole column. Pick a row with route.p[row], or use max(route.p)”. Row calcs can be referenced the same way as columns.'),
       H('Tables too wide for the page'),
       P('They are never scrolled. The text shrinks to as little as 80%. If it still doesn’t fit, the columns split into stacked parts, each repeating the row labels. The verdict column stays with the last part. This is redone when the window, sidebar or print layout changes width.')
     ]
@@ -10607,31 +10068,31 @@ const REF_SECTIONS = [
     id: 'lookups',
     title: 'Lookup tables',
     blocks: [
-      P('A lookup table holds reference data, such as a table from a design code, and is read like a function. It runs no calcs and prints as a plain table. Interpolation is the default.'),
+      P('A lookup table holds reference data, such as a table from a handbook, a standard or a datasheet, and is read like a function. It runs no calcs and prints as a plain table. Interpolation is the default.'),
       EX([
-        'lookup k_sigma                      // Buckling factor [EN 1993-1-5 Table 4.1]',
-        '| psi \\ ratio | 1    | 0.5  | 0    |',
-        '| 1           | 4.0  | 4.0  | 4.0  |',
-        '| 0.5         | 5.98 | 5.5  | 5.0  |',
-        '| 0           | 7.81 | 7.0  | 6.5  |',
-        'k = k_sigma(psi, ratio)             // interpolated on both axes',
+        'lookup rho_fl [kg/m^3]              // Density of water and 30% glycol [Fluid datasheet]',
+        '| fluid \\ T [degC] | 10    | 20    | 40    |',
+        '| water            | 999.7 | 998.2 | 992.2 |',
+        '| glycol30         | 1046  | 1041  | 1031  |',
+        'T = 30 degC',
+        'rho = rho_fl(water, T)              // between the 20 and 40 °C columns',
         '',
-        'lookup A_bar [mm^2]                 // Bar areas',
-        '| size [mm] | A   |',
-        '| 12        | 113 |',
-        '| 16        | 201 |',
-        '| 20        | 314 |',
-        'A = A_bar(16 mm)',
-        'A_next = A_bar.stepup(13 mm)        // the next size up: 201 mm²'
+        'lookup bore [mm]                    // Bore of PE100 SDR11 pipe [ISO 4427-2]',
+        '| OD [mm] | d    |',
+        '| 50      | 40.8 |',
+        '| 63      | 51.4 |',
+        '| 75      | 61.4 |',
+        'd = bore(63 mm)',
+        'd_next = bore.stepup(60 mm)         // the next size up: 51.4 mm'
       ]),
       H('Writing one'),
       TBL(
         ['Part', 'Rules'],
         [
           ['~lookup name~ line', 'The name must be unique and not a value, table or function. ~[unit]~ after the name gives every cell that unit; without it the cells are plain numbers. ~hidden~ keeps the table out of the sheet (it still works). Description and ~[reference]~ go after ~//~.'],
-          ['Heading row', 'The first cell names the row axis, with its unit in square brackets: ~size [mm]~. For a two-axis table it names both, separated by a backslash: ~psi \\ ratio~, and the rest of the row is the column axis. A one-axis table has one value column; its heading is just a label.'],
+          ['Heading row', 'The first cell names the row axis, with its unit in square brackets: ~OD [mm]~. For a two-axis table it names both, separated by a backslash: ~fluid \\ T [degC]~, and the rest of the row is the column axis. A one-axis table has one value column; its heading is just a label.'],
           ['Rows', 'The first cell is the row-axis value, the rest are the cell values, plain numbers. Rows can be in any order. An axis value may appear once only.'],
-          ['Labels', 'An axis can hold words instead of numbers (~A~, ~B~, ~C~ for wind zones). It is then matched exactly, and the call gives the label as written: ~q_p(z, B)~.']
+          ['Labels', 'An axis can hold words instead of numbers (~water~, ~glycol30~ for fluids). It is then matched exactly, and the call gives the label as written: ~rho_fl(water, T)~.']
         ]
       ),
       H('Reading a value'),
@@ -10639,33 +10100,42 @@ const REF_SECTIONS = [
         ['Call', 'Gives'],
         [
           ['~k(x)~ or ~k(x, y)~', 'Linear interpolation between the tabulated values, on both axes for a two-axis table.'],
-          ['~k.step(x)~', 'The value at the largest tabulated x not above the one given (stepped tables such as covers or minimum sizes). Above the table it gives the last row; below it is refused.'],
+          ['~k.step(x)~', 'The value at the largest tabulated x not above the one given (stepped tables such as tariffs or minimum sizes). Above the table it gives the last row; below it is refused.'],
           ['~k.stepup(x)~', 'The value at the smallest tabulated x not below the one given. Below the table it gives the first row; above it is refused.'],
           ['~k.clamp(x)~', 'As interpolation, but a value outside the table takes the edge value, with a note on the line.'],
           ['~k.exact(x)~', 'The value at exactly x, refused if x isn’t tabulated.']
         ]
       ),
       H('Choosing from a table on the sheet'),
-      P('~pick()~ makes an input a choice from a list. On the sheet the value shows with a ▾; click it and pick another, and the line in the source is rewritten. In a live sheet it is the way to offer M20 or M24, S275 or S355, without letting anyone type a value that isn’t in the table.'),
+      P('~pick()~ makes an input a choice from a list. On the sheet the value shows with a ▾; click it and pick another, and the line in the source is rewritten. In a live sheet it is the way to offer a 63 or a 75 mm pipe, water or glycol, without letting anyone type a value that isn’t in the table.'),
       EX([
-        'd = pick(bolt, 20 mm)            // offers the row values of the lookup bolt',
-        'A_s = bolt(d)',
+        'lookup bore [mm]',
+        '| OD [mm] | d    |',
+        '| 50      | 40.8 |',
+        '| 63      | 51.4 |',
+        '| 75      | 61.4 |',
+        'OD = pick(bore, 63 mm)           // offers the row values of the lookup bore',
+        'd = bore(OD)',
         '',
-        'grade = pick(f_y_tab, S355)      // a label: offers S275, S355 ...',
-        'f_y = f_y_tab.stepup(grade, t)',
+        'lookup rho_fl [kg/m^3]',
+        '| fluid \\ T [degC] | 10    | 20    | 40    |',
+        '| water            | 999.7 | 998.2 | 992.2 |',
+        '| glycol30         | 1046  | 1041  | 1031  |',
+        'fluid = pick(rho_fl, water)      // a label: offers water, glycol30',
+        'rho = rho_fl(fluid, 20 degC)',
         '',
         'n = pick(2, 4, 6, 8; 4)          // a short list, then ; and the choice'
       ]),
       UL([
         'The choice must be one of the list, or the line says which values are allowed.',
-        'A picked label, such as a grade, isn’t a number: it can be used in a lookup and shown in text with ~{grade}~, and anywhere else it is refused.',
+        'A picked label, such as a fluid, isn’t a number: it can be used in a lookup and shown in text with ~{fluid}~, and anywhere else it is refused.',
         '~pick()~ has to be the whole of its calc line. The ▾ shows on screen only; print and saved sheets show the value.'
       ]),
       UL([
-        'Each argument must be the kind of quantity its axis is in: a length for ~size [mm]~, a plain number for ~psi~. The result takes the table’s unit.',
-        'Outside the table is refused: “2.5 is outside k_sigma, whose psi runs from 0 to 1”. Use ~.clamp~ where the code says to take the edge value.',
-        'A line that is just a lookup, such as ~f_y = f_y_tab.stepup(grade, t_p)~, shows the value and then where it came from in words, using the table’s description: “Plate yield strength for S355, t_p = 15 mm (row t ≤ 16 mm)”. Interpolated values say what they lie between, and a clamped one says which edge row was used. If the line has its own description, the words go underneath it. The table’s ~[reference]~ goes in the Ref column unless the line has its own.',
-        'Inside a larger expression, such as ~2*f_y_tab(t)~, the lookup shows as a call, with a note of what it was interpolated between.',
+        'Each argument must be the kind of quantity its axis is in: a length for ~OD [mm]~, a temperature for ~T [degC]~. The result takes the table’s unit.',
+        'Outside the table is refused: “120 mm is outside bore, whose OD runs from 50 mm to 75 mm”. Use ~.clamp~ where the source says to take the edge value.',
+        'A line that is just a lookup, such as ~d = bore.stepup(60 mm)~, shows the value and then where it came from in words, using the table’s description: “Bore of PE100 SDR11 pipe for OD = 60 mm (row OD ≤ 63 mm)”. Interpolated values say what they lie between, and a clamped one says which edge row was used. If the line has its own description, the words go underneath it. The table’s ~[reference]~ goes in the Ref column unless the line has its own.',
+        'Inside a larger expression, such as ~2*rho_fl(water, T)~, the lookup shows as a call, with a note of what it was interpolated between.',
         'Lookups can be used in table rows, graphs, functions and checks, and renamed with F2 like a table.'
       ])
     ]
@@ -10678,13 +10148,27 @@ const REF_SECTIONS = [
     blocks: [
       P('A plot draws one or more curves against an x variable. There are two forms.'),
       EX([
-        'plot x from 0 m to L                    // Bending moment and shear along the span',
-        '  M = w_Ed*x*(L - x)/2 -> kNm           // Bending moment',
-        '  V = w_Ed*(L/2 - x) -> kN              // Shear force',
+        'v_0 = 20 m/s                            // Launch speed',
+        'theta = 40 deg                          // Launch angle',
+        'g_n = 9.81 m/s^2',
+        'R = v_0^2*sin(2*theta)/g_n -> m         // Range',
+        'h_wall = 3 m                            // Height of a wall',
         '',
-        'plot x in sections                      // Moment against reduced resistance',
-        '  M_Ed',
-        '  M_V_Rd'
+        'plot x from 0 m to R                    // Flight of a projectile',
+        '  y = x*tan(theta) - g_n*x^2/(2*v_0^2*cos(theta)^2) -> m   // Height',
+        '  h_wall                                // Wall',
+        '',
+        'table path                              // Height at chosen distances',
+        '| point | x [m] |',
+        '| a     | 0     |',
+        '| b     | 10    |',
+        '| c     | 20    |',
+        '| d     | 30    |',
+        '| e     | 40    |',
+        '  y_t = x*tan(theta) - g_n*x^2/(2*v_0^2*cos(theta)^2) -> m',
+        '',
+        'plot x in path                          // Height at the tabulated points',
+        '  y_t'
       ]),
       TBL(
         ['Form', 'Meaning'],
@@ -10696,7 +10180,7 @@ const REF_SECTIONS = [
       H('Curves'),
       UL([
         'Each curve is an indented line under the ~plot~ line: ~[name =] expression [-> unit] [// description]~.',
-        'A curve can be just a name or an expression, for example a resistance ~M_c_Rd~, which draws a flat limit line.',
+        'A curve can be just a name or an expression, for example a limit such as ~h_wall~, which draws a flat line.',
         'A named curve can be used by the curves below it. Named curves have their formulas listed beneath the graph.',
         'A curve must come out in the same kind of quantity at every point.',
         '~-> unit~ sets the unit of that curve’s axis. Without it, a unit is chosen from the curve’s largest value.',
@@ -10704,78 +10188,24 @@ const REF_SECTIONS = [
       ]),
       H('Panels, scales and marks'),
       UL([
-        'Curves of the same kind of quantity share a panel. Curves of different kinds each get their own panel, stacked, all sharing the x axis. Moments and shears therefore appear as two panels.',
+        'Curves of the same kind of quantity share a panel. Curves of different kinds each get their own panel, stacked, all sharing the x axis. A height and a speed therefore appear as two panels.',
         'Axes use round tick values and always include zero on the vertical axis.',
         'The largest value of each curve is circled and labelled. A flat curve is labelled at its right-hand end instead.',
         'A single curve over a range gets a light fill down to zero.',
         'Up to six curve styles are used in turn, and each has its own dash pattern as well as its own colour so they stay separable in black and white print: black solid, blue dashed, red dotted, green dash-dot, purple dashed, amber dotted. More than six curves cycle back to the start.',
         'The x axis is labelled with the variable’s name and unit.',
         'The graph is as wide as the Calculations column, up to 960 px, and is redrawn when that width changes.',
-        'Values are plotted as calculated. Positive values go up, so a bending moment drawn from ~w*x*(L - x)/2~ appears above the axis. Negate the expression to flip it.'
+        'Values are plotted as calculated. Positive values go up, so a height drawn from ~x*tan(theta) - ...~ appears above the axis. Negate the expression to flip it, for example to draw a deflection downwards.'
       ]),
       H('Errors'),
       UL([
         'A curve with a problem is left out and the reason is listed under the graph as “Line n: ...”. The others still draw.',
         'If no curve works the graph shows the first error.',
-        '“Write it like: plot x from 0 m to L, or plot x in sections”',
-        '“Put the curves on indented lines underneath, like: M = w*x*(L - x)/2”',
+        '“Write it like: plot x from 0 m to L, or plot x in cases”',
+        '“Put the curves on indented lines underneath, like: y = a*x^2”',
         '“The range runs from a length to a force”',
         '“The end of the range must be greater than the start”'
       ])
-    ]
-  },
-
-  /* ------------------------------------------------------------------ */
-  {
-    id: 'sections',
-    title: 'Section library',
-    blocks: [
-      EX(['section [name =] FAMILY size [HF | CF]   [// description [reference]]']),
-      P('A section line defines a set of named properties that you can use like any other value. Only the dimensions of each section are stored; every property is calculated from them.'),
-      TBL(
-        ['Family', 'Size format', 'Example'],
-        [
-          ['~UKB~ universal beam', 'depth x width x mass per metre, exactly as in the library', '~section UKB 457x191x67~'],
-          ['~UKC~ universal column', 'as UKB', '~section UKC 254x254x73~'],
-          ['~RHS~ rectangular hollow', 'depth x width x thickness (mm)', '~section RHS 200x100x8~'],
-          ['~SHS~ square hollow', 'depth x thickness, or depth x depth x thickness', '~section SHS 100x5~'],
-          ['~CHS~ circular hollow', 'diameter x thickness', '~section CHS 168.3x8~']
-        ]
-      ),
-      P('Family names are not case sensitive, and the separator can be ~x~, ~X~ or ~×~.'),
-      H('Options'),
-      UL([
-        '**Hot-finished or cold-formed.** For RHS and SHS, add ~CF~ for cold-formed corner radii (EN 10219-2); ~HF~ or nothing gives hot-finished (EN 10210-2). Hot-finished corners are 1.5t outside and t inside. Cold-formed are 2t and t up to 6 mm wall, 2.5t and 1.5t up to 10 mm, and 3t and 2t above 10 mm.',
-        '**Naming.** ~section col = UKC 254x254x73~ prefixes every property, giving ~col.A~, ~col.I_y~ and so on. This lets you use several sections in one calc. Without a name the properties are plain: ~A~, ~I_y~.',
-        '**Reference.** The Ref column shows the source of the dimensions by default (“BS 4-1 dimensions” for UKB and UKC, the EN 10210-2 or 10219-2 corner radii for hollow sections). A ~[reference]~ in the comment replaces it.'
-      ]),
-      H('Properties defined'),
-      P('Click a name to insert it. Units are the units the property is shown in.'),
-      TBL(['Family', 'Names and units'], propertyRows()),
-      P('Each is an ordinary quantity, so ~M_c_Rd = W_pl_y*f_y/gamma_M0~ just works. The names are fixed by the family: if your calc already defines ~A~ or ~h~, the section line reports “A is already defined on line N”. Give the section a name to avoid this.'),
-      H('How the properties are worked out'),
-      UL([
-        'UKB and UKC: area and second moments include the root fillets, taken as quarter-circle spandrels of radius ~r~. Plastic moduli include them too. ~I_t~ follows the SCI formula for rolled sections and ~I_w = I_z (h - t_f)² / 4~.',
-        'RHS and SHS: outer and inner rounded rectangles with the corner radii above. ~I_t~ and ~W_t~ use the thin-walled closed-section formulas of EN 10210 and EN 10219.',
-        'CHS: exact circular formulas. ~I_t = 2I~.',
-        '~mass~ is area × 7850 kg/m³.'
-      ]),
-      H('On the sheet'),
-      P('The row shows the section’s title (for example 457 × 191 × 67 UKB), then a grid of every property with its value and unit.'),
-      H('Errors'),
-      UL([
-        '“Write it like: section UKB 457x191x67, or section SHS 100x100x5”',
-        '“There’s no 457x191x68 UKB. 457x191 comes in 98, 89, 82, 74, 67 kg/m”',
-        '“Unknown section type X. Use UKB, UKC, SHS, RHS or CHS”',
-        '“Give RHS sizes as depth x width x thickness, like 200x100x8”',
-        '“An SHS needs equal sides. Use RHS for rectangular sections”',
-        '“The wall thickness is too large for that size”'
-      ]),
-      H('UKB sizes in the library'),
-      P('Depth x width, with the masses per metre available. Click a mass to insert the whole section line.'),
-      TBL(['Size', 'kg/m'], libraryRows(SEC_UKB, 'UKB')),
-      H('UKC sizes in the library'),
-      TBL(['Size', 'kg/m'], libraryRows(SEC_UKC, 'UKC'))
     ]
   },
 
@@ -10933,7 +10363,7 @@ const REF_SECTIONS = [
       TBL(
         ['Colour', 'Used for'],
         [
-          ['Red', 'Keywords: ~table~, ~plot~, ~section~, ~check~, ~hide~, ~>~, ~->~, family names and ~@~ fields'],
+          ['Red', 'Keywords: ~table~, ~plot~, ~check~, ~hide~, ~>~, ~->~ and ~@~ fields'],
           ['Bold brown', 'The name being defined'],
           ['Blue', 'Numbers'],
           ['Green', 'Units'],
@@ -10974,14 +10404,14 @@ const REF_SECTIONS = [
         ['Kind', 'Messages'],
         [
           ['Typing', 'Unexpected character “c”; Expected “)” but found X; The expression stops too early; Unexpected X; Nothing after = for X'],
-          ['Functions', 'There’s no function called f(); f() takes N values; f() needs a plain number, not a force; f() values must all be the same kind of quantity; if() needs both results to be the same kind of quantity; Square root of a negative number; chi() needs a slenderness of zero or more; chi() needs an imperfection factor between 0 and 2 (same for chi_LT and chi_LT_rolled)'],
-          ['Names', 'X isn’t defined. Did you mean Y?; X is already defined on line N (sections, functions and tables only); X is defined again (first on line N). The lines below use this value; Circular reference: a → b → a; Uses X (line N), which has a problem'],
+          ['Functions', 'There’s no function called f(); f() takes N values; f() needs a plain number, not a force; f() values must all be the same kind of quantity; if() needs both results to be the same kind of quantity; Square root of a negative number'],
+          ['Names', 'X isn’t defined. Did you mean Y?; X() is already defined on line N; X is already used as a value, so it can’t also be a function; X is defined again (first on line N). The lines below use this value; Circular reference: a → b → a; Uses X (line N), which has a problem'],
           ['Units', 'Can’t add / subtract / compare a force to a length; A power must be a plain number; Raising a force to 0.5 gives fractional units; A unit can’t be raised to 0.5; “foo” isn’t a unit I recognise; The result is a moment, so it can’t be shown in kN; Division by zero; The result is not a finite number'],
           ['Checks', 'A check compares with <=, <, >= or >, not =; A check needs <=, <, >= or > between two values'],
-          ['Tables', 'There’s no table called T; Table T has no column called C; Table T has no row called R; T.C is a whole column. Pick a row with ...; There’s already a table called T on line N; Write it like: table sections, table sections hide rho, or table sections noworking; Add a heading row under the table line; “X” isn’t a column name. Use a name with optional units, like M_Ed [kNm]; Row R has n values, but the table has m columns; Missing value; this is a force, but the column is in mm; X comes out in different units in different rows; The column X appears twice; Row R, X: this is a length, but row S has a force. Give the column a unit; Circular reference: s → s; Uses X before it is worked out. Move that line above this one; X is a column of T, so outside the table write T.X[row] or max(T.X); Can’t hide X: the table has no column or row calc with that name; X couldn’t be worked out for this row'],
+          ['Tables', 'There’s no table called T; Table T has no column called C; Table T has no row called R; T.C is a whole column. Pick a row with ...; There’s already a table called T on line N; Write it like: table cases, table cases hide x, or table cases noworking; Add a heading row under the table line; “X” isn’t a column name. Use a name with optional units, like Q [m^3/h]; Row R has n values, but the table has m columns; Missing value; this is a force, but the column is in mm; X comes out in different units in different rows; The column X appears twice; Row R, X: this is a length, but row S has a force. Give the column a unit; Circular reference: s → s; Uses X before it is worked out. Move that line above this one; X is a column of T, so outside the table write T.X[row] or max(T.X); Can’t hide X: the table has no column or row calc with that name; X couldn’t be worked out for this row'],
           ['Interpolation', 'interp() needs a value then two table columns, like interp(x, t.x, t.y); That table has no rows; interp() is looking up a length in a column of a force; 5.2 is outside the table, which runs from 0 to 5'],
-          ['Reinforcement', 'bars(n, d) needs a bar diameter, like bars(5, 16 mm); bars_at(d, s) needs a bar diameter and a spacing, like bars_at(16 mm, 200 mm)'],
-          ['Plots and sections', 'See Plots and Section library']
+          ['Plots', 'See Plots'],
+          ['Old calcs', 'Calc pad no longer has a section library. Define the properties you need as values. Shown on a line such as “section UKB 457x191x67” written for an earlier version.']
         ]
       ),
       P('An error that begins “Error:” followed by a technical message is a bug in Calc pad rather than in your calc. If the whole render fails, the toolbar says “Rendering failed on this text” and a message appears once; your text is still saved.'),
@@ -11018,7 +10448,6 @@ const REF_SECTIONS = [
           ['Autosave delay', '0.4 s after typing stops'],
           ['Edit lock', 'Refreshed every 20 s, abandoned after 3 min'],
           ['Restored calc text', '2,000,000 characters each; names 200 characters'],
-          ['Section library', Object.keys(SEC_UKB).length + ' UKB, ' + Object.keys(SEC_UKC).length + ' UKC, plus calculated SHS, RHS and CHS of any valid size'],
           ['Browser storage', 'Set by the browser, typically around 5 MB for all calcs together']
         ]
       ),
@@ -11040,8 +10469,7 @@ const REF_SECTIONS = [
       UL([
         'Units are metric and limited to those listed under Units. There are no imperial units and no user-defined units.',
         'There are no loops, matrices or text variables, and a function is a single expression. Each name holds a single value at any point in the calc, plus tables.',
-        'Graphs plot values as calculated, with no automatic bending-moment sign convention.',
-        'The section library covers UKB, UKC, SHS, RHS and CHS only. Other shapes need their properties typed in as values.',
+        'Graphs plot values as calculated, with no automatic sign convention.',
         'Recently deleted keeps the last 20 deleted calcs and projects for 30 days. After that, or after Delete forever or Empty, they are gone, so take a backup first when in doubt.',
         'Page numbers in the printed footer rely on a print feature that not every browser supports. The calc itself prints correctly without it.',
         'The text font (STIX Two Text) is loaded from the web. Offline, the sheet uses Cambria or Times New Roman instead.',
@@ -11378,7 +10806,7 @@ const findBar = $('#findbar'),
 
 const NAME_CHARS = `${ID_CH}0-9_`;
 const NAME_RE = new RegExp(`^${ID_RE_SRC}$`);
-const KEYWORDS = ['check', 'table', 'lookup', 'plot', 'section', 'summary', 'hide', 'hidden', 'noworking', 'from', 'to', 'in', 'step', 'stepup', 'clamp', 'exact'];
+const KEYWORDS = ['check', 'table', 'lookup', 'plot', 'summary', 'hide', 'hidden', 'noworking', 'from', 'to', 'in', 'step', 'stepup', 'clamp', 'exact'];
 const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 let fbMatches = [],
@@ -11387,38 +10815,12 @@ let fbMatches = [],
 
 const isBuiltinName = n => Object.hasOwn(FUNCS, n) || KEYWORDS.includes(n) || n === 'pi' || n === 'π' || n === 'pick';
 
-// The source line a section defines this name on (h, b, t_w and so on), or -1.
-function sectionLineOf(name) {
-  for (let i = 0; i < doc.lines.length; i++) {
-    const m = SECTION_RE.exec(doc.lines[i].trim());
-    if (!m) continue;
-    const keys = SEC_KEYS[m[2].toUpperCase()] || [];
-    if (keys.some(k => secPropName(m[1] || '', k) === name)) return i;
-  }
-  return -1;
-}
-
-// The names given to sections, such as col in "section col = UKC 254x254x73".
-function sectionNames() {
-  const out = new Set();
-  if (!doc) return out;
-  for (const l of doc.lines) {
-    const m = SECTION_RE.exec(l.trim());
-    if (m && m[1]) out.add(m[1].replace(/\s*=\s*$/, '').trim());
-  }
-  return out;
-}
-
 // Is this name already used for something in the calc?
 function nameTaken(name) {
   return (
     doc.vars.has(name) ||
     userFns.has(name) ||
-    doc.stmts.some(s => (s.type === 'table' || s.type === 'lookup') && s.name === name) ||
-    doc.lines.some(l => {
-      const m = SECTION_RE.exec(l.trim());
-      return m && m[1] && m[1].replace(/\s*=\s*$/, '').trim() === name;
-    })
+    doc.stmts.some(s => (s.type === 'table' || s.type === 'lookup') && s.name === name)
   );
 }
 
@@ -11495,7 +10897,6 @@ function findMatches() {
   // The parser's own line kinds are used when they describe this text, so a continued line
   // (kind 'cont') counts as code rather than prose.
   const kinds = doc && doc.lines.length === lines.length && doc.lines.every((l, i) => l === lines[i]) ? doc.kinds : null;
-  const sections = sectionNames();
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i],
@@ -11511,10 +10912,6 @@ function findMatches() {
       re.lastIndex = 0;
       let m;
       while ((m = re.exec(part))) {
-        // col.A is a property of the section col, not the value A.
-        const before = line.slice(0, a + m.index);
-        const dotted = /([A-Za-z_][A-Za-z0-9_]*)\.$/.exec(before);
-        if (dotted && sections.has(dotted[1])) continue;
         out.push({ start: offset + a + m.index, end: offset + a + m.index + q.length });
       }
     }
@@ -11538,10 +10935,6 @@ function fbCheck() {
   if (names && q) {
     if (!NAME_RE.test(q)) fbError = 'Type one name: letters, digits and _';
     else if (isBuiltinName(q)) fbError = `${q} is built in, so it can’t be renamed`;
-    else {
-      const sec = sectionLineOf(q);
-      if (sec >= 0) fbError = `${q} comes from the section on line ${sec + 1}, so it can’t be renamed`;
-    }
   }
 
   if (!fbError && names && r && r !== q) {
@@ -12221,7 +11614,7 @@ function commitFieldEdit(ed) {
    ===================================================================== */
 const acBox = $('#ac');
 const AC_TOKEN_RE = new RegExp(`(?<![${NAME_CHARS}.])(${ID_RE_SRC})(\\.[${NAME_CHARS}]*)?$`);
-const AC_KEYWORDS = ['check', 'table', 'lookup', 'plot', 'section', 'summary'];
+const AC_KEYWORDS = ['check', 'table', 'lookup', 'plot', 'summary'];
 const META_KEYS = ['project', 'title', 'job', 'calc', 'by', 'checked', 'date', 'rev', 'sf', 'page', 'margins', 'text', 'tables'];
 const AC_MAX = 8;
 
@@ -12314,7 +11707,7 @@ function acQuery() {
   if (textLine) {
     const inBraces = lead.lastIndexOf('{') > lead.lastIndexOf('}'),
       inMath = (lead.match(/\$/g) || []).length % 2 === 1,
-      codeLike = /^\s*(check|plot|table|section)\s|[=<>]/.test(before) || lead.trim() === '';
+      codeLike = /^\s*(check|plot|table)\s|[=<>]/.test(before) || lead.trim() === '';
     if (!inBraces && !inMath && !codeLike) return null;
   }
   if (kind === 'comment') return null;
@@ -12322,6 +11715,7 @@ function acQuery() {
   // In a table row the first cell is a label.
   if (lead.trim().startsWith('|') && (lead.match(/\|/g) || []).length < 2) return null;
 
+  // Once a dot is typed, only dotted names: a table's columns (t.M) or a lookup's modes (k.step).
   const dotted = word.includes('.');
   if (!dotted && word.length < 2) return null;
 
@@ -12331,7 +11725,6 @@ function acQuery() {
     .sort((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name))
     .slice(0, AC_MAX);
 
-  // A section called col offers col.A, col.I_y ... once the dot is typed.
   return items.length ? { from, end: pos, items, word } : null;
 }
 
