@@ -1310,10 +1310,10 @@ button,input,select{font:inherit;color:inherit}
 }
 
 .side-head .back svg {
-  width: 10px;
-  height: 10px;
-  margin: 0 2px 0 -2px;
-  vertical-align: -1px;
+  width: 16px;
+  height: 16px;
+  margin: 0 -1px 0 -5px;
+  vertical-align: -3px;
 }
 
 .side-head .chev {
@@ -1429,8 +1429,8 @@ button,input,select{font:inherit;color:inherit}
 .ic {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   background: none;
   border: 0;
   border-radius: 6px;
@@ -1448,8 +1448,8 @@ button,input,select{font:inherit;color:inherit}
 }
 
 .ic svg {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
 }
 
 .it input {
@@ -2377,6 +2377,33 @@ dialog::backdrop {
          <button role="menuitem">Back up…</button>  …
        </div>
      </div>                                                                  */
+/* Icon-only buttons in the title bar are the same size as the sidebar toggle */
+.titlebar .icon-btn,
+.titlebar .settings-btn,
+.titlebar .help-btn {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+.titlebar .icon-btn svg { display: block; width: 16px; height: 16px; }
+/* Help: one question-mark icon button, just left of the gear, in every tool that has help */
+.help-btn[aria-expanded="true"],
+.help-btn.on {
+  color: var(--sp-accent-text);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+:root[data-theme^="github"] .help-btn[aria-expanded="true"],
+:root[data-theme^="github"] .help-btn.on {
+  color: var(--sp-accent);
+  background: var(--gh-sel-bg);
+  border-color: var(--gh-sel-line);
+  box-shadow: none;
+}
 .settings { position: relative; flex: none; }
 .settings-btn svg { width: 16px; height: 16px; display: block; }
 .settings-btn[aria-expanded="true"] {
@@ -2553,7 +2580,7 @@ dialog::backdrop {
       <button class="btn dm-btn empty" id="dmBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="dmMenu" title="Open drawings">
         <span class="dm-name" id="dmName">No drawing open</span>
         <span class="dm-count" id="dmCount">0</span>
-        <svg class="chev" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg>
+        <svg class="chev" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg>
       </button>
       <div class="dm-menu" id="dmMenu" role="menu" aria-label="Open drawings" hidden></div>
     </div>
@@ -6844,9 +6871,9 @@ function copyText(s,label){
 const FHSidebar = ( () => {
 
   const ICONS = {
-    edit: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M11 2.5l2.5 2.5L6 12.5H3.5V10z"/><path d="M9.5 4l2.5 2.5"/></svg>',
-    copy: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg>',
-    del:  '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.7 9h6.6l.7-9M6.8 7v4.5M9.2 7v4.5"/></svg>'
+    edit: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11.2 2.6l2.2 2.2L6 12.2l-3 .8.8-3z"/></svg>',
+    copy: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M3.5 10.5V4a1.5 1.5 0 0 1 1.5-1.5h5.5"/></svg>',
+    del:  '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>'
   };
 
   const APP_ID   = 'boxCulvert';
@@ -7172,9 +7199,9 @@ const FHSidebar = ( () => {
     } else {
 
       headEl.innerHTML =
-        `<button class="back" type="button" data-act="back" aria-label="All projects"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg>Projects</button>` +
+        `<button class="back" type="button" data-act="back" aria-label="All projects"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4l-4 4 4 4"/></svg>Projects</button>` +
         `<h2 title="${ esc( p.name ) }">${ esc( p.name ) }</h2>` +
-        `<button class="btn sm" type="button" data-act="newDoc" aria-haspopup="menu">New<svg class="chev" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg></button>`;
+        `<button class="btn sm" type="button" data-act="newDoc" aria-haspopup="menu">New<svg class="chev" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg></button>`;
 
       const ds = docsIn( p.id );
       listEl.innerHTML = ds.length
