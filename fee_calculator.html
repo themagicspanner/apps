@@ -1,0 +1,6975 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fee Calculator</title>
+<script>
+/* Work Tools theme: Soft Platinum (default), GitHub light or GitHub dark.
+   Each tool keeps its own choice (localStorage "worktools.theme:<file name>",
+   value "github" or "github-dark"; anything else means Platinum). A tool
+   that has never been set falls back to the old shared "worktools.theme".
+   Runs in the <head> so the page draws in the right theme straight away.
+   The tool's settings menu holds an element with [data-theme-choice];
+   this script fills it with the Platinum / Light / Dark switch. */
+(function () {
+  var file = (location.pathname.split('/').pop() || 'index').replace(/\.html?$/i, '');
+  var KEY = 'worktools.theme:' + file, OLD = 'worktools.theme';
+  function valid(v) { return v === 'github' || v === 'github-dark' ? v : 'platinum'; }
+  function read() {
+    try {
+      var v = localStorage.getItem(KEY);
+      return valid(v !== null ? v : localStorage.getItem(OLD));
+    } catch (e) { return 'platinum'; }
+  }
+  function apply(theme) {
+    var root = document.documentElement;
+    if (theme === 'platinum') { if (root.hasAttribute('data-theme')) root.removeAttribute('data-theme'); }
+    else if (root.getAttribute('data-theme') !== theme) root.setAttribute('data-theme', theme);
+    var buttons = document.querySelectorAll('[data-theme-choice] button');
+    for (var i = 0; i < buttons.length; i++) {
+      var on = buttons[i].getAttribute('data-choice') === theme;
+      buttons[i].classList.toggle('on', on);
+      buttons[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+  function set(theme) {
+    theme = valid(theme);
+    try { localStorage.setItem(KEY, theme); } catch (e) {}
+    apply(theme);
+  }
+  window.WorkToolsTheme = { get: read, set: set, key: KEY };
+  apply(read());
+  // The same tool open in another tab changed its theme
+  window.addEventListener('storage', function (e) { if (e.key === KEY) apply(read()); });
+  document.addEventListener('DOMContentLoaded', function () {
+    var slots = document.querySelectorAll('[data-theme-choice]');
+    for (var i = 0; i < slots.length; i++) {
+      var slot = slots[i];
+      if (slot.querySelector('button')) continue;
+      slot.classList.add('seg', 'theme-choice');
+      slot.setAttribute('role', 'group');
+      slot.setAttribute('aria-label', 'Theme');
+      slot.innerHTML = '<button type="button" data-choice="platinum">Platinum</button>' +
+                       '<button type="button" data-choice="github">Light</button>' +
+                       '<button type="button" data-choice="github-dark">Dark</button>';
+      slot.addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-choice]');
+        if (!b) return;
+        e.stopPropagation();          // choosing a theme keeps the menu open
+        set(b.getAttribute('data-choice'));
+      });
+    }
+    apply(read());
+  });
+})();
+</script>
+
+<style>
+
+/* ==========================================================================
+
+   SOFT PLATINUM THEME — v2  (Nov 2026)
+
+   Shared look for the Work Tools suite. GitHub light colours and type,
+   with a gently physical finish borrowed from Mac OS 9 "Platinum":
+   raised buttons and panels, sunken wells and fields, a ring round the
+   default button, a plain left-aligned title bar, striped meters.
+
+   v2: title bar is left-aligned with no grooves or logo; sidebar toggle
+   (.side-toggle) stays held down while the sidebar is showing.
+
+   --------------------------------------------------------------------------
+   HOW TO USE
+   --------------------------------------------------------------------------
+
+   The tools are single files with no build step, so this whole file is
+   pasted into the tool's <style> block, at the top, before the tool's own
+   rules. Keep the version line above so it is clear which theme a tool is
+   on. When the theme changes, bump the version and re-paste.
+
+   Everything is driven by the --sp-* variables in section 1. Change a
+   colour there, not in the component rules.
+
+   Class names are plain and readable (.btn, .card, .well ...). When
+   converting an older tool, remove its own rules for those classes so
+   the two sets do not fight.
+
+   Light source: from above. Two recipes are used throughout:
+
+     raised  = white top highlight + soft shadow underneath
+     sunken  = soft inner shadow at the top
+
+   Keep FLAT (do not theme): 3D viewports, canvases, very dense data
+   tables, and printed output (section 16 strips the finish for print).
+
+   --------------------------------------------------------------------------
+   MARKUP CHEAT SHEET
+   --------------------------------------------------------------------------
+
+   App shell
+
+     <div class="app">
+       <header class="titlebar">
+         <button class="btn side-toggle" aria-expanded="true" aria-controls="side"
+                 aria-label="Show or hide the sidebar" title="Sidebar"> svg </button>
+         <div class="brand">Tool name<span class="ver">v12</span></div>
+         ... tool controls ...
+         <div class="spacer"></div>
+         <button class="btn">Export</button>
+       </header>
+       <div class="body">
+         <nav class="side"> ... </nav>
+         <main class="main"> ... </main>
+       </div>
+       <footer class="status"><span>Saved</span><span>Code ref</span></footer>
+     </div>
+
+     The title bar reads left to right: sidebar toggle (only if the tool
+     has a sidebar), name and version, then the tool's controls. No logo,
+     no grooves. Every tool has a status bar.
+
+   Sidebar toggle (the panel icon; keep aria-expanded in step with the sidebar)
+
+     <button class="btn side-toggle" aria-expanded="true" aria-controls="side"
+             aria-label="Show or hide the sidebar" title="Sidebar">
+       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
+            aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+     </button>
+
+   Buttons
+
+     <button class="btn">Reset</button>
+     <button class="btn primary">Calculate</button>
+     <button class="btn danger">Delete</button>
+     <button class="btn sm">New</button>
+     <span class="ring"><button class="btn primary">Calculate</button></span>
+                                            ^ default button (what Enter does)
+
+   Switches (segmented control)
+
+     <div class="seg" role="group" aria-label="Member type">
+       <button class="on" aria-pressed="true">Beam</button>
+       <button aria-pressed="false">Slab</button>
+     </div>
+
+   Sidebar list
+
+     <nav class="side">
+       <div class="side-head"><span>Projects</span><button class="btn sm">New</button></div>
+       <div class="well">
+         <div class="proj">Project name</div>
+         <a class="doc active" href="#">Document</a>
+       </div>
+     </nav>
+
+   Card with fields
+
+     <section class="card">
+       <h3>Section</h3>
+       <div class="card-body">
+         <div class="fields">
+           <div class="field">
+             <label for="b">Width b</label>
+             <div class="inp"><input id="b" value="300"><span class="unit">mm</span></div>
+           </div>
+         </div>
+       </div>
+     </section>
+
+   Results table in a well, with a meter and status badge
+
+     <h3>Results<span class="badge ok"><span class="lamp"></span>All checks pass</span></h3>
+     <div class="well">
+       <table class="table">
+         <tr><td>Bending</td><td class="num">0.79<div class="meter"><span style="width: 79%"></span></div></td></tr>
+       </table>
+     </div>
+
+     Badge / meter states:  ok (green, default) · warn (amber) · fail (red)
+       <span class="badge warn"> ... </span>      <div class="meter fail"> ... </div>
+
+   Tabs
+
+     <div class="tabs" role="tablist">
+       <button class="tab on" role="tab" aria-selected="true">Inputs</button>
+       <button class="tab" role="tab" aria-selected="false">Results</button>
+     </div>
+     <div class="tab-panel"> ... </div>
+
+   Menu (dropdown / popover)
+
+     <div class="menu" role="menu">
+       <button role="menuitem">Open…</button>
+       <div class="menu-sep"></div>
+       <button role="menuitem">Export DXF</button>
+     </div>
+
+   Dialog
+
+     <div class="backdrop">
+       <div class="dialog" role="dialog" aria-labelledby="dlg-title">
+         <div class="dialog-head"><h2 id="dlg-title">Save as</h2></div>
+         <div class="dialog-body"> ... </div>
+         <div class="dialog-foot">
+           <button class="btn">Cancel</button>
+           <span class="ring"><button class="btn primary">Save</button></span>
+         </div>
+       </div>
+     </div>
+
+   ========================================================================== */
+
+
+
+
+/* ==========================================================================
+   1. VARIABLES
+   ========================================================================== */
+
+:root {
+
+  /* ----- Type ----- */
+
+  --sp-font:       -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  --sp-font-mono:  ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sp-size:       14px;
+  --sp-size-small: 13px;
+  --sp-size-tiny:  12px;
+
+
+  /* ----- Surfaces (back to front) ----- */
+
+  --sp-ground:     #e4e8ec;   /* behind everything                        */
+  --sp-chrome:     #eceff2;   /* sidebars, title / status bars            */
+  --sp-panel:      #f7f8fa;   /* cards, dialogs                           */
+  --sp-well:       #ffffff;   /* sunken lists, tables, fields             */
+  --sp-pressed:    #dfe4e9;   /* a button or switch that is held down     */
+
+
+  /* ----- Outlines ----- */
+
+  --sp-line:        #c3cad2;  /* panels, wells, bars                      */
+  --sp-line-card:   #c8ced5;  /* cards                                    */
+  --sp-line-ctrl:   #aab2bb;  /* buttons, switches                        */
+  --sp-line-field:  #b4bcc6;  /* text fields                              */
+  --sp-line-soft:   #d5dbe1;  /* etched divider under card headings       */
+  --sp-line-row:    #eef1f4;  /* table rows                               */
+  --sp-ring:        #8f99a4;  /* default-button ring                      */
+
+
+  /* ----- Text ----- */
+
+  --sp-text:        #1f2328;
+  --sp-text-label:  #3d4650;  /* headings in chrome, table headers        */
+  --sp-text-muted:  #59636e;
+
+
+  /* ----- Accents (GitHub) ----- */
+
+  --sp-accent:        #0969da;   /* links, focus, checkboxes              */
+  --sp-accent-text:   #0550ae;   /* the chosen switch, link hover         */
+  --sp-selection:     #d6e7fb;   /* selected list row                     */
+  --sp-selection-hov: #f0f4f8;   /* hovered list row                      */
+
+  --sp-green:         #1f883d;   /* primary action                        */
+  --sp-green-top:     #2c974b;
+  --sp-green-line:    #1a7536;
+  --sp-green-text:    #116329;
+
+  --sp-amber:         #bf8700;
+  --sp-amber-text:    #7d4e00;
+
+  --sp-red:           #cf222e;
+  --sp-red-text:      #a40e26;
+
+
+  /* ----- Depth ----- */
+
+  --sp-highlight:     inset 0 1px 0 #ffffff;
+
+  --sp-raised:        inset 0 1px 0 #ffffff,
+                      0 1px 2px rgba(20, 30, 40, 0.12);
+
+  --sp-sunken:        inset 0 1px 2px rgba(20, 30, 40, 0.10);
+
+  --sp-held:          inset 0 1px 3px rgba(20, 30, 40, 0.16);
+
+  --sp-card-shadow:   inset 0 1px 0 #ffffff,
+                      0 1px 2px rgba(20, 30, 40, 0.06),
+                      0 3px 8px rgba(20, 30, 40, 0.06);
+
+  --sp-float-shadow:  inset 0 1px 0 #ffffff,
+                      0 6px 16px rgba(20, 30, 40, 0.18);
+
+  --sp-dialog-shadow: inset 0 1px 0 #ffffff,
+                      0 12px 32px rgba(20, 30, 40, 0.25);
+
+  --sp-focus:         0 0 0 3px rgba(9, 105, 218, 0.2);
+
+  --sp-face:          linear-gradient(#ffffff, #eef1f4);   /* button face */
+  --sp-face-hover:    linear-gradient(#ffffff, #f4f6f8);
+
+
+  /* ----- Corners ----- */
+
+  --sp-r-ctrl:   5px;   /* buttons, switches, wells */
+  --sp-r-card:   6px;   /* cards, menus             */
+  --sp-r-field:  4px;   /* text fields              */
+  --sp-r-dialog: 8px;
+}
+
+
+
+
+/* ==========================================================================
+   2. BASE
+   ========================================================================== */
+
+body {
+  margin: 0;
+  font-family: var(--sp-font);
+  font-size: var(--sp-size);
+  line-height: 1.45;
+  color: var(--sp-text);
+  background: var(--sp-ground);
+}
+
+a       { color: var(--sp-accent); }
+a:hover { color: var(--sp-accent-text); }
+
+:focus-visible {
+  outline: 2px solid var(--sp-accent);
+  outline-offset: 1px;
+}
+
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+  accent-color: var(--sp-accent);
+}
+
+code, kbd, .mono {
+  font-family: var(--sp-font-mono);
+  font-size: 0.92em;
+}
+
+kbd {
+  padding: 0 5px;
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: 4px;
+  background: var(--sp-face);
+  box-shadow: var(--sp-raised);
+}
+
+
+
+
+/* ==========================================================================
+   3. APP SHELL
+   ========================================================================== */
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--sp-ground);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.main {
+  flex: 999 1 560px;
+  min-width: 0;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.spacer { flex: 1; }
+
+
+
+
+/* ==========================================================================
+   4. TITLE BAR
+   ========================================================================== */
+
+.titlebar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 7px 12px;
+  background: linear-gradient(#f9fafb, var(--sp-chrome));
+  border-bottom: 1px solid var(--sp-line);
+  box-shadow: var(--sp-highlight), 0 1px 3px rgba(20, 30, 40, 0.06);
+}
+
+/* Name and version sit at the left, straight after the sidebar toggle */
+.brand {
+  flex: none;
+  margin-right: 6px;
+  font-weight: 600;
+  font-size: var(--sp-size);
+  padding: 0 2px;
+  white-space: nowrap;
+}
+
+.ver {
+  margin-left: 6px;
+  font-weight: 500;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+
+
+
+/* ==========================================================================
+   5. BUTTONS
+   ========================================================================== */
+
+.btn,
+.icon-btn {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  font-weight: 500;
+  color: var(--sp-text);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-ctrl);
+  padding: 4px 14px;
+  min-height: 30px;
+  box-shadow: var(--sp-raised);
+  cursor: pointer;
+}
+
+.btn:hover,
+.icon-btn:hover {
+  background: var(--sp-face-hover);
+}
+
+/* Pressed: darkens and drops 1 px */
+.btn:active,
+.icon-btn:active {
+  transform: translateY(1px);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+.btn:disabled,
+.icon-btn:disabled {
+  color: var(--sp-text-muted);
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
+  background: var(--sp-face);
+  box-shadow: var(--sp-highlight);
+}
+
+.icon-btn {
+  width: 30px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+}
+
+.btn.sm {
+  min-height: 24px;
+  padding: 1px 8px;
+  font-size: var(--sp-size-tiny);
+}
+
+
+/* ----- Sidebar toggle: held down while the sidebar is showing ----- */
+
+.btn.side-toggle,
+.icon-btn.side-toggle {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+
+.side-toggle svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.btn.side-toggle[aria-expanded="true"],
+.icon-btn.side-toggle[aria-expanded="true"] {
+  color: var(--sp-accent-text);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+
+/* ----- Primary (green) ----- */
+
+.btn.primary {
+  color: #ffffff;
+  font-weight: 600;
+  background: linear-gradient(var(--sp-green-top), var(--sp-green));
+  border-color: var(--sp-green-line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2),
+              0 1px 2px rgba(20, 30, 40, 0.18);
+}
+
+.btn.primary:hover {
+  background: linear-gradient(#30a050, #22903f);
+}
+
+.btn.primary:active {
+  background: #1c7c38;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+
+/* ----- Danger (red text, red when pressed) ----- */
+
+.btn.danger {
+  color: var(--sp-red-text);
+}
+
+.btn.danger:active {
+  color: #ffffff;
+  background: var(--sp-red);
+  border-color: #a40e26;
+}
+
+
+/* ----- Default-button ring: wrap the button that Enter triggers ----- */
+
+.ring {
+  display: inline-flex;
+  padding: 2px;
+  border: 1.5px solid var(--sp-ring);
+  border-radius: 8px;
+  box-shadow: inset 0 1px 1px rgba(20, 30, 40, 0.08), 0 1px 0 #ffffff;
+}
+
+
+
+
+/* ==========================================================================
+   6. SWITCHES (segmented control) and TOOLBAR
+   ========================================================================== */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.seg {
+  display: inline-flex;
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: 0 1px 2px rgba(20, 30, 40, 0.12);
+}
+
+.seg button {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 4px 14px;
+  min-height: 30px;
+  margin-left: -1px;
+  border: 1px solid var(--sp-line-ctrl);
+  background: var(--sp-face);
+  color: var(--sp-text);
+  box-shadow: var(--sp-highlight);
+  cursor: pointer;
+}
+
+.seg button:first-child { margin-left: 0; border-radius: var(--sp-r-ctrl) 0 0 var(--sp-r-ctrl); }
+.seg button:last-child  { border-radius: 0 var(--sp-r-ctrl) var(--sp-r-ctrl) 0; }
+
+.seg button:hover { background: var(--sp-face-hover); }
+
+/* The chosen option stays held down */
+.seg button.on {
+  color: var(--sp-accent-text);
+  font-weight: 600;
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--sp-size-small);
+}
+
+.check input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+
+
+
+
+/* ==========================================================================
+   7. SIDEBAR and LISTS
+   ========================================================================== */
+
+.side {
+  flex: 1 1 240px;
+  background: var(--sp-chrome);
+  border-right: 1px solid var(--sp-line);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.7);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-label);
+}
+
+.side .well {
+  flex: 1;
+  padding: 4px;
+}
+
+.proj {
+  padding: 8px 8px 2px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-muted);
+}
+
+.doc {
+  display: block;
+  padding: 4px 8px 4px 16px;
+  border-radius: 3px;
+  color: var(--sp-text);
+  text-decoration: none;
+}
+
+.doc:hover  { background: var(--sp-selection-hov); color: var(--sp-text); }
+.doc.active { background: var(--sp-selection); font-weight: 600; }
+
+
+
+
+/* ==========================================================================
+   8. WELLS (sunken white areas for lists and tables)
+   ========================================================================== */
+
+.well {
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line);
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+  overflow: auto;
+}
+
+
+
+
+/* ==========================================================================
+   9. CARDS
+   ========================================================================== */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.card {
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-card);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-card-shadow);
+}
+
+/* Heading with an etched line beneath (dark line + white line) */
+.card h3 {
+  margin: 0 12px;
+  padding: 9px 2px 7px;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+.card-body { padding: 14px; }
+
+
+
+
+/* ==========================================================================
+   10. FIELDS
+   ========================================================================== */
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.field label {
+  display: block;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+/* The box. Holds an <input> or <select>, plus an optional .unit */
+.inp {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 8px;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-field);
+  border-radius: var(--sp-r-field);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+}
+
+.inp:focus-within {
+  border-color: var(--sp-accent);
+  box-shadow: var(--sp-sunken), var(--sp-focus);
+}
+
+.inp input,
+.inp select,
+.inp textarea {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  padding: 4px 0;
+}
+
+.inp textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+
+.unit {
+  margin-left: 6px;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+/* A field that is calculated, not typed */
+.inp.readonly {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+
+
+
+/* ==========================================================================
+   11. TABLES
+   ========================================================================== */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--sp-size-small);
+}
+
+.table th {
+  text-align: left;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-label);
+  padding: 5px 12px;
+  background: linear-gradient(#fbfcfd, #eef1f4);
+  border-bottom: 1px solid #d0d6dc;
+  border-right: 1px solid #e1e5ea;
+  box-shadow: var(--sp-highlight);
+}
+
+.table th:last-child { border-right: 0; }
+
+.table td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--sp-line-row);
+}
+
+.table tr:last-child td { border-bottom: 0; }
+
+.table tbody tr:hover td { background: #f8fafc; }
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dense tables: drop the header bevel so the data stays quiet */
+.table.flat th {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+
+
+
+/* ==========================================================================
+   12. METERS and STATUS BADGES
+   ========================================================================== */
+
+/* Utilisation / progress: a groove with a striped bar in it.
+   Set the bar's width inline:  <span style="width: 79%"></span> */
+
+.meter {
+  height: 9px;
+  margin-top: 3px;
+  padding: 1px;
+  box-sizing: border-box;
+  background: #eef1f4;
+  border: 1px solid var(--sp-line);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 1px rgba(20, 30, 40, 0.08);
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  max-width: 100%;
+  border-radius: 2px;
+  background: repeating-linear-gradient(-45deg, #2ea043 0, #2ea043 5px, #3fb153 5px, #3fb153 10px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.meter.warn span {
+  background: repeating-linear-gradient(-45deg, #bf8700 0, #bf8700 5px, #d4a72c 5px, #d4a72c 10px);
+}
+
+.meter.fail span {
+  background: repeating-linear-gradient(-45deg, #cf222e 0, #cf222e 5px, #e5534b 5px, #e5534b 10px);
+}
+
+
+/* Badge: a status lamp on a small raised plate */
+
+.badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  line-height: 18px;
+  padding: 1px 8px 1px 6px;
+  border: 1px solid #c3d9c8;
+  border-radius: 4px;
+  color: var(--sp-green-text);
+  background: linear-gradient(#f8fbf9, #edf5ef);
+  box-shadow: var(--sp-highlight), 0 1px 1px rgba(20, 30, 40, 0.06);
+  white-space: nowrap;
+}
+
+.lamp {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #c3f7c8, #2ea043 65%);
+  box-shadow: 0 0 3px rgba(46, 160, 67, 0.5);
+}
+
+.badge.warn {
+  color: var(--sp-amber-text);
+  border-color: #e6d29a;
+  background: linear-gradient(#fffcf0, #fbf3d6);
+}
+
+.badge.warn .lamp {
+  background: radial-gradient(circle at 35% 35%, #fff1b3, #d4a72c 65%);
+  box-shadow: 0 0 3px rgba(191, 135, 0, 0.5);
+}
+
+.badge.fail {
+  color: var(--sp-red-text);
+  border-color: #f1b5b9;
+  background: linear-gradient(#fff8f8, #ffebe9);
+}
+
+.badge.fail .lamp {
+  background: radial-gradient(circle at 35% 35%, #ffc1c0, #cf222e 65%);
+  box-shadow: 0 0 3px rgba(207, 34, 46, 0.5);
+}
+
+
+
+
+/* ==========================================================================
+   13. TABS
+   ========================================================================== */
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--sp-line-card);
+}
+
+.tab {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 5px 14px;
+  margin-bottom: -1px;
+  color: var(--sp-text-muted);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-bottom-color: var(--sp-line-card);
+  border-radius: var(--sp-r-ctrl) var(--sp-r-ctrl) 0 0;
+  box-shadow: var(--sp-highlight);
+  cursor: pointer;
+}
+
+.tab:hover { color: var(--sp-text); }
+
+/* The open tab joins the panel beneath it */
+.tab.on {
+  position: relative;
+  z-index: 1;
+  color: var(--sp-text);
+  font-weight: 600;
+  background: var(--sp-panel);
+  border-color: var(--sp-line-card);
+  border-bottom-color: var(--sp-panel);
+}
+
+.tab-panel {
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-card);
+  border-top: 0;
+  border-radius: 0 0 var(--sp-r-card) var(--sp-r-card);
+  padding: 14px;
+}
+
+
+
+
+/* ==========================================================================
+   14. MENUS and DIALOGS (the only things with a real drop shadow)
+   ========================================================================== */
+
+.menu {
+  min-width: 180px;
+  padding: 4px;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-float-shadow);
+}
+
+.menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--sp-text);
+  cursor: pointer;
+}
+
+/* Platinum nod: menu items highlight in solid blue */
+.menu button:hover,
+.menu button:focus-visible {
+  color: #ffffff;
+  background: var(--sp-accent);
+  outline: none;
+}
+
+.menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(20, 30, 40, 0.25);
+}
+
+.dialog {
+  width: min(480px, 100%);
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-dialog);
+  box-shadow: var(--sp-dialog-shadow);
+  overflow: hidden;
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  background: linear-gradient(#f9fafb, var(--sp-chrome));
+  border-bottom: 1px solid var(--sp-line);
+}
+
+.dialog-head h2 {
+  margin: 0;
+  font-size: var(--sp-size);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dialog-body { padding: 16px; }
+
+.dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px 14px;
+}
+
+
+
+
+/* ==========================================================================
+   15. STATUS BAR
+   ========================================================================== */
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 12px;
+  font-size: var(--sp-size-tiny);
+  color: #4f5964;
+  background: linear-gradient(#eef1f4, var(--sp-ground));
+  border-top: 1px solid var(--sp-line);
+  box-shadow: var(--sp-highlight);
+}
+
+
+
+
+/* ==========================================================================
+   16. PRINT — strip the finish so calc sheets print clean
+   ========================================================================== */
+
+@media print {
+
+  body,
+  .app {
+    background: #ffffff;
+  }
+
+  .titlebar,
+  .side,
+  .status,
+  .toolbar,
+  .ring,
+  .menu,
+  .backdrop {
+    display: none !important;
+  }
+
+  .card,
+  .well,
+  .inp,
+  .btn,
+  .badge,
+  .meter,
+  .table th,
+  .tab-panel {
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  .card {
+    border-color: #999999;
+    break-inside: avoid;
+  }
+
+  .meter span {
+    background: #555555 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
+
+
+/* ==========================================================================
+
+   FEE CALCULATOR — app styles
+
+   Everything below builds on the Soft Platinum theme above. Colours come
+   from the --sp-* variables; nothing here redefines the theme classes.
+
+   ========================================================================== */
+
+
+
+
+/* ==========================================================================
+   A. LAYOUT — title bar, three columns, status bar
+   ========================================================================== */
+
+html,
+body {
+  height: 100%;
+}
+
+.app {
+  height: 100vh;
+  min-height: 0;
+}
+
+.body {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.side {
+  flex: 0 0 240px;
+  min-width: 0;
+  overflow-y: auto;
+}
+
+.main {
+  flex: 1 1 auto;
+  overflow: auto;
+}
+
+.summary {
+  flex: 0 0 260px;
+  min-width: 0;
+  padding: 10px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--sp-chrome);
+  border-left: 1px solid var(--sp-line);
+  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.7);
+}
+
+.side.hidden,
+.summary.hidden {
+  display: none;
+}
+
+/* Small line icons in buttons (16 px, the suite's 16-unit drawings) */
+
+.ic {
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+}
+
+.btn .ic {
+  margin-right: 5px;
+}
+
+.btn .ic:only-child {
+  margin-right: 0;
+}
+
+/* Settings menu: Export current project rests until a project is open */
+:root .menu.settings-menu button:disabled,
+:root .menu.settings-menu button:disabled:hover {
+  color: var(--sp-text-muted);
+  background: none;
+  cursor: default;
+}
+
+/* Back to the projects list: chevron + words */
+.side .back .ic {
+  margin-right: 3px;
+}
+
+
+
+
+/* ==========================================================================
+   B. SIDEBAR — projects list and the open project's contents
+   ========================================================================== */
+
+.side .back {
+  align-self: flex-start;
+}
+
+.side-title {
+  padding: 2px 4px 4px;
+  font-weight: 600;
+}
+
+.side-title .muted {
+  font-weight: 400;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.nav .label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.proj-link {
+  display: block;
+  padding: 6px 8px;
+  border-radius: 3px;
+  color: var(--sp-text);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.proj-link:hover {
+  background: var(--sp-selection-hov);
+}
+
+.proj-link .name {
+  font-weight: 600;
+}
+
+.proj-link .meta {
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+.empty {
+  padding: 12px 8px;
+  color: var(--sp-text-muted);
+  font-size: var(--sp-size-small);
+}
+
+.muted {
+  color: var(--sp-text-muted);
+  font-size: var(--sp-size-tiny);
+}
+
+
+/* Grade rows in the settings dialog: move up / down / remove, 24 × 24 */
+
+.btn.sm.row-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  vertical-align: middle;
+}
+
+.btn.sm.row-btn .ic {
+  margin: 0;
+}
+
+
+
+
+/* ==========================================================================
+   C. TAGS — small status labels in lists (a quieter cousin of .badge)
+   ========================================================================== */
+
+.tag {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid var(--sp-line);
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--sp-text-muted);
+  background: var(--sp-chrome);
+}
+
+.tag.ok   { color: var(--sp-green-text); border-color: #c3d9c8; background: #edf5ef; }
+.tag.warn { color: var(--sp-amber-text); border-color: #e6d29a; background: #fbf3d6; }
+.tag.fail { color: var(--sp-red-text);   border-color: #f1b5b9; background: #ffebe9; }
+.tag.info { color: var(--sp-accent-text); border-color: #b6d3f5; background: #eaf2fc; }
+
+
+
+
+/* ==========================================================================
+   D. CARDS, BANNERS AND TOOLBARS in the main area
+   ========================================================================== */
+
+.card h3 .badge {
+  margin-left: auto;
+}
+
+.card-body.tight {
+  padding: 10px 14px;
+}
+
+.fields .wide {
+  grid-column: 1 / -1;
+}
+
+.fields.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid #e6d29a;
+  border-radius: var(--sp-r-card);
+  background: linear-gradient(#fffcf0, #fbf3d6);
+  color: var(--sp-amber-text);
+  font-size: var(--sp-size-small);
+}
+
+.banner .btn {
+  margin-left: auto;
+}
+
+.toolbar.tight {
+  gap: 6px;
+}
+
+.toolbar .sep {
+  width: 1px;
+  align-self: stretch;
+  margin: 2px 4px;
+  background: var(--sp-line-soft);
+  box-shadow: 1px 0 0 #ffffff;
+}
+
+.rev-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: var(--sp-size-small);
+}
+
+.rev-line .info {
+  flex: 1;
+  min-width: 200px;
+  color: var(--sp-text-label);
+}
+
+.hint {
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+.welcome {
+  max-width: 560px;
+}
+
+.welcome p {
+  margin: 0 0 12px;
+}
+
+
+
+
+/* ==========================================================================
+   E. THE FEE AND INVOICE TABLES — dense, so kept flat
+   ========================================================================== */
+
+.grid-table {
+  width: auto;
+  min-width: 100%;
+}
+
+.grid-table th,
+.grid-table td {
+  padding: 3px 4px;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.grid-table th.num {
+  text-align: right;
+}
+
+.grid-table td.desc {
+  width: 100%;
+  min-width: 220px;
+}
+
+.grid-table td.ref {
+  color: var(--sp-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.grid-table .g {
+  width: 44px;
+  min-width: 44px;
+}
+
+.grid-table .money {
+  min-width: 88px;
+}
+
+
+/* Group rows: shaded, bold, subtotals in italics */
+
+.grid-table tr.group td {
+  background: #f6f8fa;
+  font-weight: 600;
+}
+
+.grid-table tr.group.d0 td {
+  background: #eef2f6;
+}
+
+.grid-table tr.feehead td {
+  background: #e7ecf1;
+  font-weight: 600;
+  border-top: 1px solid var(--sp-line);
+}
+
+.grid-table td.sub {
+  font-style: italic;
+  font-weight: 500;
+  color: var(--sp-text-label);
+}
+
+
+/* Cells that do not apply (hours on a fixed sum, etc.) are hatched */
+
+.grid-table td.na {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0, transparent 4px,
+    #e9edf1 4px,   #e9edf1 5px
+  );
+}
+
+
+/* Selected row */
+
+.grid-table tbody tr.sel td {
+  background: var(--sp-selection);
+}
+
+
+/* Inputs inside the grid: borderless until hovered or focused */
+
+.cell {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cell.text {
+  text-align: left;
+}
+
+.cell:hover {
+  border-color: var(--sp-line-soft);
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.cell:focus {
+  outline: none;
+  border-color: var(--sp-accent);
+  background: #ffffff;
+  box-shadow: var(--sp-sunken), var(--sp-focus);
+}
+
+.cell.bad {
+  border-color: var(--sp-red);
+  background: #fff4f4;
+}
+
+.cell.pct {
+  width: 64px;
+}
+
+
+/* Description cell: caret for groups, indent by depth */
+
+.desc-wrap {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Dense rows: a 20 × 20 button with a 14 px chevron (stroke 1.6 draws at 1.4 px) */
+.caret {
+  flex: 0 0 20px;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--sp-text-muted);
+  cursor: pointer;
+}
+
+.caret:hover {
+  color: var(--sp-text);
+  background: var(--sp-face-hover);
+}
+
+.caret .caret-ic {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
+.caret.none {
+  visibility: hidden;
+}
+
+.kind {
+  flex: 0 0 auto;
+  margin-right: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--sp-text-muted);
+}
+
+
+/* Drag handle and drop markers */
+
+.grid-table td.grip {
+  width: 16px;
+  padding: 0 0 0 4px;
+  color: #a3acb6;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.grid-table td.grip .ic {
+  display: block;
+}
+
+.grid-table td.grip:hover {
+  color: var(--sp-text-muted);
+}
+
+.grid-table tr.dragging td {
+  opacity: 0.45;
+}
+
+.grid-table tr.drop-before td { box-shadow: inset 0 2px 0 var(--sp-accent); }
+.grid-table tr.drop-after td  { box-shadow: inset 0 -2px 0 var(--sp-accent); }
+.grid-table tr.drop-into td   { background: #e3eefc !important; }
+
+
+/* Footer: totals, rates, costs */
+
+.grid-table tfoot td {
+  background: var(--sp-chrome);
+  font-weight: 600;
+  border-top: 1px solid var(--sp-line-soft);
+}
+
+.grid-table tfoot tr:first-child td {
+  border-top: 1px solid var(--sp-line);
+}
+
+.grid-table tfoot td.label {
+  text-align: right;
+  color: var(--sp-text-label);
+}
+
+.grid-table tfoot tr.grand td {
+  background: linear-gradient(#f4f6f8, #e9edf1);
+  font-size: var(--sp-size);
+}
+
+.neg {
+  color: var(--sp-red-text);
+}
+
+.small-meter {
+  width: 64px;
+  margin-left: auto;
+}
+
+
+
+
+/* ==========================================================================
+   F. INVOICE LIST
+   ========================================================================== */
+
+.inv-list tbody tr {
+  cursor: pointer;
+}
+
+.inv-list tbody tr.sel td {
+  background: var(--sp-selection);
+}
+
+
+
+
+/* ==========================================================================
+   G. SUMMARY SIDEBAR
+   ========================================================================== */
+
+.sum-card .card-body {
+  padding: 10px 12px;
+}
+
+.sum-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: var(--sp-size-small);
+}
+
+.sum-row .v {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sum-row.big {
+  font-size: var(--sp-size);
+}
+
+.sum-row.rule {
+  border-top: 1px solid var(--sp-line-soft);
+  margin-top: 4px;
+  padding-top: 6px;
+}
+
+.sum-fee {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 0;
+  font-size: var(--sp-size-small);
+}
+
+.sum-fee .label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sum-fee .v {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+
+
+
+/* ==========================================================================
+   H. DIALOG EXTRAS AND TOAST
+   ========================================================================== */
+
+.dialog-body p {
+  margin: 0 0 10px;
+}
+
+.dialog-body .fields + .fields,
+.dialog-body h4 {
+  margin-top: 14px;
+}
+
+.dialog-body h4 {
+  margin-bottom: 6px;
+  font-size: var(--sp-size-small);
+}
+
+.dialog.wide {
+  width: min(760px, 100%);
+}
+
+.dialog-body.scroll {
+  max-height: 70vh;
+  overflow: auto;
+}
+
+.grades-table input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.toast {
+  position: fixed;
+  right: 16px;
+  bottom: 36px;
+  z-index: 200;
+  max-width: 380px;
+  padding: 8px 12px;
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-card);
+  background: var(--sp-panel);
+  box-shadow: var(--sp-float-shadow);
+  font-size: var(--sp-size-small);
+}
+
+.toast.fail {
+  color: var(--sp-red-text);
+  border-color: #f1b5b9;
+}
+
+
+
+
+/* ==========================================================================
+   J. SCROLLING TABLES — pinned header and totals, column lines, crosshair
+   ========================================================================== */
+
+/* The main area is a column. The table's well takes the height that is left
+   and scrolls on its own, so its header and totals can stay pinned. */
+
+.main > * {
+  flex-shrink: 0;
+}
+
+.main > .table-scroll {
+  flex: 0 1 auto;
+  min-height: 180px;
+}
+
+
+/* Separate borders, so the borders travel with the pinned cells */
+
+.grid-table,
+.inv-list {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.grid-table th {
+  border-right: 0;
+}
+
+.table-scroll thead th,
+.inv-list-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+
+.table-scroll tfoot td {
+  position: sticky;           /* bottom offsets are set by pinFooters() */
+  z-index: 3;
+}
+
+.inv-list-scroll {
+  max-height: 190px;
+}
+
+
+/* Column lines: light between grades, firmer round the grade block */
+
+.grid-table .g,
+.grid-table .vl {
+  border-left: 1px solid #e3e7eb;
+}
+
+.grid-table .gfirst,
+.grid-table .hrs,
+.grid-table .cost {
+  border-left: 1px solid #c9d0d7;
+}
+
+
+/* Space and a firm rule between top-level sections */
+
+.grid-table tr.gap td {
+  height: 10px;
+  padding: 0;
+  border-bottom: 0;
+  background: var(--sp-panel);
+}
+
+.grid-table tbody tr.gap:hover td {
+  background: var(--sp-panel);
+}
+
+.grid-table tr.top td {
+  border-top: 1px solid var(--sp-line);
+}
+
+
+/* Crosshair: the row and grade column of the cell being typed in */
+
+.grid-table .xh-row > td,
+.grid-table .xh {
+  box-shadow: inset 0 0 0 999px rgba(9, 105, 218, 0.08);
+}
+
+.grid-table .xh-row > td.xh {
+  box-shadow: inset 0 0 0 999px rgba(9, 105, 218, 0.16);
+}
+
+
+/* Rates are read-only in the table; the button beside them opens the panel */
+
+.grid-table tfoot td.label .btn {
+  margin-right: 8px;
+  font-weight: 500;
+}
+
+
+/* Invoice: one line of details with the actions beside it */
+
+.inv-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.inv-summary {
+  flex: 1 1 260px;
+  font-size: var(--sp-size-small);
+  color: var(--sp-text-label);
+}
+
+
+
+
+/* ==========================================================================
+   I. PRINT — invoices on A4 portrait, fees on A4 landscape
+   ========================================================================== */
+
+#print {
+  display: none;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 15mm;
+}
+
+@page landscape {
+  size: A4 landscape;
+  margin: 12mm;
+}
+
+@media print {
+
+  .app,
+  .backdrop,
+  .toast {
+    display: none !important;
+  }
+
+  #print {
+    display: block;
+    font-size: 9.5pt;
+    color: #000000;
+  }
+
+  #print .landscape {
+    page: landscape;
+  }
+
+  #print table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+  }
+
+  #print th,
+  #print td {
+    padding: 3px 5px;
+    border-bottom: 0.5pt solid #bbbbbb;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  #print th {
+    border-bottom: 1pt solid #000000;
+    font-size: 8.5pt;
+  }
+
+  #print .num {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  #print tr.group td,
+  #print tr.feehead td {
+    font-weight: 700;
+    background: #f0f0f0;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  #print tr.total td {
+    font-weight: 700;
+    border-bottom: 0;
+  }
+
+  #print tr.grand td {
+    font-size: 11pt;
+    border-top: 1pt solid #000000;
+  }
+
+  #print .p-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+  }
+
+  #print .p-company {
+    text-align: right;
+    white-space: pre-line;
+  }
+
+  #print h1 {
+    margin: 0 0 6px;
+    font-size: 20pt;
+    letter-spacing: 1px;
+  }
+
+  #print .p-meta {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 1px 12px;
+    margin: 0;
+  }
+
+  #print .p-meta dt {
+    font-weight: 700;
+  }
+
+  #print .p-meta dd {
+    margin: 0;
+  }
+
+  #print .p-to {
+    margin-top: 14px;
+    white-space: pre-line;
+  }
+
+  #print .p-totals {
+    width: 50%;
+    margin-left: auto;
+  }
+
+  #print .p-foot {
+    margin-top: 18px;
+    white-space: pre-line;
+  }
+
+  #print .draft {
+    position: fixed;
+    top: 40%;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 80pt;
+    font-weight: 700;
+    color: rgba(0, 0, 0, 0.08);
+    transform: rotate(-30deg);
+  }
+}
+
+
+/* ==========================================================================
+
+   GITHUB SKIN — v2  (Nov 2026)   for Soft Platinum v2
+   Light:  <html data-theme="github">
+   Dark:   <html data-theme="github-dark">
+
+   Same layout, same class names; only the finish changes: flat surfaces,
+   hairline borders, no raised or sunken shading, GitHub's own button,
+   switch, tab and menu looks. The shared rules match both modes with
+   :root[data-theme^="github"]; each mode only sets colour values (the
+   --sp-* theme tokens plus a few --gh-* ones used below). With no
+   data-theme the Platinum look is untouched.
+
+   HOW TO USE: paste this block at the END of the tool's main <style>
+   (after the tool's own rules, so it wins ties), and paste the small
+   "Work Tools theme" <script> into the <head>. The script fills the
+   theme switch in the tool's settings menu (section 3) and keeps each
+   tool's own choice (localStorage key "worktools.theme:<file name>";
+   Platinum is the default). Tool-specific controls
+   that don't use the theme's classes get their own rules straight after
+   this block.
+
+   ========================================================================== */
+
+/* ----- 1a. GitHub light colours ----- */
+
+:root[data-theme="github"] {
+  --sp-ground:     #ffffff;
+  --sp-chrome:     #f6f8fa;
+  --sp-panel:      #ffffff;
+  --sp-well:       #ffffff;
+  --sp-pressed:    #eff2f5;
+
+  --sp-line:        #d1d9e0;
+  --sp-line-card:   #d1d9e0;
+  --sp-line-ctrl:   #d1d9e0;
+  --sp-line-field:  #d1d9e0;
+  --sp-line-soft:   #d1d9e0;
+  --sp-line-row:    #d8dee4;
+  --sp-ring:        #0969da;
+
+  --sp-text-label:  #1f2328;
+
+  --sp-selection:     #ddf4ff;
+  --sp-selection-hov: #f6f8fa;
+
+  --sp-green-top:     #1f883d;
+
+  --sp-raised:        0 1px 0 rgba(31, 35, 40, 0.04);
+  --sp-float-shadow:  0 1px 3px rgba(31, 35, 40, 0.12), 0 8px 24px rgba(66, 74, 83, 0.12);
+  --sp-dialog-shadow: 0 1px 3px rgba(31, 35, 40, 0.12), 0 8px 24px rgba(66, 74, 83, 0.12);
+
+  --sp-face:          #f6f8fa;
+  --sp-face-hover:    #eff2f5;
+
+  --gh-track:       #eff2f5;   /* switch track                         */
+  --gh-chip:        #ffffff;   /* chosen option in a switch            */
+  --gh-hover:       #e6eaef;   /* hovered switch option / menu row     */
+  --gh-sel-bg:      #ddf4ff;   /* an "on" toggle button                */
+  --gh-sel-line:    rgba(84, 174, 255, 0.4);
+  --gh-green:       #1f883d;
+  --gh-green-hover: #1c8139;
+  --gh-green-down:  #197935;
+  --gh-btn-line:    rgba(31, 35, 40, 0.15);
+  --gh-tab:         #fd8c73;   /* underline under the open tab         */
+  --gh-ok-bg:   #dafbe1;  --gh-ok-line:   rgba(26, 127, 55, 0.4);
+  --gh-warn-bg: #fff8c5;  --gh-warn-line: rgba(191, 135, 0, 0.4);
+  --gh-fail-bg: #ffebe9;  --gh-fail-line: rgba(207, 34, 46, 0.4);
+}
+
+
+/* ----- 1b. GitHub dark colours ----- */
+
+:root[data-theme="github-dark"] {
+  color-scheme: dark;
+
+  --sp-ground:     #0d1117;
+  --sp-chrome:     #151b23;
+  --sp-panel:      #0d1117;
+  --sp-well:       #0d1117;
+  --sp-pressed:    #212830;
+
+  --sp-line:        #3d444d;
+  --sp-line-card:   #3d444d;
+  --sp-line-ctrl:   #3d444d;
+  --sp-line-field:  #3d444d;
+  --sp-line-soft:   #3d444d;
+  --sp-line-row:    #262c36;
+  --sp-ring:        #4493f8;
+
+  --sp-text:        #f0f6fc;
+  --sp-text-label:  #f0f6fc;
+  --sp-text-muted:  #9198a1;
+
+  --sp-accent:        #4493f8;
+  --sp-accent-text:   #4493f8;
+  --sp-selection:     rgba(56, 139, 253, 0.15);
+  --sp-selection-hov: #151b23;
+
+  --sp-green:         #238636;
+  --sp-green-top:     #238636;
+  --sp-green-line:    rgba(240, 246, 252, 0.1);
+  --sp-green-text:    #3fb950;
+
+  --sp-amber:         #d29922;
+  --sp-amber-text:    #d29922;
+
+  --sp-red:           #da3633;
+  --sp-red-text:      #f85149;
+
+  --sp-raised:        0 0 transparent;
+  --sp-float-shadow:  0 0 0 1px #3d444d, 0 8px 24px rgba(1, 4, 9, 0.8);
+  --sp-dialog-shadow: 0 0 0 1px #3d444d, 0 8px 24px rgba(1, 4, 9, 0.8);
+  --sp-focus:         0 0 0 3px rgba(31, 111, 235, 0.4);
+
+  --sp-face:          #212830;
+  --sp-face-hover:    #262c36;
+
+  --gh-track:       #151b23;
+  --gh-chip:        #2a313c;
+  --gh-hover:       #262c36;
+  --gh-sel-bg:      rgba(56, 139, 253, 0.15);
+  --gh-sel-line:    rgba(56, 139, 253, 0.4);
+  --gh-green:       #238636;
+  --gh-green-hover: #29903b;
+  --gh-green-down:  #2e9a40;
+  --gh-btn-line:    rgba(240, 246, 252, 0.1);
+  --gh-tab:         #f78166;
+  --gh-ok-bg:   rgba(46, 160, 67, 0.15);  --gh-ok-line:   rgba(46, 160, 67, 0.4);
+  --gh-warn-bg: rgba(187, 128, 9, 0.15);  --gh-warn-line: rgba(187, 128, 9, 0.4);
+  --gh-fail-bg: rgba(248, 81, 73, 0.1);   --gh-fail-line: rgba(248, 81, 73, 0.4);
+}
+
+
+/* ----- 1c. Shared by both GitHub modes ----- */
+
+:root[data-theme^="github"] {
+  --sp-highlight:     0 0 transparent;
+  --sp-sunken:        0 0 transparent;
+  --sp-held:          0 0 transparent;
+  --sp-card-shadow:   0 0 transparent;
+
+  --sp-r-ctrl:   6px;
+  --sp-r-card:   6px;
+  --sp-r-field:  6px;
+  --sp-r-dialog: 12px;
+}
+
+
+/* ----- 2. The few places Platinum paints a finish directly ----- */
+
+/* Bars: flat, hairline border */
+:root[data-theme^="github"] .titlebar,
+:root[data-theme^="github"] .dialog-head {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+:root[data-theme^="github"] .status {
+  color: var(--sp-text-muted);
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+:root[data-theme^="github"] .side { box-shadow: none; }
+
+/* Buttons: flat face, no 1 px press */
+:root[data-theme^="github"] .btn:active,
+:root[data-theme^="github"] .icon-btn:active {
+  transform: none;
+  background: var(--gh-hover);
+}
+
+:root[data-theme^="github"] .btn.primary {
+  color: #ffffff;
+  background: var(--gh-green);
+  border-color: var(--gh-btn-line);
+  box-shadow: 0 1px 0 rgba(31, 35, 40, 0.1);
+}
+:root[data-theme^="github"] .btn.primary:hover  { background: var(--gh-green-hover); }
+:root[data-theme^="github"] .btn.primary:active { background: var(--gh-green-down); box-shadow: none; }
+
+/* No default-button ring on GitHub: drop the frame */
+:root[data-theme^="github"] .ring {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+/* Sidebar toggle "on", and any toggle button left on: GitHub's selected look */
+:root[data-theme^="github"] .btn.side-toggle[aria-expanded="true"],
+:root[data-theme^="github"] .icon-btn.side-toggle[aria-expanded="true"],
+:root[data-theme^="github"] .btn.on {
+  color: var(--sp-accent);
+  background: var(--gh-sel-bg);
+  border-color: var(--gh-sel-line);
+  box-shadow: none;
+}
+
+/* Switches: GitHub segmented control — a track, chosen option a raised chip.
+   Sizes stay exactly as Platinum has them, so no tool's layout shifts. */
+:root[data-theme^="github"] .seg {
+  background: var(--gh-track);
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--sp-line);
+}
+:root[data-theme^="github"] .seg button {
+  color: var(--sp-text);
+  border-color: transparent;
+  border-radius: 6px !important;
+  background: transparent;
+  box-shadow: none;
+}
+:root[data-theme^="github"] .seg button:hover { background: var(--gh-hover); }
+:root[data-theme^="github"] .seg button.on,
+:root[data-theme^="github"] .seg button[aria-pressed="true"] {
+  color: var(--sp-text);
+  font-weight: 600;
+  background: var(--gh-chip);
+  border-color: var(--sp-line);
+  box-shadow: 0 1px 0 rgba(31, 35, 40, 0.04);
+}
+
+/* Wells, fields, cards: flat, hairline only */
+:root[data-theme^="github"] .well,
+:root[data-theme^="github"] .inp,
+:root[data-theme^="github"] .card h3,
+:root[data-theme^="github"] .menu-sep {
+  box-shadow: none;
+}
+:root[data-theme^="github"] .inp:focus-within {
+  border-color: var(--sp-accent);
+  box-shadow: inset 0 0 0 1px var(--sp-accent);
+}
+
+/* Tables: GitHub header row */
+:root[data-theme^="github"] .table th {
+  background: var(--sp-chrome);
+  border-bottom: 1px solid var(--sp-line);
+  border-right: 0;
+  box-shadow: none;
+}
+:root[data-theme^="github"] .table tbody tr:hover td { background: var(--sp-chrome); }
+
+/* Meters: solid bar on a track, no stripes */
+:root[data-theme^="github"] .meter {
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--gh-track);
+  box-shadow: none;
+  overflow: hidden;
+}
+:root[data-theme^="github"] .meter span       { border-radius: 0; background: var(--gh-green); box-shadow: none; }
+:root[data-theme^="github"] .meter.warn span  { background: var(--sp-amber); }
+:root[data-theme^="github"] .meter.fail span  { background: var(--sp-red); }
+
+/* Badges: GitHub labels — pill, tinted, no lamp glow */
+:root[data-theme^="github"] .badge {
+  border-radius: 2em;
+  border-color: var(--gh-ok-line);
+  background: var(--gh-ok-bg);
+  box-shadow: none;
+}
+:root[data-theme^="github"] .badge.warn { color: var(--sp-amber-text); border-color: var(--gh-warn-line); background: var(--gh-warn-bg); }
+:root[data-theme^="github"] .badge.fail { color: var(--sp-red-text);   border-color: var(--gh-fail-line); background: var(--gh-fail-bg); }
+:root[data-theme^="github"] .lamp { box-shadow: none !important; background: currentColor !important; }
+
+/* Tabs: GitHub underline nav instead of folder tabs */
+:root[data-theme^="github"] .tabs {
+  border-bottom: 1px solid var(--sp-line);
+}
+:root[data-theme^="github"] .tab {
+  margin-bottom: -1px;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+:root[data-theme^="github"] .tab:hover { border-bottom-color: var(--sp-line); }
+:root[data-theme^="github"] .tab.on {
+  background: transparent;
+  border-bottom-color: var(--gh-tab);
+}
+:root[data-theme^="github"] .tab-panel {
+  border: 0;
+  border-radius: 0;
+  padding: 14px 0;
+  background: transparent;
+}
+
+/* Menus: grey hover, not the Platinum solid blue */
+:root[data-theme^="github"] .menu button:hover,
+:root[data-theme^="github"] .menu button:focus-visible {
+  color: var(--sp-text);
+  background: var(--gh-hover);
+}
+
+/* Keyboard keys */
+:root[data-theme^="github"] kbd {
+  background: var(--sp-chrome);
+  box-shadow: inset 0 -1px 0 var(--sp-line);
+}
+
+
+/* ----- 3. Settings menu: gear at the right end of the title bar (both themes) ----- */
+
+/* Markup, as the last item in the title bar:
+     <div class="settings">
+       <button class="icon-btn settings-btn" aria-haspopup="menu" aria-expanded="false"
+               aria-controls="settingsMenu" aria-label="Settings" title="Settings"> gear svg </button>
+       <div class="menu settings-menu" id="settingsMenu" role="menu" hidden>
+         <div class="menu-head">Theme</div>
+         <div data-theme-choice></div>          (filled by the theme script)
+         <div class="menu-sep"></div>
+         <div class="menu-head">Data</div>
+         <button role="menuitem">Back up…</button>  …
+       </div>
+     </div>                                                                  */
+/* Icon-only buttons in the title bar are the same size as the sidebar toggle */
+.titlebar .icon-btn,
+.titlebar .settings-btn,
+.titlebar .help-btn {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+.titlebar .icon-btn svg { display: block; width: 16px; height: 16px; }
+/* Help: one question-mark icon button, just left of the gear, in every tool that has help */
+.help-btn[aria-expanded="true"],
+.help-btn.on {
+  color: var(--sp-accent-text);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+:root[data-theme^="github"] .help-btn[aria-expanded="true"],
+:root[data-theme^="github"] .help-btn.on {
+  color: var(--sp-accent);
+  background: var(--gh-sel-bg);
+  border-color: var(--gh-sel-line);
+  box-shadow: none;
+}
+.settings { position: relative; flex: none; display: flex; align-items: center; }  /* flex, not block: a block wrapper sits the button on a text baseline, a pixel high */
+.settings-btn svg { width: 16px; height: 16px; display: block; }
+.settings-btn[aria-expanded="true"] {
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+.settings-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  min-width: 220px;
+}
+.settings-menu[hidden] { display: none; }
+.menu-head {
+  padding: 6px 10px 4px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-muted);
+}
+.menu .theme-choice { display: flex; margin: 2px 6px 6px; }
+/* Drawn in full here: the theme's ".menu button" rule (no border, flat,
+   left-aligned rows) would otherwise strip the switch's buttons */
+.menu .theme-choice button {
+  flex: 1;
+  width: auto;
+  text-align: center;
+  padding: 3px 8px;
+  min-height: 26px;
+  margin: 0 0 0 -1px;
+  font-size: var(--sp-size-small);
+  color: var(--sp-text);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: 0;
+  box-shadow: var(--sp-highlight);
+}
+.menu .theme-choice button:first-child { margin-left: 0; border-radius: var(--sp-r-ctrl) 0 0 var(--sp-r-ctrl); }
+.menu .theme-choice button:last-child  { border-radius: 0 var(--sp-r-ctrl) var(--sp-r-ctrl) 0; }
+/* menu rows hover blue in Platinum; the theme switch is a switch, not a row */
+.menu .theme-choice button:hover,
+.menu .theme-choice button:focus-visible { color: var(--sp-text); background: var(--sp-face-hover); }
+.menu .theme-choice button.on,
+.menu .theme-choice button.on:hover { color: var(--sp-accent-text); font-weight: 600; background: var(--sp-pressed); box-shadow: var(--sp-held); }
+:root[data-theme^="github"] .menu .theme-choice button:hover { background: var(--gh-hover); }
+:root[data-theme^="github"] .menu .theme-choice button.on,
+:root[data-theme^="github"] .menu .theme-choice button.on:hover { color: var(--sp-text); background: var(--gh-chip); }
+
+
+
+/* ----- GitHub dark: fee_calculator's own colours ----- */
+
+/* ==========================================================================
+   FEE CALCULATOR — GitHub dark fixes
+   Only the tool's own hard-coded light colours. Printed invoices and fees
+   are unaffected (print styles use their own black-on-white rules).
+   ========================================================================== */
+
+/* Etched white highlights beside the summary and toolbar dividers: drop them */
+:root[data-theme="github-dark"] .summary,
+:root[data-theme="github-dark"] .toolbar .sep { box-shadow: none; }
+
+/* Status tags: GitHub's dark tints */
+:root[data-theme="github-dark"] .tag.ok   { border-color: var(--gh-ok-line);   background: var(--gh-ok-bg); }
+:root[data-theme="github-dark"] .tag.warn { border-color: var(--gh-warn-line); background: var(--gh-warn-bg); }
+:root[data-theme="github-dark"] .tag.fail { border-color: var(--gh-fail-line); background: var(--gh-fail-bg); }
+:root[data-theme="github-dark"] .tag.info { border-color: var(--gh-sel-line);  background: var(--gh-sel-bg); }
+
+/* Read-only banner: flat attention tint instead of the cream gradient */
+:root[data-theme="github-dark"] .banner {
+  border-color: var(--gh-warn-line);
+  background: var(--gh-warn-bg);
+}
+
+/* Fee and invoice tables: group / fee heading shades, hatched n/a cells */
+:root[data-theme="github-dark"] .grid-table tr.group td    { background: #151b23; }
+:root[data-theme="github-dark"] .grid-table tr.group.d0 td { background: #1a2029; }
+:root[data-theme="github-dark"] .grid-table tr.feehead td  { background: #212830; }
+
+:root[data-theme="github-dark"] .grid-table td.na {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0, transparent 4px,
+    #262c36 4px,   #262c36 5px
+  );
+}
+
+/* Column lines: light between grades, firmer round the grade block */
+:root[data-theme="github-dark"] .grid-table .g,
+:root[data-theme="github-dark"] .grid-table .vl     { border-left-color: #262c36; }
+:root[data-theme="github-dark"] .grid-table .gfirst,
+:root[data-theme="github-dark"] .grid-table .hrs,
+:root[data-theme="github-dark"] .grid-table .cost   { border-left-color: #3d444d; }
+
+/* Crosshair tint, on GitHub's dark accent */
+:root[data-theme="github-dark"] .grid-table .xh-row > td,
+:root[data-theme="github-dark"] .grid-table .xh       { box-shadow: inset 0 0 0 999px rgba(56, 139, 253, 0.1); }
+:root[data-theme="github-dark"] .grid-table .xh-row > td.xh { box-shadow: inset 0 0 0 999px rgba(56, 139, 253, 0.2); }
+
+/* Totals: the grand total row loses its light gradient */
+:root[data-theme="github-dark"] .grid-table tfoot tr.grand td { background: #212830; }
+
+/* Grid inputs: dark hover, focus and error faces */
+:root[data-theme="github-dark"] .cell:hover { background: rgba(110, 118, 129, 0.1); }
+:root[data-theme="github-dark"] .cell:focus { background: var(--sp-well); }
+:root[data-theme="github-dark"] .cell.bad   { background: var(--gh-fail-bg); }
+
+/* Drag grip and drop target */
+:root[data-theme="github-dark"] .grid-table td.grip       { color: #656c76; }
+:root[data-theme="github-dark"] .grid-table td.grip:hover { color: var(--sp-text-muted); }
+:root[data-theme="github-dark"] .grid-table tr.drop-into td { background: rgba(56, 139, 253, 0.15) !important; }
+
+/* Toast */
+:root[data-theme="github-dark"] .toast.fail { border-color: var(--gh-fail-line); }
+
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+
+  <!-- ===== Title bar ===== -->
+
+  <header class="titlebar">
+
+    <button class="btn side-toggle" id="toggle-left" data-act="toggle-left" aria-expanded="true" aria-controls="side"
+            aria-label="Show or hide the projects sidebar" title="Projects">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+    </button>
+
+    <div class="brand">Fee Calculator<span class="ver" id="app-ver"></span></div>
+    <div class="spacer"></div>
+
+    <div class="settings" id="settings">
+      <button class="icon-btn settings-btn" id="settings-btn" aria-haspopup="menu" aria-expanded="false"
+              aria-controls="settingsMenu" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+      <div class="menu settings-menu" id="settingsMenu" role="menu" aria-label="Settings" hidden>
+        <div class="menu-head">Theme</div>
+        <div data-theme-choice></div>
+        <div class="menu-sep"></div>
+        <div class="menu-head">Data</div>
+        <button role="menuitem" data-act="backup">Back up…</button>
+        <button role="menuitem" data-act="restore">Restore…</button>
+        <button role="menuitem" data-act="open-project-file" title="Load a single project saved with Export current project">Import project…</button>
+        <button role="menuitem" data-act="save-project-file" id="menu-export-project" title="Download the open project as one file, e.g. to keep in the job folder">Export current project</button>
+        <div class="menu-sep"></div>
+        <div class="menu-head">Invoicing</div>
+        <button role="menuitem" data-act="settings">Company, VAT and rates…</button>
+      </div>
+    </div>
+
+    <button class="btn side-toggle" id="toggle-right" data-act="toggle-right" aria-expanded="true" aria-controls="summary"
+            aria-label="Show or hide the project summary" title="Summary">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M10 2.5v11"/></svg>
+    </button>
+
+  </header>
+
+
+  <!-- ===== Three columns: projects | main | summary ===== -->
+
+  <div class="body">
+    <nav class="side" id="side"></nav>
+    <main class="main" id="main"></main>
+    <aside class="summary" id="summary"></aside>
+  </div>
+
+
+  <!-- ===== Status bar ===== -->
+
+  <footer class="status">
+    <span id="status-save">Ready</span>
+    <span title="Keep a copy with Back up… in the settings menu">Saved in this browser</span>
+  </footer>
+
+</div>
+
+
+<!-- Filled just before printing, emptied afterwards -->
+<div id="print"></div>
+
+<!-- For Restore… and Import project… -->
+<input type="file" id="restore-file" accept=".json,application/json" hidden>
+<input type="file" id="open-file" accept=".json,application/json" hidden>
+
+
+
+<script>
+
+'use strict';
+
+/* ==========================================================================
+
+   FEE CALCULATOR
+
+   Projects hold fees (the Original plus numbered Variations). A fee is a
+   tree of groups and items. Hours items carry hours per staff grade; fixed
+   sum items carry an amount. Each fee keeps its own copy of the grade rates.
+
+   A fee goes back and forth with the client as revisions (P01, P02 ...).
+   Each revision is a frozen copy of the fee as sent. When one is accepted
+   the fee locks, and the accepted revision is what gets invoiced.
+
+   Invoices belong to the project and cover every accepted fee. Each item
+   is invoiced by % complete; an issued invoice keeps a frozen copy of its
+   figures so later changes cannot alter it.
+
+   Storage (localStorage, one key per record, so two windows never
+   overwrite each other's work):
+
+     feecalc1_settings        company details, VAT, terms, default grades
+     feecalc1_p_<id>          one project, with its fees and invoices
+     feecalc1_lock_<id>       which window is editing that project
+     feecalc1_prefs           sidebar visibility (shared)
+     sessionStorage feecalc1_win   what this window has open
+
+   Sections:
+      1. Constants and small helpers
+      2. Storage
+      3. Edit locks (one window edits a project; others get a read-only copy)
+      4. State and lookups
+      5. Fee tree helpers
+      6. Calculations
+      7. Rendering — shell, sidebar, summary
+      8. Rendering — project details
+      9. Rendering — fee view
+     10. Rendering — invoices
+     11. Fee editing — rows, keyboard, drag
+     12. Revisions
+     13. Invoices — actions
+     14. Settings, backup, restore
+     15. Printing
+     16. Dialogs and toasts
+     17. Events and start-up
+
+   ========================================================================== */
+
+
+
+
+/* ==========================================================================
+   1. CONSTANTS AND SMALL HELPERS
+   ========================================================================== */
+
+const APP_VERSION = 4;
+
+const KEY = 'feecalc1';
+
+
+const DEFAULT_GRADES = [
+  { code: 'TD',     name: 'Technical Director',  rate: 125 },
+  { code: 'TM',     name: 'Team Manager',        rate: 105 },
+  { code: 'PE',     name: 'Principal Engineer',  rate: 90  },
+  { code: 'SE',     name: 'Senior Engineer',     rate: 78  },
+  { code: 'E',      name: 'Engineer',            rate: 68  },
+  { code: 'GE',     name: 'Graduate Engineer',   rate: 55  },
+  { code: 'S Tech', name: 'Senior Technician',   rate: 65  },
+  { code: 'Tech',   name: 'Technician',          rate: 52  },
+];
+
+
+const $  = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+
+function uid() {
+  return Math.random().toString(36).slice(2, 10);
+}
+
+
+function clone(x) {
+  return JSON.parse(JSON.stringify(x));
+}
+
+
+/* Money is held in pounds and rounded to pence at each item. */
+
+function round2(x) {
+  return Math.round((x + Number.EPSILON) * 100) / 100;
+}
+
+
+/* Read a typed number; returns null for blank or nonsense. */
+
+function parseNum(text) {
+
+  const s = String(text ?? '').replace(/[£,\s%]/g, '');
+
+  if (s === '') return null;
+
+  const n = Number(s);
+
+  return Number.isFinite(n) ? n : NaN;
+}
+
+
+const GBP = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' });
+
+function money(x) {
+  return GBP.format(round2(x || 0));
+}
+
+
+/* Hours and percentages: up to 2 dp, no trailing zeros, blank for zero. */
+
+function short(x) {
+
+  if (!x) return '';
+
+  return String(Math.round(x * 100) / 100);
+}
+
+
+function pctText(x) {
+  return (Math.round((x || 0) * 10) / 10) + '%';
+}
+
+
+function pad(n, width) {
+  return String(n).padStart(width, '0');
+}
+
+
+/* Dates are stored as local YYYY-MM-DD strings (never toISOString, which is UTC). */
+
+function isoOf(d) {
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1, 2) + '-' + pad(d.getDate(), 2);
+}
+
+function todayISO() {
+  return isoOf(new Date());
+}
+
+function addDays(iso, days) {
+
+  const [y, m, d] = iso.split('-').map(Number);
+
+  return isoOf(new Date(y, m - 1, d + days));
+}
+
+function fmtDate(iso) {
+
+  if (!iso) return '';
+
+  const [y, m, d] = iso.split('-');
+
+  return d + '/' + m + '/' + y;
+}
+
+
+function esc(s) {
+
+  const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
+  return String(s ?? '').replace(/[&<>"']/g, c => map[c]);
+}
+
+
+function sum(list, fn) {
+  return list.reduce((total, x) => total + (fn ? fn(x) : x), 0);
+}
+
+
+/* Small line icons for buttons: the suite's 16-unit drawings, 16 px.
+   The group caret sits in dense table rows, so it is 14 px at stroke 1.6
+   (still draws at 1.4 px); the drag grip is six filled dots. */
+
+const svgIcon = (d, cls = 'ic', sw = 1.4) =>
+  '<svg class="' + cls + '" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="' + sw + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+
+const ICON = {
+  plus:      svgIcon('<path d="M8 3v10M3 8h10"/>'),
+  close:     svgIcon('<path d="M4 4l8 8M12 4l-8 8"/>'),
+  up:        svgIcon('<path d="M4 10l4-4 4 4"/>'),
+  down:      svgIcon('<path d="M4 6l4 4 4-4"/>'),
+  left:      svgIcon('<path d="M10 4l-4 4 4 4"/>'),
+  outdent:   svgIcon('<path d="M3 3v10M13 8H6M9 5L6 8l3 3"/>'),
+  indent:    svgIcon('<path d="M13 3v10M3 8h7M7 5l3 3-3 3"/>'),
+  caretOpen: svgIcon('<path d="M4 6l4 4 4-4"/>', 'ic caret-ic', 1.6),
+  caretShut: svgIcon('<path d="M6 4l4 4-4 4"/>', 'ic caret-ic', 1.6),
+  grip:      '<svg class="ic" viewBox="0 0 16 16" fill="currentColor" stroke="none" aria-hidden="true">' +
+             '<circle cx="6" cy="4" r="1.1"/><circle cx="10" cy="4" r="1.1"/>' +
+             '<circle cx="6" cy="8" r="1.1"/><circle cx="10" cy="8" r="1.1"/>' +
+             '<circle cx="6" cy="12" r="1.1"/><circle cx="10" cy="12" r="1.1"/></svg>',
+};
+
+
+
+
+/* ==========================================================================
+   2. STORAGE
+   ========================================================================== */
+
+const KEYS = {
+  settings: KEY + '_settings',
+  prefs:    KEY + '_prefs',
+  win:      KEY + '_win',
+  project:  id => KEY + '_p_' + id,
+  lock:     id => KEY + '_lock_' + id,
+};
+
+const PROJECT_PREFIX = KEY + '_p_';
+const LOCK_PREFIX    = KEY + '_lock_';
+
+
+function readJSON(key, fallback, storage = localStorage) {
+
+  try {
+    const text = storage.getItem(key);
+    return text ? JSON.parse(text) : fallback;
+  }
+  catch (err) {
+    return fallback;
+  }
+}
+
+
+function writeJSON(key, value, storage = localStorage) {
+
+  try {
+    storage.setItem(key, JSON.stringify(value));
+    return true;
+  }
+  catch (err) {
+    toast('Could not save: ' + err.message, 'fail');
+    return false;
+  }
+}
+
+
+/* ----- Settings ----- */
+
+function defaultSettings() {
+
+  return {
+    company: {
+      name:    '',
+      address: '',
+      vatNo:   '',
+      regNo:   '',
+      email:   '',
+      phone:   '',
+    },
+    payment:       '',
+    vatRate:       20,
+    termsDays:     30,
+    invoiceFormat: '{job}-INV-{nn}',
+    grades:        DEFAULT_GRADES.map(g => ({ id: uid(), ...g })),
+  };
+}
+
+
+function loadSettings() {
+
+  const saved = readJSON(KEYS.settings, null);
+
+  const base = defaultSettings();
+
+  if (!saved) {
+    writeJSON(KEYS.settings, base);
+    return base;
+  }
+
+  return {
+    ...base,
+    ...saved,
+    company: { ...base.company, ...(saved.company || {}) },
+    grades:  Array.isArray(saved.grades) && saved.grades.length ? saved.grades : base.grades,
+  };
+}
+
+
+function saveSettings() {
+  writeJSON(KEYS.settings, state.settings);
+}
+
+
+/* ----- Projects ----- */
+
+function normaliseProject(p) {
+
+  p.fees     = Array.isArray(p.fees)     ? p.fees     : [];
+  p.invoices = Array.isArray(p.invoices) ? p.invoices : [];
+
+  for (const f of p.fees) {
+    f.rows      = Array.isArray(f.rows)      ? f.rows      : [];
+    f.grades    = Array.isArray(f.grades)    ? f.grades    : [];
+    f.revisions = Array.isArray(f.revisions) ? f.revisions : [];
+  }
+
+  for (const inv of p.invoices) {
+    inv.pct = inv.pct || {};
+  }
+
+  return p;
+}
+
+
+function loadProject(id) {
+
+  const p = readJSON(KEYS.project(id), null);
+
+  return p && p.id ? normaliseProject(p) : null;
+}
+
+
+function loadAllProjects() {
+
+  const out = {};
+
+  for (let i = 0; i < localStorage.length; i++) {
+
+    const key = localStorage.key(i);
+
+    if (!key || !key.startsWith(PROJECT_PREFIX)) continue;
+
+    const p = readJSON(key, null);
+
+    if (p && p.id) out[p.id] = normaliseProject(p);
+  }
+
+  return out;
+}
+
+
+/* Saving is debounced, and only the window holding the lock ever writes. */
+
+let saveTimer = null;
+
+
+function touch() {
+
+  const p = cur();
+
+  if (!p || !lock.held) return;
+
+  p.updated = new Date().toISOString();
+
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flushSave, 300);
+
+  setStatus('Saving…');
+}
+
+
+function flushSave() {
+
+  clearTimeout(saveTimer);
+  saveTimer = null;
+
+  const p = cur();
+
+  if (p && lock.held && writeJSON(KEYS.project(p.id), p)) {
+    setStatus('Saved');
+  }
+}
+
+
+/* ----- Preferences and this window's own state ----- */
+
+function loadPrefs() {
+  return { left: true, right: true, ...readJSON(KEYS.prefs, {}) };
+}
+
+function savePrefs() {
+  writeJSON(KEYS.prefs, state.prefs);
+}
+
+function saveWindowState() {
+  writeJSON(KEYS.win, { projectId: state.projectId, view: state.view }, sessionStorage);
+}
+
+
+
+
+/* ==========================================================================
+   3. EDIT LOCKS
+
+   Only one window edits a project at a time. Others show a read-only copy
+   that follows the changes, with "Edit here instead" to take over.
+   ========================================================================== */
+
+const WIN = uid();
+
+const LOCK_BEAT  = 20 * 1000;          // heartbeat
+const LOCK_STALE = 3 * 60 * 1000;      // a lock older than this is ignored
+
+const lock = { held: false };
+
+
+function readLock(projectId) {
+  return readJSON(KEYS.lock(projectId), null);
+}
+
+
+function lockedElsewhere(projectId) {
+
+  const l = readLock(projectId);
+
+  return !!l && l.win !== WIN && Date.now() - l.t < LOCK_STALE;
+}
+
+
+function acquireLock(projectId, force = false) {
+
+  if (!force && lockedElsewhere(projectId)) return false;
+
+  writeJSON(KEYS.lock(projectId), { win: WIN, t: Date.now() });
+
+  return true;
+}
+
+
+function releaseLock(projectId) {
+
+  const l = readLock(projectId);
+
+  if (l && l.win === WIN) localStorage.removeItem(KEYS.lock(projectId));
+}
+
+
+function heartbeat() {
+
+  if (!lock.held || !state.projectId) return;
+
+  const l = readLock(state.projectId);
+
+  if (!l || l.win === WIN) {
+    writeJSON(KEYS.lock(state.projectId), { win: WIN, t: Date.now() });
+  }
+}
+
+
+async function takeOver() {
+
+  const id = state.projectId;
+
+  acquireLock(id, true);
+
+  // Give the other window a moment to save its last keystrokes
+  await new Promise(resolve => setTimeout(resolve, 450));
+
+  state.projects[id] = loadProject(id) || state.projects[id];
+
+  lock.held = true;
+
+  render();
+  toast('You are now editing this project here.');
+}
+
+
+function canEdit() {
+  return !!cur() && lock.held;
+}
+
+
+
+
+/* ==========================================================================
+   4. STATE AND LOOKUPS
+   ========================================================================== */
+
+const state = {
+
+  settings:  null,
+  projects:  {},
+  prefs:     null,
+
+  projectId: null,
+
+  // kind: 'details' | 'fee' | 'invoices'
+  view: { kind: 'details', feeId: null, revId: null, invoiceId: null },
+
+  // selected row in the fee table
+  sel: null,
+};
+
+
+function cur() {
+  return state.projectId ? state.projects[state.projectId] || null : null;
+}
+
+
+function curFee() {
+
+  const p = cur();
+
+  return p ? p.fees.find(f => f.id === state.view.feeId) || null : null;
+}
+
+
+function sortedFees(p) {
+
+  return [...p.fees].sort((a, b) => {
+    if (a.kind !== b.kind) return a.kind === 'original' ? -1 : 1;
+    return (a.number || 0) - (b.number || 0);
+  });
+}
+
+
+function feeLabel(fee, long = true) {
+
+  if (fee.kind === 'original') return 'Original fee';
+
+  const base = 'Variation ' + fee.number;
+
+  return long && fee.title ? base + ' — ' + fee.title : base;
+}
+
+
+function acceptedRev(fee) {
+  return fee.revisions.find(r => r.status === 'accepted') || null;
+}
+
+
+function latestRev(fee) {
+  return fee.revisions[fee.revisions.length - 1] || null;
+}
+
+
+function rateMap(grades) {
+
+  const map = {};
+
+  for (const g of grades) map[g.id] = +g.rate || 0;
+
+  return map;
+}
+
+
+/* The fee or revision currently on screen: { data: {grades, rows}, rev, editable } */
+
+function shownFee() {
+
+  const fee = curFee();
+
+  if (!fee) return null;
+
+  const rev = state.view.revId ? fee.revisions.find(r => r.id === state.view.revId) || null : null;
+
+  const editable = canEdit() && !rev && !acceptedRev(fee);
+
+  return { fee, rev, data: rev ? rev.snap : fee, editable };
+}
+
+
+
+
+/* ==========================================================================
+   5. FEE TREE HELPERS
+
+   Node types:
+     group  { id, type, text, collapsed, children: [] }
+     item   { id, type, text, hours: { gradeId: hours } }
+     sum    { id, type, text, amount }            (fixed sum)
+   ========================================================================== */
+
+function newNode(type) {
+
+  if (type === 'group') return { id: uid(), type, text: '', collapsed: false, children: [] };
+  if (type === 'sum')   return { id: uid(), type, text: '', amount: null };
+
+  return { id: uid(), type: 'item', text: '', hours: {} };
+}
+
+
+function walk(list, fn, depth = 0, parent = null) {
+
+  for (const node of list) {
+
+    fn(node, depth, parent);
+
+    if (node.type === 'group') walk(node.children, fn, depth + 1, node);
+  }
+}
+
+
+function findNode(rows, id) {
+
+  let hit = null;
+
+  walk(rows, (node, depth, parent) => {
+    if (node.id === id) hit = { node, parent, depth };
+  });
+
+  return hit;
+}
+
+
+function listOf(rows, parent) {
+  return parent ? parent.children : rows;
+}
+
+
+/* 1, 1.1, 1.1.1 ... */
+
+function numberRows(rows) {
+
+  const refs = {};
+
+  (function number(list, prefix) {
+
+    list.forEach((node, i) => {
+
+      const ref = prefix ? prefix + '.' + (i + 1) : String(i + 1);
+
+      refs[node.id] = ref;
+
+      if (node.type === 'group') number(node.children, ref);
+    });
+
+  })(rows, '');
+
+  return refs;
+}
+
+
+function containsId(group, id) {
+  return !!findNode(group.children, id);
+}
+
+
+/* The fee's content as text, ignoring which groups are folded — to spot changes. */
+
+function contentKey(data) {
+
+  return JSON.stringify(
+    { grades: data.grades, rows: data.rows },
+    (key, value) => key === 'collapsed' ? undefined : value
+  );
+}
+
+
+
+
+/* ==========================================================================
+   6. CALCULATIONS
+   ========================================================================== */
+
+/* Value of one item: hours × rate per grade, or the fixed sum. Pence. */
+
+function itemValue(node, rates) {
+
+  if (node.type === 'sum') return round2(+node.amount || 0);
+
+  let value = 0;
+
+  for (const gid in (node.hours || {})) {
+    value += (+node.hours[gid] || 0) * (rates[gid] || 0);
+  }
+
+  return round2(value);
+}
+
+
+/*
+   Totals for a fee (or a revision's frozen copy).
+
+   Returns:
+     rows[id]  = { hours: {gid: h}, totalHours, fixed, cost }   for every node
+     total     = the same for the whole fee, plus gradeCost: {gid: £}
+*/
+
+function feeCalc(data) {
+
+  const rates = rateMap(data.grades);
+  const rows  = {};
+
+  function blank() {
+    return { hours: {}, totalHours: 0, fixed: 0, cost: 0 };
+  }
+
+  function add(into, r) {
+
+    for (const gid in r.hours) into.hours[gid] = (into.hours[gid] || 0) + r.hours[gid];
+
+    into.totalHours += r.totalHours;
+    into.fixed       = round2(into.fixed + r.fixed);
+    into.cost        = round2(into.cost  + r.cost);
+  }
+
+  function calc(list) {
+
+    const acc = blank();
+
+    for (const node of list) {
+
+      let r;
+
+      if (node.type === 'group') {
+
+        r = calc(node.children);
+      }
+      else if (node.type === 'sum') {
+
+        r = blank();
+        r.fixed = r.cost = round2(+node.amount || 0);
+      }
+      else {
+
+        r = blank();
+
+        for (const g of data.grades) {
+
+          const h = +(node.hours || {})[g.id] || 0;
+
+          if (h) {
+            r.hours[g.id] = h;
+            r.totalHours += h;
+          }
+        }
+
+        r.cost = itemValue(node, rates);
+      }
+
+      rows[node.id] = r;
+
+      add(acc, r);
+    }
+
+    return acc;
+  }
+
+  const total = calc(data.rows);
+
+  total.gradeCost = {};
+
+  for (const g of data.grades) {
+    total.gradeCost[g.id] = round2((total.hours[g.id] || 0) * (rates[g.id] || 0));
+  }
+
+  return { rows, total };
+}
+
+
+function feeTotal(data) {
+  return feeCalc(data).total.cost;
+}
+
+
+/* ----- Invoicing ----- */
+
+function acceptedFees(p) {
+
+  return sortedFees(p)
+    .map(fee => ({ fee, rev: acceptedRev(fee) }))
+    .filter(x => x.rev);
+}
+
+
+function issuedInvoices(p) {
+
+  return p.invoices
+    .filter(inv => inv.status !== 'draft')
+    .sort((a, b) => a.seq - b.seq);
+}
+
+
+function walkInvoiceRows(list, fn) {
+
+  for (const node of list) {
+
+    fn(node);
+
+    if (node.type === 'group') walkInvoiceRows(node.children, fn);
+  }
+}
+
+
+/* What each item had been invoiced up to (but not including) invoice `seq`. */
+
+function invoicedBefore(p, seq) {
+
+  const out = {};
+
+  for (const inv of issuedInvoices(p)) {
+
+    if (inv.seq >= seq || !inv.snap) continue;
+
+    for (const f of inv.snap.fees) {
+
+      walkInvoiceRows(f.rows, node => {
+
+        if (node.type === 'group') return;
+
+        const o = out[node.id] || (out[node.id] = { amount: 0, pct: 0 });
+
+        o.amount = round2(o.amount + node.thisInv);
+        o.pct    = node.pct;      // invoices are visited in order, so the last one wins
+      });
+    }
+  }
+
+  return out;
+}
+
+
+function feeUsedByIssuedInvoice(p, feeId) {
+  return issuedInvoices(p).some(inv => inv.snap && inv.snap.fees.some(f => f.feeId === feeId));
+}
+
+
+/*
+   The figures for an invoice. An issued invoice returns its frozen copy;
+   a draft is worked out live from the accepted fees and the % typed in.
+
+   Shape:
+     { fees: [ { feeId, label, revCode, rows, value, toDate, prev, thisInv } ],
+       value, toDate, prev, net, vatRate, vat, gross }
+
+   Row nodes: { id, type: 'group' | 'item', ref, text, value, pct, toDate, prev, thisInv, children }
+*/
+
+function invoiceFigures(p, inv) {
+
+  if (inv.status !== 'draft' && inv.snap) return inv.snap;
+
+  const before = invoicedBefore(p, inv.seq);
+
+  const fees = acceptedFees(p).map(({ fee, rev }) => {
+
+    const rates = rateMap(rev.snap.grades);
+    const refs  = numberRows(rev.snap.rows);
+
+    function build(list) {
+
+      return list.map(node => {
+
+        if (node.type === 'group') {
+
+          const children = build(node.children);
+
+          return totalsOf({
+            id: node.id, type: 'group', ref: refs[node.id], text: node.text, children,
+          }, children);
+        }
+
+        const value = itemValue(node, rates);
+        const prior = before[node.id] || { amount: 0, pct: 0 };
+
+        const typed = inv.pct[node.id];
+        const pct   = typed === undefined || typed === null ? prior.pct : typed;
+
+        const toDate = round2(value * pct / 100);
+
+        return {
+          id: node.id, type: 'item', ref: refs[node.id], text: node.text,
+          value, pct, toDate,
+          prev:    prior.amount,
+          thisInv: round2(toDate - prior.amount),
+        };
+      });
+    }
+
+    const rows = build(rev.snap.rows);
+
+    return totalsOf({
+      feeId: fee.id, label: feeLabel(fee), revCode: rev.code, rows,
+    }, rows);
+  });
+
+  const out = totalsOf({ fees }, fees);
+
+  out.net     = out.thisInv;
+  out.vatRate = +inv.vatRate || 0;
+  out.vat     = round2(out.net * out.vatRate / 100);
+  out.gross   = round2(out.net + out.vat);
+
+  return out;
+}
+
+
+/* Add up value / toDate / prev / thisInv over a list, and set pct from them. */
+
+function totalsOf(target, list) {
+
+  target.value   = round2(sum(list, x => x.value));
+  target.toDate  = round2(sum(list, x => x.toDate));
+  target.prev    = round2(sum(list, x => x.prev));
+  target.thisInv = round2(sum(list, x => x.thisInv));
+  target.pct     = target.value ? target.toDate / target.value * 100 : 0;
+
+  return target;
+}
+
+
+function invoiceDue(inv) {
+  return addDays(inv.date, +inv.termsDays || 0);
+}
+
+
+function isOverdue(inv) {
+  return inv.status === 'issued' && invoiceDue(inv) < todayISO();
+}
+
+
+function invoiceNumber(p, seq) {
+
+  const job = p.jobNo || 'JOB';
+
+  return (state.settings.invoiceFormat || '{job}-INV-{nn}')
+    .replace('{job}', job)
+    .replace('{nnn}', pad(seq, 3))
+    .replace('{nn}',  pad(seq, 2))
+    .replace('{n}',   String(seq));
+}
+
+
+/* Figures for the summary sidebar */
+
+function projectFigures(p) {
+
+  const fees = sortedFees(p).map(fee => {
+
+    const acc = acceptedRev(fee);
+    const last = latestRev(fee);
+
+    return {
+      fee,
+      accepted: !!acc,
+      value: feeTotal(acc ? acc.snap : fee),
+      status: acc ? 'accepted' : (last ? last.status : 'draft'),
+    };
+  });
+
+  const issued = issuedInvoices(p);
+
+  const today = todayISO();
+
+  return {
+    fees,
+    accepted:    round2(sum(fees.filter(f => f.accepted), f => f.value)),
+    invoiced:    round2(sum(issued, i => i.snap.net)),
+    paid:        round2(sum(issued.filter(i => i.status === 'paid'),   i => i.snap.gross)),
+    outstanding: round2(sum(issued.filter(i => i.status === 'issued'), i => i.snap.gross)),
+    overdue:     round2(sum(issued.filter(i => i.status === 'issued' && invoiceDue(i) < today), i => i.snap.gross)),
+    draft:       p.invoices.find(i => i.status === 'draft') || null,
+  };
+}
+
+
+
+
+/* ==========================================================================
+   7. RENDERING — SHELL, SIDEBAR, SUMMARY
+   ========================================================================== */
+
+function render() {
+
+  renderShell();
+  renderSidebar();
+  renderMain();
+  renderSummary();
+
+  saveWindowState();
+}
+
+
+/* Re-render without losing the caret in the field being typed in. */
+
+function renderKeepFocus() {
+
+  const active = document.activeElement;
+
+  const key   = active && active.dataset ? active.dataset.k || active.dataset.f || active.dataset.inv || active.dataset.fee : null;
+  const start = active && 'selectionStart' in active ? active.selectionStart : null;
+  const end   = active && 'selectionEnd'   in active ? active.selectionEnd   : null;
+
+  render();
+
+  if (!key) return;
+
+  const again = $('[data-k="' + key + '"], [data-f="' + key + '"], [data-inv="' + key + '"], [data-fee="' + key + '"]');
+
+  if (again) {
+
+    again.focus();
+
+    try {
+      if (start !== null) again.setSelectionRange(start, end);
+    }
+    catch (err) { /* not a text field */ }
+  }
+}
+
+
+function renderShell() {
+
+  $('#app-ver').textContent = 'v' + APP_VERSION;
+
+  $('#side').classList.toggle('hidden', !state.prefs.left);
+  $('#summary').classList.toggle('hidden', !state.prefs.right || !cur());
+
+  const p = cur();
+
+  // The toggles show whether each sidebar is on screen. The summary only
+  // exists while a project is open, so its toggle rests until then.
+  $('#toggle-left').setAttribute('aria-expanded', String(!!state.prefs.left));
+  $('#toggle-right').setAttribute('aria-expanded', String(!!(state.prefs.right && p)));
+  $('#toggle-right').disabled = !p;
+
+  // Export current project needs a project open
+  $('#menu-export-project').disabled = !p;
+
+  document.title = p ? (p.name || 'Untitled project') + ' — Fee Calculator' : 'Fee Calculator';
+
+  if (p && !lock.held) setStatus('Read-only: this project is open for editing in another window');
+}
+
+
+function setStatus(text) {
+  $('#status-save').textContent = text;
+}
+
+
+/* ----- Left sidebar ----- */
+
+function renderSidebar() {
+
+  const el = $('#side');
+  const p  = cur();
+
+  if (!p) {
+
+    const list = Object.values(state.projects)
+      .sort((a, b) => (b.updated || '').localeCompare(a.updated || ''));
+
+    el.innerHTML = `
+      <div class="side-head">
+        <span>Projects</span>
+        <button class="btn sm" data-act="new-project">New</button>
+      </div>
+
+      <div class="well">
+        ${list.length ? list.map(projectLinkHTML).join('') : '<div class="empty">No projects yet. Press New to start one.</div>'}
+      </div>`;
+
+    return;
+  }
+
+  const fees = sortedFees(p).map(fee => navHTML('fee', fee.id, feeLabel(fee, false), feeTagHTML(fee))).join('');
+
+  el.innerHTML = `
+    <button class="btn sm back" data-act="close-project">${ICON.left}All projects</button>
+
+    <div class="side-title">
+      ${esc(p.name || 'Untitled project')}
+      <div class="muted">${esc([p.jobNo, p.client].filter(Boolean).join(' · '))}</div>
+    </div>
+
+    <div class="well">
+
+      ${navHTML('details', '', 'Project details')}
+
+      <div class="proj">Fees</div>
+      ${fees}
+
+      <div class="proj">Invoicing</div>
+      ${navHTML('invoices', '', 'Invoices', invoicesTagHTML(p))}
+
+    </div>
+
+    <button class="btn sm" data-act="new-variation" ${canEdit() ? '' : 'disabled'}>${ICON.plus}Variation</button>`;
+}
+
+
+function projectLinkHTML(p) {
+
+  const busy = lockedElsewhere(p.id) ? ' <span class="tag info">open elsewhere</span>' : '';
+
+  return `
+    <a class="proj-link" data-act="open-project" data-id="${p.id}">
+      <div class="name">${esc(p.name || 'Untitled project')}${busy}</div>
+      <div class="meta">${esc([p.jobNo, p.client].filter(Boolean).join(' · ') || '—')}</div>
+    </a>`;
+}
+
+
+function navHTML(kind, id, label, tag = '') {
+
+  const v = state.view;
+
+  const active = v.kind === kind && (kind !== 'fee' || v.feeId === id);
+
+  return `
+    <a class="doc nav ${active ? 'active' : ''}" data-act="nav" data-kind="${kind}" data-id="${id}">
+      <span class="label">${esc(label)}</span>${tag}
+    </a>`;
+}
+
+
+function feeTagHTML(fee) {
+
+  const acc = acceptedRev(fee);
+
+  if (acc) return '<span class="tag ok">' + acc.code + ' accepted</span>';
+
+  const last = latestRev(fee);
+
+  if (!last)                     return '<span class="tag">Draft</span>';
+  if (last.status === 'sent')    return '<span class="tag warn">' + last.code + ' sent</span>';
+  if (last.status === 'rejected')return '<span class="tag fail">' + last.code + ' rejected</span>';
+
+  return '<span class="tag">' + last.code + '</span>';
+}
+
+
+function invoicesTagHTML(p) {
+
+  if (p.invoices.some(isOverdue))                return '<span class="tag fail">overdue</span>';
+  if (p.invoices.some(i => i.status === 'draft')) return '<span class="tag warn">draft</span>';
+  if (p.invoices.length)                         return '<span class="tag">' + p.invoices.length + '</span>';
+
+  return '';
+}
+
+
+/* ----- Right sidebar: project summary ----- */
+
+function renderSummary() {
+
+  const el = $('#summary');
+  const p  = cur();
+
+  if (!p) {
+    el.innerHTML = '';
+    return;
+  }
+
+  const f = projectFigures(p);
+
+  const share = f.accepted ? Math.min(100, f.invoiced / f.accepted * 100) : 0;
+
+  const feeRows = f.fees.map(x => `
+    <div class="sum-fee">
+      <span class="label">${esc(feeLabel(x.fee, false))}</span>
+      ${statusTagHTML(x.status)}
+      <span class="v">${money(x.value)}</span>
+    </div>`).join('');
+
+  el.innerHTML = `
+    <section class="card sum-card">
+      <h3>Fees</h3>
+      <div class="card-body">
+        ${feeRows}
+        <div class="sum-row rule big"><span>Accepted</span><span class="v">${money(f.accepted)}</span></div>
+      </div>
+    </section>
+
+    <section class="card sum-card">
+      <h3>Invoicing <span class="muted" style="margin-left:auto">excl. VAT</span></h3>
+      <div class="card-body">
+        <div class="sum-row"><span>Invoiced to date</span><span class="v">${money(f.invoiced)}</span></div>
+        <div class="meter"><span style="width: ${share.toFixed(1)}%"></span></div>
+        <div class="sum-row"><span class="muted">${pctText(share)} of accepted fees</span></div>
+        <div class="sum-row"><span>Left to invoice</span><span class="v">${money(f.accepted - f.invoiced)}</span></div>
+      </div>
+    </section>
+
+    <section class="card sum-card">
+      <h3>Payments <span class="muted" style="margin-left:auto">incl. VAT</span></h3>
+      <div class="card-body">
+        <div class="sum-row"><span>Paid</span><span class="v">${money(f.paid)}</span></div>
+        <div class="sum-row"><span>Outstanding</span><span class="v">${money(f.outstanding)}</span></div>
+        <div class="sum-row ${f.overdue ? 'neg' : ''}"><span>Overdue</span><span class="v">${money(f.overdue)}</span></div>
+      </div>
+    </section>`;
+}
+
+
+function statusTagHTML(status) {
+
+  const map = {
+    accepted:   '<span class="tag ok">accepted</span>',
+    sent:       '<span class="tag warn">sent</span>',
+    rejected:   '<span class="tag fail">rejected</span>',
+    superseded: '<span class="tag">superseded</span>',
+    draft:      '<span class="tag">draft</span>',
+    issued:     '<span class="tag warn">issued</span>',
+    paid:       '<span class="tag ok">paid</span>',
+    overdue:    '<span class="tag fail">overdue</span>',
+  };
+
+  return map[status] || '';
+}
+
+
+/* ----- Main area dispatcher ----- */
+
+function renderMain() {
+
+  const el = $('#main');
+  const p  = cur();
+
+  if (!p) {
+    el.innerHTML = welcomeHTML();
+    return;
+  }
+
+  let html = '';
+
+  if (!lock.held) {
+    html += `
+      <div class="banner">
+        This project is open for editing in another window. This is a read-only copy that follows its changes.
+        <button class="btn sm" data-act="take-over">Edit here instead</button>
+      </div>`;
+  }
+
+  const kind = state.view.kind;
+
+  if (kind === 'fee' && curFee()) html += feeViewHTML();
+  else if (kind === 'invoices')   html += invoicesViewHTML();
+  else                            html += detailsViewHTML();
+
+
+  // Redrawing replaces the scrolling tables, so keep their scroll position
+  // when the same fee or invoice is still on screen
+
+  const viewKey = JSON.stringify(state.view);
+  const scrolls = {};
+
+  if (viewKey === lastViewKey) {
+    for (const box of $$('.table-scroll, .inv-list-scroll', el)) {
+      scrolls[box.id] = [box.scrollTop, box.scrollLeft];
+    }
+  }
+
+  el.innerHTML = html;
+
+  for (const id in scrolls) {
+
+    const box = document.getElementById(id);
+
+    if (box) [box.scrollTop, box.scrollLeft] = scrolls[id];
+  }
+
+  lastViewKey = viewKey;
+
+  pinFooters();
+}
+
+
+let lastViewKey = '';
+
+
+/*
+   The footer rows of a scrolling table stick to the bottom of it. Each row
+   needs its own offset (the height of the rows below it), so measure them.
+*/
+
+function pinFooters() {
+
+  for (const table of $$('.table-scroll .grid-table')) {
+
+    const rows = [...table.querySelectorAll('tfoot tr')].reverse();
+
+    let bottom = 0;
+
+    for (const tr of rows) {
+
+      for (const td of tr.cells) td.style.bottom = bottom + 'px';
+
+      bottom += tr.getBoundingClientRect().height;
+    }
+  }
+}
+
+
+function welcomeHTML() {
+
+  return `
+    <section class="card welcome">
+      <h3>Fee calculator</h3>
+      <div class="card-body">
+        <p>Build fees from groups of items, with hours by staff grade or fixed sums.
+           Send them to the client as revisions, and invoice accepted fees by % complete.</p>
+        <p>Choose a project on the left, or start a new one.</p>
+        <span class="ring"><button class="btn primary" data-act="new-project">New project</button></span>
+      </div>
+    </section>`;
+}
+
+
+
+
+/* ==========================================================================
+   8. RENDERING — PROJECT DETAILS
+   ========================================================================== */
+
+function detailsViewHTML() {
+
+  const p  = cur();
+  const ro = canEdit() ? '' : 'readonly';
+
+  function field(key, label, opts = {}) {
+
+    const value = esc(p[key] || '');
+
+    const input = opts.textarea
+      ? '<textarea data-f="' + key + '" ' + ro + '>' + value + '</textarea>'
+      : '<input data-f="' + key + '" value="' + value + '" ' + ro + '>';
+
+    return '<div class="field' + (opts.wide ? ' wide' : '') + '">' +
+             '<label>' + esc(label) + '</label>' +
+             '<div class="inp' + (ro ? ' readonly' : '') + '">' + input + '</div>' +
+           '</div>';
+  }
+
+  return `
+    <section class="card">
+      <h3>Project details</h3>
+      <div class="card-body">
+
+        <div class="fields">
+          ${field('name',  'Project name', { wide: true })}
+          ${field('jobNo', 'Job number')}
+          ${field('poRef', 'Client order / PO reference')}
+          ${field('client', 'Client', { wide: true })}
+          ${field('clientAddress', 'Invoice address (as it should appear on invoices)', { textarea: true, wide: true })}
+          ${field('notes', 'Notes', { textarea: true, wide: true })}
+        </div>
+
+      </div>
+    </section>
+
+    <div class="toolbar">
+      <button class="btn danger" data-act="delete-project" ${canEdit() ? '' : 'disabled'}>Delete project…</button>
+    </div>`;
+}
+
+
+
+
+/* ==========================================================================
+   9. RENDERING — FEE VIEW
+   ========================================================================== */
+
+function feeViewHTML() {
+
+  const shown = shownFee();
+  const { fee, rev, data, editable } = shown;
+
+  const acc = acceptedRev(fee);
+
+  const calc = feeCalc(data);
+
+  return `
+    <section class="card">
+      <h3>
+        ${esc(feeLabel(fee, false))}
+        ${feeBadgeHTML(fee)}
+      </h3>
+
+      <div class="card-body">
+
+        <div class="fields three">
+          <div class="field wide">
+            <label>${fee.kind === 'original' ? 'Description' : 'Variation title'}</label>
+            <div class="inp"><input data-fee="title" value="${esc(fee.title || '')}" ${canEdit() ? '' : 'readonly'}></div>
+          </div>
+        </div>
+
+        <div style="height: 12px"></div>
+
+        ${revisionStripHTML(fee, rev, acc)}
+
+      </div>
+    </section>
+
+    ${editable ? feeToolbarHTML() : ''}
+
+    <div class="well table-scroll" id="fee-scroll">
+      ${feeTableHTML(data, calc, editable)}
+    </div>
+
+    ${editable ? `
+      <div class="hint">
+        New rows go inside the selected group, or after the selected item.
+        In a description: <kbd>Enter</kbd> adds an item below, <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> indent and outdent.
+        <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> moves a row. Drag the dotted handle at the left of a row to move it anywhere.
+      </div>` : ''}`;
+}
+
+
+function feeBadgeHTML(fee) {
+
+  const acc = acceptedRev(fee);
+
+  if (acc) return '<span class="badge"><span class="lamp"></span>Accepted ' + acc.code + '</span>';
+
+  const last = latestRev(fee);
+
+  if (!last) return '<span class="badge warn"><span class="lamp"></span>Not issued yet</span>';
+
+  if (last.status === 'rejected') return '<span class="badge fail"><span class="lamp"></span>' + last.code + ' rejected</span>';
+
+  return '<span class="badge warn"><span class="lamp"></span>' + last.code + ' with client</span>';
+}
+
+
+/* Revision switch, what is on screen, and the actions that apply to it. */
+
+function revisionStripHTML(fee, rev, acc) {
+
+  const buttons = [];
+
+  if (!acc) {
+    buttons.push('<button class="' + (!rev ? 'on' : '') + '" data-act="show-rev" data-id="">Working copy</button>');
+  }
+
+  for (const r of fee.revisions) {
+    buttons.push('<button class="' + (rev && rev.id === r.id ? 'on' : '') + '" data-act="show-rev" data-id="' + r.id + '">' + r.code + '</button>');
+  }
+
+  const seg = '<div class="seg" role="group" aria-label="Revision">' + buttons.join('') + '</div>';
+
+  const edit = canEdit();
+
+  let info = '';
+  let actions = [];
+
+  if (!rev) {
+
+    const next = nextRevCode(fee);
+
+    info = workingCopyInfo(fee);
+
+    actions.push('<span class="ring"><button class="btn primary" data-act="issue-rev" ' + (edit ? '' : 'disabled') + '>Issue as ' + next + '…</button></span>');
+  }
+  else {
+
+    info = '<b>' + rev.code + '</b> issued ' + fmtDate(rev.date) + ' &nbsp;' + statusTagHTML(rev.status) +
+           (rev.note ? ' &nbsp;<span class="muted">' + esc(rev.note) + '</span>' : '');
+
+    if (rev.status === 'accepted') {
+
+      actions.push('<button class="btn" data-act="unaccept-rev" ' + (edit ? '' : 'disabled') + '>Withdraw acceptance…</button>');
+    }
+    else if (!acc) {
+
+      actions.push('<button class="btn" data-act="accept-rev" ' + (edit ? '' : 'disabled') + '>Mark accepted</button>');
+
+      if (rev.status !== 'rejected') {
+        actions.push('<button class="btn" data-act="reject-rev" ' + (edit ? '' : 'disabled') + '>Mark rejected</button>');
+      }
+
+      actions.push('<button class="btn" data-act="restore-rev" ' + (edit ? '' : 'disabled') + '>Copy to working copy</button>');
+
+      if (rev === latestRev(fee)) {
+        actions.push('<button class="btn danger" data-act="delete-rev" ' + (edit ? '' : 'disabled') + '>Delete ' + rev.code + '</button>');
+      }
+    }
+  }
+
+  actions.push('<button class="btn" data-act="print-fee">Print</button>');
+
+  if (fee.kind === 'variation' && !acc) {
+    actions.push('<button class="btn danger" data-act="delete-variation" ' + (edit ? '' : 'disabled') + '>Delete variation…</button>');
+  }
+
+  return `
+    <div class="rev-line">
+      ${seg}
+      <span class="info" id="rev-info">${info}</span>
+    </div>
+    <div style="height: 10px"></div>
+    <div class="toolbar tight">${actions.join('')}</div>`;
+}
+
+
+function workingCopyInfo(fee) {
+
+  const last = latestRev(fee);
+
+  if (!last) return 'Working copy — not issued yet.';
+
+  return contentKey(fee) !== contentKey(last.snap)
+    ? 'Working copy — changed since ' + last.code + '.'
+    : 'Working copy — the same as ' + last.code + '.';
+}
+
+
+function feeToolbarHTML() {
+
+  return `
+    <div class="toolbar tight">
+      <button class="btn sm" data-act="add-row" data-type="group">${ICON.plus}Group</button>
+      <button class="btn sm" data-act="add-row" data-type="item">${ICON.plus}Item</button>
+      <button class="btn sm" data-act="add-row" data-type="sum">${ICON.plus}Fixed sum</button>
+      <span class="sep"></span>
+      <button class="btn sm" data-act="outdent" title="Alt+←">${ICON.outdent}Outdent</button>
+      <button class="btn sm" data-act="indent"  title="Alt+→">${ICON.indent}Indent</button>
+      <button class="btn sm" data-act="move" data-dir="-1" title="Move up (Alt+↑)" aria-label="Move up">${ICON.up}</button>
+      <button class="btn sm" data-act="move" data-dir="1"  title="Move down (Alt+↓)" aria-label="Move down">${ICON.down}</button>
+      <span class="sep"></span>
+      <button class="btn sm danger" data-act="delete-row">Delete row</button>
+      <span class="sep"></span>
+      <button class="btn sm" data-act="expand-all" data-open="1">Expand all</button>
+      <button class="btn sm" data-act="expand-all" data-open="0">Collapse all</button>
+    </div>`;
+}
+
+
+/* The hours table. Computed cells carry data-c so typing can update them in place.
+
+   Every cell in a grade column carries data-col="g:<grade id>" (and the Hours
+   and Cost columns "hrs" / "cost"), so the crosshair can tint a whole column
+   and the arrow keys can find the cell above or below. */
+
+function gradeClass(i) {
+  return 'g' + (i === 0 ? ' gfirst' : '');
+}
+
+function gradeCol(g) {
+  return 'data-col="g:' + g.id + '"';
+}
+
+
+function feeTableHTML(data, calc, editable) {
+
+  const grades = data.grades;
+  const refs   = numberRows(data.rows);
+  const span   = grades.length + 5;
+
+  const head = `
+    <tr>
+      <th></th>
+      <th>Ref</th>
+      <th>Description</th>
+      ${grades.map((g, i) => '<th class="num ' + gradeClass(i) + '" ' + gradeCol(g) + ' title="' + esc(g.name) + '">' + esc(g.code) + '</th>').join('')}
+      <th class="num g hrs" data-col="hrs">Hours</th>
+      <th class="num money cost" data-col="cost">Cost</th>
+    </tr>`;
+
+  const body = [];
+
+  walkVisible(data.rows, (node, depth) => {
+
+    // A little space above each top-level row, except the first
+    if (depth === 0 && body.length) {
+      body.push('<tr class="gap"><td colspan="' + span + '"></td></tr>');
+    }
+
+    body.push(feeRowHTML(node, depth, refs[node.id], calc.rows[node.id], grades, editable));
+  });
+
+  if (!body.length) {
+
+    body.push('<tr><td colspan="' + span + '" class="empty">' +
+      (editable ? 'Empty. Add a group or an item with the buttons above.' : 'This fee has no rows.') +
+      '</td></tr>');
+  }
+
+  const t = calc.total;
+
+  const ratesButton = editable ? '<button class="btn sm" data-act="edit-rates">Edit rates…</button> ' : '';
+
+  const foot = `
+    <tr>
+      <td colspan="3" class="label">Total hours</td>
+      ${grades.map((g, i) => '<td class="num ' + gradeClass(i) + '" ' + gradeCol(g) + ' data-c="t:h:' + g.id + '">' + short(t.hours[g.id]) + '</td>').join('')}
+      <td class="num g hrs" data-col="hrs" data-c="t:hrs">${short(t.totalHours)}</td>
+      <td class="money cost" data-col="cost"></td>
+    </tr>
+    <tr>
+      <td colspan="3" class="label">${ratesButton}Rate £/h</td>
+      ${grades.map((g, i) => '<td class="num ' + gradeClass(i) + '" ' + gradeCol(g) + '>' + esc(g.rate) + '</td>').join('')}
+      <td class="g hrs" data-col="hrs"></td>
+      <td class="num money cost muted" data-col="cost" data-c="t:fixed">${fixedNote(t.fixed)}</td>
+    </tr>
+    <tr class="grand">
+      <td colspan="3" class="label">Cost</td>
+      ${grades.map((g, i) => '<td class="num ' + gradeClass(i) + '" ' + gradeCol(g) + ' data-c="t:gc:' + g.id + '">' + money(t.gradeCost[g.id]).replace('.00', '') + '</td>').join('')}
+      <td class="g hrs" data-col="hrs"></td>
+      <td class="num money cost" data-col="cost" data-c="t:cost">${money(t.cost)}</td>
+    </tr>`;
+
+  return `
+    <table class="table flat grid-table" id="fee-table">
+      <thead>${head}</thead>
+      <tbody>${body.join('')}</tbody>
+      <tfoot>${foot}</tfoot>
+    </table>`;
+}
+
+
+/* Visit rows, skipping the children of collapsed groups */
+
+function walkVisible(list, fn, depth = 0) {
+
+  for (const node of list) {
+
+    fn(node, depth);
+
+    if (node.type === 'group' && !node.collapsed) walkVisible(node.children, fn, depth + 1);
+  }
+}
+
+
+function feeRowHTML(node, depth, ref, r, grades, editable) {
+
+  const isGroup = node.type === 'group';
+  const isSum   = node.type === 'sum';
+
+  const cls = [
+    isGroup ? 'group d' + Math.min(depth, 1) : '',
+    depth === 0 ? 'top' : '',
+    state.sel === node.id ? 'sel' : '',
+  ].join(' ');
+
+
+  // Description, with a caret for groups and indented by depth
+
+  const caret = isGroup
+    ? '<button class="caret" data-act="toggle" data-id="' + node.id + '" tabindex="-1" aria-label="' + (node.collapsed ? 'Expand' : 'Collapse') + '">' + (node.collapsed ? ICON.caretShut : ICON.caretOpen) + '</button>'
+    : '<span class="caret none"></span>';
+
+  const kind = isSum ? '<span class="kind">£</span>' : '';
+
+  const placeholder = isGroup ? 'Group' : isSum ? 'Fixed sum' : 'Item';
+
+  const text = editable
+    ? '<input class="cell text" data-k="t:' + node.id + '" data-col="desc" value="' + esc(node.text) + '" placeholder="' + placeholder + '">'
+    : '<span>' + (esc(node.text) || '<span class="muted">' + placeholder + '</span>') + '</span>';
+
+  const desc = '<div class="desc-wrap" style="padding-left: ' + (depth * 18) + 'px">' + caret + kind + text + '</div>';
+
+
+  // Grade cells
+
+  const gradeCells = grades.map((g, i) => {
+
+    const at = gradeClass(i) + '" ' + gradeCol(g);
+
+    if (isGroup) {
+      return '<td class="num sub ' + at + ' data-c="r:' + node.id + ':h:' + g.id + '">' + short(r.hours[g.id]) + '</td>';
+    }
+
+    if (isSum) return '<td class="na ' + at + '></td>';
+
+    const h = (node.hours || {})[g.id];
+
+    return editable
+      ? '<td class="' + at + '><input class="cell" data-k="h:' + node.id + ':' + g.id + '" data-col="g:' + g.id + '" inputmode="decimal" value="' + (h ? esc(h) : '') + '"></td>'
+      : '<td class="num ' + at + '>' + short(h) + '</td>';
+
+  }).join('');
+
+
+  // Hours, then cost. A fixed sum's amount is typed straight into its cost cell.
+
+  const hours = isSum
+    ? '<td class="g hrs na" data-col="hrs"></td>'
+    : '<td class="num g hrs' + (isGroup ? ' sub' : '') + '" data-col="hrs" data-c="r:' + node.id + ':hrs">' + short(r.totalHours) + '</td>';
+
+  let cost;
+
+  if (isSum && editable) {
+    cost = '<td class="money cost" data-col="cost"><input class="cell" data-k="a:' + node.id + '" data-col="cost" inputmode="decimal" placeholder="£" value="' + (node.amount ?? '') + '"></td>';
+  }
+  else {
+    cost = '<td class="num money cost' + (isGroup ? ' sub' : '') + '" data-col="cost" data-c="r:' + node.id + ':cost">' + money(r.cost) + '</td>';
+  }
+
+
+  return `
+    <tr class="${cls}" data-id="${node.id}">
+      <td class="grip" title="${editable ? 'Drag to move' : ''}">${editable ? ICON.grip : ''}</td>
+      <td class="ref">${ref}</td>
+      <td class="desc" data-col="desc">${desc}</td>
+      ${gradeCells}
+      ${hours}
+      ${cost}
+    </tr>`;
+}
+
+
+/* Under the rates: how much of the total is fixed sums, if any. */
+
+function fixedNote(fixed) {
+  return fixed ? 'incl. ' + money(fixed) + ' fixed' : '';
+}
+
+
+/* After typing, refresh the computed cells in place (no re-render, so the caret stays put). */
+
+function updateFeeComputed() {
+
+  const shown = shownFee();
+
+  if (!shown) return;
+
+  const calc   = feeCalc(shown.data);
+  const grades = shown.data.grades;
+
+  const map = {};
+
+  for (const id in calc.rows) {
+
+    const r = calc.rows[id];
+
+    for (const g of grades) map['r:' + id + ':h:' + g.id] = short(r.hours[g.id]);
+
+    map['r:' + id + ':hrs']   = short(r.totalHours);
+    map['r:' + id + ':cost']  = money(r.cost);
+  }
+
+  const t = calc.total;
+
+  for (const g of grades) {
+    map['t:h:'  + g.id] = short(t.hours[g.id]);
+    map['t:gc:' + g.id] = money(t.gradeCost[g.id]).replace('.00', '');
+  }
+
+  map['t:hrs']   = short(t.totalHours);
+  map['t:fixed'] = fixedNote(t.fixed);
+  map['t:cost']  = money(t.cost);
+
+  fillComputed(map);
+
+  const info = $('#rev-info');
+
+  if (info && !shown.rev) info.textContent = workingCopyInfo(shown.fee);
+
+  renderSummary();
+}
+
+
+function fillComputed(map) {
+
+  for (const el of $$('[data-c]')) {
+
+    const v = map[el.dataset.c];
+
+    if (v === undefined) continue;
+
+    if (typeof v === 'object') {
+      el.textContent = v.text;
+      el.classList.toggle('neg', !!v.neg);
+    }
+    else {
+      el.textContent = v;
+    }
+  }
+}
+
+
+
+
+/* ==========================================================================
+   10. RENDERING — INVOICES
+   ========================================================================== */
+
+function invoicesViewHTML() {
+
+  const p = cur();
+
+  const list = [...p.invoices].sort((a, b) => b.seq - a.seq);
+
+  if (!state.view.invoiceId && list.length) state.view.invoiceId = list[0].id;
+
+  const inv = p.invoices.find(i => i.id === state.view.invoiceId) || null;
+
+  const hasDraft    = p.invoices.some(i => i.status === 'draft');
+  const hasAccepted = acceptedFees(p).length > 0;
+
+  const rows = list.map(i => {
+
+    const fig    = invoiceFigures(p, i);
+    const status = isOverdue(i) ? 'overdue' : i.status;
+
+    return `
+      <tr class="${inv && inv.id === i.id ? 'sel' : ''}" data-act="pick-invoice" data-id="${i.id}">
+        <td>${esc(i.number)}</td>
+        <td>${fmtDate(i.date)}</td>
+        <td>${fmtDate(invoiceDue(i))}</td>
+        <td>${statusTagHTML(status)}${i.status === 'paid' ? ' <span class="muted">' + fmtDate(i.paidDate) + '</span>' : ''}</td>
+        <td class="num" data-c="l:${i.id}:net">${money(fig.net)}</td>
+        <td class="num" data-c="l:${i.id}:gross">${money(fig.gross)}</td>
+      </tr>`;
+  }).join('');
+
+  const newBtnNote = !hasAccepted ? 'Accept a fee first: invoices are raised against accepted fees.'
+                   : hasDraft     ? 'Issue or delete the draft before starting another.'
+                   : '';
+
+  return `
+    <section class="card">
+      <h3>
+        Invoices
+        <span style="margin-left: auto"></span>
+        <button class="btn sm" data-act="new-invoice" ${canEdit() && hasAccepted && !hasDraft ? '' : 'disabled'} title="${esc(newBtnNote)}">${ICON.plus}New invoice</button>
+      </h3>
+      <div class="card-body tight">
+        ${list.length ? `
+          <div class="well inv-list-scroll" id="inv-list-scroll">
+            <table class="table flat inv-list">
+              <thead>
+                <tr>
+                  <th>Number</th><th>Date</th><th>Due</th><th>Status</th>
+                  <th class="num">Net</th><th class="num">Total incl. VAT</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>` : '<div class="empty">No invoices yet. ' + esc(newBtnNote) + '</div>'}
+      </div>
+    </section>
+
+    ${inv ? invoiceDetailHTML(p, inv) : ''}`;
+}
+
+
+/*
+   The open invoice: a one-line summary of its details with the actions
+   beside it. The details themselves are edited in a panel (Edit details…).
+*/
+
+function invoiceDetailHTML(p, inv) {
+
+  const draft    = inv.status === 'draft';
+  const editable = draft && canEdit();
+  const edit     = canEdit();
+
+  const fig = invoiceFigures(p, inv);
+
+
+  // One-line summary
+
+  const parts = [
+    'Dated ' + fmtDate(inv.date),
+    'due ' + fmtDate(invoiceDue(inv)) + ' (' + esc(inv.termsDays) + ' days)',
+    inv.ref ? 'ref. ' + esc(inv.ref) : '',
+    'VAT ' + esc(inv.vatRate) + '%',
+  ].filter(Boolean);
+
+  const summary = parts.join(' · ') +
+    (inv.note ? '<div class="muted">' + esc(inv.note) + '</div>' : '');
+
+
+  // Actions by status
+
+  const actions = [];
+
+  if (draft) {
+    actions.push('<button class="btn" data-act="edit-invoice" ' + (edit ? '' : 'disabled') + '>Edit details…</button>');
+    actions.push('<span class="ring"><button class="btn primary" data-act="issue-invoice" ' + (edit ? '' : 'disabled') + '>Issue invoice…</button></span>');
+    actions.push('<button class="btn" data-act="print-invoice">Print draft</button>');
+    actions.push('<button class="btn danger" data-act="delete-invoice" ' + (edit ? '' : 'disabled') + '>Delete draft</button>');
+  }
+  else {
+    actions.push('<button class="btn" data-act="print-invoice">Print</button>');
+
+    if (inv.status === 'issued') {
+
+      actions.push('<button class="btn" data-act="mark-paid" ' + (edit ? '' : 'disabled') + '>Mark paid…</button>');
+
+      const latest      = issuedInvoices(p).slice(-1)[0];
+      const draftExists = p.invoices.some(i => i.status === 'draft');
+
+      if (latest === inv && !draftExists) {
+        actions.push('<button class="btn" data-act="unissue-invoice" ' + (edit ? '' : 'disabled') + '>Return to draft…</button>');
+      }
+    }
+    else {
+      actions.push('<button class="btn" data-act="unpay-invoice" ' + (edit ? '' : 'disabled') + '>Mark unpaid</button>');
+    }
+  }
+
+
+  return `
+    <section class="card">
+      <h3>${esc(inv.number)} <span id="inv-badge" style="margin-left: auto">${invoiceBadgeHTML(inv, fig)}</span></h3>
+      <div class="card-body tight">
+        <div class="inv-line">
+          <div class="inv-summary">${summary}</div>
+          <div class="toolbar tight">${actions.join('')}</div>
+        </div>
+      </div>
+    </section>
+
+    ${editable ? `
+      <div class="toolbar tight">
+        <span class="hint">Type the % complete to date for each item. Blank keeps the % from the last invoice.</span>
+        <span class="spacer"></span>
+        <button class="btn sm" data-act="pct-reset">Clear this invoice's %</button>
+      </div>` : ''}
+
+    <div class="well table-scroll" id="inv-scroll">
+      ${invoiceTableHTML(fig, editable)}
+    </div>`;
+}
+
+
+/* Status plate: for a draft it also warns about credits (a % lowered since the last invoice). */
+
+function invoiceBadgeHTML(inv, fig) {
+
+  if (inv.status === 'paid')  return '<span class="badge"><span class="lamp"></span>Paid ' + fmtDate(inv.paidDate) + '</span>';
+  if (isOverdue(inv))         return '<span class="badge fail"><span class="lamp"></span>Overdue</span>';
+  if (inv.status !== 'draft') return '<span class="badge warn"><span class="lamp"></span>Issued — awaiting payment</span>';
+
+  let credit = false;
+
+  for (const f of fig.fees) {
+    walkInvoiceRows(f.rows, n => {
+      if (n.type === 'item' && n.thisInv < 0) credit = true;
+    });
+  }
+
+  return credit
+    ? '<span class="badge warn"><span class="lamp"></span>Includes a credit (a % was lowered)</span>'
+    : '<span class="badge warn"><span class="lamp"></span>Draft</span>';
+}
+
+
+/*
+   The % table. Each fee starts with a gap and a heading band; each
+   top-level group or item in a fee has a firm rule above it.
+*/
+
+function invoiceTableHTML(fig, editable) {
+
+  const rows = [];
+
+  fig.fees.forEach((f, index) => {
+
+    if (index > 0) rows.push('<tr class="gap"><td colspan="7"></td></tr>');
+
+    rows.push(`
+      <tr class="feehead">
+        <td></td>
+        <td>${esc(f.label)} <span class="muted">(${esc(f.revCode)})</span></td>
+        <td class="num money vl">${money(f.value)}</td>
+        <td class="num pctcol vl" data-col="pct" data-c="f:${f.feeId}:pct">${pctText(f.pct)}</td>
+        <td class="num money vl" data-c="f:${f.feeId}:toDate">${money(f.toDate)}</td>
+        <td class="num money vl">${money(f.prev)}</td>
+        <td class="num money vl" data-c="f:${f.feeId}:this">${money(f.thisInv)}</td>
+      </tr>`);
+
+    (function add(list, depth) {
+
+      for (const n of list) {
+
+        const isGroup = n.type === 'group';
+
+        const pctCell = isGroup
+          ? '<td class="num sub pctcol vl" data-col="pct" data-c="i:' + n.id + ':pct">' + pctText(n.pct) + '</td>'
+          : editable
+            ? '<td class="num pctcol vl" data-col="pct"><input class="cell pct" data-k="pct:' + n.id + '" data-col="pct" inputmode="decimal" value="' + short(n.pct) + '" placeholder="0"></td>'
+            : '<td class="num pctcol vl" data-col="pct">' + pctText(n.pct) + '</td>';
+
+        const sub = isGroup ? ' sub' : '';
+
+        const cls = [isGroup ? 'group d1' : '', depth === 1 ? 'top' : ''].join(' ');
+
+        rows.push(`
+          <tr class="${cls}">
+            <td class="ref">${esc(n.ref)}</td>
+            <td class="desc"><div style="padding-left: ${(depth - 1) * 18}px">${esc(n.text) || '<span class="muted">—</span>'}</div></td>
+            <td class="num money vl${sub}">${money(n.value)}</td>
+            ${pctCell}
+            <td class="num money vl${sub}" data-c="i:${n.id}:toDate">${money(n.toDate)}</td>
+            <td class="num money vl${sub}">${money(n.prev)}</td>
+            <td class="num money vl${sub}${n.thisInv < 0 ? ' neg' : ''}" data-c="i:${n.id}:this">${money(n.thisInv)}</td>
+          </tr>`);
+
+        if (isGroup) add(n.children, depth + 1);
+      }
+
+    })(f.rows, 1);
+  });
+
+  return `
+    <table class="table flat grid-table" id="inv-table">
+      <thead>
+        <tr>
+          <th>Ref</th>
+          <th>Description</th>
+          <th class="num money vl">Fee value</th>
+          <th class="num pctcol vl" data-col="pct">% to date</th>
+          <th class="num money vl">Value to date</th>
+          <th class="num money vl">Previously invoiced</th>
+          <th class="num money vl">This invoice</th>
+        </tr>
+      </thead>
+      <tbody>${rows.join('')}</tbody>
+      <tfoot>
+        <tr>
+          <td colspan="2" class="label">Totals</td>
+          <td class="num money vl">${money(fig.value)}</td>
+          <td class="num pctcol vl" data-col="pct" data-c="inv:pct">${pctText(fig.pct)}</td>
+          <td class="num money vl" data-c="inv:toDate">${money(fig.toDate)}</td>
+          <td class="num money vl">${money(fig.prev)}</td>
+          <td class="num money vl" data-c="inv:net">${money(fig.net)}</td>
+        </tr>
+        <tr>
+          <td colspan="6" class="label">VAT at ${esc(fig.vatRate)}%</td>
+          <td class="num money vl" data-c="inv:vat">${money(fig.vat)}</td>
+        </tr>
+        <tr class="grand">
+          <td colspan="6" class="label">Total due</td>
+          <td class="num money vl" data-c="inv:gross">${money(fig.gross)}</td>
+        </tr>
+      </tfoot>
+    </table>`;
+}
+
+
+function updateInvoiceComputed() {
+
+  const p   = cur();
+  const inv = p && p.invoices.find(i => i.id === state.view.invoiceId);
+
+  if (!inv) return;
+
+  const fig = invoiceFigures(p, inv);
+
+  const map = {};
+
+  for (const f of fig.fees) {
+
+    map['f:' + f.feeId + ':pct']    = pctText(f.pct);
+    map['f:' + f.feeId + ':toDate'] = money(f.toDate);
+    map['f:' + f.feeId + ':this']   = { text: money(f.thisInv), neg: f.thisInv < 0 };
+
+    walkInvoiceRows(f.rows, n => {
+      map['i:' + n.id + ':pct']    = pctText(n.pct);
+      map['i:' + n.id + ':toDate'] = money(n.toDate);
+      map['i:' + n.id + ':this']   = { text: money(n.thisInv), neg: n.thisInv < 0 };
+    });
+  }
+
+  map['inv:pct']    = pctText(fig.pct);
+  map['inv:toDate'] = money(fig.toDate);
+  map['inv:net']    = { text: money(fig.net), neg: fig.net < 0 };
+  map['inv:vat']    = money(fig.vat);
+  map['inv:gross']  = money(fig.gross);
+
+  map['l:' + inv.id + ':net']   = money(fig.net);
+  map['l:' + inv.id + ':gross'] = money(fig.gross);
+
+  fillComputed(map);
+
+  const badge = $('#inv-badge');
+
+  if (badge) badge.innerHTML = invoiceBadgeHTML(inv, fig);
+}
+
+
+
+
+/* ==========================================================================
+   11. FEE EDITING — ROWS, KEYBOARD, DRAG
+   ========================================================================== */
+
+function editableFee() {
+
+  const shown = shownFee();
+
+  return shown && shown.editable ? shown.fee : null;
+}
+
+
+function focusDesc(id) {
+
+  const el = $('[data-k="t:' + id + '"]');
+
+  if (el) el.focus();
+}
+
+
+function addRow(type) {
+
+  const fee = editableFee();
+
+  if (!fee) return;
+
+  const node = newNode(type);
+  const hit  = state.sel ? findNode(fee.rows, state.sel) : null;
+
+  if (!hit) {
+    fee.rows.push(node);
+  }
+  else if (hit.node.type === 'group' && !hit.node.collapsed) {
+    hit.node.children.push(node);
+  }
+  else {
+    const list = listOf(fee.rows, hit.parent);
+    list.splice(list.indexOf(hit.node) + 1, 0, node);
+  }
+
+  state.sel = node.id;
+
+  touch();
+  render();
+  focusDesc(node.id);
+}
+
+
+/* Enter in a description: a new item straight after this row (or first in a group). */
+
+function addItemAfter(id) {
+
+  const fee = editableFee();
+  const hit = fee && findNode(fee.rows, id);
+
+  if (!hit) return;
+
+  const node = newNode('item');
+
+  if (hit.node.type === 'group' && !hit.node.collapsed) {
+    hit.node.children.unshift(node);
+  }
+  else {
+    const list = listOf(fee.rows, hit.parent);
+    list.splice(list.indexOf(hit.node) + 1, 0, node);
+  }
+
+  state.sel = node.id;
+
+  touch();
+  render();
+  focusDesc(node.id);
+}
+
+
+async function deleteRow() {
+
+  const fee = editableFee();
+  const hit = fee && state.sel ? findNode(fee.rows, state.sel) : null;
+
+  if (!hit) {
+    toast('Select a row first.');
+    return;
+  }
+
+  if (hit.node.type === 'group' && hit.node.children.length) {
+
+    const ok = await confirmBox('Delete group', 'Delete “' + esc(hit.node.text || 'Group') + '” and everything in it?', 'Delete', true);
+
+    if (!ok) return;
+  }
+
+  const list = listOf(fee.rows, hit.parent);
+  const i    = list.indexOf(hit.node);
+
+  list.splice(i, 1);
+
+  const next = list[i] || list[i - 1] || hit.parent;
+
+  state.sel = next ? next.id : null;
+
+  touch();
+  render();
+}
+
+
+function indentRow() {
+
+  const fee = editableFee();
+  const hit = fee && state.sel ? findNode(fee.rows, state.sel) : null;
+
+  if (!hit) return;
+
+  const list = listOf(fee.rows, hit.parent);
+  const i    = list.indexOf(hit.node);
+  const prev = list[i - 1];
+
+  if (!prev || prev.type !== 'group') {
+    toast('Indent moves a row into the group just above it.');
+    return;
+  }
+
+  list.splice(i, 1);
+  prev.children.push(hit.node);
+  prev.collapsed = false;
+
+  touch();
+  renderKeepFocus();
+}
+
+
+function outdentRow() {
+
+  const fee = editableFee();
+  const hit = fee && state.sel ? findNode(fee.rows, state.sel) : null;
+
+  if (!hit || !hit.parent) return;
+
+  const grand = findNode(fee.rows, hit.parent.id);
+  const outer = listOf(fee.rows, grand.parent);
+
+  hit.parent.children.splice(hit.parent.children.indexOf(hit.node), 1);
+  outer.splice(outer.indexOf(hit.parent) + 1, 0, hit.node);
+
+  touch();
+  renderKeepFocus();
+}
+
+
+function moveRow(dir) {
+
+  const fee = editableFee();
+  const hit = fee && state.sel ? findNode(fee.rows, state.sel) : null;
+
+  if (!hit) return;
+
+  const list = listOf(fee.rows, hit.parent);
+  const i    = list.indexOf(hit.node);
+  const j    = i + dir;
+
+  if (j < 0 || j >= list.length) return;
+
+  [list[i], list[j]] = [list[j], list[i]];
+
+  touch();
+  renderKeepFocus();
+}
+
+
+/* Move a node next to (or into) another. Refuses to drop a group into itself. */
+
+function moveNode(rows, id, targetId, where) {
+
+  if (id === targetId) return false;
+
+  const src = findNode(rows, id);
+
+  if (!src) return false;
+
+  if (src.node.type === 'group' && containsId(src.node, targetId)) return false;
+
+  const from = listOf(rows, src.parent);
+
+  from.splice(from.indexOf(src.node), 1);
+
+  const tgt = findNode(rows, targetId);
+
+  if (where === 'into') {
+
+    if (tgt.node.collapsed) tgt.node.children.push(src.node);
+    else                    tgt.node.children.unshift(src.node);
+
+    tgt.node.collapsed = false;
+  }
+  else {
+
+    const to = listOf(rows, tgt.parent);
+    const i  = to.indexOf(tgt.node);
+
+    to.splice(where === 'before' ? i : i + 1, 0, src.node);
+  }
+
+  return true;
+}
+
+
+/* ----- Typing in the fee table ----- */
+
+function onFeeInput(el) {
+
+  const fee = editableFee();
+
+  if (!fee) return;
+
+  const [kind, id, gid] = el.dataset.k.split(':');
+
+  if (kind === 'rate') {
+
+    const g = fee.grades.find(x => x.id === id);
+    const n = parseNum(el.value);
+
+    el.classList.toggle('bad', Number.isNaN(n) || n < 0);
+
+    if (g && n !== null && !Number.isNaN(n) && n >= 0) g.rate = n;
+  }
+  else {
+
+    const hit = findNode(fee.rows, id);
+
+    if (!hit) return;
+
+    const node = hit.node;
+
+    if (kind === 't') {
+      node.text = el.value;
+    }
+    else if (kind === 'h') {
+
+      const n = parseNum(el.value);
+      const bad = Number.isNaN(n) || (n !== null && n < 0);
+
+      el.classList.toggle('bad', bad);
+
+      if (!bad) {
+        if (n === null || n === 0) delete node.hours[gid];
+        else                       node.hours[gid] = n;
+      }
+    }
+    else if (kind === 'a') {
+
+      const n = parseNum(el.value);
+
+      el.classList.toggle('bad', Number.isNaN(n));
+
+      if (!Number.isNaN(n)) node.amount = n;
+    }
+  }
+
+  touch();
+  updateFeeComputed();
+}
+
+
+/* Keys in any grid input. Arrow keys and Enter move like a spreadsheet. */
+
+function onGridKey(e) {
+
+  const el = e.target;
+
+  if (!el.matches('.grid-table input[data-k]')) return;
+
+  const kind = el.dataset.k.split(':')[0];
+  const row  = el.closest('tr[data-id]');
+
+
+  // Structure shortcuts (fee table only)
+
+  if (row && kind === 't') {
+
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      state.sel = row.dataset.id;
+      e.shiftKey ? outdentRow() : indentRow();
+      return;
+    }
+
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      addItemAfter(row.dataset.id);
+      return;
+    }
+  }
+
+  if (row && e.altKey) {
+
+    const actions = {
+      ArrowUp:    () => moveRow(-1),
+      ArrowDown:  () => moveRow(1),
+      ArrowLeft:  () => outdentRow(),
+      ArrowRight: () => indentRow(),
+    };
+
+    if (actions[e.key]) {
+      e.preventDefault();
+      state.sel = row.dataset.id;
+      actions[e.key]();
+      return;
+    }
+  }
+
+
+  // Moving between cells
+
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Enter') {
+    e.preventDefault();
+    moveVertical(el, e.key === 'ArrowUp' ? -1 : 1);
+    return;
+  }
+
+  if (e.key === 'ArrowLeft' && el.selectionStart === 0 && el.selectionEnd === 0) {
+    if (moveHorizontal(el, -1)) e.preventDefault();
+  }
+
+  if (e.key === 'ArrowRight' && el.selectionStart === el.value.length) {
+    if (moveHorizontal(el, 1)) e.preventDefault();
+  }
+}
+
+
+function moveVertical(el, dir) {
+
+  const col  = el.closest('td').dataset.col || el.dataset.col;
+  const rows = $$('tr', el.closest('table'));
+
+  for (let i = rows.indexOf(el.closest('tr')) + dir; i >= 0 && i < rows.length; i += dir) {
+
+    const next = rows[i].querySelector('input[data-col="' + col + '"]');
+
+    if (next) {
+      next.focus();
+      next.select();
+      return true;
+    }
+  }
+
+  return false;
+}
+
+
+function moveHorizontal(el, dir) {
+
+  const inputs = $$('input[data-k]', el.closest('tr'));
+  const next   = inputs[inputs.indexOf(el) + dir];
+
+  if (!next) return false;
+
+  next.focus();
+  next.select();
+
+  return true;
+}
+
+
+/* ----- Selecting rows ----- */
+
+function selectRow(id) {
+
+  if (state.sel === id) return;
+
+  state.sel = id;
+
+  for (const tr of $$('#fee-table tbody tr')) {
+    tr.classList.toggle('sel', tr.dataset.id === id);
+  }
+}
+
+
+/* ----- Dragging rows by the ⋮⋮ handle (pointer events: reliable on file://) ----- */
+
+let drag = null;
+
+
+function onGripDown(e) {
+
+  const grip = e.target.closest('#fee-table td.grip');
+
+  if (!grip || !editableFee()) return;
+
+  e.preventDefault();
+
+  const tr = grip.closest('tr');
+
+  drag = { id: tr.dataset.id, target: null, where: null };
+
+  tr.classList.add('dragging');
+  selectRow(tr.dataset.id);
+
+  document.addEventListener('pointermove', onDragMove);
+  document.addEventListener('pointerup', onDragEnd, { once: true });
+}
+
+
+function clearDropMarks() {
+
+  for (const tr of $$('#fee-table tr')) {
+    tr.classList.remove('drop-before', 'drop-after', 'drop-into');
+  }
+}
+
+
+function onDragMove(e) {
+
+  clearDropMarks();
+
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  const tr    = under && under.closest('#fee-table tbody tr[data-id]');
+
+  if (!tr || tr.dataset.id === drag.id) {
+    drag.target = null;
+    return;
+  }
+
+  const box = tr.getBoundingClientRect();
+  const y   = (e.clientY - box.top) / box.height;
+
+  if (tr.classList.contains('group')) drag.where = y < 0.3 ? 'before' : 'into';
+  else                                drag.where = y < 0.5 ? 'before' : 'after';
+
+  drag.target = tr.dataset.id;
+
+  tr.classList.add('drop-' + drag.where);
+}
+
+
+function onDragEnd() {
+
+  document.removeEventListener('pointermove', onDragMove);
+
+  clearDropMarks();
+
+  const fee = editableFee();
+
+  if (fee && drag && drag.target) {
+
+    if (moveNode(fee.rows, drag.id, drag.target, drag.where)) touch();
+    else toast('A group cannot be moved inside itself.');
+  }
+
+  drag = null;
+
+  render();
+}
+
+
+/* ----- Other fee actions ----- */
+
+function toggleGroup(id) {
+
+  const shown = shownFee();
+  const hit   = shown && findNode(shown.data.rows, id);
+
+  if (!hit) return;
+
+  hit.node.collapsed = !hit.node.collapsed;
+
+  // Collapsing is only a view setting; it is saved with the working copy when editable
+  if (shown.editable) touch();
+
+  render();
+}
+
+
+function expandAll(open) {
+
+  const fee = editableFee();
+
+  if (!fee) return;
+
+  walk(fee.rows, n => {
+    if (n.type === 'group') n.collapsed = !open;
+  });
+
+  touch();
+  render();
+}
+
+
+/*
+   The fee's own rates, edited in a panel so they can't be changed by a stray
+   keystroke in the table. "Use Settings" swaps in the default grades and
+   rates; hours on grades that are still in the list are kept.
+*/
+
+async function editRates() {
+
+  const fee = editableFee();
+
+  if (!fee) return;
+
+  let grades = clone(fee.grades);
+
+
+  function rowsHTML() {
+
+    return grades.map((g, i) => `
+      <tr>
+        <td><b>${esc(g.code)}</b></td>
+        <td>${esc(g.name)}</td>
+        <td><div class="inp"><input data-rate="${i}" inputmode="decimal" value="${esc(g.rate)}"><span class="unit">£/h</span></div></td>
+      </tr>`).join('');
+  }
+
+
+  const r = await dialog({
+    title: 'Rates for ' + feeLabel(fee, false),
+    body: `
+      <p>These rates apply to this fee only. The defaults for new fees are in Settings.</p>
+      <div class="well">
+        <table class="table flat">
+          <thead><tr><th style="width: 70px">Grade</th><th>Name</th><th style="width: 130px">Rate</th></tr></thead>
+          <tbody id="rates-body">${rowsHTML()}</tbody>
+        </table>
+      </div>
+      <div style="height: 10px"></div>
+      <button class="btn sm" id="rates-from-settings">Use the grades and rates from Settings</button>`,
+    buttons: [
+      { label: 'Cancel', value: null },
+      { label: 'Save rates', value: 'ok', primary: true },
+    ],
+    onOpen(box) {
+
+      box.addEventListener('input', e => {
+
+        const i = e.target.dataset.rate;
+
+        if (i === undefined) return;
+
+        const n = parseNum(e.target.value);
+        const bad = n === null || Number.isNaN(n) || n < 0;
+
+        e.target.closest('.inp').style.borderColor = bad ? 'var(--sp-red)' : '';
+
+        if (!bad) grades[+i].rate = n;
+      });
+
+      $('#rates-from-settings', box).addEventListener('click', () => {
+        grades = clone(state.settings.grades);
+        $('#rates-body', box).innerHTML = rowsHTML();
+      });
+    },
+  });
+
+  if (r.value !== 'ok') return;
+
+  fee.grades = grades;
+
+  touch();
+  render();
+  toast('Rates saved for ' + feeLabel(fee, false) + '.');
+}
+
+
+async function newVariation() {
+
+  const p = cur();
+
+  if (!canEdit()) return;
+
+  // Where the new variation's rates can come from
+  const original = p.fees.find(f => f.kind === 'original');
+  const latest   = sortedFees(p).filter(f => f.kind === 'variation').pop() || null;
+
+  const sources = [
+    { key: 'original', label: 'Original fee',                    grades: original ? original.grades : null },
+    { key: 'latest',   label: latest ? feeLabel(latest, false) : '', grades: latest ? latest.grades : null },
+    { key: 'settings', label: 'Settings (default rates)',        grades: state.settings.grades },
+  ].filter(s => s.grades);
+
+  const options = sources.map(s => '<option value="' + s.key + '">' + esc(s.label) + '</option>').join('');
+
+  const r = await dialog({
+    title: 'New variation',
+    body: `
+      <div class="fields">
+        ${fieldHTML('v-title', 'Title', '', { placeholder: 'e.g. Additional parapet design', wide: true })}
+        <div class="field wide">
+          <label for="v-rates">Rates from</label>
+          <div class="inp"><select id="v-rates">${options}</select></div>
+        </div>
+      </div>
+      <p class="hint" style="margin-top: 8px">The rates are copied in; change them afterwards with Edit rates.</p>`,
+    buttons: [
+      { label: 'Cancel', value: null },
+      { label: 'Create', value: 'ok', primary: true },
+    ],
+  });
+
+  if (r.value !== 'ok') return;
+
+  const number = Math.max(0, ...p.fees.filter(f => f.kind === 'variation').map(f => f.number)) + 1;
+
+  const source = sources.find(s => s.key === $('#v-rates', r.box).value) || sources[0];
+
+  const fee = {
+    id: uid(),
+    kind: 'variation',
+    number,
+    title: $('#v-title', r.box).value.trim(),
+    grades: clone(source.grades),
+    rows: [],
+    revisions: [],
+  };
+
+  p.fees.push(fee);
+
+  state.view = { kind: 'fee', feeId: fee.id, revId: null, invoiceId: null };
+  state.sel  = null;
+
+  touch();
+  render();
+}
+
+
+async function deleteVariation() {
+
+  const p   = cur();
+  const fee = curFee();
+
+  if (!fee || fee.kind !== 'variation' || acceptedRev(fee) || !canEdit()) return;
+
+  const ok = await confirmBox('Delete variation', 'Delete ' + esc(feeLabel(fee)) + ' and its revisions?', 'Delete', true);
+
+  if (!ok) return;
+
+  p.fees = p.fees.filter(f => f.id !== fee.id);
+
+  state.view = { kind: 'details', feeId: null, revId: null, invoiceId: null };
+
+  touch();
+  render();
+}
+
+
+
+
+/* ==========================================================================
+   12. REVISIONS
+   ========================================================================== */
+
+function nextRevCode(fee) {
+
+  const highest = Math.max(0, ...fee.revisions.map(r => parseInt(r.code.slice(1), 10) || 0));
+
+  return 'P' + pad(highest + 1, 2);
+}
+
+
+async function issueRevision() {
+
+  const fee = curFee();
+
+  if (!fee || !canEdit() || acceptedRev(fee)) return;
+
+  const code = nextRevCode(fee);
+
+  const r = await dialog({
+    title: 'Issue ' + code,
+    body: `
+      <p>This freezes a copy of the fee as ${code}. You can keep editing the working copy afterwards for the next revision.</p>
+      <div class="fields">
+        ${fieldHTML('r-date', 'Date issued', todayISO(), { type: 'date' })}
+        ${fieldHTML('r-note', 'Note (optional)', '', { placeholder: 'e.g. Sent to client by email' })}
+      </div>`,
+    buttons: [
+      { label: 'Cancel', value: null },
+      { label: 'Issue ' + code, value: 'ok', primary: true },
+    ],
+  });
+
+  if (r.value !== 'ok') return;
+
+  for (const old of fee.revisions) {
+    if (old.status === 'sent') old.status = 'superseded';
+  }
+
+  const rev = {
+    id: uid(),
+    code,
+    date: $('#r-date', r.box).value || todayISO(),
+    note: $('#r-note', r.box).value.trim(),
+    status: 'sent',
+    snap: clone({ grades: fee.grades, rows: fee.rows }),
+  };
+
+  fee.revisions.push(rev);
+
+  state.view.revId = rev.id;
+
+  touch();
+  render();
+  toast(code + ' issued.');
+}
+
+
+function showRevision(id) {
+
+  state.view.revId = id || null;
+
+  render();
+}
+
+
+async function acceptRevision() {
+
+  const shown = shownFee();
+
+  if (!shown || !shown.rev || !canEdit()) return;
+
+  const { fee, rev } = shown;
+
+  const ok = await confirmBox(
+    'Mark ' + rev.code + ' accepted',
+    'Mark ' + rev.code + ' (' + money(feeTotal(rev.snap)) + ') as accepted? The fee locks, the other revisions are marked rejected, and the fee can then be invoiced.',
+    'Accept'
+  );
+
+  if (!ok) return;
+
+  for (const r of fee.revisions) {
+    r.status = r.id === rev.id ? 'accepted' : 'rejected';
+  }
+
+  // The working copy follows the accepted revision
+  fee.grades = clone(rev.snap.grades);
+  fee.rows   = clone(rev.snap.rows);
+
+  touch();
+  render();
+}
+
+
+function rejectRevision() {
+
+  const shown = shownFee();
+
+  if (!shown || !shown.rev || !canEdit()) return;
+
+  shown.rev.status = 'rejected';
+
+  touch();
+  render();
+}
+
+
+async function unacceptRevision() {
+
+  const p     = cur();
+  const shown = shownFee();
+
+  if (!shown || !shown.rev || !canEdit()) return;
+
+  if (feeUsedByIssuedInvoice(p, shown.fee.id)) {
+    toast('This fee has been invoiced, so its acceptance cannot be withdrawn. Return the invoices to draft first.', 'fail');
+    return;
+  }
+
+  const ok = await confirmBox(
+    'Withdraw acceptance',
+    'Mark ' + shown.rev.code + ' as sent (not accepted) again? The fee unlocks for editing. Other revisions stay marked rejected.',
+    'Withdraw'
+  );
+
+  if (!ok) return;
+
+  shown.rev.status = 'sent';
+
+  touch();
+  render();
+}
+
+
+async function restoreRevision() {
+
+  const shown = shownFee();
+
+  if (!shown || !shown.rev || !canEdit()) return;
+
+  const ok = await confirmBox(
+    'Copy to working copy',
+    'Replace the working copy with ' + shown.rev.code + '? Any changes in the working copy since then are lost.',
+    'Replace'
+  );
+
+  if (!ok) return;
+
+  shown.fee.grades = clone(shown.rev.snap.grades);
+  shown.fee.rows   = clone(shown.rev.snap.rows);
+
+  state.view.revId = null;
+
+  touch();
+  render();
+}
+
+
+async function deleteRevision() {
+
+  const shown = shownFee();
+
+  if (!shown || !shown.rev || !canEdit()) return;
+
+  const { fee, rev } = shown;
+
+  if (rev !== latestRev(fee) || rev.status === 'accepted') return;
+
+  const ok = await confirmBox('Delete ' + rev.code, 'Delete revision ' + rev.code + '? The working copy is not changed.', 'Delete', true);
+
+  if (!ok) return;
+
+  fee.revisions.pop();
+
+  state.view.revId = null;
+
+  touch();
+  render();
+}
+
+
+
+
+/* ==========================================================================
+   13. INVOICES — ACTIONS
+   ========================================================================== */
+
+function newInvoice() {
+
+  const p = cur();
+
+  if (!canEdit()) return;
+
+  if (p.invoices.some(i => i.status === 'draft')) return toast('There is already a draft invoice.');
+  if (!acceptedFees(p).length)                    return toast('Accept a fee first.');
+
+  const seq = Math.max(0, ...p.invoices.map(i => i.seq)) + 1;
+
+  const inv = {
+    id:        uid(),
+    seq,
+    number:    invoiceNumber(p, seq),
+    date:      todayISO(),
+    termsDays: state.settings.termsDays,
+    vatRate:   state.settings.vatRate,
+    ref:       p.poRef || '',
+    note:      '',
+    status:    'draft',
+    pct:       {},
+    snap:      null,
+    paidDate:  '',
+  };
+
+  p.invoices.push(inv);
+
+  state.view.invoiceId = inv.id;
+
+  touch();
+  render();
+
+  const first = $('[data-k^="pct:"]');
+
+  if (first) first.focus();
+}
+
+
+function currentInvoice() {
+
+  const p = cur();
+
+  return p ? p.invoices.find(i => i.id === state.view.invoiceId) || null : null;
+}
+
+
+/* The draft's number, date, terms, reference, VAT and note, edited in a panel. */
+
+async function editInvoiceDetails() {
+
+  const inv = currentInvoice();
+
+  if (!inv || inv.status !== 'draft' || !canEdit()) return;
+
+  function numberOk(box, id) {
+
+    const n = parseNum($('#' + id, box).value);
+
+    return n !== null && !Number.isNaN(n) && n >= 0;
+  }
+
+  const r = await dialog({
+    title: 'Invoice details',
+    body: `
+      <div class="fields">
+        ${fieldHTML('ie-number', 'Invoice number', inv.number)}
+        ${fieldHTML('ie-date', 'Date', inv.date, { type: 'date' })}
+        ${fieldHTML('ie-terms', 'Payment terms', inv.termsDays, { unit: 'days' })}
+        ${fieldHTML('ie-vat', 'VAT rate', inv.vatRate, { unit: '%' })}
+        ${fieldHTML('ie-ref', 'Client reference / PO', inv.ref || '', { wide: true })}
+        ${fieldHTML('ie-note', 'Note on the invoice', inv.note || '', { wide: true })}
+      </div>`,
+    buttons: [
+      { label: 'Cancel', value: null },
+      { label: 'Save', value: 'ok', primary: true },
+    ],
+  });
+
+  if (r.value !== 'ok') return;
+
+  const box = r.box;
+
+  if (!numberOk(box, 'ie-terms') || !numberOk(box, 'ie-vat')) {
+    toast('Payment terms and VAT must be numbers. Nothing was changed.', 'fail');
+    return;
+  }
+
+  inv.number    = $('#ie-number', box).value.trim() || inv.number;
+  inv.date      = $('#ie-date', box).value || inv.date;
+  inv.termsDays = parseNum($('#ie-terms', box).value);
+  inv.vatRate   = parseNum($('#ie-vat', box).value);
+  inv.ref       = $('#ie-ref', box).value.trim();
+  inv.note      = $('#ie-note', box).value.trim();
+
+  touch();
+  render();
+}
+
+
+function onPctInput(el) {
+
+  const inv = currentInvoice();
+
+  if (!inv || inv.status !== 'draft' || !canEdit()) return;
+
+  const id = el.dataset.k.split(':')[1];
+  const n  = parseNum(el.value);
+
+  const bad = Number.isNaN(n) || (n !== null && (n < 0 || n > 100));
+
+  el.classList.toggle('bad', bad);
+
+  if (Number.isNaN(n)) return;
+
+  if (n === null) delete inv.pct[id];
+  else            inv.pct[id] = Math.max(0, Math.min(100, n));
+
+  touch();
+  updateInvoiceComputed();
+  renderSummary();
+}
+
+
+async function clearInvoicePct() {
+
+  const inv = currentInvoice();
+
+  if (!inv || inv.status !== 'draft') return;
+
+  const ok = await confirmBox('Clear %', 'Clear every % typed on this draft, so each item goes back to its % from the last invoice?', 'Clear');
+
+  if (!ok) return;
+
+  inv.pct = {};
+
+  touch();
+  render();
+}
+
+
+async function issueInvoice() {
+
+  const p   = cur();
+  const inv = currentInvoice();
+
+  if (!inv || inv.status !== 'draft' || !canEdit()) return;
+
+  const fig = invoiceFigures(p, inv);
+
+  if (!p.clientAddress) {
+    toast('Add the client’s invoice address in Project details first.', 'fail');
+    return;
+  }
+
+  const extra = fig.net === 0 ? '<p><b>This invoice is for £0.00.</b></p>' : '';
+
+  const ok = await confirmBox(
+    'Issue ' + esc(inv.number),
+    extra + 'Issue ' + esc(inv.number) + ' for ' + money(fig.gross) + ' including VAT? Its figures are frozen once issued.',
+    'Issue'
+  );
+
+  if (!ok) return;
+
+  inv.snap = {
+    ...fig,
+    header: invoiceHeader(p, inv),
+  };
+
+  inv.status   = 'issued';
+  inv.issuedAt = new Date().toISOString();
+
+  touch();
+  render();
+  toast(inv.number + ' issued.');
+}
+
+
+/* The names and addresses printed on an invoice, frozen at issue. */
+
+function invoiceHeader(p, inv) {
+
+  return {
+    project:       p.name || '',
+    jobNo:         p.jobNo || '',
+    client:        p.client || '',
+    clientAddress: p.clientAddress || '',
+    company:       clone(state.settings.company),
+    payment:       state.settings.payment || '',
+  };
+}
+
+
+async function deleteInvoice() {
+
+  const p   = cur();
+  const inv = currentInvoice();
+
+  if (!inv || inv.status !== 'draft' || !canEdit()) return;
+
+  const ok = await confirmBox('Delete draft', 'Delete draft ' + esc(inv.number) + '?', 'Delete', true);
+
+  if (!ok) return;
+
+  p.invoices = p.invoices.filter(i => i.id !== inv.id);
+
+  state.view.invoiceId = null;
+
+  touch();
+  render();
+}
+
+
+async function markPaid() {
+
+  const inv = currentInvoice();
+
+  if (!inv || inv.status !== 'issued' || !canEdit()) return;
+
+  const r = await dialog({
+    title: 'Mark ' + inv.number + ' paid',
+    body: '<div class="fields">' + fieldHTML('paid-date', 'Date paid', todayISO(), { type: 'date' }) + '</div>',
+    buttons: [
+      { label: 'Cancel', value: null },
+      { label: 'Mark paid', value: 'ok', primary: true },
+    ],
+  });
+
+  if (r.value !== 'ok') return;
+
+  inv.status   = 'paid';
+  inv.paidDate = $('#paid-date', r.box).value || todayISO();
+
+  touch();
+  render();
+}
+
+
+function markUnpaid() {
+
+  const inv = currentInvoice();
+
+  if (!inv || inv.status !== 'paid' || !canEdit()) return;
+
+  inv.status   = 'issued';
+  inv.paidDate = '';
+
+  touch();
+  render();
+}
+
+
+async function unissueInvoice() {
+
+  const p   = cur();
+  const inv = currentInvoice();
+
+  if (!inv || inv.status !== 'issued' || !canEdit()) return;
+
+  const ok = await confirmBox(
+    'Return to draft',
+    'Return ' + esc(inv.number) + ' to draft? Only do this if it has not been sent to the client. The % typed are kept; the figures are worked out again from the accepted fees.',
+    'Return to draft'
+  );
+
+  if (!ok) return;
+
+  // Keep the % that were on it, so the draft looks as it did
+  walkInvoiceFigurePct(inv);
+
+  inv.status = 'draft';
+  inv.snap   = null;
+
+  touch();
+  render();
+}
+
+
+function walkInvoiceFigurePct(inv) {
+
+  if (!inv.snap) return;
+
+  for (const f of inv.snap.fees) {
+    walkInvoiceRows(f.rows, n => {
+      if (n.type === 'item') inv.pct[n.id] = n.pct;
+    });
+  }
+}
+
+
+
+
+/* ==========================================================================
+   14. SETTINGS, BACKUP, RESTORE
+   ========================================================================== */
+
+async function openSettings() {
+
+  const s = state.settings;
+
+  const grades = clone(s.grades);
+
+  function gradesHTML() {
+
+    return grades.map((g, i) => `
+      <tr data-i="${i}">
+        <td><input class="cell text" data-g="code" value="${esc(g.code)}"></td>
+        <td><input class="cell text" data-g="name" value="${esc(g.name)}"></td>
+        <td><input class="cell" data-g="rate" inputmode="decimal" value="${esc(g.rate)}"></td>
+        <td style="white-space: nowrap">
+          <button class="btn sm row-btn" data-gact="up" ${i === 0 ? 'disabled' : ''} title="Move up" aria-label="Move up">${ICON.up}</button>
+          <button class="btn sm row-btn" data-gact="down" ${i === grades.length - 1 ? 'disabled' : ''} title="Move down" aria-label="Move down">${ICON.down}</button>
+          <button class="btn sm row-btn danger" data-gact="remove" title="Remove grade" aria-label="Remove grade">${ICON.close}</button>
+        </td>
+      </tr>`).join('');
+  }
+
+  const c = s.company;
+
+  const r = await dialog({
+    title: 'Company, VAT and rates',
+    wide: true,
+    body: `
+      <h4>Your company (printed on invoices)</h4>
+      <div class="fields">
+        ${fieldHTML('s-name', 'Company name', c.name)}
+        ${fieldHTML('s-vatno', 'VAT registration number', c.vatNo)}
+        ${fieldHTML('s-address', 'Address', c.address, { textarea: true })}
+        ${fieldHTML('s-regno', 'Company registration number', c.regNo)}
+        ${fieldHTML('s-email', 'Email', c.email)}
+        ${fieldHTML('s-phone', 'Phone', c.phone)}
+        ${fieldHTML('s-payment', 'Payment details (printed at the foot of invoices)', s.payment, { textarea: true, wide: true })}
+      </div>
+
+      <h4>Invoices</h4>
+      <div class="fields three">
+        ${fieldHTML('s-vat', 'VAT rate', s.vatRate, { unit: '%' })}
+        ${fieldHTML('s-terms', 'Payment terms', s.termsDays, { unit: 'days' })}
+        ${fieldHTML('s-format', 'Number format', s.invoiceFormat)}
+      </div>
+      <p class="hint" style="margin-top: 6px">Number format: {job} is the job number; {nn} the invoice count as 01, 02 …; {n} plain; {nnn} as 001.</p>
+
+      <h4>Default grades and rates (copied into each new fee)</h4>
+      <div class="well">
+        <table class="table flat grades-table">
+          <thead><tr><th style="width: 90px">Code</th><th>Name</th><th style="width: 90px">Rate £/h</th><th></th></tr></thead>
+          <tbody id="grades-body">${gradesHTML()}</tbody>
+        </table>
+      </div>
+      <div style="height: 8px"></div>
+      <button class="btn sm" data-gact="add">${ICON.plus}Grade</button>
+      <p class="hint" style="margin-top: 6px">Changing these does not alter existing fees. Use Edit rates… on a fee to update it.</p>`,
+    buttons: [
+      { label: 'Cancel', value: null },
+      { label: 'Save', value: 'ok', primary: true },
+    ],
+    onOpen(box) {
+
+      box.querySelector('.dialog-body').classList.add('scroll');
+
+      box.addEventListener('input', e => {
+
+        const tr = e.target.closest('tr[data-i]');
+
+        if (!tr || !e.target.dataset.g) return;
+
+        const g = grades[+tr.dataset.i];
+
+        g[e.target.dataset.g] = e.target.dataset.g === 'rate' ? (parseNum(e.target.value) || 0) : e.target.value;
+      });
+
+      box.addEventListener('click', e => {
+
+        const b = e.target.closest('[data-gact]');
+
+        if (!b) return;
+
+        const tr = b.closest('tr[data-i]');
+        const i  = tr ? +tr.dataset.i : -1;
+
+        if (b.dataset.gact === 'add')    grades.push({ id: uid(), code: '', name: '', rate: 0 });
+        if (b.dataset.gact === 'remove') grades.splice(i, 1);
+        if (b.dataset.gact === 'up')     [grades[i - 1], grades[i]] = [grades[i], grades[i - 1]];
+        if (b.dataset.gact === 'down')   [grades[i + 1], grades[i]] = [grades[i], grades[i + 1]];
+
+        $('#grades-body', box).innerHTML = gradesHTML();
+      });
+    },
+  });
+
+  if (r.value !== 'ok') return;
+
+  const box = r.box;
+  const val = id => $('#' + id, box).value;
+
+  s.company = {
+    name:    val('s-name').trim(),
+    address: val('s-address').trim(),
+    vatNo:   val('s-vatno').trim(),
+    regNo:   val('s-regno').trim(),
+    email:   val('s-email').trim(),
+    phone:   val('s-phone').trim(),
+  };
+
+  s.payment       = val('s-payment').trim();
+  s.vatRate       = parseNum(val('s-vat')) ?? 20;
+  s.termsDays     = parseNum(val('s-terms')) ?? 30;
+  s.invoiceFormat = val('s-format').trim() || '{job}-INV-{nn}';
+  s.grades        = grades.filter(g => g.code.trim());
+
+  saveSettings();
+  render();
+  toast('Settings saved.');
+}
+
+
+function backup() {
+
+  flushSave();
+
+  // Re-read storage so the backup includes other windows' latest saves
+  const projects = Object.values(loadAllProjects());
+
+  const data = {
+    app:      'Fee Calculator',
+    version:  APP_VERSION,
+    exported: new Date().toISOString(),
+    settings: state.settings,
+    projects,
+  };
+
+  downloadJSON(data, 'fee_calculator_backup_' + todayISO() + '.json');
+
+  toast('Backed up ' + projects.length + ' project' + (projects.length === 1 ? '' : 's') + '.');
+}
+
+
+function downloadJSON(data, filename) {
+
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a    = document.createElement('a');
+
+  a.href     = URL.createObjectURL(blob);
+  a.download = filename;
+
+  a.click();
+
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+
+/* ----- One project at a time ----- */
+
+/*
+   A project file holds one project: its details, fees (each with its own
+   rates), revisions and invoices. Settings are not included.
+
+     { app: 'Fee Calculator', kind: 'project', version, exported, project }
+*/
+
+function saveProjectFile() {
+
+  const p = cur();
+
+  if (!p) return;
+
+  flushSave();
+
+  // Take the stored copy, which includes any edits made in another window
+  const project = loadProject(p.id) || p;
+
+  const data = {
+    app:      'Fee Calculator',
+    kind:     'project',
+    version:  APP_VERSION,
+    exported: new Date().toISOString(),
+    project,
+  };
+
+  const name = [project.jobNo, project.name].filter(Boolean).join(' ').trim() || 'project';
+
+  // Characters Windows will not allow in a file name
+  const safe = name.replace(/[\\/:*?"<>|]+/g, '-');
+
+  downloadJSON(data, safe + '.fee.json');
+
+  toast('Saved ' + safe + '.fee.json to your downloads.');
+}
+
+
+async function openProjectFile(file) {
+
+  let data;
+
+  try {
+    data = JSON.parse(await file.text());
+  }
+  catch (err) {
+    return toast('That file is not valid JSON.', 'fail');
+  }
+
+  if (data && data.app === 'Fee Calculator' && Array.isArray(data.projects)) {
+    return toast('That is a full backup. Use Restore… for it.', 'fail');
+  }
+
+  if (!data || data.app !== 'Fee Calculator' || data.kind !== 'project' || !data.project || !data.project.id) {
+    return toast('That is not a Fee Calculator project file.', 'fail');
+  }
+
+  await importProject(data.project);
+}
+
+
+/*
+   Bring one project in. If it is already here, ask whether to replace it or
+   keep both (the file comes in as a copy under a new identity).
+*/
+
+async function importProject(incoming) {
+
+  const p = normaliseProject(clone(incoming));
+
+  flushSave();
+
+  state.projects = loadAllProjects();
+
+  const existing = state.projects[p.id];
+
+  if (existing) {
+
+    const busy = lockedElsewhere(p.id);
+
+    const buttons = [
+      { label: 'Cancel', value: null },
+      { label: 'Keep both', value: 'copy', primary: busy },
+    ];
+
+    if (!busy) buttons.push({ label: 'Replace', value: 'replace', primary: true });
+
+    const r = await dialog({
+      title: 'Project already here',
+      body: `
+        <p>“${esc(existing.name || 'Untitled project')}” is already in the Fee Calculator
+           (last changed ${esc(fmtDate((existing.updated || '').slice(0, 10)))}).
+           The file was saved ${esc(fmtDate((p.updated || '').slice(0, 10)))}.</p>
+        <p><b>Replace</b> overwrites it with the file. <b>Keep both</b> loads the file as a separate copy.</p>
+        ${busy ? '<p class="hint">It is open for editing in another window, so it cannot be replaced from here.</p>' : ''}`,
+      buttons,
+    });
+
+    if (!r.value) return;
+
+    if (r.value === 'copy') {
+      p.id   = uid();
+      p.name = (p.name || 'Untitled project') + ' (copy)';
+    }
+  }
+
+  // If the project being replaced is open here, let go of it first
+  if (state.projectId === p.id) closeProject(false);
+
+  if (!writeJSON(KEYS.project(p.id), p)) return;
+
+  state.projects[p.id] = p;
+
+  openProject(p.id);
+
+  toast('Opened “' + (p.name || 'Untitled project') + '”.');
+}
+
+
+async function restoreFrom(file) {
+
+  let data;
+
+  try {
+    data = JSON.parse(await file.text());
+  }
+  catch (err) {
+    return toast('That file is not valid JSON.', 'fail');
+  }
+
+  // A single project file works here too
+  if (data && data.app === 'Fee Calculator' && data.kind === 'project' && data.project && data.project.id) {
+    return importProject(data.project);
+  }
+
+  if (!data || data.app !== 'Fee Calculator' || !Array.isArray(data.projects)) {
+    return toast('That is not a Fee Calculator backup.', 'fail');
+  }
+
+  const r = await dialog({
+    title: 'Restore from backup',
+    body: `
+      <p>The backup from ${esc(fmtDate((data.exported || '').slice(0, 10)))} holds ${data.projects.length} project(s).
+         Projects with the same identity are replaced; others here are kept.</p>
+      <label class="check"><input type="checkbox" id="rs-settings"> Also replace Settings (company details, grades)</label>`,
+    buttons: [
+      { label: 'Cancel', value: null },
+      { label: 'Restore', value: 'ok', primary: true },
+    ],
+  });
+
+  if (r.value !== 'ok') return;
+
+  flushSave();
+
+  let done = 0;
+  const skipped = [];
+
+  for (const p of data.projects) {
+
+    if (!p || !p.id) continue;
+
+    if (lockedElsewhere(p.id) || (p.id === state.projectId && lock.held)) {
+      skipped.push(p.name || 'Untitled');
+      continue;
+    }
+
+    if (writeJSON(KEYS.project(p.id), normaliseProject(p))) done++;
+  }
+
+  if ($('#rs-settings', r.box).checked && data.settings) {
+    writeJSON(KEYS.settings, data.settings);
+    state.settings = loadSettings();
+  }
+
+  state.projects = loadAllProjects();
+
+  render();
+
+  toast('Restored ' + done + ' project(s).' + (skipped.length ? ' Skipped (open for editing): ' + skipped.join(', ') + '.' : ''));
+}
+
+
+
+
+/* ==========================================================================
+   15. PRINTING
+   ========================================================================== */
+
+function printHTML(html) {
+
+  $('#print').innerHTML = html;
+
+  window.print();
+}
+
+window.addEventListener('afterprint', () => {
+  $('#print').innerHTML = '';
+});
+
+
+function printInvoice() {
+
+  const p   = cur();
+  const inv = currentInvoice();
+
+  if (!inv) return;
+
+  const fig = invoiceFigures(p, inv);
+  const h   = fig.header || invoiceHeader(p, inv);
+  const c   = h.company;
+
+  const rows = [];
+
+  for (const f of fig.fees) {
+
+    rows.push(`
+      <tr class="feehead">
+        <td></td>
+        <td>${esc(f.label)} (${esc(f.revCode)})</td>
+        <td class="num">${money(f.value)}</td>
+        <td class="num">${pctText(f.pct)}</td>
+        <td class="num">${money(f.toDate)}</td>
+        <td class="num">${money(f.prev)}</td>
+        <td class="num">${money(f.thisInv)}</td>
+      </tr>`);
+
+    (function add(list, depth) {
+
+      for (const n of list) {
+
+        rows.push(`
+          <tr class="${n.type === 'group' ? 'group' : ''}">
+            <td>${esc(n.ref)}</td>
+            <td style="padding-left: ${5 + depth * 10}px">${esc(n.text)}</td>
+            <td class="num">${money(n.value)}</td>
+            <td class="num">${pctText(n.pct)}</td>
+            <td class="num">${money(n.toDate)}</td>
+            <td class="num">${money(n.prev)}</td>
+            <td class="num">${money(n.thisInv)}</td>
+          </tr>`);
+
+        if (n.type === 'group') add(n.children, depth + 1);
+      }
+
+    })(f.rows, 0);
+  }
+
+  const companyLines = [
+    c.name, c.address, c.phone, c.email,
+    c.vatNo ? 'VAT reg. no. ' + c.vatNo : '',
+  ].filter(Boolean).join('\n');
+
+  printHTML(`
+    ${inv.status === 'draft' ? '<div class="draft">DRAFT</div>' : ''}
+
+    <div class="p-head">
+      <div>
+        <h1>INVOICE</h1>
+        <dl class="p-meta">
+          <dt>Invoice no.</dt>  <dd>${esc(inv.number)}</dd>
+          <dt>Date</dt>         <dd>${fmtDate(inv.date)}</dd>
+          <dt>Due</dt>          <dd>${fmtDate(invoiceDue(inv))} (${esc(inv.termsDays)} days)</dd>
+          ${inv.ref ? '<dt>Your ref.</dt><dd>' + esc(inv.ref) + '</dd>' : ''}
+          ${h.jobNo ? '<dt>Our ref.</dt><dd>' + esc(h.jobNo) + '</dd>' : ''}
+        </dl>
+      </div>
+      <div class="p-company">${esc(companyLines)}</div>
+    </div>
+
+    <div class="p-to"><b>To</b>
+${esc(h.client)}
+${esc(h.clientAddress)}</div>
+
+    <p><b>Project:</b> ${esc(h.project)}${inv.note ? '<br>' + esc(inv.note) : ''}</p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Ref</th><th>Description</th>
+          <th class="num">Fee</th><th class="num">% complete</th><th class="num">Value to date</th>
+          <th class="num">Previously invoiced</th><th class="num">This invoice</th>
+        </tr>
+      </thead>
+      <tbody>${rows.join('')}</tbody>
+    </table>
+
+    <table class="p-totals">
+      <tr class="total"><td>Net amount</td><td class="num">${money(fig.net)}</td></tr>
+      <tr class="total"><td>VAT at ${esc(fig.vatRate)}%</td><td class="num">${money(fig.vat)}</td></tr>
+      <tr class="total grand"><td>Total due</td><td class="num">${money(fig.gross)}</td></tr>
+    </table>
+
+    <div class="p-foot">${esc(h.payment)}${c.regNo ? '\n\nCompany registration no. ' + esc(c.regNo) : ''}</div>`);
+}
+
+
+function printFee() {
+
+  const p     = cur();
+  const shown = shownFee();
+
+  if (!shown) return;
+
+  const { fee, rev, data } = shown;
+
+  const calc   = feeCalc(data);
+  const refs   = numberRows(data.rows);
+  const grades = data.grades;
+
+  const rows = [];
+
+  walk(data.rows, (n, depth) => {
+
+    const r = calc.rows[n.id];
+
+    const cells = grades.map(g => '<td class="num">' + (n.type === 'sum' ? '' : short(r.hours[g.id])) + '</td>').join('');
+
+    rows.push(`
+      <tr class="${n.type === 'group' ? 'group' : ''}">
+        <td>${refs[n.id]}</td>
+        <td style="padding-left: ${5 + depth * 10}px">${esc(n.text)}</td>
+        ${cells}
+        <td class="num">${short(r.totalHours)}</td>
+        <td class="num">${money(r.cost)}</td>
+      </tr>`);
+  });
+
+  const t = calc.total;
+
+  const status = rev
+    ? 'Revision ' + rev.code + ', issued ' + fmtDate(rev.date)
+    : 'Working copy (not issued), ' + fmtDate(todayISO());
+
+  printHTML(`
+    <div class="landscape">
+
+      <div class="p-head">
+        <div>
+          <h1>FEE PROPOSAL</h1>
+          <dl class="p-meta">
+            <dt>Project</dt>  <dd>${esc(p.name)}</dd>
+            <dt>Client</dt>   <dd>${esc(p.client)}</dd>
+            <dt>Job no.</dt>  <dd>${esc(p.jobNo)}</dd>
+            <dt>Fee</dt>      <dd>${esc(feeLabel(fee))}</dd>
+            <dt>Status</dt>   <dd>${esc(status)}</dd>
+          </dl>
+        </div>
+        <div class="p-company">${esc(state.settings.company.name)}</div>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Ref</th><th>Description</th>
+            ${grades.map(g => '<th class="num">' + esc(g.code) + '</th>').join('')}
+            <th class="num">Hours</th><th class="num">Cost</th>
+          </tr>
+        </thead>
+        <tbody>${rows.join('')}</tbody>
+        <tfoot>
+          <tr class="total">
+            <td></td><td>Total hours</td>
+            ${grades.map(g => '<td class="num">' + short(t.hours[g.id]) + '</td>').join('')}
+            <td class="num">${short(t.totalHours)}</td><td></td>
+          </tr>
+          <tr class="total">
+            <td></td><td>Rate £/h</td>
+            ${grades.map(g => '<td class="num">' + esc(g.rate) + '</td>').join('')}
+            <td></td><td></td>
+          </tr>
+          <tr class="total grand">
+            <td></td><td>Total fee (excl. VAT)</td>
+            ${grades.map(() => '<td></td>').join('')}
+            <td></td><td class="num">${money(t.cost)}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>`);
+}
+
+
+
+
+/* ==========================================================================
+   16. DIALOGS AND TOASTS
+   ========================================================================== */
+
+function fieldHTML(id, label, value, opts = {}) {
+
+  const v = esc(value ?? '');
+  const ph = opts.placeholder ? ' placeholder="' + esc(opts.placeholder) + '"' : '';
+
+  const input = opts.textarea
+    ? '<textarea id="' + id + '"' + ph + '>' + v + '</textarea>'
+    : '<input id="' + id + '" value="' + v + '"' + ph + (opts.type ? ' type="' + opts.type + '"' : '') + '>';
+
+  const unit = opts.unit ? '<span class="unit">' + esc(opts.unit) + '</span>' : '';
+
+  return '<div class="field' + (opts.wide ? ' wide' : '') + '">' +
+           '<label for="' + id + '">' + esc(label) + '</label>' +
+           '<div class="inp">' + input + unit + '</div>' +
+         '</div>';
+}
+
+
+/*
+   A simple modal. Resolves with { value, box } — `value` is the pressed
+   button's value (null for Escape), `box` the dialog, to read fields from.
+*/
+
+function dialog({ title, body, buttons, wide = false, onOpen }) {
+
+  return new Promise(resolve => {
+
+    const back = document.createElement('div');
+
+    back.className = 'backdrop';
+
+    const foot = buttons.map((b, i) => {
+
+      const cls = 'btn' + (b.primary ? ' primary' : '') + (b.danger ? ' danger' : '');
+      const btn = '<button class="' + cls + '" data-i="' + i + '">' + esc(b.label) + '</button>';
+
+      return b.primary ? '<span class="ring">' + btn + '</span>' : btn;
+
+    }).join('');
+
+    back.innerHTML = `
+      <div class="dialog ${wide ? 'wide' : ''}" role="dialog" aria-modal="true">
+        <div class="dialog-head">
+          <h2>${esc(title)}</h2>
+        </div>
+        <div class="dialog-body">${body}</div>
+        <div class="dialog-foot">${foot}</div>
+      </div>`;
+
+    document.body.appendChild(back);
+
+    const box = $('.dialog', back);
+
+
+    function close(value) {
+      document.removeEventListener('keydown', onKey, true);
+      back.remove();
+      resolve({ value, box });
+    }
+
+    function onKey(e) {
+
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        close(null);
+      }
+
+      if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'BUTTON') {
+
+        const i = buttons.findIndex(b => b.primary);
+
+        if (i >= 0) {
+          e.preventDefault();
+          close(buttons[i].value);
+        }
+      }
+    }
+
+    $('.dialog-foot', box).addEventListener('click', e => {
+
+      const b = e.target.closest('button[data-i]');
+
+      if (b) close(buttons[+b.dataset.i].value);
+    });
+
+    document.addEventListener('keydown', onKey, true);
+
+    if (onOpen) onOpen(box);
+
+    const first = $('.dialog-body input, .dialog-body textarea', box) || $('.dialog-foot .btn.primary', box) || $('.dialog-foot .btn', box);
+
+    if (first) first.focus();
+  });
+}
+
+
+async function confirmBox(title, message, okLabel = 'OK', danger = false) {
+
+  const r = await dialog({
+    title,
+    body: '<p>' + message + '</p>',
+    buttons: [
+      { label: 'Cancel', value: false },
+      { label: okLabel, value: true, primary: !danger, danger },
+    ],
+  });
+
+  return r.value === true;
+}
+
+
+let toastTimer = null;
+
+function toast(text, kind = '') {
+
+  let el = $('.toast');
+
+  if (!el) {
+    el = document.createElement('div');
+    document.body.appendChild(el);
+  }
+
+  el.className   = 'toast ' + kind;
+  el.textContent = text;
+
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.remove(), kind === 'fail' ? 6000 : 3500);
+}
+
+
+
+
+/* ==========================================================================
+   17. EVENTS AND START-UP
+   ========================================================================== */
+
+/* ----- Opening and closing projects ----- */
+
+function openProject(id) {
+
+  if (state.projectId === id) return;
+
+  closeProject(false);
+
+  state.projectId = id;
+  state.projects[id] = loadProject(id) || state.projects[id];
+  state.view = { kind: 'details', feeId: null, revId: null, invoiceId: null };
+  state.sel = null;
+
+  lock.held = acquireLock(id);
+
+  setStatus(lock.held ? 'Ready' : 'Read-only');
+
+  render();
+}
+
+
+function closeProject(doRender = true) {
+
+  if (state.projectId) {
+    flushSave();
+    releaseLock(state.projectId);
+  }
+
+  state.projectId = null;
+  lock.held = false;
+
+  setStatus('Ready');
+
+  if (doRender) render();
+}
+
+
+async function newProject() {
+
+  const r = await dialog({
+    title: 'New project',
+    body: `
+      <div class="fields">
+        ${fieldHTML('np-name', 'Project name', '', { wide: true })}
+        ${fieldHTML('np-job', 'Job number', '')}
+        ${fieldHTML('np-client', 'Client', '')}
+      </div>`,
+    buttons: [
+      { label: 'Cancel', value: null },
+      { label: 'Create', value: 'ok', primary: true },
+    ],
+  });
+
+  if (r.value !== 'ok') return;
+
+  const now = new Date().toISOString();
+
+  const p = {
+    id:            uid(),
+    name:          $('#np-name', r.box).value.trim(),
+    jobNo:         $('#np-job', r.box).value.trim(),
+    client:        $('#np-client', r.box).value.trim(),
+    clientAddress: '',
+    poRef:         '',
+    notes:         '',
+    created:       now,
+    updated:       now,
+    fees: [{
+      id:        uid(),
+      kind:      'original',
+      number:    0,
+      title:     '',
+      grades:    clone(state.settings.grades),
+      rows:      [],
+      revisions: [],
+    }],
+    invoices: [],
+  };
+
+  writeJSON(KEYS.project(p.id), p);
+
+  state.projects[p.id] = p;
+
+  openProject(p.id);
+
+  state.view = { kind: 'fee', feeId: p.fees[0].id, revId: null, invoiceId: null };
+
+  render();
+}
+
+
+async function deleteProject() {
+
+  const p = cur();
+
+  if (!p || !canEdit()) return;
+
+  const ok = await confirmBox(
+    'Delete project',
+    'Delete “' + esc(p.name || 'Untitled project') + '” with all its fees and invoices? This cannot be undone (unless you have a backup).',
+    'Delete',
+    true
+  );
+
+  if (!ok) return;
+
+  clearTimeout(saveTimer);
+
+  localStorage.removeItem(KEYS.project(p.id));
+  releaseLock(p.id);
+
+  delete state.projects[p.id];
+
+  state.projectId = null;
+  lock.held = false;
+
+  render();
+}
+
+
+/* ----- Clicks ----- */
+
+document.addEventListener('click', e => {
+
+  const el = e.target.closest('[data-act]');
+
+  if (!el || el.disabled) return;
+
+  if (el.tagName === 'A') e.preventDefault();
+
+  const act = el.dataset.act;
+  const id  = el.dataset.id;
+
+  const actions = {
+
+    'toggle-left':  () => { state.prefs.left  = !state.prefs.left;  savePrefs(); renderShell(); },
+    'toggle-right': () => { state.prefs.right = !state.prefs.right; savePrefs(); renderShell(); },
+
+    'settings':     openSettings,
+    'backup':       backup,
+    'restore':      () => $('#restore-file').click(),
+
+    'save-project-file': saveProjectFile,
+    'open-project-file': () => $('#open-file').click(),
+
+    'new-project':    newProject,
+    'open-project':   () => openProject(id),
+    'close-project':  () => closeProject(),
+    'delete-project': deleteProject,
+    'take-over':      takeOver,
+
+    'nav': () => {
+      state.view = { kind: el.dataset.kind, feeId: id || null, revId: null, invoiceId: null };
+      state.sel  = null;
+      const fee  = curFee();
+      const acc  = fee && acceptedRev(fee);
+      if (acc) state.view.revId = acc.id;          // an accepted fee opens on its accepted revision
+      render();
+    },
+
+    'new-variation':    newVariation,
+    'delete-variation': deleteVariation,
+
+    'add-row':     () => addRow(el.dataset.type),
+    'delete-row':  deleteRow,
+    'indent':      indentRow,
+    'outdent':     outdentRow,
+    'move':        () => moveRow(+el.dataset.dir),
+    'toggle':      () => toggleGroup(id),
+    'expand-all':  () => expandAll(el.dataset.open === '1'),
+    'edit-rates':  editRates,
+
+    'show-rev':     () => showRevision(id),
+    'issue-rev':    issueRevision,
+    'accept-rev':   acceptRevision,
+    'reject-rev':   rejectRevision,
+    'unaccept-rev': unacceptRevision,
+    'restore-rev':  restoreRevision,
+    'delete-rev':   deleteRevision,
+    'print-fee':    printFee,
+
+    'new-invoice':     newInvoice,
+    'pick-invoice':    () => { state.view.invoiceId = id; render(); },
+    'edit-invoice':    editInvoiceDetails,
+    'issue-invoice':   issueInvoice,
+    'delete-invoice':  deleteInvoice,
+    'mark-paid':       markPaid,
+    'unpay-invoice':   markUnpaid,
+    'unissue-invoice': unissueInvoice,
+    'print-invoice':   printInvoice,
+    'pct-reset':       clearInvoicePct,
+  };
+
+  if (actions[act]) actions[act]();
+});
+
+
+/* Clicking a fee row (outside its inputs) selects it */
+
+document.addEventListener('mousedown', e => {
+
+  const tr = e.target.closest('#fee-table tbody tr[data-id]');
+
+  if (tr) selectRow(tr.dataset.id);
+});
+
+document.addEventListener('focusin', e => {
+
+  const tr = e.target.closest('#fee-table tbody tr[data-id]');
+
+  if (tr) selectRow(tr.dataset.id);
+
+  setCrosshair(e.target);
+});
+
+document.addEventListener('focusout', clearCrosshair);
+
+
+/*
+   Crosshair: while typing in a grid cell, tint its row, and (for an hours
+   cell) its whole grade column, header and totals included.
+*/
+
+function setCrosshair(el) {
+
+  clearCrosshair();
+
+  if (!el.matches || !el.matches('.grid-table input')) return;
+
+  const td    = el.closest('td');
+  const table = el.closest('.grid-table');
+
+  td.closest('tr').classList.add('xh-row');
+
+  const col = td.dataset.col || '';
+
+  if (col.startsWith('g:')) {
+    for (const cell of table.querySelectorAll('th[data-col="' + col + '"], td[data-col="' + col + '"]')) {
+      cell.classList.add('xh');
+    }
+  }
+}
+
+
+function clearCrosshair() {
+
+  for (const el of $$('.grid-table .xh-row, .grid-table .xh')) {
+    el.classList.remove('xh-row', 'xh');
+  }
+}
+
+document.addEventListener('pointerdown', onGripDown);
+
+
+/* ----- Typing ----- */
+
+document.addEventListener('input', e => {
+
+  const el = e.target;
+
+  if (el.closest('.dialog')) return;
+
+  if (el.dataset.f) {
+
+    const p = cur();
+
+    if (!p || !canEdit()) return;
+
+    p[el.dataset.f] = el.value;
+
+    touch();
+
+    if (el.dataset.f === 'name' || el.dataset.f === 'jobNo' || el.dataset.f === 'client') renderSidebar();
+
+    return;
+  }
+
+  if (el.dataset.fee) {
+
+    const fee = curFee();
+
+    if (!fee || !canEdit()) return;
+
+    fee[el.dataset.fee] = el.value;
+
+    touch();
+    renderSidebar();
+
+    return;
+  }
+
+  if (el.dataset.k && el.dataset.k.startsWith('pct:')) return onPctInput(el);
+
+  if (el.dataset.k) return onFeeInput(el);
+});
+
+
+/* Tidy a number once the field is left: "2.50" stays as typed, "abc" is cleared */
+
+document.addEventListener('change', e => {
+
+  const el = e.target;
+
+  if (el.dataset.k && el.dataset.k.startsWith('pct:') && !el.classList.contains('bad')) {
+
+    const n = parseNum(el.value);
+
+    if (n !== null && n > 100) el.value = '100';
+  }
+});
+
+document.addEventListener('keydown', onGridKey);
+
+
+$('#restore-file').addEventListener('change', e => {
+
+  const file = e.target.files[0];
+
+  e.target.value = '';
+
+  if (file) restoreFrom(file);
+});
+
+$('#open-file').addEventListener('change', e => {
+
+  const file = e.target.files[0];
+
+  e.target.value = '';
+
+  if (file) openProjectFile(file);
+});
+
+
+/* ----- Settings menu (gear in the title bar) ----- */
+
+(function() {
+  const wrap = document.getElementById('settings');
+  const btn  = document.getElementById('settings-btn');
+  const menu = document.getElementById('settingsMenu');
+  if (!wrap || !btn || !menu) return;
+
+  // Up/Down stops: the theme switch (as one stop, on its current choice), then each item
+  const items = () => {
+    const theme = menu.querySelector('.theme-choice button.on') || menu.querySelector('.theme-choice button');
+    return (theme ? [theme] : []).concat([...menu.querySelectorAll('[role="menuitem"]')].filter(b => !b.disabled));
+  };
+
+  function openMenu() {
+    menu.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    const first = items()[0];
+    if (first) first.focus();
+  }
+  function closeMenu(refocus) {
+    if (menu.hidden) return;
+    menu.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
+    if (refocus) btn.focus();
+  }
+
+  btn.addEventListener('click', () => {
+    menu.hidden ? openMenu() : closeMenu(true);
+  });
+  // Choosing an item closes the menu (theme clicks are stopped before here)
+  menu.addEventListener('click', e => {
+    if (e.target.closest('[role="menuitem"]')) closeMenu(true);
+  });
+  // Click outside closes; focus returns to the gear unless it went somewhere else
+  document.addEventListener('click', e => {
+    if (menu.hidden || wrap.contains(e.target)) return;
+    const a = document.activeElement;
+    closeMenu(!a || a === document.body || wrap.contains(a));
+  });
+  // Tabbing away closes without pulling focus back
+  wrap.addEventListener('focusout', e => {
+    if (e.relatedTarget && !wrap.contains(e.relatedTarget)) closeMenu(false);
+  });
+  menu.addEventListener('keydown', e => {
+    const list = items();
+    const a = document.activeElement;
+    const i = a && a.closest('.theme-choice') ? 0 : list.indexOf(a);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      const next = list[(i + step + list.length) % list.length] || list[0];
+      if (next) next.focus();
+    } else if (e.key === 'Home' || e.key === 'End') {
+      e.preventDefault();
+      const next = e.key === 'Home' ? list[0] : list[list.length - 1];
+      if (next) next.focus();
+    }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !menu.hidden) { e.preventDefault(); e.stopPropagation(); closeMenu(true); }
+  }, true);
+})();
+
+
+/* ----- Other windows ----- */
+
+window.addEventListener('storage', e => {
+
+  if (!e.key || !e.key.startsWith(KEY)) return;
+
+
+  if (e.key === KEYS.settings) {
+    state.settings = loadSettings();
+    renderKeepFocus();
+    return;
+  }
+
+
+  if (e.key.startsWith(PROJECT_PREFIX)) {
+
+    const id = e.key.slice(PROJECT_PREFIX.length);
+
+    if (e.newValue === null) {
+
+      delete state.projects[id];
+
+      if (state.projectId === id) {
+        state.projectId = null;
+        lock.held = false;
+        toast('This project was deleted in another window.');
+      }
+
+      render();
+      return;
+    }
+
+    // The window holding the lock is the only writer, so ignore echoes of our own project
+    if (id === state.projectId && lock.held) return;
+
+    const p = loadProject(id);
+
+    if (p) state.projects[id] = p;
+
+    renderKeepFocus();
+    return;
+  }
+
+
+  if (e.key.startsWith(LOCK_PREFIX)) {
+
+    const id = e.key.slice(LOCK_PREFIX.length);
+
+    if (id !== state.projectId) {
+      if (!state.projectId) renderSidebar();
+      return;
+    }
+
+    const l = e.newValue ? JSON.parse(e.newValue) : null;
+
+    if (lock.held && l && l.win !== WIN) {
+
+      flushSave();
+
+      lock.held = false;
+
+      render();
+      toast('Another window took over editing this project. This one is now read-only.');
+    }
+    else if (!lock.held && !l) {
+
+      if (acquireLock(id)) {
+
+        lock.held = true;
+        state.projects[id] = loadProject(id) || state.projects[id];
+
+        render();
+        toast('You can edit this project here now.');
+      }
+    }
+  }
+});
+
+
+setInterval(heartbeat, LOCK_BEAT);
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') heartbeat();
+});
+
+window.addEventListener('pagehide', () => {
+
+  flushSave();
+
+  if (state.projectId) releaseLock(state.projectId);
+});
+
+window.addEventListener('pageshow', e => {
+
+  if (e.persisted && state.projectId) {
+
+    lock.held = acquireLock(state.projectId);
+
+    render();
+  }
+});
+
+
+/* ----- Start ----- */
+
+function start() {
+
+  state.settings = loadSettings();
+  state.projects = loadAllProjects();
+  state.prefs    = loadPrefs();
+
+  // Pick up where this window left off (survives a reload, not a new window)
+  const win = readJSON(KEYS.win, null, sessionStorage);
+
+  if (win && win.projectId && state.projects[win.projectId]) {
+
+    state.projectId = win.projectId;
+    state.view      = { kind: 'details', feeId: null, revId: null, invoiceId: null, ...win.view };
+
+    lock.held = acquireLock(win.projectId);
+  }
+
+  render();
+}
+
+start();
+
+</script>
+
+</body>
+</html>
