@@ -1587,6 +1587,24 @@ body {
   color: var(--sp-text-muted);
 }
 
+/* "PS" and "3rd party" markers after a sum's description */
+.desc-wrap .tag {
+  flex: 0 0 auto;
+  margin-left: 4px;
+  line-height: 14px;
+  font-size: 10px;
+}
+
+.tag.ps { color: #6639ba;                   border-color: #d8c7f5; background: #f6f0fe; }
+.tag.tp { color: var(--sp-accent-text);     border-color: #b6d3f5; background: #eaf2fc; }
+
+/* Toolbar toggles (Provisional, Third party): held down while on */
+.btn.on {
+  color: var(--sp-accent-text);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
 
 /* Drag handle and drop markers */
 
@@ -1636,6 +1654,21 @@ body {
 .grid-table tfoot tr.grand td {
   background: linear-gradient(#f4f6f8, #e9edf1);
   font-size: var(--sp-size);
+}
+
+/* The split above the total (own work, third party, handling) and "of which
+   provisional sums" below it: lighter and tighter, so the pinned footer
+   leaves room for the rows */
+.grid-table tfoot tr.split td,
+.grid-table tfoot tr.of td {
+  padding-top: 1px;
+  padding-bottom: 1px;
+  font-weight: 500;
+}
+
+.grid-table tfoot tr.of td {
+  font-style: italic;
+  color: var(--sp-text-label);
 }
 
 .neg {
@@ -1714,6 +1747,21 @@ body {
 }
 
 .sum-fee .v {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Breakdown lines under a fee or the accepted total */
+.sum-sub {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 1px 0 1px 12px;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-label);
+}
+
+.sum-sub .v {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -2014,6 +2062,31 @@ body {
   #print .p-foot {
     margin-top: 18px;
     white-space: pre-line;
+  }
+
+  #print .p-tag {
+    display: inline-block;
+    margin-left: 4px;
+    padding: 0 3px;
+    border: 0.5pt solid #888888;
+    border-radius: 2px;
+    font-size: 7pt;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  #print tr.of td {
+    font-style: italic;
+    border-bottom: 0;
+  }
+
+  #print .p-note {
+    margin-top: 10px;
+    font-size: 8pt;
+  }
+
+  #print .p-note .p-tag {
+    margin-left: 0;
   }
 
   #print .draft {
@@ -2493,6 +2566,10 @@ body {
 /* Toast */
 :root[data-theme="github-dark"] .toast.fail { border-color: var(--gh-fail-line); }
 
+/* Provisional sum and third-party markers */
+:root[data-theme="github-dark"] .tag.ps { color: #ab7df8; border-color: rgba(171, 125, 248, 0.4); background: rgba(171, 125, 248, 0.15); }
+:root[data-theme="github-dark"] .tag.tp { border-color: var(--gh-sel-line); background: var(--gh-sel-bg); }
+
 </style>
 </head>
 
@@ -2579,13 +2656,25 @@ body {
    tree of groups and items. Hours items carry hours per staff grade; fixed
    sum items carry an amount. Each fee keeps its own copy of the grade rates.
 
+   A fixed sum can also be a provisional sum (an allowance: in the total,
+   and reported as "of which provisional sums"), and either kind can be a
+   third-party cost (e.g. a subconsultant's quote). Third-party costs carry
+   the fee's handling fee (markupPct, default from Settings), shown as its
+   own line and included in the total. A fee's figures split into own work,
+   third-party costs, handling fee and total.
+
    A fee goes back and forth with the client as revisions (P01, P02 ...).
    Each revision is a frozen copy of the fee as sent. When one is accepted
    the fee locks, and the accepted revision is what gets invoiced.
 
    Invoices belong to the project and cover every accepted fee. Each item
    is invoiced by % complete; an issued invoice keeps a frozen copy of its
-   figures so later changes cannot alter it.
+   figures so later changes cannot alter it. A fee with third-party costs
+   also gets a handling-fee line: the handling % of its third-party costs
+   invoiced to date, less what earlier invoices charged.
+
+   Data written before v5 has no flags and no markupPct: it reads as plain
+   fixed sums and a 0% handling fee, so its figures are exactly as before.
 
    Storage (localStorage, one key per record, so two windows never
    overwrite each other's work):
@@ -2624,9 +2713,16 @@ body {
    1. CONSTANTS AND SMALL HELPERS
    ========================================================================== */
 
-const APP_VERSION = 4;
+const APP_VERSION = 5;
 
 const KEY = 'feecalc1';
+
+
+/* Handling fee (markup) on third-party costs that new fees start with, until
+   it is changed in Settings. 10% is a common handling charge on a
+   subconsultant's quote; it only ever applies to rows marked third-party. */
+
+const DEFAULT_MARKUP = 10;
 
 
 const DEFAULT_GRADES = [
@@ -2827,8 +2923,19 @@ function defaultSettings() {
     vatRate:       20,
     termsDays:     30,
     invoiceFormat: '{job}-INV-{nn}',
+    markupPct:     DEFAULT_MARKUP,
     grades:        DEFAULT_GRADES.map(g => ({ id: uid(), ...g })),
   };
+}
+
+
+/* The handling fee % a new fee starts with (each fee keeps its own copy). */
+
+function defaultMarkup() {
+
+  const n = +state.settings.markupPct;
+
+  return Number.isFinite(n) && n >= 0 ? n : 0;
 }
 
 
@@ -3134,13 +3241,29 @@ function shownFee() {
    Node types:
      group  { id, type, text, collapsed, children: [] }
      item   { id, type, text, hours: { gradeId: hours } }
-     sum    { id, type, text, amount }            (fixed sum)
+     sum    { id, type, text, amount, provisional?, thirdParty? }
+
+   A sum is a fixed sum, or a provisional sum when `provisional` is true;
+   either can be a third-party cost (`thirdParty`). The flags are only ever
+   stored as true (switching one off deletes it), so data from before they
+   existed compares and calculates exactly as it did.
+
+   A fee (and each revision's frozen snap) also holds markupPct: the
+   handling fee % on its third-party costs. Missing means 0.
    ========================================================================== */
 
-function newNode(type) {
+function newNode(type, flag) {
 
   if (type === 'group') return { id: uid(), type, text: '', collapsed: false, children: [] };
-  if (type === 'sum')   return { id: uid(), type, text: '', amount: null };
+
+  if (type === 'sum') {
+
+    const node = { id: uid(), type, text: '', amount: null };
+
+    if (flag === 'provisional' || flag === 'thirdParty') node[flag] = true;
+
+    return node;
+  }
 
   return { id: uid(), type: 'item', text: '', hours: {} };
 }
@@ -3207,7 +3330,7 @@ function containsId(group, id) {
 function contentKey(data) {
 
   return JSON.stringify(
-    { grades: data.grades, rows: data.rows },
+    { grades: data.grades, rows: data.rows, markupPct: markupPctOf(data) },
     (key, value) => key === 'collapsed' ? undefined : value
   );
 }
@@ -3218,6 +3341,30 @@ function contentKey(data) {
 /* ==========================================================================
    6. CALCULATIONS
    ========================================================================== */
+
+/* The handling fee % of a fee or revision (0 when it predates handling fees). */
+
+function markupPctOf(data) {
+
+  const n = +data.markupPct;
+
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+
+/* The handling fee on an amount of third-party costs. Pence. */
+
+function markupOn(amount, pct) {
+  return pct ? round2(amount * pct / 100) : 0;
+}
+
+
+/* "Handling fee on third-party costs (10%)" */
+
+function markupLabel(pct) {
+  return 'Handling fee on third-party costs (' + (Math.round(pct * 100) / 100) + '%)';
+}
+
 
 /* Value of one item: hours × rate per grade, or the fixed sum. Pence. */
 
@@ -3239,8 +3386,15 @@ function itemValue(node, rates) {
    Totals for a fee (or a revision's frozen copy).
 
    Returns:
-     rows[id]  = { hours: {gid: h}, totalHours, fixed, cost }   for every node
-     total     = the same for the whole fee, plus gradeCost: {gid: £}
+     rows[id]  = { hours: {gid: h}, totalHours, fixed, cost, prov, third }   for every node
+                 (fixed = all sums, prov = provisional sums, third = third-party costs)
+     total     = the same for the whole fee, plus
+                 gradeCost: {gid: £}
+                 items      the rows added up (before the handling fee)
+                 own        own work: items less third-party costs
+                 markupPct, markup   the handling fee on the third-party costs
+                 cost       the fee total: items + markup
+                 hasProv, hasThird   whether any row is marked so (even at £0)
 */
 
 function feeCalc(data) {
@@ -3248,8 +3402,11 @@ function feeCalc(data) {
   const rates = rateMap(data.grades);
   const rows  = {};
 
+  let hasProv  = false;
+  let hasThird = false;
+
   function blank() {
-    return { hours: {}, totalHours: 0, fixed: 0, cost: 0 };
+    return { hours: {}, totalHours: 0, fixed: 0, cost: 0, prov: 0, third: 0 };
   }
 
   function add(into, r) {
@@ -3259,6 +3416,8 @@ function feeCalc(data) {
     into.totalHours += r.totalHours;
     into.fixed       = round2(into.fixed + r.fixed);
     into.cost        = round2(into.cost  + r.cost);
+    into.prov        = round2(into.prov  + r.prov);
+    into.third       = round2(into.third + r.third);
   }
 
   function calc(list) {
@@ -3277,6 +3436,9 @@ function feeCalc(data) {
 
         r = blank();
         r.fixed = r.cost = round2(+node.amount || 0);
+
+        if (node.provisional) { r.prov  = r.cost; hasProv  = true; }
+        if (node.thirdParty)  { r.third = r.cost; hasThird = true; }
       }
       else {
 
@@ -3310,6 +3472,14 @@ function feeCalc(data) {
   for (const g of data.grades) {
     total.gradeCost[g.id] = round2((total.hours[g.id] || 0) * (rates[g.id] || 0));
   }
+
+  total.items     = total.cost;
+  total.own       = round2(total.items - total.third);
+  total.markupPct = markupPctOf(data);
+  total.markup    = markupOn(total.third, total.markupPct);
+  total.cost      = round2(total.items + total.markup);
+  total.hasProv   = hasProv;
+  total.hasThird  = hasThird;
 
   return { rows, total };
 }
@@ -3390,7 +3560,15 @@ function feeUsedByIssuedInvoice(p, feeId) {
      { fees: [ { feeId, label, revCode, rows, value, toDate, prev, thisInv } ],
        value, toDate, prev, net, vatRate, vat, gross }
 
-   Row nodes: { id, type: 'group' | 'item', ref, text, value, pct, toDate, prev, thisInv, children }
+   Row nodes: { id, type: 'group' | 'item' | 'handling', ref, text, value, pct, toDate, prev, thisInv,
+                children, provisional?, thirdParty? }
+
+   A fee with third-party costs and a handling fee ends with a 'handling' row
+   (id 'handling:<fee id>'). It is worked out, not typed: its value to date
+   is the fee's handling % of the third-party costs invoiced to date, so its
+   % complete is theirs; "this invoice" is that less what earlier invoices
+   charged. Worked out on the running total, the handling invoiced over the
+   life of the fee adds up to the fee's handling fee to the penny.
 */
 
 function invoiceFigures(p, inv) {
@@ -3425,16 +3603,25 @@ function invoiceFigures(p, inv) {
 
         const toDate = round2(value * pct / 100);
 
-        return {
+        const row = {
           id: node.id, type: 'item', ref: refs[node.id], text: node.text,
           value, pct, toDate,
           prev:    prior.amount,
           thisInv: round2(toDate - prior.amount),
         };
+
+        if (node.type === 'sum' && node.provisional) row.provisional = true;
+        if (node.type === 'sum' && node.thirdParty)  row.thirdParty  = true;
+
+        return row;
       });
     }
 
     const rows = build(rev.snap.rows);
+
+    const handling = handlingRow(fee.id, markupPctOf(rev.snap), rows, before);
+
+    if (handling) rows.push(handling);
 
     return totalsOf({
       feeId: fee.id, label: feeLabel(fee), revCode: rev.code, rows,
@@ -3449,6 +3636,40 @@ function invoiceFigures(p, inv) {
   out.gross   = round2(out.net + out.vat);
 
   return out;
+}
+
+
+/* The handling-fee line for one fee on an invoice, or null if it has none. */
+
+function handlingRow(feeId, markupPct, rows, before) {
+
+  if (!markupPct) return null;
+
+  let any = false, third = 0, thirdToDate = 0;
+
+  walkInvoiceRows(rows, n => {
+
+    if (!n.thirdParty) return;
+
+    any = true;
+    third       = round2(third + n.value);
+    thirdToDate = round2(thirdToDate + n.toDate);
+  });
+
+  if (!any) return null;
+
+  const id     = 'handling:' + feeId;
+  const prior  = before[id] || { amount: 0, pct: 0 };
+  const toDate = markupOn(thirdToDate, markupPct);
+
+  return {
+    id, type: 'handling', ref: '', text: markupLabel(markupPct),
+    value:   markupOn(third, markupPct),
+    pct:     third ? thirdToDate / third * 100 : 0,
+    toDate,
+    prev:    prior.amount,
+    thisInv: round2(toDate - prior.amount),
+  };
 }
 
 
@@ -3497,10 +3718,13 @@ function projectFigures(p) {
     const acc = acceptedRev(fee);
     const last = latestRev(fee);
 
+    const t = feeCalc(acc ? acc.snap : fee).total;
+
     return {
       fee,
       accepted: !!acc,
-      value: feeTotal(acc ? acc.snap : fee),
+      value: t.cost,
+      total: t,
       status: acc ? 'accepted' : (last ? last.status : 'draft'),
     };
   });
@@ -3509,8 +3733,21 @@ function projectFigures(p) {
 
   const today = todayISO();
 
+  // The accepted fees split into own work, third-party costs and handling fee
+  const acc = fees.filter(f => f.accepted);
+
+  const split = {
+    own:      round2(sum(acc, f => f.total.own)),
+    third:    round2(sum(acc, f => f.total.third)),
+    markup:   round2(sum(acc, f => f.total.markup)),
+    prov:     round2(sum(acc, f => f.total.prov)),
+    hasThird: acc.some(f => f.total.hasThird),
+    hasProv:  acc.some(f => f.total.hasProv),
+  };
+
   return {
     fees,
+    split,
     accepted:    round2(sum(fees.filter(f => f.accepted), f => f.value)),
     invoiced:    round2(sum(issued, i => i.snap.net)),
     paid:        round2(sum(issued.filter(i => i.status === 'paid'),   i => i.snap.gross)),
@@ -3718,7 +3955,17 @@ function renderSummary() {
       <span class="label">${esc(feeLabel(x.fee, false))}</span>
       ${statusTagHTML(x.status)}
       <span class="v">${money(x.value)}</span>
-    </div>`).join('');
+    </div>
+    ${x.total.hasProv ? sumSubHTML('of which provisional sums', x.total.prov) : ''}`).join('');
+
+  const s = f.split;
+
+  const split = (s.hasThird
+      ? sumSubHTML('Own work', s.own) +
+        sumSubHTML('Third-party costs', s.third) +
+        sumSubHTML('Handling fee', s.markup)
+      : '') +
+    (s.hasProv ? sumSubHTML('of which provisional sums', s.prov) : '');
 
   el.innerHTML = `
     <section class="card sum-card">
@@ -3726,6 +3973,7 @@ function renderSummary() {
       <div class="card-body">
         ${feeRows}
         <div class="sum-row rule big"><span>Accepted</span><span class="v">${money(f.accepted)}</span></div>
+        ${split}
       </div>
     </section>
 
@@ -3747,6 +3995,13 @@ function renderSummary() {
         <div class="sum-row ${f.overdue ? 'neg' : ''}"><span>Overdue</span><span class="v">${money(f.overdue)}</span></div>
       </div>
     </section>`;
+}
+
+
+/* A small indented line under a figure in the summary */
+
+function sumSubHTML(label, value) {
+  return '<div class="sum-sub"><span>' + esc(label) + '</span><span class="v">' + money(value) + '</span></div>';
 }
 
 
@@ -3820,6 +4075,7 @@ function renderMain() {
   lastViewKey = viewKey;
 
   pinFooters();
+  updateRowTools();
 }
 
 
@@ -3855,7 +4111,8 @@ function welcomeHTML() {
     <section class="card welcome">
       <h3>Fee calculator</h3>
       <div class="card-body">
-        <p>Build fees from groups of items, with hours by staff grade or fixed sums.
+        <p>Build fees from groups of items, with hours by staff grade, fixed sums or provisional sums;
+           sums can be third-party costs with a handling fee.
            Send them to the client as revisions, and invoice accepted fees by % complete.</p>
         <p>Choose a project on the left, or start a new one.</p>
         <span class="ring"><button class="btn primary" data-act="new-project">New project</button></span>
@@ -3961,6 +4218,8 @@ function feeViewHTML() {
         New rows go inside the selected group, or after the selected item.
         In a description: <kbd>Enter</kbd> adds an item below, <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> indent and outdent.
         <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> moves a row. Drag the dotted handle at the left of a row to move it anywhere.
+        Select a sum to switch it between fixed and provisional, or to mark it a third-party cost;
+        third-party costs carry this fee's handling fee, which is set in Edit rates….
       </div>` : ''}`;
 }
 
@@ -4070,11 +4329,17 @@ function feeToolbarHTML() {
       <button class="btn sm" data-act="add-row" data-type="group">${ICON.plus}Group</button>
       <button class="btn sm" data-act="add-row" data-type="item">${ICON.plus}Item</button>
       <button class="btn sm" data-act="add-row" data-type="sum">${ICON.plus}Fixed sum</button>
+      <button class="btn sm" data-act="add-row" data-type="sum" data-flag="provisional">${ICON.plus}Provisional sum</button>
       <span class="sep"></span>
       <button class="btn sm" data-act="outdent" title="Alt+←">${ICON.outdent}Outdent</button>
       <button class="btn sm" data-act="indent"  title="Alt+→">${ICON.indent}Indent</button>
       <button class="btn sm" data-act="move" data-dir="-1" title="Move up (Alt+↑)" aria-label="Move up">${ICON.up}</button>
       <button class="btn sm" data-act="move" data-dir="1"  title="Move down (Alt+↓)" aria-label="Move down">${ICON.down}</button>
+      <span class="sep"></span>
+      <button class="btn sm" data-act="toggle-flag" data-flag="provisional" aria-pressed="false" disabled
+              title="Make the selected sum a provisional sum (an allowance), or a fixed sum again">Provisional</button>
+      <button class="btn sm" data-act="toggle-flag" data-flag="thirdParty" aria-pressed="false" disabled
+              title="Mark the selected sum as a third-party cost, which carries the handling fee">Third party</button>
       <span class="sep"></span>
       <button class="btn sm danger" data-act="delete-row">Delete row</button>
       <span class="sep"></span>
@@ -4138,6 +4403,24 @@ function feeTableHTML(data, calc, editable) {
 
   const ratesButton = editable ? '<button class="btn sm" data-act="edit-rates">Edit rates…</button> ' : '';
 
+  // A footer line with its figure in the cost column (grade and hours cells left blank)
+  const line = (label, key, value, cls = '') => `
+    <tr class="${cls}">
+      <td colspan="3" class="label">${label}</td>
+      ${grades.map((g, i) => '<td class="' + gradeClass(i) + '" ' + gradeCol(g) + '></td>').join('')}
+      <td class="g hrs" data-col="hrs"></td>
+      <td class="num money cost" data-col="cost" data-c="${key}">${value}</td>
+    </tr>`;
+
+  // Third-party costs split the total into own work, third party and handling
+  const split = t.hasThird
+    ? line('Own work', 't:own', money(t.own), 'split') +
+      line('Third-party costs', 't:third', money(t.third), 'split') +
+      line(esc(markupLabel(t.markupPct)), 't:markup', money(t.markup), 'split')
+    : '';
+
+  const prov = t.hasProv ? line('of which provisional sums', 't:prov', money(t.prov), 'of') : '';
+
   const foot = `
     <tr>
       <td colspan="3" class="label">Total hours</td>
@@ -4151,12 +4434,14 @@ function feeTableHTML(data, calc, editable) {
       <td class="g hrs" data-col="hrs"></td>
       <td class="num money cost muted" data-col="cost" data-c="t:fixed">${fixedNote(t.fixed)}</td>
     </tr>
+    ${split}
     <tr class="grand">
-      <td colspan="3" class="label">Cost</td>
+      <td colspan="3" class="label">${t.hasThird ? 'Total fee' : 'Cost'}</td>
       ${grades.map((g, i) => '<td class="num ' + gradeClass(i) + '" ' + gradeCol(g) + ' data-c="t:gc:' + g.id + '">' + money(t.gradeCost[g.id]).replace('.00', '') + '</td>').join('')}
       <td class="g hrs" data-col="hrs"></td>
       <td class="num money cost" data-col="cost" data-c="t:cost">${money(t.cost)}</td>
-    </tr>`;
+    </tr>
+    ${prov}`;
 
   return `
     <table class="table flat grid-table" id="fee-table">
@@ -4200,13 +4485,15 @@ function feeRowHTML(node, depth, ref, r, grades, editable) {
 
   const kind = isSum ? '<span class="kind">£</span>' : '';
 
-  const placeholder = isGroup ? 'Group' : isSum ? 'Fixed sum' : 'Item';
+  const placeholder = isGroup ? 'Group' : isSum ? (node.provisional ? 'Provisional sum' : 'Fixed sum') : 'Item';
 
   const text = editable
     ? '<input class="cell text" data-k="t:' + node.id + '" data-col="desc" value="' + esc(node.text) + '" placeholder="' + placeholder + '">'
     : '<span>' + (esc(node.text) || '<span class="muted">' + placeholder + '</span>') + '</span>';
 
-  const desc = '<div class="desc-wrap" style="padding-left: ' + (depth * 18) + 'px">' + caret + kind + text + '</div>';
+  const tags = isSum ? flagTagsHTML(node) : '';
+
+  const desc = '<div class="desc-wrap" style="padding-left: ' + (depth * 18) + 'px">' + caret + kind + text + tags + '</div>';
 
 
   // Grade cells
@@ -4258,6 +4545,44 @@ function feeRowHTML(node, depth, ref, r, grades, editable) {
 }
 
 
+/* "PS" and "3rd party" markers beside a sum's description (screen and invoice) */
+
+function flagTagsHTML(node) {
+
+  return (node.provisional ? '<span class="tag ps" title="Provisional sum">PS</span>' : '') +
+         (node.thirdParty  ? '<span class="tag tp" title="Third-party cost">3rd party</span>' : '');
+}
+
+
+/* The same markers for print */
+
+function flagPrintHTML(node) {
+
+  return (node.provisional ? ' <span class="p-tag">PS</span>' : '') +
+         (node.thirdParty  ? ' <span class="p-tag">3rd party</span>' : '');
+}
+
+
+/* The Provisional / Third party toggles follow the selected row: on for its
+   flags, and only usable when it is a sum. */
+
+function updateRowTools() {
+
+  const fee  = editableFee();
+  const hit  = fee && state.sel ? findNode(fee.rows, state.sel) : null;
+  const node = hit && hit.node.type === 'sum' ? hit.node : null;
+
+  for (const b of $$('[data-act="toggle-flag"]')) {
+
+    const on = !!(node && node[b.dataset.flag]);
+
+    b.disabled = !node;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+  }
+}
+
+
 /* Under the rates: how much of the total is fixed sums, if any. */
 
 function fixedNote(fixed) {
@@ -4295,9 +4620,13 @@ function updateFeeComputed() {
     map['t:gc:' + g.id] = money(t.gradeCost[g.id]).replace('.00', '');
   }
 
-  map['t:hrs']   = short(t.totalHours);
-  map['t:fixed'] = fixedNote(t.fixed);
-  map['t:cost']  = money(t.cost);
+  map['t:hrs']    = short(t.totalHours);
+  map['t:fixed']  = fixedNote(t.fixed);
+  map['t:cost']   = money(t.cost);
+  map['t:own']    = money(t.own);
+  map['t:third']  = money(t.third);
+  map['t:markup'] = money(t.markup);
+  map['t:prov']   = money(t.prov);
 
   fillComputed(map);
 
@@ -4527,8 +4856,8 @@ function invoiceTableHTML(fig, editable) {
 
         const isGroup = n.type === 'group';
 
-        const pctCell = isGroup
-          ? '<td class="num sub pctcol vl" data-col="pct" data-c="i:' + n.id + ':pct">' + pctText(n.pct) + '</td>'
+        const pctCell = isGroup || n.type === 'handling'
+          ? '<td class="num' + (isGroup ? ' sub' : '') + ' pctcol vl" data-col="pct" data-c="i:' + n.id + ':pct">' + pctText(n.pct) + '</td>'
           : editable
             ? '<td class="num pctcol vl" data-col="pct"><input class="cell pct" data-k="pct:' + n.id + '" data-col="pct" inputmode="decimal" value="' + short(n.pct) + '" placeholder="0"></td>'
             : '<td class="num pctcol vl" data-col="pct">' + pctText(n.pct) + '</td>';
@@ -4540,7 +4869,7 @@ function invoiceTableHTML(fig, editable) {
         rows.push(`
           <tr class="${cls}">
             <td class="ref">${esc(n.ref)}</td>
-            <td class="desc"><div style="padding-left: ${(depth - 1) * 18}px">${esc(n.text) || '<span class="muted">—</span>'}</div></td>
+            <td class="desc"><div class="desc-wrap" style="padding-left: ${(depth - 1) * 18}px"><span>${esc(n.text) || '<span class="muted">—</span>'}</span>${flagTagsHTML(n)}</div></td>
             <td class="num money vl${sub}">${money(n.value)}</td>
             ${pctCell}
             <td class="num money vl${sub}" data-c="i:${n.id}:toDate">${money(n.toDate)}</td>
@@ -4653,13 +4982,13 @@ function focusDesc(id) {
 }
 
 
-function addRow(type) {
+function addRow(type, flag) {
 
   const fee = editableFee();
 
   if (!fee) return;
 
-  const node = newNode(type);
+  const node = newNode(type, flag);
   const hit  = state.sel ? findNode(fee.rows, state.sel) : null;
 
   if (!hit) {
@@ -4678,6 +5007,29 @@ function addRow(type) {
   touch();
   render();
   focusDesc(node.id);
+}
+
+
+/* Switch the selected sum between fixed and provisional, or third party on and off.
+   A flag that is off is removed, not stored as false (see section 5). */
+
+function toggleFlag(flag) {
+
+  if (flag !== 'provisional' && flag !== 'thirdParty') return;
+
+  const fee = editableFee();
+  const hit = fee && state.sel ? findNode(fee.rows, state.sel) : null;
+
+  if (!hit || hit.node.type !== 'sum') {
+    toast('Select a fixed or provisional sum first.');
+    return;
+  }
+
+  if (hit.node[flag]) delete hit.node[flag];
+  else                hit.node[flag] = true;
+
+  touch();
+  render();
 }
 
 
@@ -5007,6 +5359,8 @@ function selectRow(id) {
   for (const tr of $$('#fee-table tbody tr')) {
     tr.classList.toggle('sel', tr.dataset.id === id);
   }
+
+  updateRowTools();
 }
 
 
@@ -5121,9 +5475,10 @@ function expandAll(open) {
 
 
 /*
-   The fee's own rates, edited in a panel so they can't be changed by a stray
-   keystroke in the table. "Use Settings" swaps in the default grades and
-   rates; hours on grades that are still in the list are kept.
+   The fee's own rates and handling fee %, edited in a panel so they can't be
+   changed by a stray keystroke in the table. "Use Settings" swaps in the
+   default grades and rates; hours on grades that are still in the list are
+   kept.
 */
 
 async function editRates() {
@@ -5157,7 +5512,12 @@ async function editRates() {
         </table>
       </div>
       <div style="height: 10px"></div>
-      <button class="btn sm" id="rates-from-settings">Use the grades and rates from Settings</button>`,
+      <button class="btn sm" id="rates-from-settings">Use the grades and rates from Settings</button>
+      <h4>Handling fee</h4>
+      <div class="fields three">
+        ${fieldHTML('rates-markup', 'On third-party costs', markupPctOf(fee), { unit: '%' })}
+      </div>
+      <p class="hint" style="margin-top: 6px">Added to this fee as its own line, on the sums marked third party.</p>`,
     buttons: [
       { label: 'Cancel', value: null },
       { label: 'Save rates', value: 'ok', primary: true },
@@ -5187,7 +5547,17 @@ async function editRates() {
 
   if (r.value !== 'ok') return;
 
+  const markup = parseNum($('#rates-markup', r.box).value);
+
+  if (markup === null || Number.isNaN(markup) || markup < 0) {
+    toast('The handling fee must be a number, 0 or more. Nothing was changed.', 'fail');
+    return;
+  }
+
   fee.grades = grades;
+
+  // Only store a handling fee once there is one, so older fees keep their data as it was
+  if (markup || fee.markupPct !== undefined) fee.markupPct = markup;
 
   touch();
   render();
@@ -5223,7 +5593,7 @@ async function newVariation() {
           <div class="inp"><select id="v-rates">${options}</select></div>
         </div>
       </div>
-      <p class="hint" style="margin-top: 8px">The rates are copied in; change them afterwards with Edit rates.</p>`,
+      <p class="hint" style="margin-top: 8px">The rates and the handling fee (${esc(defaultMarkup())}% on third-party costs, from Settings) are copied in; change them afterwards with Edit rates.</p>`,
     buttons: [
       { label: 'Cancel', value: null },
       { label: 'Create', value: 'ok', primary: true },
@@ -5242,6 +5612,7 @@ async function newVariation() {
     number,
     title: $('#v-title', r.box).value.trim(),
     grades: clone(source.grades),
+    markupPct: defaultMarkup(),
     rows: [],
     revisions: [],
   };
@@ -5324,7 +5695,7 @@ async function issueRevision() {
     date: $('#r-date', r.box).value || todayISO(),
     note: $('#r-note', r.box).value.trim(),
     status: 'sent',
-    snap: clone({ grades: fee.grades, rows: fee.rows }),
+    snap: clone({ grades: fee.grades, rows: fee.rows, markupPct: markupPctOf(fee) }),
   };
 
   fee.revisions.push(rev);
@@ -5334,6 +5705,16 @@ async function issueRevision() {
   touch();
   render();
   toast(code + ' issued.');
+}
+
+
+/* A revision's handling fee back onto the working copy (left unset on a fee that never had one). */
+
+function copyMarkup(fee, snap) {
+
+  const pct = markupPctOf(snap);
+
+  if (pct || fee.markupPct !== undefined) fee.markupPct = pct;
 }
 
 
@@ -5368,6 +5749,8 @@ async function acceptRevision() {
   // The working copy follows the accepted revision
   fee.grades = clone(rev.snap.grades);
   fee.rows   = clone(rev.snap.rows);
+
+  copyMarkup(fee, rev.snap);
 
   touch();
   render();
@@ -5430,6 +5813,8 @@ async function restoreRevision() {
 
   shown.fee.grades = clone(shown.rev.snap.grades);
   shown.fee.rows   = clone(shown.rev.snap.rows);
+
+  copyMarkup(shown.fee, shown.rev.snap);
 
   state.view.revId = null;
 
@@ -5810,6 +6195,12 @@ async function openSettings() {
       </div>
       <p class="hint" style="margin-top: 6px">Number format: {job} is the job number; {nn} the invoice count as 01, 02 …; {n} plain; {nnn} as 001.</p>
 
+      <h4>Default handling fee (copied into each new fee)</h4>
+      <div class="fields three">
+        ${fieldHTML('s-markup', 'On third-party costs', s.markupPct ?? DEFAULT_MARKUP, { unit: '%' })}
+      </div>
+      <p class="hint" style="margin-top: 6px">Charged on the sums marked third party. Existing fees keep their own; change one with Edit rates….</p>
+
       <h4>Default grades and rates (copied into each new fee)</h4>
       <div class="well">
         <table class="table flat grades-table">
@@ -5876,6 +6267,11 @@ async function openSettings() {
   s.vatRate       = parseNum(val('s-vat')) ?? 20;
   s.termsDays     = parseNum(val('s-terms')) ?? 30;
   s.invoiceFormat = val('s-format').trim() || '{job}-INV-{nn}';
+
+  const markup = parseNum(val('s-markup'));
+
+  if (markup !== null && !Number.isNaN(markup) && markup >= 0) s.markupPct = markup;
+
   s.grades        = grades.filter(g => g.code.trim());
 
   saveSettings();
@@ -6154,7 +6550,7 @@ function printInvoice() {
         rows.push(`
           <tr class="${n.type === 'group' ? 'group' : ''}">
             <td>${esc(n.ref)}</td>
-            <td style="padding-left: ${5 + depth * 10}px">${esc(n.text)}</td>
+            <td style="padding-left: ${5 + depth * 10}px">${esc(n.text)}${flagPrintHTML(n)}</td>
             <td class="num">${money(n.value)}</td>
             <td class="num">${pctText(n.pct)}</td>
             <td class="num">${money(n.toDate)}</td>
@@ -6241,7 +6637,7 @@ function printFee() {
     rows.push(`
       <tr class="${n.type === 'group' ? 'group' : ''}">
         <td>${refs[n.id]}</td>
-        <td style="padding-left: ${5 + depth * 10}px">${esc(n.text)}</td>
+        <td style="padding-left: ${5 + depth * 10}px">${esc(n.text)}${n.type === 'sum' ? flagPrintHTML(n) : ''}</td>
         ${cells}
         <td class="num">${short(r.totalHours)}</td>
         <td class="num">${money(r.cost)}</td>
@@ -6249,6 +6645,26 @@ function printFee() {
   });
 
   const t = calc.total;
+
+  // A total line with only the cost column filled
+  const line = (label, value, cls = 'total') => `
+    <tr class="${cls}">
+      <td></td><td>${esc(label)}</td>
+      ${grades.map(() => '<td></td>').join('')}
+      <td></td><td class="num">${money(value)}</td>
+    </tr>`;
+
+  const split = t.hasThird
+    ? line('Own work', t.own) + line('Third-party costs', t.third) + line(markupLabel(t.markupPct), t.markup)
+    : '';
+
+  const prov = t.hasProv ? line('of which provisional sums', t.prov, 'of') : '';
+
+  // A key to the markers, for the client
+  const key = [
+    t.hasProv  ? '<span class="p-tag">PS</span> provisional sum: an allowance, included in the total.' : '',
+    t.hasThird ? '<span class="p-tag">3rd party</span> third-party cost, which carries the handling fee.' : '',
+  ].filter(Boolean).join(' &nbsp; ');
 
   const status = rev
     ? 'Revision ' + rev.code + ', issued ' + fmtDate(rev.date)
@@ -6291,13 +6707,17 @@ function printFee() {
             ${grades.map(g => '<td class="num">' + esc(g.rate) + '</td>').join('')}
             <td></td><td></td>
           </tr>
+          ${split}
           <tr class="total grand">
             <td></td><td>Total fee (excl. VAT)</td>
             ${grades.map(() => '<td></td>').join('')}
             <td></td><td class="num">${money(t.cost)}</td>
           </tr>
+          ${prov}
         </tfoot>
       </table>
+
+      ${key ? '<p class="p-note">' + key + '</p>' : ''}
     </div>`);
 }
 
@@ -6517,6 +6937,7 @@ async function newProject() {
       number:    0,
       title:     '',
       grades:    clone(state.settings.grades),
+      markupPct: defaultMarkup(),
       rows:      [],
       revisions: [],
     }],
@@ -6607,7 +7028,8 @@ document.addEventListener('click', e => {
     'new-variation':    newVariation,
     'delete-variation': deleteVariation,
 
-    'add-row':     () => addRow(el.dataset.type),
+    'add-row':     () => addRow(el.dataset.type, el.dataset.flag),
+    'toggle-flag': () => toggleFlag(el.dataset.flag),
     'delete-row':  deleteRow,
     'indent':      indentRow,
     'outdent':     outdentRow,
