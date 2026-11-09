@@ -1207,9 +1207,148 @@ button, input, select { font: inherit; color: inherit; }
 .menu .librow .libopen { flex: 1; width: auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 8px; }   /* width: auto — the theme makes menu buttons full width */
 .libopen b { font-weight: 600; font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .libopen small { margin: 0 !important; font-size: 11.5px; }
-.menu .librow .libdel { flex: none; width: auto; padding: 4px 8px; color: var(--muted); font-size: 12px; text-align: center; }
-.menu .librow .libdel.armed { color: var(--danger); font-weight: 600; }
 .libempty { padding: 14px 12px; color: var(--muted); font-size: 12.5px; }
+
+/* ---- Title bar breadcrumb: / <number> <project> ▾ / <model> ---- */
+.crumb-sep { color: var(--sp-line-ctrl); flex: none; }
+.titlebar .crumb { flex: 0 1 auto; min-width: 0; max-width: 34vw; display: inline-flex; align-items: center; gap: 6px; font-size: var(--sp-size); color: var(--sp-text); background: transparent; border: 1px solid transparent; border-radius: var(--sp-r-ctrl); padding: 2px 6px; min-height: 26px; cursor: pointer; }
+.titlebar .crumb:hover { border-color: var(--sp-line-ctrl); background: var(--sp-face); box-shadow: var(--sp-raised); }
+.titlebar .crumb[aria-expanded="true"] { background: var(--sp-pressed); box-shadow: var(--sp-held); }
+.crumb .pnum { font-family: var(--font-mono); font-size: 12px; color: var(--muted); flex: none; }
+.crumb .pnum:empty { display: none; }
+.crumb .pname { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.crumb .caret-dd { flex: none; }
+#modelsBtn[aria-expanded="true"] { color: var(--sp-accent-text); background: var(--sp-pressed); box-shadow: var(--sp-held); }
+/* Wide enough for one row: the project and model names give way (ellipsis) rather than the bar wrapping */
+@media (min-width: 1100px) {
+  .titlebar { flex-wrap: nowrap; }
+  .titlebar .actions, .titlebar .brand, .titlebar .savestate { flex: none; }
+  .titlebar .spacer { min-width: 0; }
+  .titlebar .crumb { flex: 0 3 auto; max-width: none; }
+  .titlebar .model { flex: 0 1 auto; }
+}
+@media (max-width: 900px) { .crumb-sep, .titlebar .crumb { display: none; } }
+
+/* ---- The Models window ---- */
+body.mw-open { overflow: hidden; }
+body.mw-open .toast { z-index: 130; }
+.mw-back { position: fixed; left: 0; right: 0; bottom: 0; top: var(--mw-top, 44px); z-index: 90; display: grid; place-items: center; padding: 16px; background: rgba(20, 30, 40, 0.25); }
+.mw-back[hidden] { display: none; }
+.mw { width: min(1056px, 100%); height: min(676px, 100%); display: flex; flex-direction: column; background: var(--sp-panel); border: 1px solid var(--sp-line-ctrl); border-radius: var(--sp-r-dialog); box-shadow: var(--sp-dialog-shadow); overflow: hidden; position: relative; }
+.mw-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding: 8px 12px; background: linear-gradient(#f9fafb, var(--sp-chrome)); border-bottom: 1px solid var(--sp-line); }
+.mw-head h2 { margin: 0; font-size: var(--sp-size); font-weight: 600; }
+.mw-head .spacer { flex: 1; }
+.mw-search { flex: 0 1 260px; min-width: 160px; gap: 6px; color: var(--muted); }
+.mw-search input { font-size: var(--sp-size-small); color: var(--sp-text); }
+.mw-search svg, .mw-close svg { display: block; width: 16px; height: 16px; flex: none; }
+.mw .icon-btn.mw-close { width: 30px; height: 24px; min-height: 24px; }
+.menu.mw-newmenu { position: fixed; right: auto; z-index: 95; min-width: 240px; }
+.mw-newmenu small, .mw-menu small { display: block; color: var(--muted); font-size: 11.5px; }
+.menu button:hover small, .menu button:focus-visible small { color: inherit; }
+.mw-body { flex: 1; min-height: 0; display: flex; }
+.mw-side { width: 272px; flex: none; display: flex; flex-direction: column; gap: 6px; padding: 10px; background: var(--sp-chrome); border-right: 1px solid var(--sp-line); overflow: auto; overscroll-behavior: contain; }
+.mw-side .side-head { padding: 6px 4px 0; }
+.mw-side .well { padding: 4px; display: flex; flex-direction: column; gap: 2px; overflow: visible; }
+.prow { display: flex; flex-direction: column; gap: 1px; width: 100%; text-align: left; font: inherit; color: var(--sp-text); background: transparent; border: 0; border-radius: 4px; padding: 7px 10px; cursor: pointer; }
+.prow:hover { background: var(--sp-selection-hov); }
+.prow.on, .prow.on:hover { background: var(--sp-selection); }
+.prow .pl1 { display: flex; align-items: baseline; gap: 8px; }
+.prow .pnum { font-family: var(--font-mono); font-size: 12px; color: var(--sp-text-label); }
+.prow .pcount { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.prow b { font-weight: 600; font-size: 13px; overflow-wrap: anywhere; }
+.prow .psub { font-size: 12px; color: var(--muted); }
+.prow.bin { margin-top: auto; }
+.prow.bin b { font-weight: 400; }
+.mw-main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+.mw-pick { display: none; }
+.mw-phead { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px 12px; padding: 14px 18px 10px; border-bottom: 1px solid var(--sp-line-soft); }
+.mw-phead .pt { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 220px; }
+.mw-phead .pt1 { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.mw-phead .pnum { font-family: var(--font-mono); font-size: 13px; color: var(--sp-text-label); flex: none; }
+.mw-phead h3 { margin: 0; font-size: 17px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mw-phead .psub { font-size: 13px; color: var(--muted); }
+.mw-phead .pacts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.mw-sort { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.mw-sort select { font-size: 12px; min-height: 24px; padding: 1px 4px; color: var(--sp-text); background: var(--sp-face); border: 1px solid var(--sp-line-ctrl); border-radius: var(--sp-r-ctrl); box-shadow: var(--sp-highlight); }
+.mw-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px 18px; }
+.mw-empty { margin: 40px 0; text-align: center; color: var(--muted); }
+.mw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
+.card.mw-card { position: relative; display: flex; flex-direction: column; min-width: 0; }
+.card.mw-card:hover { border-color: var(--sp-ring); }
+.card.mw-card.cur { border-color: var(--sp-accent); box-shadow: 0 0 0 1px var(--sp-accent); }
+.mw-open { display: flex; flex-direction: column; width: 100%; padding: 0; margin: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: var(--sp-r-card); }
+.mw-card .mw-open:focus-visible { outline: 2px solid var(--sp-accent); outline-offset: 1px; }
+.mw-thumb { display: grid; place-items: center; height: 128px; overflow: hidden; background: #ffffff; border-bottom: 1px solid var(--sp-line-soft); border-radius: var(--sp-r-card) var(--sp-r-card) 0 0; }
+.mw-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mw-thumb svg { width: 32px; height: 32px; color: #8f99a4; }
+.mw-info { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 10px; min-width: 0; width: 100%; }
+.mw-info b, .mw-row .mw-name b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mw-info span { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mw-info .mw-proj { font-size: 11px; color: var(--sp-text-label); }
+.mw-info .err { color: var(--danger); }
+.mw-badge { position: absolute; top: 8px; left: 8px; font-size: 11px; font-weight: 600; line-height: 16px; padding: 0 6px; border-radius: 3px; color: #0550ae; background: #ddf4ff; border: 1px solid #b6d3f5; pointer-events: none; }
+.mw-kebab { width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border: 1px solid transparent; border-radius: 4px; background: transparent; color: var(--muted); cursor: pointer; flex: none; }
+.mw-kebab svg { width: 16px; height: 16px; display: block; }
+.mw-kebab:hover, .mw-kebab[aria-expanded="true"] { border-color: var(--sp-line-ctrl); color: var(--sp-text); background: var(--sp-face); }
+.mw-card .mw-kebab { position: absolute; top: 6px; right: 6px; color: #59636e; background: rgba(255, 255, 255, 0.85); }
+.mw-card .mw-kebab:hover, .mw-card .mw-kebab[aria-expanded="true"] { color: #1f2328; border-color: #aab2bb; background: #ffffff; }
+.mw-binacts { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 10px; }
+.mw-table { background: var(--sp-well); border: 1px solid var(--sp-line); border-radius: var(--sp-r-ctrl); }
+.mw-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 0 10px 0 0; border-bottom: 1px solid var(--sp-line-row); }
+.mw-row:last-child { border-bottom: 0; }
+.mw-row:hover { background: var(--sp-selection-hov); }
+.mw-row.cur { background: var(--sp-selection); }
+.mw-row .mw-open, .mw-lhead { display: grid; grid-template-columns: 72px minmax(0, 1fr) 84px 96px 128px; gap: 12px; align-items: center; padding: 6px 10px; border-radius: 0; }
+.mw-row .mw-open { flex-direction: row; }
+.mw-row .mw-open:focus-visible { outline: 2px solid var(--sp-accent); outline-offset: -2px; }
+.mw-lhead { grid-template-columns: 72px minmax(0, 1fr) 84px 96px 128px 32px; font-size: 12px; font-weight: 600; color: var(--sp-text-label); background: linear-gradient(#fbfcfd, #eef1f4); border-bottom: 1px solid var(--sp-line); border-radius: var(--sp-r-ctrl) var(--sp-r-ctrl) 0 0; }
+.mw-row .mw-thumb { width: 72px; height: 50px; border: 1px solid var(--sp-line-soft); border-radius: 4px; }
+.mw-row .mw-thumb svg { width: 24px; height: 24px; }
+.mw-row .mw-name { display: flex; flex-direction: column; min-width: 0; }
+.mw-row .mw-name span { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mw-row .mw-c { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mw-row .mw-c.t { color: var(--sp-text); }
+.mw-row .mw-binacts { padding: 0; flex-wrap: nowrap; }
+.mw-row .mw-tag { font-size: 11px; font-weight: 600; color: var(--sp-accent-text); margin-left: 6px; }
+.menu.mw-menu { position: fixed; right: auto; z-index: 96; width: 200px; min-width: 0; }
+.mw-menu .danger { color: var(--sp-red-text); }
+.menu.mw-menu button.danger:hover, .menu.mw-menu button.danger:focus-visible { color: #ffffff; background: var(--sp-red); }
+.mw-foot { flex-wrap: nowrap; }
+.mw-foot span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.mw-foot span:last-child { flex: none; }
+/* dialogs over the window */
+.backdrop.mw-dlg { z-index: 120; }
+.mw-dlg .dialog { width: min(470px, 100%); }
+.mw-dlg .dialog-body { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; font-size: 13px; }
+.mw-dlg p { margin: 0; }
+.mw-dlg .note { font-size: 12px; color: var(--muted); }
+.mw-dlg .warn { color: var(--sp-amber-text); font-weight: 600; }
+.mw-dlg .well { padding: 4px; max-height: 240px; }
+.mw-dlg .opt { display: flex; align-items: flex-start; gap: 10px; padding: 7px 8px; border-radius: 4px; cursor: pointer; }
+.mw-dlg .opt:hover { background: var(--sp-selection-hov); }
+.mw-dlg .opt:has(input:checked) { background: var(--sp-selection); }
+.mw-dlg .opt input { margin-top: 3px; }
+.mw-dlg .opt .pnum { font-family: var(--font-mono); font-size: 12px; color: var(--sp-text-label); margin-right: 8px; }
+.mw-dlg .opt small { display: block; font-size: 12px; color: var(--muted); }
+.mw-dlg .chk { display: flex; align-items: flex-start; gap: 8px; }
+.mw-dlg .chk input { margin-top: 3px; }
+.mw-dlg .chk small { display: block; font-size: 12px; color: var(--muted); }
+.mw-dlg .fields { grid-template-columns: 120px minmax(0, 1fr); }
+.mw-dlg .fields .field.wide { grid-column: 1 / -1; }
+.mw-dlg .dialog-foot .grow { margin-right: auto; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+@media (max-width: 760px) {
+  .mw-side { display: none; }
+  .mw-pick { display: flex; align-items: center; gap: 8px; padding: 10px 14px 0; font-size: 12px; font-weight: 600; color: var(--sp-text-label); }
+  .mw-pick select { flex: 1; min-width: 0; min-height: 30px; font-size: var(--sp-size-small); color: var(--sp-text); background: var(--sp-face); border: 1px solid var(--sp-line-ctrl); border-radius: var(--sp-r-ctrl); padding: 2px 6px; }
+  .mw-phead { padding: 10px 14px 8px; }
+  .mw-scroll { padding: 12px 14px; }
+  .mw-search { order: 10; flex: 1 1 100%; max-width: none; }   /* search gets its own row; the buttons and × stay on the first */
+  .mw-row .mw-open, .mw-lhead { grid-template-columns: 56px minmax(0, 1fr) 96px; }
+  .mw-lhead { grid-template-columns: 56px minmax(0, 1fr) 96px 32px; }
+  .mw-row .mw-thumb { width: 56px; height: 42px; }
+  .mw-row .mw-c.t, .mw-row .mw-c.s, .mw-lhead .s, .mw-lhead .t { display: none; }
+}
+@media (max-width: 600px) { .mw-back { padding: 8px; } }
 .app > .status { align-items: center; gap: 4px 16px; min-height: 30px; padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); padding-bottom: max(4px, env(safe-area-inset-bottom, 0px)); }
 .kstat { display: inline-flex; align-items: center; gap: 7px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .kstat .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
@@ -1990,6 +2129,21 @@ details.fold[open] > summary .fcaret { transform: rotate(90deg); }
   border: 1px solid var(--sp-line);
 }
 
+/* Models window: flat GitHub bars (both GitHub modes), a deeper dim behind it in dark.
+   Model pictures stay on white in every theme (they are pictures), so the ⋯ button and the
+   Open badge that sit on them keep their light colours; dark only makes the badge solid. */
+:root[data-theme^="github"] .mw-head { background: var(--sp-chrome); box-shadow: none; }
+:root[data-theme^="github"] .mw-lhead { background: var(--sp-chrome); }
+:root[data-theme^="github"] .mw-sort select { box-shadow: none; }
+:root[data-theme^="github"] .titlebar .crumb:hover { box-shadow: none; background: var(--gh-hover); }
+:root[data-theme^="github"] .titlebar .crumb[aria-expanded="true"],
+:root[data-theme^="github"] #modelsBtn[aria-expanded="true"] { color: var(--sp-accent); background: var(--gh-sel-bg); border-color: var(--gh-sel-line); box-shadow: none; }
+:root[data-theme="github-dark"] .mw-back,
+:root[data-theme="github-dark"] .backdrop.mw-dlg { background: rgba(1, 4, 9, 0.6); }
+:root[data-theme="github-dark"] .mw-badge { color: #ffffff; background: #1f6feb; border-color: #1f6feb; }
+:root[data-theme="github-dark"] .mw-thumb { border-bottom-color: var(--sp-line); }
+:root[data-theme="github-dark"] .mw-row .mw-thumb { border-color: var(--sp-line); }
+
 </style>
 
 <script type="importmap">
@@ -2004,14 +2158,16 @@ details.fold[open] > summary .fcaret { transform: rotate(90deg); }
     <button class="btn side-toggle" id="sideToggle" aria-expanded="true" aria-controls="treePanel" aria-label="Show or hide the sidebar" title="Sidebar">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
     </button>
-    <div class="brand">Parametric CAD Bench<span class="ver">v69</span></div>
+    <div class="brand">Parametric CAD Bench<span class="ver">v70</span></div>
+    <span class="crumb-sep" aria-hidden="true">/</span>
+    <button class="crumb" id="projCrumb" type="button" aria-haspopup="dialog" aria-controls="modelsWin" title="Open this project in the Models window"><span class="pnum" id="projCrumbNum"></span><span class="pname" id="projCrumbName">Unfiled</span><svg class="caret-dd" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg></button>
     <span class="model" id="modelName"></span>
     <span class="savestate" id="saveState" role="status" aria-live="polite"></span>
     <div class="spacer"></div>
     <div class="actions">
       <button class="btn icon" id="undoBtn" type="button" title="Undo (Ctrl+Z)" aria-label="Undo" disabled><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3.5L2.5 6.5l3 3"/><path d="M2.5 6.5H10a3.5 3.5 0 0 1 0 7H8"/></svg></button>
       <button class="btn icon" id="redoBtn" type="button" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 3.5l3 3-3 3"/><path d="M13.5 6.5H6a3.5 3.5 0 0 0 0 7h2"/></svg></button>
-      <button class="btn" id="modelsBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="libMenu" title="Your saved models">Models</button>
+      <button class="btn" id="modelsBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="modelsWin" title="Your projects and models">Models</button>
       <button class="btn" id="backAsm" type="button" hidden>Back to assembly</button>
       <button class="btn" id="newBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="newMenu" title="Start a blank part or assembly (the current model stays under Models)">New</button>
       <div class="menu" id="newMenu" role="menu" hidden>
@@ -2032,12 +2188,8 @@ details.fold[open] > summary .fcaret { transform: rotate(90deg); }
   </header>
 
   <div class="menu libmenu" id="insMenu" role="dialog" aria-label="Insert a part" hidden>
-    <div class="libhead"><strong>Insert a part</strong><span>From your Models</span></div>
+    <div class="libhead"><strong>Insert a part</strong><span id="insWhere">From this project</span></div>
     <div class="liblist" id="insList"></div>
-  </div>
-  <div class="menu libmenu" id="libMenu" role="dialog" aria-label="Your models" hidden>
-    <div class="libhead"><strong>Your models</strong><span id="libWhere"></span></div>
-    <div class="liblist" id="libList"></div>
   </div>
 
   <main class="work">
@@ -2269,6 +2421,38 @@ details.fold[open] > summary .fcaret { transform: rotate(90deg); }
   </div>
   </footer>
 </div>
+
+<!-- The Models window: every project and its models. Built by renderMW(). -->
+<div class="mw-back" id="mwBack" hidden>
+  <div class="mw" id="modelsWin" role="dialog" aria-modal="true" aria-labelledby="mwTitle">
+    <div class="mw-head">
+      <h2 id="mwTitle">Models</h2>
+      <div class="spacer"></div>
+      <label class="inp mw-search"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5l3 3"/></svg><input type="search" id="mwQ" placeholder="Search all projects" aria-label="Search all projects" autocomplete="off"></label>
+      <div class="seg" role="group" aria-label="View" id="mwView">
+        <button type="button" data-v="grid" aria-pressed="true" class="on">Grid</button>
+        <button type="button" data-v="list" aria-pressed="false">List</button>
+      </div>
+      <button class="btn" id="mwNewProj" type="button">New project</button>
+      <button class="btn primary" id="mwNewModel" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="mwNewMenu">New model</button>
+      <div class="menu mw-newmenu" id="mwNewMenu" role="menu" hidden>
+        <button type="button" role="menuitem" data-kind="part">Part <small>sketch, extrude and shape a solid</small></button>
+        <button type="button" role="menuitem" data-kind="assembly">Assembly <small>put parts together</small></button>
+      </div>
+      <button class="icon-btn mw-close" id="mwClose" type="button" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+    </div>
+    <div class="mw-body">
+      <nav class="mw-side" aria-label="Projects" id="mwSide"></nav>
+      <div class="mw-main">
+        <label class="mw-pick"><span>Project</span><select id="mwPick" aria-label="Project"></select></label>
+        <div class="mw-phead" id="mwPhead"></div>
+        <div class="mw-scroll" id="mwList"></div>
+      </div>
+    </div>
+    <footer class="status mw-foot"><span id="mwFootL"></span><span id="mwFootR"></span></footer>
+  </div>
+</div>
+<div class="menu mw-menu" id="mwMenu" role="menu" hidden></div>
 
 <script type="application/json" id="example-model">
 {
@@ -5933,6 +6117,7 @@ async function doBuild() {
     if (!$('insp').contains(document.activeElement)) renderInspector();
   }
   $('exportBtn').disabled = !lastOk;
+  scheduleThumb();
   if (queued) doBuild();
 }
 
@@ -6184,6 +6369,7 @@ function renderTree() {
   box.scrollTop = top;
   if (hadFocus) { const r = box.querySelector('.trow[tabindex="0"]'); if (r) r.focus({ preventScroll: true }); }
   $('modelName').textContent = doc.name || 'Untitled model';
+  syncCrumb();
 }
 /* Drag a feature or the rollback bar onto another feature row (or the bar) to drop it above or below. */
 let dragTok = null;
@@ -11065,19 +11251,21 @@ $('addPlane').onclick = () => {
 /* New: a blank model with one empty sketch on Top. Two clicks, and Undo brings the old model back. */
 let newArmed = null;
 /* New: a blank part, or a blank assembly. The model being left is kept under Models. */
-function startBlank(kind) {
+function startBlank(kind, pid = curPid()) {
   closeNewMenu();
   if (pickSess) endModPick(false, true); stopFacePick();
   saveNow();
   doc = kind === 'assembly'
     ? { format: 'cad-bench/sketch', version: 5, kind: 'assembly', name: 'Untitled assembly', features: [], components: [], mid: newMid(), units: lastUnits() }
     : { format: 'cad-bench/sketch', version: 5, name: 'Untitled model', features: [], mid: newMid(), units: lastUnits() };
+  MW.pend[doc.mid] = pid || null; saveMWPrefs();   // it goes into the project in hand when it is first saved
   activeId = null; sel = []; draft = null; edgesBefore.clear(); firstFit = true; asmReturn = null;
   expanded.clear(); for (const k of ['model', 'origin', 'comps', 'mates']) expanded.add(k); saveExpanded();
   treeSel = { key: 'model', kind: 'model' };
-  setMode('3d'); commit(); syncBackBtn();
-  toast(kind === 'assembly' ? 'Blank assembly. Insert part (top of the tree) brings in parts from your Models. The last model is kept under Models.'
-    : 'Blank model. The last one is kept under Models. Start with Sketch, or Feature ▾ for a sketch on another plane.');
+  setMode('3d'); commit(); syncBackBtn(); syncCrumb();
+  const where = pid ? ` in ${projTitle(pid)}` : '';
+  toast(kind === 'assembly' ? `Blank assembly${where}. Insert part (top of the tree) brings in parts from this project. The last model is kept under Models.`
+    : `Blank model${where}. The last one is kept under Models. Start with Sketch, or Feature ▾ for a sketch on another plane.`);
 }
 function closeNewMenu() { $('newMenu').hidden = true; $('newBtn').setAttribute('aria-expanded', 'false'); }
 $('newBtn').onclick = (e) => {
@@ -11285,33 +11473,51 @@ function saveLocal(json) {
 }
 function scheduleSave(ms = 1200) { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, ms); }
 const isBlank = (d) => !d.features.length && !(d.components && d.components.length) && !(d.drawing && d.drawing.sheets && d.drawing.sheets.length);
-const libModels = () => Object.entries(LIB.index.models || {}).filter(([, m]) => m && m.name != null).map(([mid, m]) => ({ mid, ...m })).sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
-/* Local backend: an index and one entry per model in localStorage. */
+const libModels = () => Object.entries(LIB.index.models || {}).filter(([, m]) => m && m.name != null && !m.deleted).map(([mid, m]) => ({ mid, ...m })).sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
+/* A change to the index, the way the database's update() applies it: objects merge, null removes the key. */
+function mergePatch(o, p) {
+  const r = { ...(o || {}) };
+  for (const [k, v] of Object.entries(p)) {
+    if (v === null) delete r[k];
+    else if (v && typeof v === 'object' && !Array.isArray(v) && r[k] && typeof r[k] === 'object') r[k] = mergePatch(r[k], v);
+    else r[k] = v;
+  }
+  return r;
+}
+/* Local backend: an index and one entry per model in localStorage, plus a small picture of each (pcb3.t.<mid>). */
 const localLib = {
   index() { try { const x = JSON.parse(store.get('pcb3.lib') || 'null'); return x && x.models ? x : { models: {} }; } catch { return { models: {} }; } },
-  async save(mid, meta, json) {
-    const ix = localLib.index(); ix.models[mid] = meta; ix.current = mid;
+  async save(mid, meta, json, keepCurrent) {
+    const ix = localLib.index(); ix.models[mid] = meta; if (!keepCurrent) ix.current = mid;
     try { localStorage.setItem('pcb3.m.' + mid, json); localStorage.setItem('pcb3.lib', JSON.stringify(ix)); } catch { throw new Error('this browser’s storage is full'); }
     LIB.index = ix;
   },
   async load(mid) { const j = store.get('pcb3.m.' + mid); if (!j) throw new Error('That model isn’t in this browser any more.'); return j; },
   async setCurrent(mid) { const ix = localLib.index(); ix.current = mid; try { localStorage.setItem('pcb3.lib', JSON.stringify(ix)); } catch {} LIB.index = ix; },
-  async remove(mid) { const ix = localLib.index(); delete ix.models[mid]; try { localStorage.removeItem('pcb3.m.' + mid); localStorage.setItem('pcb3.lib', JSON.stringify(ix)); } catch {} LIB.index = ix; },
+  async patch(p) {
+    const ix = mergePatch(localLib.index(), p); if (!ix.models) ix.models = {};
+    try { localStorage.setItem('pcb3.lib', JSON.stringify(ix)); } catch { throw new Error('this browser’s storage is full'); }
+    LIB.index = ix;
+  },
+  async remove(mid) { const ix = localLib.index(); delete ix.models[mid]; try { localStorage.removeItem('pcb3.m.' + mid); localStorage.removeItem('pcb3.t.' + mid); localStorage.setItem('pcb3.lib', JSON.stringify(ix)); } catch {} LIB.index = ix; },
+  async saveThumb(mid, url) { try { localStorage.setItem('pcb3.t.' + mid, url); } catch { throw new Error('this browser’s storage is full'); } },
+  async loadThumb(mid) { return store.get('pcb3.t.' + mid); },
 };
-/* Cloud backend: data/users/<id>/index lists the models; each model's JSON is stored in parts, <mid>.0, <mid>.1, … */
+/* Cloud backend: data/users/<id>/index lists the models and projects; each model's JSON is stored in parts,
+   <mid>.0, <mid>.1, …, and its picture in <mid>.thumb */
 const cloudLib = {
   ref: (k) => LIB.db.doc(LIB.base + '/' + k),
-  async save(mid, meta, json) {
+  async save(mid, meta, json, keepCurrent) {
     const parts = []; for (let i = 0; i < json.length; i += CHUNK) parts.push(json.slice(i, i + CHUNK));
     if (!parts.length) parts.push('');
     const before = (LIB.index.models[mid] || {}).parts || 0;
     for (let k = 0; k < parts.length; k++) await cloudLib.ref(`${mid}.${k}`).set({ part: parts[k], of: parts.length });
     for (let k = parts.length; k < before; k++) await cloudLib.ref(`${mid}.${k}`).delete();
     const entry = { ...meta, parts: parts.length };
-    LIB.index.models = { ...LIB.index.models, [mid]: entry }; LIB.index.current = mid;
-    const ix = cloudLib.ref('index');
-    try { await ix.update({ models: { [mid]: entry }, current: mid }); }   // a merge, so models saved from another device stay listed
-    catch (e) { if (e && e.code === 'invalid_argument') await ix.set({ models: { [mid]: entry }, current: mid }); else throw e; }
+    LIB.index.models = { ...LIB.index.models, [mid]: entry }; if (!keepCurrent) LIB.index.current = mid;
+    const ix = cloudLib.ref('index'), change = keepCurrent ? { models: { [mid]: entry } } : { models: { [mid]: entry }, current: mid };
+    try { await ix.update(change); }   // a merge, so models saved from another device stay listed
+    catch (e) { if (e && e.code === 'invalid_argument') await ix.set(change); else throw e; }
   },
   async load(mid) {
     const m = LIB.index.models[mid]; if (!m) throw new Error('That model isn’t in your library any more.');
@@ -11320,12 +11526,21 @@ const cloudLib = {
     return snaps.map((q) => q.data().part).join('');
   },
   async setCurrent(mid) { LIB.index.current = mid; try { await cloudLib.ref('index').update({ current: mid }); } catch {} },
+  async patch(p) {
+    LIB.index = mergePatch(LIB.index, p); if (!LIB.index.models) LIB.index.models = {};
+    const ix = cloudLib.ref('index');
+    try { await ix.update(p); }
+    catch (e) { if (e && e.code === 'invalid_argument') await ix.set(LIB.index); else throw e; }
+  },
   async remove(mid) {
     const m = LIB.index.models[mid] || {};
     await cloudLib.ref('index').update({ models: { [mid]: null } });
     for (let k = 0; k < (m.parts || 1); k++) await cloudLib.ref(`${mid}.${k}`).delete();
+    try { await cloudLib.ref(`${mid}.thumb`).delete(); } catch {}
     const ms = { ...LIB.index.models }; delete ms[mid]; LIB.index.models = ms;
   },
+  async saveThumb(mid, url) { await cloudLib.ref(`${mid}.thumb`).set({ data: url }); },
+  async loadThumb(mid) { const q = await cloudLib.ref(`${mid}.thumb`).get(); return q.exists ? q.data().data : null; },
 };
 const backend = () => (LIB.kind === 'cloud' ? cloudLib : localLib);
 /* Save the open model as it is right now. Saves run one at a time, in order, each with the state it was asked for,
@@ -11335,13 +11550,19 @@ function saveNow() {
   const S = { json: JSON.stringify(doc), mid: doc.mid, blank: isBlank(doc),
     meta: isAsm() ? { name: doc.name || 'Untitled assembly', size: 0, kind: 'assembly', components: doc.components.length } : { name: doc.name || 'Untitled model', size: 0, features: doc.features.length } };
   saveQueue = saveQueue.then(async () => {
-    if (S.json === lastSaved[S.mid] || (S.blank && !(LIB.index.models || {})[S.mid])) { if (LIB.state === 'saving') setSaveState('saved'); return; }
+    const prev = (LIB.index.models || {})[S.mid];
+    if (S.json === lastSaved[S.mid] || (S.blank && !prev)) { if (LIB.state === 'saving') setSaveState('saved'); return; }
     setSaveState('saving');
     try {
-      const meta = { ...S.meta, size: S.json.length, updated: new Date().toISOString() };
+      // what the index already knows (its project, its picture) stays; a new model goes into the project it was started in
+      const meta = { ...(prev || {}), ...S.meta, size: S.json.length, updated: new Date().toISOString() };
+      delete meta.parts;
+      if (!prev) { const pid = newModelPid(S.mid); if (pid) meta.project = pid; }
       await backend().save(S.mid, meta, S.json);
       lastSaved[S.mid] = S.json; if (S.mid === doc.mid) store.set('pcb3.synced', meta.updated);
+      if (!prev && MW.pend[S.mid] !== undefined) { delete MW.pend[S.mid]; saveMWPrefs(); }
       setSaveState('saved');
+      if (S.mid === doc.mid) scheduleThumb();
     } catch (e) { setSaveState('error', (e && e.message) || 'unknown error'); }
   });
   return saveQueue;
@@ -11351,7 +11572,14 @@ function setSaveState(st, err) {
   const el2 = $('saveState'); el2.classList.toggle('err', st === 'error');
   el2.textContent = st === 'saving' ? 'Saving…' : st === 'error' ? 'Not saved' : st === 'saved' ? (LIB.kind === 'cloud' ? 'Saved' : 'Saved in this browser') : '';
   el2.title = st === 'error' ? `Couldn’t save: ${LIB.err}. Your work is still in this browser; it will try again on the next change.` : LIB.kind === 'cloud' ? 'Saved to your library, private to you, on any device you open this on.' : 'Saved in this browser’s storage.';
-  if (!$('libMenu').hidden) renderLib();
+  syncCrumb(); if (MW.open) renderMW();
+}
+/* Recently deleted keeps a model for 30 days; after that it goes for good, the next time the app starts. */
+async function purgeDeleted() {
+  const cut = Date.now() - 30 * 864e5;
+  for (const [mid, m] of Object.entries(LIB.index.models || {})) {
+    if (m && m.deleted && Date.parse(m.deleted) < cut && mid !== doc.mid) { try { await backend().remove(mid); } catch {} }
+  }
 }
 /* Start-up: connect to the database if this view has it, then reconcile the open model with the library. */
 async function startLibrary() {
@@ -11364,11 +11592,20 @@ async function startLibrary() {
       LIB.db = db; LIB.base = 'data/users/' + id; LIB.kind = 'cloud';
       const snap = await cloudLib.ref('index').get();
       LIB.index = snap.exists ? { models: {}, ...snap.data() } : { models: {} };
-      LIB.unsub = cloudLib.ref('index').onSnapshot((q) => { if (q.exists) { LIB.index = { models: {}, ...q.data() }; if (!$('libMenu').hidden) renderLib(); } }, () => {});
-      // first time on this account: bring over anything this browser's library holds
-      if (!snap.exists) for (const [mid, m] of Object.entries(localLib.index().models)) { const j = store.get('pcb3.m.' + mid); if (j) try { await cloudLib.save(mid, m, j); } catch {} }
+      LIB.unsub = cloudLib.ref('index').onSnapshot((q) => { if (q.exists) { LIB.index = { models: {}, ...q.data() }; syncCrumb(); if (MW.open) renderMW(); } }, () => {});
+      // first time on this account: bring over anything this browser's library holds, its projects and pictures too
+      if (!snap.exists) {
+        const L = localLib.index();
+        for (const [mid, m] of Object.entries(L.models)) {
+          const j = store.get('pcb3.m.' + mid); if (!j) continue;
+          try { await cloudLib.save(mid, m, j); } catch { continue; }
+          const t = m.thumb && store.get('pcb3.t.' + mid); if (t) try { await cloudLib.saveThumb(mid, t); } catch {}
+        }
+        if (L.projects && Object.keys(L.projects).length) try { await cloudLib.patch({ projects: L.projects }); } catch {}
+      }
     } catch { LIB.kind = 'local'; LIB.index = localLib.index(); }
   }
+  await purgeDeleted();
   // Which model to show: the library's most recent one, if it is newer than what this browser has and nothing has been changed yet.
   // A model changed elsewhere since this browser last synced (another device), and not touched here since, is opened;
   // otherwise this browser's copy is the latest and goes up.
@@ -11377,24 +11614,27 @@ async function startLibrary() {
   const synced = store.get('pcb3.synced') || '', localAt = Number(store.get('pcb3.savedAt') || 0), untouched = history.length === 1;
   const inLib = (LIB.index.models || {})[doc.mid], fresh = localFresh || unreadable;
   const dirty = !fresh && (!inLib || !synced || localAt > Date.parse(synced));
-  if (cur && untouched && !dirty && (fresh || cur.updated !== synced)) {
+  if (cur && !cur.deleted && untouched && !dirty && (fresh || cur.updated !== synced)) {
     try { await openModel(LIB.index.current, true); } catch { scheduleSave(0); }
   } else {
     if (!dirty && inLib) lastSaved[doc.mid] = JSON.stringify(doc);
+    if (inLib && inLib.thumb && lastSaved[doc.mid]) thumbFor[doc.mid] = lastSaved[doc.mid];
     scheduleSave(0);
   }
   if (unreadable) toast('The model saved in this browser couldn’t be read, so the example is showing. The unreadable copy has been kept, not deleted.');
   setSaveState(LIB.state === 'error' ? 'error' : (LIB.index.models || {})[doc.mid] ? 'saved' : '', LIB.err);
+  if (isAsm()) { staleParts(); requestBuild(); }   // its parts are checked against its project now the library is in
 }
 /* Switch to a model from the library. The one being left is saved first. */
 async function openModel(mid, quiet) {
-  if (mid === doc.mid && !quiet) { closeLib(); return; }
+  if (mid === doc.mid && !quiet) { closeMW(); return; }
   if (!quiet) await saveNow();
   const json = await backend().load(mid);
   const d = JSON.parse(json); if (!validDoc(d)) throw new Error('That model couldn’t be read.');
   if (pickSess) endModPick(false, true); stopFacePick();
   doc = migrate(d); doc.mid = mid;
   history = [JSON.stringify(doc)]; hIndex = 0; lastSaved[mid] = history[0];
+  if ((LIB.index.models[mid] || {}).thumb) thumbFor[mid] = history[0];
   if (migratedNow) { migratedNow = false; delete lastSaved[mid]; scheduleSave(0); }   // converted: keep the new layout
   store.set('pcb3.doc', history[0]); store.set('pcb3.savedAt', String(Date.now())); store.set('pcb3.synced', (LIB.index.models[mid] || {}).updated || '');
   activeId = firstSketchId(); sel = []; draft = null; edgesBefore.clear(); firstFit = true; curSheet = null; dwBox = null;
@@ -11406,6 +11646,7 @@ async function openModel(mid, quiet) {
   if (mode === 'drawing') setMode('3d');
   if (!activeId) setMode('3d');
   refreshAll(); requestBuild(); if (mode === 'sketch') fitSketch();
+  syncCrumb();
   if (!quiet) toast(`Opened ${doc.name || 'the model'}.`);
 }
 const relTime = (iso) => {
@@ -11414,43 +11655,643 @@ const relTime = (iso) => {
   if (m < 1) return 'just now'; if (m < 60) return `${m} min ago`; const h = Math.round(m / 60); if (h < 24) return `${h} h ago`;
   return new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
 };
-function renderLib() {
-  $('libWhere').textContent = LIB.kind === 'cloud' ? 'Private to you, on any device' : 'Kept in this browser';
-  const list = $('libList'); list.textContent = '';
-  const ms = libModels();
-  if (!ms.some((m) => m.mid === doc.mid)) ms.unshift({ mid: doc.mid, name: doc.name || 'Untitled model', updated: null, unsaved: true });
-  for (const m of ms) {
-    const row = el('div', 'librow' + (m.mid === doc.mid ? ' cur' : '')), open = el('button', 'libopen'); open.type = 'button';
-    const b = el('b', null, m.mid === doc.mid ? (doc.name || 'Untitled model') : m.name || 'Untitled model');
-    const what = m.kind === 'assembly' ? ` · assembly of ${m.components || 0}` : m.features != null ? ` · ${m.features} feature${m.features === 1 ? '' : 's'}` : '';
-    const sub = m.mid === doc.mid ? (LIB.state === 'saving' ? 'Open · saving…' : LIB.state === 'error' ? 'Open · not saved' : m.unsaved ? 'Open · not saved yet' : `Open · saved ${relTime(m.updated)}`) : `${relTime(m.updated)}${what}`;
-    open.append(b, el('small', null, sub)); open.title = m.mid === doc.mid ? 'This is the model you have open' : `Open ${m.name}`;
-    open.onclick = async () => { if (m.mid === doc.mid) { closeLib(); return; } try { closeLib(); await openModel(m.mid); } catch (e) { toast(e.message); } };
-    row.append(open);
-    if (m.mid !== doc.mid && !m.unsaved) {
-      const del = el('button', 'libdel', 'Delete'); del.type = 'button'; del.title = `Delete ${m.name} from your library`;
-      del.onclick = async () => {
-        if (!del.classList.contains('armed')) { del.classList.add('armed'); del.textContent = 'Delete?'; setTimeout(() => { del.classList.remove('armed'); del.textContent = 'Delete'; }, 3000); return; }
-        try { await backend().remove(m.mid); toast(`Deleted ${m.name}.`); } catch (e) { toast(`Couldn’t delete it: ${e.message || e}`); }
-        renderLib();
-      };
-      row.append(del);
-    }
-    list.append(row);
+
+/* ---------- pictures of models ----------
+   When a model has been saved and its 3D view is showing, a small picture of it (320 × 240, on white whatever the
+   theme) is kept beside it for the Models window. It is drawn straight into the 3D canvas and read back in the same
+   task, then the view is drawn again, so nothing flashes and the canvas needs no preserveDrawingBuffer. */
+const THUMB_W = 320, THUMB_H = 240;
+const THUMBS = new Map();     // model id -> { at, url }, pictures already fetched
+const thumbFor = {};          // model id -> the model JSON its stored picture shows
+let thumbTimer = null;
+function scheduleThumb(ms = 900) { clearTimeout(thumbTimer); thumbTimer = setTimeout(takeThumb, ms); }
+function captureThumb() {
+  const objs = bodyObjs.filter((o) => !o.off && o.mesh.visible);
+  if (!objs.length || mode !== '3d' || cv.hidden || !cv.width || !cv.height) return null;
+  const box = new THREE.Box3(); for (const o of objs) box.expandByObject(o.mesh);
+  if (box.isEmpty()) return null;
+  const pr = renderer.getPixelRatio();
+  const rw = Math.min(cv.width, Math.floor(cv.height * THUMB_W / THUMB_H), Math.round(THUMB_W * Math.max(1, pr))), rh = Math.round(rw * THUMB_H / THUMB_W);
+  if (rw < THUMB_W / 2) return null;
+  // the whole model from the usual isometric direction, framed with a little margin
+  const c = box.getCenter(new THREE.Vector3()), R = Math.max(box.getBoundingSphere(new THREE.Sphere()).radius, 1);
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, R * 0.1, R * 10); cam.up.set(0, 0, 1);
+  cam.position.copy(c).addScaledVector(new THREE.Vector3(...ORIENT.iso[0]).normalize(), R * 4); cam.lookAt(c); cam.updateMatrixWorld();
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let i = 0; i < 8; i++) {
+    const p = new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).applyMatrix4(cam.matrixWorldInverse);
+    x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
   }
-  if (!ms.length) list.append(el('div', 'libempty', 'No saved models yet.'));
+  let hw = ((x1 - x0) / 2) * 1.12, hh = ((y1 - y0) / 2) * 1.12;
+  if (hw / hh > THUMB_W / THUMB_H) hh = (hw * THUMB_H) / THUMB_W; else hw = (hh * THUMB_W) / THUMB_H;
+  const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+  Object.assign(cam, { left: mx - hw, right: mx + hw, top: my + hh, bottom: my - hh }); cam.updateProjectionMatrix();
+  // only the bodies and their edges, on white
+  const allow = new Set([model, hemi, key, key.target]);
+  for (const o of objs) for (const x of [o.mesh, o.edges, o.sil]) if (x) allow.add(x);
+  const hid = [];
+  for (const g of [scene.children, model.children]) for (const x of g) if (!allow.has(x) && x.visible) { hid.push(x); x.visible = false; }
+  const bg = scene.background, keepCam = camera, keepKey = key.position.clone(), keepTarget = key.target.position.clone();
+  let url = null;
+  try {
+    scene.background = new THREE.Color('#ffffff');
+    camera = cam; outlineSig = ''; updateOutlines();
+    key.position.copy(cam.position); key.target.position.copy(c);
+    renderer.setScissorTest(false); renderer.setViewport(0, 0, rw / pr, rh / pr); renderer.clear(); renderer.render(scene, cam);
+    const out = document.createElement('canvas'); out.width = THUMB_W; out.height = THUMB_H;
+    const x = out.getContext('2d'); x.imageSmoothingQuality = 'high';
+    x.drawImage(cv, 0, cv.height - rh, rw, rh, 0, 0, THUMB_W, THUMB_H);
+    url = out.toDataURL('image/jpeg', 0.72);
+  } catch { url = null; }
+  finally {
+    scene.background = bg; camera = keepCam; outlineSig = '';
+    key.position.copy(keepKey); key.target.position.copy(keepTarget);
+    for (const x of hid) x.visible = true;
+    draw3D();   // the view as it was, in this same task
+  }
+  return url;
 }
-function closeLib() { $('libMenu').hidden = true; $('modelsBtn').setAttribute('aria-expanded', 'false'); }
-$('modelsBtn').onclick = (e) => {
+async function takeThumb() {
+  const mid = doc.mid, m = (LIB.index.models || {})[mid];
+  if (!m || m.deleted || mode !== '3d' || building || queued || pickSess || !lastOk) return;
+  const json = JSON.stringify(doc);
+  if (json !== lastSaved[mid] || thumbFor[mid] === json) return;   // only a picture of what is saved, and only once
+  const url = captureThumb(); if (!url) return;
+  thumbFor[mid] = json;
+  const at = new Date().toISOString();
+  try {
+    await backend().saveThumb(mid, url);
+    THUMBS.set(mid, { at, url });
+    await backend().patch({ models: { [mid]: { thumb: at } } });
+  } catch { delete thumbFor[mid]; return; }
+  if (MW.open) renderMW();
+}
+
+/* ================================================================================
+   Projects and the Models window
+   Every model belongs to a project (meta.project), or to none: "Unfiled", where models made before projects are.
+   A project is closed: an assembly only uses parts in its own project, and new models go into the project in hand.
+================================================================================ */
+const MWP = (() => { try { return JSON.parse(store.get('pcb3.mw') || '{}') || {}; } catch { return {}; } })();
+const MW = { open: false, sel: MWP.sel || 'all', q: '', view: MWP.view === 'list' ? 'list' : 'grid', sort: MWP.sort === 'name' ? 'name' : 'updated', status: '', menuFor: null, opener: null, pend: MWP.pend && MWP.pend[doc.mid] !== undefined ? { [doc.mid]: MWP.pend[doc.mid] } : {} };   // pend: where a model not saved yet goes
+function saveMWPrefs() { store.set('pcb3.mw', JSON.stringify({ sel: MW.sel, view: MW.view, sort: MW.sort, pend: MW.pend })); }
+const projectsMap = () => LIB.index.projects || {};
+const projOf = (m) => (m && m.project && projectsMap()[m.project] ? m.project : null);   // a project id, or null: Unfiled
+const projTitle = (pid) => { const p = pid && projectsMap()[pid]; return p ? `${p.number ? p.number + ' ' : ''}${p.name}` : 'Unfiled'; };
+const projLabel = (pid) => { const p = pid && projectsMap()[pid]; return p ? `${p.number ? p.number + ' · ' : ''}${p.name}` : 'Unfiled'; };
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
+function projectList() {
+  return Object.entries(projectsMap()).filter(([, p]) => p && p.name != null).map(([pid, p]) => ({ pid, ...p }))
+    .sort((a, b) => String(a.number || '').localeCompare(String(b.number || ''), undefined, { numeric: true }) || String(a.name).localeCompare(String(b.name)));
+}
+/* The project the open model is in (null: Unfiled). One not saved yet is in the project it was started in (New, Open). */
+function openPid() {
+  const m = (LIB.index.models || {})[doc.mid];
+  if (m) return projOf(m);
+  const p = MW.pend[doc.mid];
+  return p && projectsMap()[p] ? p : null;
+}
+/* Where a new model goes: the open model's project; if that is Unfiled, the project picked in the Models window. */
+function curPid() { return openPid() || (projectsMap()[MW.sel] ? MW.sel : null); }
+function newModelPid(mid) {
+  const p = MW.pend[mid];
+  return p && projectsMap()[p] ? p : null;
+}
+function syncCrumb() {
+  const pid = openPid(), p = pid && projectsMap()[pid];
+  $('projCrumbNum').textContent = p ? p.number || '' : '';
+  $('projCrumbName').textContent = p ? p.name : 'Unfiled';
+  $('projCrumb').title = p ? `${projTitle(pid)}: open this project in the Models window` : 'Unfiled: open it in the Models window';
+}
+/* Every model to show: the library's, and the open one if it isn't saved yet. */
+function liveModels() {
+  const ms = libModels();
+  if (!(LIB.index.models || {})[doc.mid]) ms.unshift({ mid: doc.mid, name: doc.name || 'Untitled model', kind: isAsm() ? 'assembly' : undefined, features: doc.features.length, components: isAsm() ? comps().length : undefined, updated: null, unsaved: true, project: openPid() || undefined });
+  return ms;
+}
+const deletedModels = () => Object.entries(LIB.index.models || {}).filter(([, m]) => m && m.name != null && m.deleted).map(([mid, m]) => ({ mid, ...m })).sort((a, b) => String(b.deleted).localeCompare(String(a.deleted)));
+const typeOf = (m) => (m.kind === 'assembly' ? 'Assembly' : 'Part');
+const sizeOf = (m) => (m.kind === 'assembly' ? plural(m.components || 0, 'part') : plural(m.features || 0, 'feature'));
+function whenOf(m) {
+  if (m.deleted) return `Deleted ${relTime(m.deleted)}`;
+  if (m.mid !== doc.mid) return m.updated ? `Edited ${relTime(m.updated)}` : '';
+  return LIB.state === 'saving' ? 'Open · saving…' : LIB.state === 'error' ? 'Open · not saved' : m.unsaved ? 'Open · not saved yet' : `Open · saved ${relTime(m.updated)}`;
+}
+const ICON_PART = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2l5.5 3v6L8 14l-5.5-3V5z"/><path d="M2.5 5L8 8l5.5-3M8 8v6"/></svg>';
+const ICON_ASM = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 7.5l3 1.5v3.5l-3 1.5-3-1.5V9z"/><path d="M2.5 9l3 1.5 3-1.5M5.5 10.5V14"/><path d="M10.5 2l3 1.5V7l-3 1.5-3-1.5V3.5z"/><path d="M7.5 3.5l3 1.5 3-1.5M10.5 5v3.5"/></svg>';
+const ICON_MORE = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.5" cy="8" r="1.3"/></svg>';
+/* Pictures are fetched only when their card scrolls into view. */
+const thumbIO = 'IntersectionObserver' in window ? new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { thumbIO.unobserve(e.target); fetchThumb(e.target); } }, { root: $('mwList'), rootMargin: '200px' }) : null;
+function setThumbImg(t, url) { const i = el('img'); i.alt = ''; i.src = url; t.textContent = ''; t.append(i); }
+async function fetchThumb(t) {
+  const mid = t.dataset.mid, at = t.dataset.at;
+  try {
+    const url = await backend().loadThumb(mid); if (!url) return;
+    THUMBS.set(mid, { at, url });
+    for (const n of $('mwList').querySelectorAll('.mw-thumb[data-mid]')) if (n.dataset.mid === mid && !n.querySelector('img')) setThumbImg(n, url);
+  } catch {}
+}
+function thumbEl(m) {
+  const t = el('span', 'mw-thumb'), c = m.thumb && THUMBS.get(m.mid);
+  t.dataset.mid = m.mid;
+  if (c) setThumbImg(t, c.url);
+  else t.innerHTML = m.kind === 'assembly' ? ICON_ASM : ICON_PART;
+  if (m.thumb && (!c || c.at !== m.thumb)) { t.dataset.at = m.thumb; if (thumbIO) thumbIO.observe(t); else fetchThumb(t); }
+  return t;
+}
+
+/* ---------- the window ---------- */
+function setBehind(on) {   // everything but the window (and the Models button that toggles it) is out of reach while it is open
+  for (const n of document.querySelector('.app').children) if (!n.classList.contains('titlebar')) n.inert = on;
+  for (const n of document.querySelectorAll('.titlebar > *, .titlebar .actions > *')) if (n !== $('modelsBtn') && !n.classList.contains('actions')) n.inert = on;
+}
+function openMW(sel, opener) {
+  closeNewMenu(); closeSettings(); closeIns();
+  MW.open = true; MW.opener = opener || $('modelsBtn');
+  MW.sel = sel || openPid() || 'unfiled'; MW.q = ''; $('mwQ').value = ''; MW.status = '';
+  const tb = document.querySelector('.titlebar').getBoundingClientRect();
+  $('mwBack').style.top = Math.max(0, Math.round(tb.bottom)) + 'px';
+  $('mwBack').hidden = false; document.body.classList.add('mw-open'); setBehind(true);
+  $('modelsBtn').setAttribute('aria-expanded', 'true');
+  if (MW.opener === $('projCrumb')) $('projCrumb').setAttribute('aria-expanded', 'true');
+  renderMW();
+  const f = $('mwList').querySelector('.cur .mw-open') || $('mwSide').querySelector('.prow.on') || $('mwQ');
+  f.focus({ preventScroll: false });
+}
+function closeMW(focus = true) {
+  if (!MW.open) return;
+  closeMWMenu(); closeMWNew();
+  for (const d of document.querySelectorAll('.backdrop.mw-dlg')) d.remove();
+  MW.open = false; $('mwBack').hidden = true; document.body.classList.remove('mw-open'); setBehind(false);
+  $('modelsBtn').setAttribute('aria-expanded', 'false'); $('projCrumb').setAttribute('aria-expanded', 'false');
+  saveMWPrefs();
+  if (focus) (MW.opener && MW.opener.isConnected && !MW.opener.closest('[hidden]') && MW.opener.offsetParent ? MW.opener : $('modelsBtn')).focus();
+}
+function pickSel(sel) { MW.sel = sel; MW.q = ''; $('mwQ').value = ''; MW.status = ''; closeMWMenu(); saveMWPrefs(); renderMW(); }
+function renderMW() {
+  if (!MW.open) return;
+  const act = document.activeElement, fk = act && act.dataset ? act.dataset.fkey : null;
+  const list = $('mwList'), top = list.scrollTop;
+  const all = liveModels(), projs = projectList(), bin = deletedModels();
+  if (MW.sel !== 'all' && MW.sel !== 'bin' && MW.sel !== 'unfiled' && !projectsMap()[MW.sel]) MW.sel = 'all';
+  const inP = (pid) => all.filter((m) => projOf(m) === pid);
+  const unfiled = inP(null);
+
+  // left column: all models, the projects, Unfiled, and Recently deleted at the foot
+  const side = $('mwSide'); side.textContent = '';
+  const prow = (key, cls, parts, label) => {
+    const b = el('button', 'prow' + (cls ? ' ' + cls : '') + (!MW.q && MW.sel === key ? ' on' : '')); b.type = 'button'; b.dataset.fkey = 'p:' + key;
+    if (!MW.q && MW.sel === key) b.setAttribute('aria-current', 'true');
+    b.append(...parts); if (label) b.setAttribute('aria-label', label);
+    b.onclick = () => pickSel(key); return b;
+  };
+  const allLine = projs.length ? `${plural(all.length, 'model')} in ${plural(projs.length, 'project')}` : plural(all.length, 'model');
+  side.append(prow('all', '', [el('b', null, 'All models'), el('span', 'psub', allLine)]));
+  side.append(Object.assign(el('div', 'side-head'), { innerHTML: '<span>Projects</span>' }));
+  const well = el('div', 'well'); side.append(well);
+  const projRow = (pid, number, name, client, n) => {
+    const l1 = el('span', 'pl1'); l1.append(el('span', 'pnum', number), el('span', 'pcount', plural(n, 'model')));
+    return prow(pid || 'unfiled', '', [l1, el('b', null, name), el('span', 'psub', client || '')]);
+  };
+  for (const p of projs) well.append(projRow(p.pid, p.number || '—', p.name, p.client, inP(p.pid).length));
+  if (unfiled.length || MW.sel === 'unfiled') well.append(projRow(null, '—', 'Unfiled', 'Models made before projects', unfiled.length));
+  if (!projs.length && !unfiled.length && MW.sel !== 'unfiled') well.append(el('div', 'libempty', 'No projects yet. New project starts one.'));
+  side.append(prow('bin', 'bin', [el('b', null, 'Recently deleted'), el('span', 'psub', bin.length ? plural(bin.length, 'model') : 'Empty')]));
+
+  // the same choice as a picker, for narrow windows
+  const pick = $('mwPick'); pick.textContent = '';
+  const opt = (v, t) => { const o = el('option', null, t); o.value = v; pick.append(o); };
+  if (MW.q) opt('', 'Search results');
+  opt('all', `All models (${all.length})`);
+  for (const p of projs) opt(p.pid, `${p.number ? p.number + ' ' : ''}${p.name} (${inP(p.pid).length})`);
+  if (unfiled.length || MW.sel === 'unfiled') opt('unfiled', `Unfiled (${unfiled.length})`);
+  opt('bin', `Recently deleted (${bin.length})`);
+  pick.value = MW.q ? '' : MW.sel;
+
+  // which models, and the header over them
+  const q = MW.q.toLowerCase(), sel = MW.sel, P = projectsMap()[sel];
+  let ms, head;
+  if (q) {
+    ms = all.filter((m) => { const p = projectsMap()[projOf(m)] || {}; return [m.name, p.number, p.name, p.client].some((t) => String(t || '').toLowerCase().includes(q)); });
+    head = { name: 'Search results', sub: `${ms.length} found across all projects` };
+  } else if (sel === 'all') { ms = all; head = { name: 'All models', sub: allLine }; }
+  else if (sel === 'bin') { ms = bin; head = { name: 'Recently deleted', sub: 'Deleted models are kept here for 30 days, then removed for good.' }; }
+  else if (sel === 'unfiled') { ms = unfiled; head = { name: 'Unfiled', sub: `Models made before projects · ${plural(ms.length, 'model')}` }; }
+  else { ms = inP(sel); head = { number: P.number || '', name: P.name, sub: `${P.client ? P.client + ' · ' : ''}${plural(ms.length, 'model')}`, pid: sel }; }
+  if (sel !== 'bin' || q) ms = ms.slice().sort(MW.sort === 'name' ? (a, b) => String(a.name).localeCompare(String(b.name), undefined, { numeric: true, sensitivity: 'base' })
+    : (a, b) => (b.unsaved ? 1 : 0) - (a.unsaved ? 1 : 0) || String(b.updated).localeCompare(String(a.updated)));
+  const showProj = !!q || sel === 'all' || sel === 'bin';
+  const ph = $('mwPhead'); ph.textContent = '';
+  const pt = el('div', 'pt'), pt1 = el('div', 'pt1');
+  if (head.number) pt1.append(el('span', 'pnum', head.number));
+  const h3 = el('h3', null, head.name); h3.id = 'mwHeadTitle'; pt1.append(h3);
+  pt.append(pt1, el('div', 'psub', head.sub)); ph.append(pt);
+  const acts = el('div', 'pacts');
+  if (head.pid) {
+    const det = el('button', 'btn sm', 'Project details…'); det.type = 'button'; det.dataset.fkey = 'details'; det.onclick = () => projectDlg(head.pid);
+    const exp = el('button', 'btn sm', 'Export project (.zip)'); exp.type = 'button'; exp.dataset.fkey = 'export'; exp.onclick = () => exportProject(head.pid, exp);
+    acts.append(det, exp);
+  }
+  if (sel !== 'bin' || q) {
+    const lab = el('label', 'mw-sort', 'Sort'), s = el('select'); s.dataset.fkey = 'sort'; s.setAttribute('aria-label', 'Sort models');
+    for (const [v, t] of [['updated', 'Last edited'], ['name', 'Name A–Z']]) { const o = el('option', null, t); o.value = v; s.append(o); }
+    s.value = MW.sort; s.onchange = () => { MW.sort = s.value; saveMWPrefs(); renderMW(); };
+    lab.append(s); acts.append(lab);
+  }
+  ph.append(acts);
+
+  // the models: cards, or rows
+  list.textContent = '';
+  if (!ms.length) {
+    list.append(el('p', 'mw-empty', q ? `No models match “${MW.q}”.` : sel === 'bin' ? 'Nothing has been deleted.' : 'No models in this project yet. New model starts one here.'));
+  } else if (MW.view === 'grid') {
+    const g = el('div', 'mw-grid'); g.setAttribute('role', 'list'); list.append(g);
+    for (const m of ms) g.append(mwCard(m, showProj));
+  } else {
+    const t = el('div', 'mw-table'); t.setAttribute('role', 'list'); list.append(t);
+    const h = el('div', 'mw-lhead'); h.setAttribute('aria-hidden', 'true');
+    for (const [c, txt] of [['', ''], ['', 'Name'], ['t', 'Type'], ['s', 'Size'], ['', sel === 'bin' && !q ? 'Deleted' : 'Last edited'], ['', '']]) h.append(el('span', c || null, txt));
+    t.append(h);
+    for (const m of ms) t.append(mwRow(m, showProj));
+  }
+  $('mwFootL').textContent = MW.status || (q ? plural(ms.length, 'model') + ' found' : plural(ms.length, 'model') + (head.pid || sel === 'unfiled' ? ' in this project' : sel === 'bin' ? ' recently deleted' : ''));
+  $('mwFootR').textContent = LIB.kind === 'cloud' ? 'Private to you, on any device' : 'Kept in this browser';
+  for (const b of $('mwView').querySelectorAll('button')) { const on = b.dataset.v === MW.view; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
+  list.scrollTop = top;
+  if (fk && $('modelsWin').contains(act) === false) { const n = $('modelsWin').querySelector(`[data-fkey="${CSS.escape(fk)}"]`); if (n) n.focus({ preventScroll: true }); }
+}
+function mwKebab(m) {
+  const k = el('button', 'mw-kebab'); k.type = 'button'; k.innerHTML = ICON_MORE; k.dataset.fkey = 'k:' + m.mid;
+  k.setAttribute('aria-label', `More actions for ${m.name || 'Untitled model'}`); k.title = 'More actions';
+  k.setAttribute('aria-haspopup', 'menu'); k.setAttribute('aria-expanded', String(MW.menuFor === m.mid));
+  k.onclick = (e) => { e.stopPropagation(); if (MW.menuFor === m.mid) closeMWMenu(true); else openMWMenu(m, k); };
+  return k;
+}
+function mwBinActs(m) {
+  const w = el('div', 'mw-binacts');
+  const r = el('button', 'btn sm', 'Restore'); r.type = 'button'; r.dataset.fkey = 'r:' + m.mid; r.onclick = () => restoreModel(m);
+  const d = el('button', 'btn sm danger', 'Delete permanently'); d.type = 'button'; d.dataset.fkey = 'x:' + m.mid; d.onclick = () => purgeDlg(m);
+  w.append(r, d); return w;
+}
+function mwOpenBtn(m, inner) {
+  const binned = !!m.deleted, cur = m.mid === doc.mid;
+  const b = el(binned ? 'div' : 'button', 'mw-open');
+  if (!binned) { b.type = 'button'; b.dataset.fkey = 'o:' + m.mid; b.title = cur ? 'This is the model you have open' : `Open ${m.name || 'Untitled model'}`; b.onclick = () => openFromMW(m); }
+  b.append(...inner); return b;
+}
+function mwCard(m, showProj) {
+  const cur = m.mid === doc.mid && !m.deleted;
+  const card = el('div', 'card mw-card' + (cur ? ' cur' : '')); card.setAttribute('role', 'listitem');
+  const info = el('span', 'mw-info');
+  const when = el('span', cur && LIB.state === 'error' ? 'err' : null, whenOf(m));
+  info.append(el('b', null, m.name || 'Untitled model'), el('span', null, `${typeOf(m)} · ${sizeOf(m)}`), when);
+  if (showProj) info.append(el('span', 'mw-proj', projLabel(projOf(m))));
+  card.append(mwOpenBtn(m, [thumbEl(m), info]));
+  if (cur) card.append(el('span', 'mw-badge', 'Open'));
+  if (m.deleted) card.append(mwBinActs(m));
+  else if (!m.unsaved) card.append(mwKebab(m));
+  return card;
+}
+function mwRow(m, showProj) {
+  const cur = m.mid === doc.mid && !m.deleted;
+  const row = el('div', 'mw-row' + (cur ? ' cur' : '')); row.setAttribute('role', 'listitem');
+  const name = el('span', 'mw-name'), b = el('b', null, m.name || 'Untitled model');
+  if (cur) b.append(el('span', 'mw-tag', 'Open'));
+  name.append(b);
+  if (showProj) name.append(el('span', null, projLabel(projOf(m))));
+  else if (cur) name.append(el('span', null, whenOf(m)));
+  row.append(mwOpenBtn(m, [thumbEl(m), name, el('span', 'mw-c t', typeOf(m)), el('span', 'mw-c s', sizeOf(m)), el('span', 'mw-c', cur ? (LIB.state === 'saving' ? 'Saving…' : m.updated ? relTime(m.updated) : 'Not saved yet') : m.deleted ? relTime(m.deleted) : relTime(m.updated))]));
+  if (m.deleted) row.append(mwBinActs(m));
+  else if (!m.unsaved) row.append(mwKebab(m));
+  else row.append(el('span'));
+  return row;
+}
+async function openFromMW(m) {
+  closeMW();
+  if (m.mid === doc.mid) return;
+  try { await openModel(m.mid); } catch (e) { toast(e.message); }
+}
+
+/* ---------- a model's menu (the ⋯ button) ---------- */
+function closeMWMenu(focus) {
+  const menu = $('mwMenu'); if (menu.hidden) return;
+  menu.hidden = true;
+  const k = MW.menuFor && $('mwList').querySelector(`[data-fkey="${CSS.escape('k:' + MW.menuFor)}"]`);
+  MW.menuFor = null;
+  if (k) { k.setAttribute('aria-expanded', 'false'); if (focus) k.focus(); }
+}
+function openMWMenu(m, btn) {
+  closeMWMenu(); closeMWNew();
+  const menu = $('mwMenu'); menu.textContent = '';
+  const item = (label, fn, cls) => { const b = el('button', cls || null, label); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.onclick = () => { closeMWMenu(); fn(); }; menu.append(b); };
+  item('Open', () => openFromMW(m));
+  item('Rename…', () => renameDlg(m));
+  item('Duplicate', () => duplicateModel(m));
+  item('Copy to project…', () => copyDlg(m, false));
+  if (!projOf(m)) item('Move to project…', () => copyDlg(m, true));
+  if (m.mid !== doc.mid) { menu.append(el('div', 'menu-sep')); item('Delete', () => deleteDlg(m), 'danger'); }
+  menu.setAttribute('aria-label', `Actions for ${m.name || 'Untitled model'}`);
+  menu.hidden = false; MW.menuFor = m.mid; btn.setAttribute('aria-expanded', 'true');
+  const r = btn.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+  menu.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
+  menu.style.top = (r.bottom + 4 + h > innerHeight - 8 ? Math.max(8, r.top - 4 - h) : r.bottom + 4) + 'px';
+  menu.querySelector('button').focus();
+}
+$('mwMenu').addEventListener('keydown', (e) => {
   e.stopPropagation();
-  const m = $('libMenu'); if (!m.hidden) { closeLib(); return; }
-  const r = $('modelsBtn').getBoundingClientRect(), w = Math.min(360, innerWidth - 24);
-  m.style.left = Math.max(12, Math.min(r.right - w, innerWidth - w - 12)) + 'px'; m.style.top = (r.bottom + 6) + 'px';
-  renderLib(); m.hidden = false; $('modelsBtn').setAttribute('aria-expanded', 'true');
-  const first = m.querySelector('.libopen'); if (first) first.focus();
+  const items = [...$('mwMenu').querySelectorAll('button')], i = items.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus(); }
+  else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); items[e.key === 'Home' ? 0 : items.length - 1].focus(); }
+  else if (e.key === 'Escape') { e.preventDefault(); closeMWMenu(true); }
+  else if (e.key === 'Tab') { e.preventDefault(); closeMWMenu(true); }
+});
+document.addEventListener('pointerdown', (e) => {
+  if (!$('mwMenu').hidden && !$('mwMenu').contains(e.target) && !(e.target.closest && e.target.closest('.mw-kebab'))) closeMWMenu();
+  if (!$('mwNewMenu').hidden && !$('mwNewMenu').contains(e.target) && !$('mwNewModel').contains(e.target)) closeMWNew();
+});
+
+/* ---------- dialogs over the window ---------- */
+function mwDialog({ title, body, ok, danger, onOk, extra, okDisabled }) {
+  closeMWMenu();
+  const back = el('div', 'backdrop mw-dlg'), dlg = el('div', 'dialog'), id = uid('dlg');
+  dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-labelledby', id);
+  const head = el('div', 'dialog-head'), h2 = el('h2', null, title); h2.id = id; head.append(h2);
+  const form = el('form'), bd = el('div', 'dialog-body'), foot = el('div', 'dialog-foot');
+  bd.append(...body);
+  if (extra) { const g = el('div', 'grow'); g.append(...extra); foot.append(g); }
+  const cancel = el('button', 'btn', 'Cancel'); cancel.type = 'button';
+  const go = el('button', danger ? 'btn danger' : 'btn primary', ok); go.type = 'submit'; go.disabled = !!okDisabled;
+  foot.append(cancel); if (danger) foot.append(go); else { const ring = el('span', 'ring'); ring.append(go); foot.append(ring); }
+  form.append(bd, foot); dlg.append(head, form); back.append(dlg);
+  const before = document.activeElement;
+  const close = () => {
+    back.remove(); $('modelsWin').inert = false;
+    const fk = before && before.dataset ? before.dataset.fkey : null;
+    const n = (before && before.isConnected && before) || (fk && $('modelsWin').querySelector(`[data-fkey="${CSS.escape(fk)}"]`)) || $('mwQ');
+    if (MW.open) n.focus();
+  };
+  cancel.onclick = close;
+  form.onsubmit = async (e) => {
+    e.preventDefault(); if (go.disabled) return;
+    go.disabled = true;
+    let r; try { r = await onOk(form); } catch (err) { toast((err && err.message) || String(err)); r = false; }
+    go.disabled = false;
+    if (r !== false) close();
+  };
+  back.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Escape') { e.preventDefault(); close(); }
+    else if (e.key === 'Tab') trapTab(e, dlg);
+  });
+  back.addEventListener('pointerdown', (e) => { if (e.target === back) close(); });
+  document.body.append(back); $('modelsWin').inert = true;
+  (form.querySelector('input:not([type="radio"]):not([disabled]), input[type="radio"]:checked') || go).focus();
+  return { close, form, go };
+}
+function trapTab(e, box) {
+  const f = [...box.querySelectorAll('button, input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter((n) => !n.disabled && n.offsetParent !== null && !(n.type === 'radio' && !n.checked));
+  if (!f.length) return;
+  const i = f.indexOf(document.activeElement);
+  if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+  else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+}
+const para = (cls, ...kids) => { const p = el('p', cls || null); p.append(...kids); return p; };
+const bold = (t) => el('b', null, t);
+function field(label, input, cls) { const f = el('div', 'field' + (cls ? ' ' + cls : '')), l = el('label', null, label), box = el('div', 'inp'); input.id = uid('fld'); l.htmlFor = input.id; box.append(input); f.append(l, box); return f; }
+function textInput(v, ph) { const i = el('input'); i.type = 'text'; i.value = v || ''; i.autocomplete = 'off'; if (ph) i.placeholder = ph; return i; }
+function mwDone(msg) { MW.status = msg; toast(msg); if (isAsm()) { staleParts(); requestBuild(); } syncCrumb(); renderMW(); }
+/* A model's JSON as saved (the open one, saved first). */
+async function loadJson(mid) { if (mid === doc.mid) { await saveNow(); return JSON.stringify(doc); } return backend().load(mid); }
+/* Copy one model into a project, as a new model (new id, picture too). Returns the new id. */
+async function copyModelTo(mid, pid, { name, json } = {}) {
+  const src = (LIB.index.models || {})[mid] || {};
+  const d = JSON.parse(json || await loadJson(mid));
+  const nm = newMid(); d.mid = nm; if (name != null) d.name = name;
+  const j = JSON.stringify(d);
+  const meta = { ...src, name: d.name || src.name || 'Untitled model', size: j.length, updated: new Date().toISOString() };
+  delete meta.parts; delete meta.deleted; delete meta.project; if (pid) meta.project = pid;
+  if (src.thumb) {
+    try { const t = await backend().loadThumb(mid); if (t) { await backend().saveThumb(nm, t); THUMBS.set(nm, { at: src.thumb, url: t }); } else delete meta.thumb; }
+    catch { delete meta.thumb; }
+  }
+  await backend().save(nm, meta, j, true);
+  return nm;
+}
+/* The parts an assembly uses that are there for it: in its own project, not deleted. */
+function asmPartsOf(d, pid) {
+  return [...new Set((d.components || []).map((c) => c.mid))].filter((pm) => { const x = (LIB.index.models || {})[pm]; return x && !x.deleted && x.kind !== 'assembly' && projOf(x) === pid; });
+}
+async function renameDlg(m) {
+  const inp = textInput(m.name);
+  mwDialog({
+    title: 'Rename model', ok: 'Rename', body: [field('Name', inp, 'wide')],
+    onOk: async () => {
+      const v = inp.value.trim(); if (!v) { inp.focus(); toast('Give the model a name.'); return false; }
+      if (v === m.name) return;
+      if (m.mid === doc.mid) { doc.name = v; commit({ rebuild: false }); await saveNow(); }
+      else {
+        const d = JSON.parse(await backend().load(m.mid)); d.name = v;
+        const j = JSON.stringify(d), meta = { ...LIB.index.models[m.mid], name: v, size: j.length, updated: new Date().toISOString() }; delete meta.parts;
+        await backend().save(m.mid, meta, j, true);
+      }
+      mwDone(`Renamed ${m.name} to ${v}.`);
+    },
+  });
+  inp.select();
+}
+async function duplicateModel(m) {
+  try {
+    const name = `${m.name || 'Untitled model'} copy`;
+    await copyModelTo(m.mid, projOf(m), { name });
+    mwDone(`Made ${name} in ${projTitle(projOf(m))}.`);
+  } catch (e) { toast(`Couldn’t duplicate it: ${(e && e.message) || e}`); }
+}
+/* Copy to project…, and for Unfiled models Move to project… */
+async function copyDlg(m, move) {
+  const from = projOf(m), targets = projectList().filter((p) => p.pid !== from);
+  let parts = [], d = null;
+  if (m.kind === 'assembly') { try { d = JSON.parse(await loadJson(m.mid)); parts = asmPartsOf(d, from); } catch (e) { toast(e.message); return; } }
+  const nm = m.name || 'Untitled model';
+  const body = [para(null, `${move ? 'Move' : 'Copy'} `, bold(nm), ` from ${projTitle(from)} to:`)];
+  const well = el('div', 'well'); well.setAttribute('role', 'radiogroup'); well.setAttribute('aria-label', 'Project');
+  targets.forEach((p, i) => {
+    const lab = el('label', 'opt'), r = el('input'); r.type = 'radio'; r.name = 'mwTarget'; r.value = p.pid; r.checked = i === 0;
+    const t = el('span'), l1 = el('span'); if (p.number) l1.append(el('span', 'pnum', p.number)); l1.append(bold(p.name));
+    t.append(l1); if (p.client) t.append(el('small', null, p.client));
+    lab.append(r, t); well.append(lab);
+  });
+  if (targets.length) body.push(well);
+  else body.push(para('note', 'There are no other projects yet. Make one with New project, then come back.'));
+  let withParts = null;
+  if (m.kind === 'assembly' && !move && parts.length) {
+    const lab = el('label', 'chk'); withParts = el('input'); withParts.type = 'checkbox'; withParts.checked = true;
+    const t = el('span', null, `Also copy the ${plural(parts.length, 'part')} it uses`);
+    t.append(el('small', null, 'The assembly stays complete in the new project. Untick to copy the assembly alone; its parts will show as missing.'));
+    lab.append(withParts, t); body.push(lab);
+  }
+  if (m.kind === 'assembly' && move && parts.length) body.push(para('note', `Its ${plural(parts.length, 'Unfiled part')} move with it. A part that another Unfiled assembly also uses is copied instead, so that assembly keeps the original.`));
+  body.push(para('note', move ? 'It leaves Unfiled and belongs to that project from now on.' : 'The copy is separate from the original: later changes to one don’t change the other.'));
+  mwDialog({
+    title: move ? 'Move to a project' : 'Copy to another project', ok: move ? 'Move' : 'Copy', body, okDisabled: !targets.length,
+    onOk: async (form) => {
+      const r = form.querySelector('input[name="mwTarget"]:checked'); if (!r) return false;
+      const pid = r.value, to = projTitle(pid);
+      if (move) { const n = await moveModel(m, pid, d); mwDone(`Moved ${nm}${n ? ` and ${plural(n, 'part')}` : ''} to ${to}.`); return; }
+      if (m.kind === 'assembly' && withParts && withParts.checked) {
+        const map = {};
+        for (const pm of parts) map[pm] = await copyModelTo(pm, pid);
+        const c = JSON.parse(JSON.stringify(d)); for (const x of c.components || []) if (map[x.mid]) x.mid = map[x.mid];
+        await copyModelTo(m.mid, pid, { json: JSON.stringify(c) });
+        mwDone(`Copied ${nm} with its ${plural(parts.length, 'part')} to ${to}.`);
+      } else {
+        await copyModelTo(m.mid, pid, d ? { json: JSON.stringify(d) } : {});
+        mwDone(`Copied ${nm} to ${to}.`);
+      }
+    },
+  });
+}
+/* File an Unfiled model in a project. An assembly takes its Unfiled parts with it; a part another Unfiled assembly
+   also uses is copied for it instead. Returns how many parts went with it. */
+async function moveModel(m, pid, d) {
+  if (m.kind !== 'assembly') { await backend().patch({ models: { [m.mid]: { project: pid } } }); return 0; }
+  const parts = asmPartsOf(d, null), elsewhere = new Set();
+  for (const o of libModels().filter((x) => x.kind === 'assembly' && x.mid !== m.mid && !projOf(x))) {
+    try { const od = o.mid === doc.mid ? doc : JSON.parse(await backend().load(o.mid)); for (const c of od.components || []) elsewhere.add(c.mid); } catch {}
+  }
+  const map = {};
+  for (const pm of parts) {
+    if (elsewhere.has(pm)) map[pm] = await copyModelTo(pm, pid);
+    else await backend().patch({ models: { [pm]: { project: pid } } });
+  }
+  if (!Object.keys(map).length) { await backend().patch({ models: { [m.mid]: { project: pid } } }); return parts.length; }
+  if (m.mid === doc.mid) {
+    for (const c of doc.components) if (map[c.mid]) c.mid = map[c.mid];
+    await backend().patch({ models: { [m.mid]: { project: pid } } });
+    commit();
+  } else {
+    for (const c of d.components || []) if (map[c.mid]) c.mid = map[c.mid];
+    const j = JSON.stringify(d), meta = { ...LIB.index.models[m.mid], project: pid, size: j.length, updated: new Date().toISOString() }; delete meta.parts;
+    await backend().save(m.mid, meta, j, true);
+  }
+  return parts.length;
+}
+async function deleteDlg(m) {
+  const users = [];
+  if (m.kind !== 'assembly') {
+    const pid = projOf(m);
+    for (const a of libModels().filter((x) => x.kind === 'assembly' && projOf(x) === pid)) {
+      try { const d = a.mid === doc.mid ? doc : JSON.parse(await backend().load(a.mid)); if ((d.components || []).some((c) => c.mid === m.mid)) users.push(a.name || 'Untitled assembly'); } catch {}
+    }
+  }
+  const body = [para(null, 'Move ', bold(m.name || 'Untitled model'), ' to Recently deleted? You can restore it from there for 30 days.')];
+  if (users.length) body.push(para('warn', `Used by ${plural(users.length, 'assembly', 'assemblies')}: ${users.join(', ')}. ${users.length === 1 ? 'It' : 'They'} will show it as a missing part until it is restored.`));
+  mwDialog({
+    title: 'Delete model', ok: 'Delete', danger: true, body,
+    onOk: async () => { await backend().patch({ models: { [m.mid]: { deleted: new Date().toISOString() } } }); mwDone(`Deleted ${m.name}. It’s in Recently deleted for 30 days.`); },
+  });
+}
+async function restoreModel(m) {
+  try { await backend().patch({ models: { [m.mid]: { deleted: null } } }); mwDone(`Restored ${m.name} to ${projTitle(projOf(m))}.`); }
+  catch (e) { toast(`Couldn’t restore it: ${(e && e.message) || e}`); }
+}
+function purgeDlg(m) {
+  mwDialog({
+    title: 'Delete permanently', ok: 'Delete permanently', danger: true,
+    body: [para(null, 'Delete ', bold(m.name || 'Untitled model'), ' for good? This can’t be undone.')],
+    onOk: async () => { await backend().remove(m.mid); THUMBS.delete(m.mid); mwDone(`Deleted ${m.name} permanently.`); },
+  });
+}
+/* New project, and Project details… (which can also delete a project with no models in it) */
+function projectDlg(pid) {
+  const p = pid ? projectsMap()[pid] : null;
+  const num = textInput(p && p.number, 'e.g. 24-117'), name = textInput(p && p.name), client = textInput(p && p.client);
+  name.required = true;
+  const f = el('div', 'fields'); f.append(field('Number', num), field('Name', name), field('Client', client, 'wide'));
+  let extra = null;
+  if (pid) {
+    const n = liveModels().filter((m) => projOf(m) === pid).length;
+    const del = el('button', 'btn sm danger', 'Delete project'); del.type = 'button'; del.disabled = n > 0;
+    extra = [del];
+    if (n) { const hint = el('span', null, `Move or delete its ${plural(n, 'model')} first.`); hint.id = uid('hint'); del.setAttribute('aria-describedby', hint.id); extra.push(hint); }
+    del.onclick = async () => {
+      const t = projTitle(pid);
+      try { await backend().patch({ projects: { [pid]: null } }); } catch (e) { toast(e.message); return; }
+      D.close(); MW.sel = 'all'; mwDone(`Deleted project ${t}.`);
+    };
+  }
+  const D = mwDialog({
+    title: pid ? 'Project details' : 'New project', ok: pid ? 'Save' : 'Create project', body: [f], extra,
+    onOk: async () => {
+      const v = { number: num.value.trim(), name: name.value.trim(), client: client.value.trim() };
+      if (!v.name) { name.setAttribute('aria-invalid', 'true'); name.focus(); toast('A project needs a name.'); return false; }
+      if (pid) { await backend().patch({ projects: { [pid]: v } }); mwDone(`Saved ${projTitle(pid)}.`); return; }
+      const id = 'p' + newMid().slice(1);
+      await backend().patch({ projects: { [id]: { ...v, created: new Date().toISOString() } } });
+      MW.sel = id; MW.q = ''; $('mwQ').value = ''; saveMWPrefs();
+      mwDone(`Made project ${projTitle(id)}.`);
+    },
+  });
+  (pid ? name : num).focus();
+}
+/* Export project (.zip): each model's JSON, named after the model. */
+async function exportProject(pid, btn) {
+  const p = projectsMap()[pid]; if (!p) return;
+  const ms = libModels().filter((m) => projOf(m) === pid);
+  if (!ms.length) { toast('This project has no saved models to export yet.'); return; }
+  const safe = (t) => String(t).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/\s+/g, ' ').trim();
+  btn.disabled = true;
+  try {
+    const enc = new TextEncoder(), used = new Set(), files = [];
+    for (const m of ms) {
+      const j = await loadJson(m.mid), base = safe(m.name || 'Untitled model') || 'Untitled model';
+      let fn = base + '.json', k = 2; while (used.has(fn.toLowerCase())) fn = `${base} (${k++}).json`;
+      used.add(fn.toLowerCase()); files.push([fn, enc.encode(JSON.stringify(JSON.parse(j), null, 2))]);
+    }
+    const zip = (safe(`${p.number ? p.number + ' ' : ''}${p.name}`) || 'project') + '.zip';
+    await saveFile(zip, makeZip(files));
+    MW.status = `Exported ${plural(files.length, 'model')} to ${zip}.`; renderMW();
+  } catch (e) { toast(`Couldn’t export it: ${(e && e.message) || e}`); }
+  finally { btn.disabled = false; }
+}
+
+/* ---------- the window's own controls ---------- */
+$('modelsBtn').onclick = (e) => { e.stopPropagation(); if (MW.open) closeMW(); else openMW(null, $('modelsBtn')); };
+$('modelsBtn').addEventListener('keydown', (e) => { if (e.key === 'Escape' && MW.open) { e.preventDefault(); e.stopPropagation(); closeMW(); } });
+$('projCrumb').onclick = (e) => { e.stopPropagation(); if (MW.open) closeMW(); else openMW(openPid() || 'unfiled', $('projCrumb')); };
+$('mwClose').onclick = () => closeMW();
+$('mwBack').addEventListener('pointerdown', (e) => { if (e.target === $('mwBack')) { e.preventDefault(); closeMW(); } });
+$('mwBack').addEventListener('keydown', (e) => {
+  e.stopPropagation();   // the app's own shortcuts stay out of the window
+  if (e.key === 'Escape') { e.preventDefault(); if (!$('mwNewMenu').hidden) { closeMWNew(true); return; } closeMW(); }
+  else if (e.key === 'Tab') trapTab(e, $('modelsWin'));
+});
+$('mwQ').addEventListener('input', () => { MW.q = $('mwQ').value.trim(); MW.status = ''; closeMWMenu(); renderMW(); });
+$('mwPick').onchange = () => { if ($('mwPick').value) pickSel($('mwPick').value); };
+$('mwView').onclick = (e) => { const b = e.target.closest('button[data-v]'); if (!b) return; MW.view = b.dataset.v; saveMWPrefs(); closeMWMenu(); renderMW(); };
+$('mwNewProj').onclick = () => projectDlg(null);
+function closeMWNew(focus) { const m = $('mwNewMenu'); if (m.hidden) return; m.hidden = true; $('mwNewModel').setAttribute('aria-expanded', 'false'); if (focus) $('mwNewModel').focus(); }
+$('mwNewModel').onclick = (e) => {
+  e.stopPropagation(); closeMWMenu();
+  const m = $('mwNewMenu'); if (!m.hidden) { closeMWNew(); return; }
+  const r = $('mwNewModel').getBoundingClientRect();
+  m.hidden = false; $('mwNewModel').setAttribute('aria-expanded', 'true');
+  m.style.top = (r.bottom + 6) + 'px'; m.style.left = Math.max(8, Math.min(r.right - m.offsetWidth, innerWidth - m.offsetWidth - 8)) + 'px';
+  m.querySelector('button').focus();
 };
-document.addEventListener('pointerdown', (e) => { const m = $('libMenu'); if (!m.hidden && !m.contains(e.target) && e.target !== $('modelsBtn') && !$('modelsBtn').contains(e.target)) closeLib(); });
-$('libMenu').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeLib(); $('modelsBtn').focus(); } });
+$('mwNewMenu').addEventListener('keydown', (e) => {
+  const items = [...$('mwNewMenu').querySelectorAll('button')], i = items.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus(); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMWNew(true); }
+  else if (e.key === 'Tab') closeMWNew();
+});
+$('mwNewMenu').onclick = (e) => {
+  const b = e.target.closest('button[data-kind]'); if (!b) return;
+  // into the project being looked at; from All models or a search, the project in hand
+  const pid = MW.q ? curPid() : projectsMap()[MW.sel] ? MW.sel : MW.sel === 'unfiled' ? null : curPid();
+  closeMWNew(); closeMW();
+  startBlank(b.dataset.kind, pid);
+};
+addEventListener('resize', () => { if (MW.open) { const tb = document.querySelector('.titlebar').getBoundingClientRect(); $('mwBack').style.top = Math.max(0, Math.round(tb.bottom)) + 'px'; closeMWMenu(); closeMWNew(); } });
 /* Settings menu (gear at the right end of the title bar): the theme. Choosing a theme keeps it open. */
 function closeSettings(focus) { $('settingsMenu').hidden = true; $('settingsBtn').setAttribute('aria-expanded', 'false'); if (focus) $('settingsBtn').focus({ preventScroll: true }); }
 function placeSettings() {   // keep it on screen in a narrow window
@@ -11513,6 +12354,8 @@ async function loadAsmParts() {
     if (P && P.doc && !P.stale) continue;
     if (!P) { P = { geo: null, meshKey: null }; ASM.parts.set(mid, P); }
     try {
+      const meta = (LIB.index.models || {})[mid];
+      if (!meta || meta.deleted || projOf(meta) !== openPid()) throw new Error('not in this project');   // a project is closed
       const d = migrate(JSON.parse(await backend().load(mid)));
       if (!validDoc(d) || d.kind === 'assembly') throw new Error('not a part');
       P.doc = d; P.name = d.name || 'Untitled model';
@@ -11610,6 +12453,7 @@ async function doBuildAsm() {
   modelStamp++; if (mode === 'drawing') refreshDrawing();
   renderTree();
   if (!$('insp').contains(document.activeElement)) renderInspector();
+  scheduleThumb();
   if (queued) doBuild();
 }
 
@@ -12280,7 +13124,8 @@ $('insertComp').onclick = (e) => {
   e.stopPropagation();
   const m = $('insMenu'); if (!m.hidden) { closeIns(); return; }
   const list = $('insList'); list.textContent = '';
-  const parts = libModels().filter((x) => x.mid !== doc.mid && x.kind !== 'assembly');
+  const pid = openPid(), parts = libModels().filter((x) => x.mid !== doc.mid && x.kind !== 'assembly' && projOf(x) === pid);   // a project is closed
+  $('insWhere').textContent = `From ${projTitle(pid)}`;
   for (const x of parts) {
     const row = el('div', 'librow'), b = el('button', 'libopen'); b.type = 'button';
     b.append(el('b', null, x.name || 'Untitled model'), el('small', null, `${relTime(x.updated)}${x.features != null ? ` · ${x.features} feature${x.features === 1 ? '' : 's'}` : ''}`));
@@ -12288,7 +13133,7 @@ $('insertComp').onclick = (e) => {
     b.onclick = () => { closeIns(); insertComponent(x.mid, x.name); };
     row.append(b); list.append(row);
   }
-  if (!parts.length) list.append(el('div', 'libempty', 'No parts in your Models yet. Make one (New → Part), then come back and insert it.'));
+  if (!parts.length) list.append(el('div', 'libempty', `No parts in ${pid ? 'this project' : 'Unfiled'} yet. Make one (New → Part), then come back and insert it.`));
   const r = $('insertComp').getBoundingClientRect(), w = Math.min(360, innerWidth - 24);
   m.style.left = Math.max(12, Math.min(r.left, innerWidth - w - 12)) + 'px'; m.style.top = (r.bottom + 6) + 'px';
   m.hidden = false; $('insertComp').setAttribute('aria-expanded', 'true');
@@ -12358,8 +13203,9 @@ $('openFile').addEventListener('change', async (e) => {
   try {
     const d = JSON.parse(await file.text());
     if (!validDoc(d) || !d.features.length) throw new Error('This file is not a CAD Bench sketch model.');
-    saveNow(); d.mid = newMid();
-    doc = migrate(d); activeId = firstSketchId(); sel = []; draft = null; treeSel = activeId ? { key: 'f:' + activeId, kind: 'sketch', fid: activeId } : { key: 'model', kind: 'model' }; if (!activeId) setMode('3d'); commit(); fitSketch(); toast(`Opened ${file.name}. It’s kept under Models from now on.`);
+    const pid = curPid();
+    saveNow(); d.mid = newMid(); MW.pend[d.mid] = pid || null; saveMWPrefs();
+    doc = migrate(d); activeId = firstSketchId(); sel = []; draft = null; treeSel = activeId ? { key: 'f:' + activeId, kind: 'sketch', fid: activeId } : { key: 'model', kind: 'model' }; if (!activeId) setMode('3d'); commit(); fitSketch(); syncCrumb(); toast(`Opened ${file.name}${pid ? ` into ${projTitle(pid)}` : ''}. It’s kept under Models from now on.`);
   } catch (err) { toast(err.message); }
 });
 const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
