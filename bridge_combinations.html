@@ -1,0 +1,2481 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bridge Combinations</title>
+<script>
+/* Work Tools theme: Soft Platinum (default), GitHub light or GitHub dark.
+   Each tool keeps its own choice (localStorage "worktools.theme:<file name>",
+   value "github" or "github-dark"; anything else means Platinum). A tool
+   that has never been set falls back to the old shared "worktools.theme".
+   Runs in the <head> so the page draws in the right theme straight away.
+   The tool's settings menu holds an element with [data-theme-choice];
+   this script fills it with the Platinum / Light / Dark switch. */
+(function () {
+  var file = (location.pathname.split('/').pop() || 'index').replace(/\.html?$/i, '');
+  var KEY = 'worktools.theme:' + file, OLD = 'worktools.theme';
+  function valid(v) { return v === 'github' || v === 'github-dark' ? v : 'platinum'; }
+  function read() {
+    try {
+      var v = localStorage.getItem(KEY);
+      return valid(v !== null ? v : localStorage.getItem(OLD));
+    } catch (e) { return 'platinum'; }
+  }
+  function apply(theme) {
+    var root = document.documentElement;
+    if (theme === 'platinum') { if (root.hasAttribute('data-theme')) root.removeAttribute('data-theme'); }
+    else if (root.getAttribute('data-theme') !== theme) root.setAttribute('data-theme', theme);
+    var buttons = document.querySelectorAll('[data-theme-choice] button');
+    for (var i = 0; i < buttons.length; i++) {
+      var on = buttons[i].getAttribute('data-choice') === theme;
+      buttons[i].classList.toggle('on', on);
+      buttons[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+  function set(theme) {
+    theme = valid(theme);
+    try { localStorage.setItem(KEY, theme); } catch (e) {}
+    apply(theme);
+  }
+  window.WorkToolsTheme = { get: read, set: set, key: KEY };
+  apply(read());
+  // The same tool open in another tab changed its theme
+  window.addEventListener('storage', function (e) { if (e.key === KEY) apply(read()); });
+  document.addEventListener('DOMContentLoaded', function () {
+    var slots = document.querySelectorAll('[data-theme-choice]');
+    for (var i = 0; i < slots.length; i++) {
+      var slot = slots[i];
+      if (slot.querySelector('button')) continue;
+      slot.classList.add('seg', 'theme-choice');
+      slot.setAttribute('role', 'group');
+      slot.setAttribute('aria-label', 'Theme');
+      slot.innerHTML = '<button type="button" data-choice="platinum">Platinum</button>' +
+                       '<button type="button" data-choice="github">Light</button>' +
+                       '<button type="button" data-choice="github-dark">Dark</button>';
+      slot.addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-choice]');
+        if (!b) return;
+        e.stopPropagation();          // choosing a theme keeps the menu open
+        set(b.getAttribute('data-choice'));
+      });
+    }
+    apply(read());
+  });
+})();
+</script>
+
+<style>
+/* ==========================================================================
+
+   SOFT PLATINUM THEME — v2  (Nov 2026)
+
+   Shared look for the Work Tools suite. GitHub light colours and type,
+   with a gently physical finish borrowed from Mac OS 9 "Platinum":
+   raised buttons and panels, sunken wells and fields, a ring round the
+   default button, a plain left-aligned title bar, striped meters.
+
+   v2: title bar is left-aligned with no grooves or logo; sidebar toggle
+   (.side-toggle) stays held down while the sidebar is showing.
+
+   --------------------------------------------------------------------------
+   HOW TO USE
+   --------------------------------------------------------------------------
+
+   The tools are single files with no build step, so this whole file is
+   pasted into the tool's <style> block, at the top, before the tool's own
+   rules. Keep the version line above so it is clear which theme a tool is
+   on. When the theme changes, bump the version and re-paste.
+
+   Everything is driven by the --sp-* variables in section 1. Change a
+   colour there, not in the component rules.
+
+   Class names are plain and readable (.btn, .card, .well ...). When
+   converting an older tool, remove its own rules for those classes so
+   the two sets do not fight.
+
+   Light source: from above. Two recipes are used throughout:
+
+     raised  = white top highlight + soft shadow underneath
+     sunken  = soft inner shadow at the top
+
+   Keep FLAT (do not theme): 3D viewports, canvases, very dense data
+   tables, and printed output (section 16 strips the finish for print).
+
+   --------------------------------------------------------------------------
+   MARKUP CHEAT SHEET
+   --------------------------------------------------------------------------
+
+   App shell
+
+     <div class="app">
+       <header class="titlebar">
+         <button class="btn side-toggle" aria-expanded="true" aria-controls="side"
+                 aria-label="Show or hide the sidebar" title="Sidebar"> svg </button>
+         <div class="brand">Tool name<span class="ver">v12</span></div>
+         ... tool controls ...
+         <div class="spacer"></div>
+         <button class="btn">Export</button>
+       </header>
+       <div class="body">
+         <nav class="side"> ... </nav>
+         <main class="main"> ... </main>
+       </div>
+       <footer class="status"><span>Saved</span><span>Code ref</span></footer>
+     </div>
+
+     The title bar reads left to right: sidebar toggle (only if the tool
+     has a sidebar), name and version, then the tool's controls. No logo,
+     no grooves. Every tool has a status bar.
+
+   Sidebar toggle (the panel icon; keep aria-expanded in step with the sidebar)
+
+     <button class="btn side-toggle" aria-expanded="true" aria-controls="side"
+             aria-label="Show or hide the sidebar" title="Sidebar">
+       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
+            aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+     </button>
+
+   Buttons
+
+     <button class="btn">Reset</button>
+     <button class="btn primary">Calculate</button>
+     <button class="btn danger">Delete</button>
+     <button class="btn sm">New</button>
+     <span class="ring"><button class="btn primary">Calculate</button></span>
+                                            ^ default button (what Enter does)
+
+   Switches (segmented control)
+
+     <div class="seg" role="group" aria-label="Member type">
+       <button class="on" aria-pressed="true">Beam</button>
+       <button aria-pressed="false">Slab</button>
+     </div>
+
+   Sidebar list
+
+     <nav class="side">
+       <div class="side-head"><span>Projects</span><button class="btn sm">New</button></div>
+       <div class="well">
+         <div class="proj">Project name</div>
+         <a class="doc active" href="#">Document</a>
+       </div>
+     </nav>
+
+   Card with fields
+
+     <section class="card">
+       <h3>Section</h3>
+       <div class="card-body">
+         <div class="fields">
+           <div class="field">
+             <label for="b">Width b</label>
+             <div class="inp"><input id="b" value="300"><span class="unit">mm</span></div>
+           </div>
+         </div>
+       </div>
+     </section>
+
+   Results table in a well, with a meter and status badge
+
+     <h3>Results<span class="badge ok"><span class="lamp"></span>All checks pass</span></h3>
+     <div class="well">
+       <table class="table">
+         <tr><td>Bending</td><td class="num">0.79<div class="meter"><span style="width: 79%"></span></div></td></tr>
+       </table>
+     </div>
+
+     Badge / meter states:  ok (green, default) · warn (amber) · fail (red)
+       <span class="badge warn"> ... </span>      <div class="meter fail"> ... </div>
+
+   Tabs
+
+     <div class="tabs" role="tablist">
+       <button class="tab on" role="tab" aria-selected="true">Inputs</button>
+       <button class="tab" role="tab" aria-selected="false">Results</button>
+     </div>
+     <div class="tab-panel"> ... </div>
+
+   Menu (dropdown / popover)
+
+     <div class="menu" role="menu">
+       <button role="menuitem">Open…</button>
+       <div class="menu-sep"></div>
+       <button role="menuitem">Export DXF</button>
+     </div>
+
+   Dialog
+
+     <div class="backdrop">
+       <div class="dialog" role="dialog" aria-labelledby="dlg-title">
+         <div class="dialog-head"><h2 id="dlg-title">Save as</h2></div>
+         <div class="dialog-body"> ... </div>
+         <div class="dialog-foot">
+           <button class="btn">Cancel</button>
+           <span class="ring"><button class="btn primary">Save</button></span>
+         </div>
+       </div>
+     </div>
+
+   ========================================================================== */
+
+
+
+
+/* ==========================================================================
+   1. VARIABLES
+   ========================================================================== */
+
+:root {
+
+  /* ----- Type ----- */
+
+  --sp-font:       -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  --sp-font-mono:  ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sp-size:       14px;
+  --sp-size-small: 13px;
+  --sp-size-tiny:  12px;
+
+
+  /* ----- Surfaces (back to front) ----- */
+
+  --sp-ground:     #e4e8ec;   /* behind everything                        */
+  --sp-chrome:     #eceff2;   /* sidebars, title / status bars            */
+  --sp-panel:      #f7f8fa;   /* cards, dialogs                           */
+  --sp-well:       #ffffff;   /* sunken lists, tables, fields             */
+  --sp-pressed:    #dfe4e9;   /* a button or switch that is held down     */
+
+
+  /* ----- Outlines ----- */
+
+  --sp-line:        #c3cad2;  /* panels, wells, bars                      */
+  --sp-line-card:   #c8ced5;  /* cards                                    */
+  --sp-line-ctrl:   #aab2bb;  /* buttons, switches                        */
+  --sp-line-field:  #b4bcc6;  /* text fields                              */
+  --sp-line-soft:   #d5dbe1;  /* etched divider under card headings       */
+  --sp-line-row:    #eef1f4;  /* table rows                               */
+  --sp-ring:        #8f99a4;  /* default-button ring                      */
+
+
+  /* ----- Text ----- */
+
+  --sp-text:        #1f2328;
+  --sp-text-label:  #3d4650;  /* headings in chrome, table headers        */
+  --sp-text-muted:  #59636e;
+
+
+  /* ----- Accents (GitHub) ----- */
+
+  --sp-accent:        #0969da;   /* links, focus, checkboxes              */
+  --sp-accent-text:   #0550ae;   /* the chosen switch, link hover         */
+  --sp-selection:     #d6e7fb;   /* selected list row                     */
+  --sp-selection-hov: #f0f4f8;   /* hovered list row                      */
+
+  --sp-green:         #1f883d;   /* primary action                        */
+  --sp-green-top:     #2c974b;
+  --sp-green-line:    #1a7536;
+  --sp-green-text:    #116329;
+
+  --sp-amber:         #bf8700;
+  --sp-amber-text:    #7d4e00;
+
+  --sp-red:           #cf222e;
+  --sp-red-text:      #a40e26;
+
+
+  /* ----- Depth ----- */
+
+  --sp-highlight:     inset 0 1px 0 #ffffff;
+
+  --sp-raised:        inset 0 1px 0 #ffffff,
+                      0 1px 2px rgba(20, 30, 40, 0.12);
+
+  --sp-sunken:        inset 0 1px 2px rgba(20, 30, 40, 0.10);
+
+  --sp-held:          inset 0 1px 3px rgba(20, 30, 40, 0.16);
+
+  --sp-card-shadow:   inset 0 1px 0 #ffffff,
+                      0 1px 2px rgba(20, 30, 40, 0.06),
+                      0 3px 8px rgba(20, 30, 40, 0.06);
+
+  --sp-float-shadow:  inset 0 1px 0 #ffffff,
+                      0 6px 16px rgba(20, 30, 40, 0.18);
+
+  --sp-dialog-shadow: inset 0 1px 0 #ffffff,
+                      0 12px 32px rgba(20, 30, 40, 0.25);
+
+  --sp-focus:         0 0 0 3px rgba(9, 105, 218, 0.2);
+
+  --sp-face:          linear-gradient(#ffffff, #eef1f4);   /* button face */
+  --sp-face-hover:    linear-gradient(#ffffff, #f4f6f8);
+
+
+  /* ----- Corners ----- */
+
+  --sp-r-ctrl:   5px;   /* buttons, switches, wells */
+  --sp-r-card:   6px;   /* cards, menus             */
+  --sp-r-field:  4px;   /* text fields              */
+  --sp-r-dialog: 8px;
+}
+
+
+
+
+/* ==========================================================================
+   2. BASE
+   ========================================================================== */
+
+body {
+  margin: 0;
+  font-family: var(--sp-font);
+  font-size: var(--sp-size);
+  line-height: 1.45;
+  color: var(--sp-text);
+  background: var(--sp-ground);
+}
+
+a       { color: var(--sp-accent); }
+a:hover { color: var(--sp-accent-text); }
+
+:focus-visible {
+  outline: 2px solid var(--sp-accent);
+  outline-offset: 1px;
+}
+
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+  accent-color: var(--sp-accent);
+}
+
+code, kbd, .mono {
+  font-family: var(--sp-font-mono);
+  font-size: 0.92em;
+}
+
+kbd {
+  padding: 0 5px;
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: 4px;
+  background: var(--sp-face);
+  box-shadow: var(--sp-raised);
+}
+
+
+
+
+/* ==========================================================================
+   3. APP SHELL
+   ========================================================================== */
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--sp-ground);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.main {
+  flex: 999 1 560px;
+  min-width: 0;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.spacer { flex: 1; }
+
+
+
+
+/* ==========================================================================
+   4. TITLE BAR
+   ========================================================================== */
+
+.titlebar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 7px 12px;
+  background: linear-gradient(#f9fafb, var(--sp-chrome));
+  border-bottom: 1px solid var(--sp-line);
+  box-shadow: var(--sp-highlight), 0 1px 3px rgba(20, 30, 40, 0.06);
+}
+
+/* Name and version sit at the left, straight after the sidebar toggle */
+.brand {
+  flex: none;
+  margin-right: 6px;
+  font-weight: 600;
+  font-size: var(--sp-size);
+  padding: 0 2px;
+  white-space: nowrap;
+}
+
+.ver {
+  margin-left: 6px;
+  font-weight: 500;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+
+
+
+/* ==========================================================================
+   5. BUTTONS
+   ========================================================================== */
+
+.btn,
+.icon-btn {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  font-weight: 500;
+  color: var(--sp-text);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-ctrl);
+  padding: 4px 14px;
+  min-height: 30px;
+  box-shadow: var(--sp-raised);
+  cursor: pointer;
+}
+
+.btn:hover,
+.icon-btn:hover {
+  background: var(--sp-face-hover);
+}
+
+/* Pressed: darkens and drops 1 px */
+.btn:active,
+.icon-btn:active {
+  transform: translateY(1px);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+.btn:disabled,
+.icon-btn:disabled {
+  color: var(--sp-text-muted);
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
+  background: var(--sp-face);
+  box-shadow: var(--sp-highlight);
+}
+
+.icon-btn {
+  width: 30px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+}
+
+.btn.sm {
+  min-height: 24px;
+  padding: 1px 8px;
+  font-size: var(--sp-size-tiny);
+}
+
+
+/* ----- Sidebar toggle: held down while the sidebar is showing ----- */
+
+.btn.side-toggle,
+.icon-btn.side-toggle {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+
+.side-toggle svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.btn.side-toggle[aria-expanded="true"],
+.icon-btn.side-toggle[aria-expanded="true"] {
+  color: var(--sp-accent-text);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+
+/* ----- Primary (green) ----- */
+
+.btn.primary {
+  color: #ffffff;
+  font-weight: 600;
+  background: linear-gradient(var(--sp-green-top), var(--sp-green));
+  border-color: var(--sp-green-line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2),
+              0 1px 2px rgba(20, 30, 40, 0.18);
+}
+
+.btn.primary:hover {
+  background: linear-gradient(#30a050, #22903f);
+}
+
+.btn.primary:active {
+  background: #1c7c38;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+
+/* ----- Danger (red text, red when pressed) ----- */
+
+.btn.danger {
+  color: var(--sp-red-text);
+}
+
+.btn.danger:active {
+  color: #ffffff;
+  background: var(--sp-red);
+  border-color: #a40e26;
+}
+
+
+/* ----- Default-button ring: wrap the button that Enter triggers ----- */
+
+.ring {
+  display: inline-flex;
+  padding: 2px;
+  border: 1.5px solid var(--sp-ring);
+  border-radius: 8px;
+  box-shadow: inset 0 1px 1px rgba(20, 30, 40, 0.08), 0 1px 0 #ffffff;
+}
+
+
+
+
+/* ==========================================================================
+   6. SWITCHES (segmented control) and TOOLBAR
+   ========================================================================== */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.seg {
+  display: inline-flex;
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: 0 1px 2px rgba(20, 30, 40, 0.12);
+}
+
+.seg button {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 4px 14px;
+  min-height: 30px;
+  margin-left: -1px;
+  border: 1px solid var(--sp-line-ctrl);
+  background: var(--sp-face);
+  color: var(--sp-text);
+  box-shadow: var(--sp-highlight);
+  cursor: pointer;
+}
+
+.seg button:first-child { margin-left: 0; border-radius: var(--sp-r-ctrl) 0 0 var(--sp-r-ctrl); }
+.seg button:last-child  { border-radius: 0 var(--sp-r-ctrl) var(--sp-r-ctrl) 0; }
+
+.seg button:hover { background: var(--sp-face-hover); }
+
+/* The chosen option stays held down */
+.seg button.on {
+  color: var(--sp-accent-text);
+  font-weight: 600;
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--sp-size-small);
+}
+
+.check input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+
+
+
+
+/* ==========================================================================
+   7. SIDEBAR and LISTS
+   ========================================================================== */
+
+.side {
+  flex: 1 1 240px;
+  background: var(--sp-chrome);
+  border-right: 1px solid var(--sp-line);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.7);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-label);
+}
+
+.side .well {
+  flex: 1;
+  padding: 4px;
+}
+
+.proj {
+  padding: 8px 8px 2px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-muted);
+}
+
+.doc {
+  display: block;
+  padding: 4px 8px 4px 16px;
+  border-radius: 3px;
+  color: var(--sp-text);
+  text-decoration: none;
+}
+
+.doc:hover  { background: var(--sp-selection-hov); color: var(--sp-text); }
+.doc.active { background: var(--sp-selection); font-weight: 600; }
+
+
+
+
+/* ==========================================================================
+   8. WELLS (sunken white areas for lists and tables)
+   ========================================================================== */
+
+.well {
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line);
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+  overflow: auto;
+}
+
+
+
+
+/* ==========================================================================
+   9. CARDS
+   ========================================================================== */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.card {
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-card);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-card-shadow);
+}
+
+/* Heading with an etched line beneath (dark line + white line) */
+.card h3 {
+  margin: 0 12px;
+  padding: 9px 2px 7px;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+.card-body { padding: 14px; }
+
+
+
+
+/* ==========================================================================
+   10. FIELDS
+   ========================================================================== */
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.field label {
+  display: block;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+/* The box. Holds an <input> or <select>, plus an optional .unit */
+.inp {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 8px;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-field);
+  border-radius: var(--sp-r-field);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+}
+
+.inp:focus-within {
+  border-color: var(--sp-accent);
+  box-shadow: var(--sp-sunken), var(--sp-focus);
+}
+
+.inp input,
+.inp select,
+.inp textarea {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  padding: 4px 0;
+}
+
+.inp textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+
+.unit {
+  margin-left: 6px;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+/* A field that is calculated, not typed */
+.inp.readonly {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+
+
+
+/* ==========================================================================
+   11. TABLES
+   ========================================================================== */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--sp-size-small);
+}
+
+.table th {
+  text-align: left;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-label);
+  padding: 5px 12px;
+  background: linear-gradient(#fbfcfd, #eef1f4);
+  border-bottom: 1px solid #d0d6dc;
+  border-right: 1px solid #e1e5ea;
+  box-shadow: var(--sp-highlight);
+}
+
+.table th:last-child { border-right: 0; }
+
+.table td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--sp-line-row);
+}
+
+.table tr:last-child td { border-bottom: 0; }
+
+.table tbody tr:hover td { background: #f8fafc; }
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dense tables: drop the header bevel so the data stays quiet */
+.table.flat th {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+
+
+
+/* ==========================================================================
+   12. METERS and STATUS BADGES
+   ========================================================================== */
+
+/* Utilisation / progress: a groove with a striped bar in it.
+   Set the bar's width inline:  <span style="width: 79%"></span> */
+
+.meter {
+  height: 9px;
+  margin-top: 3px;
+  padding: 1px;
+  box-sizing: border-box;
+  background: #eef1f4;
+  border: 1px solid var(--sp-line);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 1px rgba(20, 30, 40, 0.08);
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  max-width: 100%;
+  border-radius: 2px;
+  background: repeating-linear-gradient(-45deg, #2ea043 0, #2ea043 5px, #3fb153 5px, #3fb153 10px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.meter.warn span {
+  background: repeating-linear-gradient(-45deg, #bf8700 0, #bf8700 5px, #d4a72c 5px, #d4a72c 10px);
+}
+
+.meter.fail span {
+  background: repeating-linear-gradient(-45deg, #cf222e 0, #cf222e 5px, #e5534b 5px, #e5534b 10px);
+}
+
+
+/* Badge: a status lamp on a small raised plate */
+
+.badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  line-height: 18px;
+  padding: 1px 8px 1px 6px;
+  border: 1px solid #c3d9c8;
+  border-radius: 4px;
+  color: var(--sp-green-text);
+  background: linear-gradient(#f8fbf9, #edf5ef);
+  box-shadow: var(--sp-highlight), 0 1px 1px rgba(20, 30, 40, 0.06);
+  white-space: nowrap;
+}
+
+.lamp {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #c3f7c8, #2ea043 65%);
+  box-shadow: 0 0 3px rgba(46, 160, 67, 0.5);
+}
+
+.badge.warn {
+  color: var(--sp-amber-text);
+  border-color: #e6d29a;
+  background: linear-gradient(#fffcf0, #fbf3d6);
+}
+
+.badge.warn .lamp {
+  background: radial-gradient(circle at 35% 35%, #fff1b3, #d4a72c 65%);
+  box-shadow: 0 0 3px rgba(191, 135, 0, 0.5);
+}
+
+.badge.fail {
+  color: var(--sp-red-text);
+  border-color: #f1b5b9;
+  background: linear-gradient(#fff8f8, #ffebe9);
+}
+
+.badge.fail .lamp {
+  background: radial-gradient(circle at 35% 35%, #ffc1c0, #cf222e 65%);
+  box-shadow: 0 0 3px rgba(207, 34, 46, 0.5);
+}
+
+
+
+
+/* ==========================================================================
+   13. TABS
+   ========================================================================== */
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--sp-line-card);
+}
+
+.tab {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 5px 14px;
+  margin-bottom: -1px;
+  color: var(--sp-text-muted);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-bottom-color: var(--sp-line-card);
+  border-radius: var(--sp-r-ctrl) var(--sp-r-ctrl) 0 0;
+  box-shadow: var(--sp-highlight);
+  cursor: pointer;
+}
+
+.tab:hover { color: var(--sp-text); }
+
+/* The open tab joins the panel beneath it */
+.tab.on {
+  position: relative;
+  z-index: 1;
+  color: var(--sp-text);
+  font-weight: 600;
+  background: var(--sp-panel);
+  border-color: var(--sp-line-card);
+  border-bottom-color: var(--sp-panel);
+}
+
+.tab-panel {
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-card);
+  border-top: 0;
+  border-radius: 0 0 var(--sp-r-card) var(--sp-r-card);
+  padding: 14px;
+}
+
+
+
+
+/* ==========================================================================
+   14. MENUS and DIALOGS (the only things with a real drop shadow)
+   ========================================================================== */
+
+.menu {
+  min-width: 180px;
+  padding: 4px;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-float-shadow);
+}
+
+.menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--sp-text);
+  cursor: pointer;
+}
+
+/* Platinum nod: menu items highlight in solid blue */
+.menu button:hover,
+.menu button:focus-visible {
+  color: #ffffff;
+  background: var(--sp-accent);
+  outline: none;
+}
+
+.menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(20, 30, 40, 0.25);
+}
+
+.dialog {
+  width: min(480px, 100%);
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-dialog);
+  box-shadow: var(--sp-dialog-shadow);
+  overflow: hidden;
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  background: linear-gradient(#f9fafb, var(--sp-chrome));
+  border-bottom: 1px solid var(--sp-line);
+}
+
+.dialog-head h2 {
+  margin: 0;
+  font-size: var(--sp-size);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dialog-body { padding: 16px; }
+
+.dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px 14px;
+}
+
+
+
+
+/* ==========================================================================
+   15. STATUS BAR
+   ========================================================================== */
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 12px;
+  font-size: var(--sp-size-tiny);
+  color: #4f5964;
+  background: linear-gradient(#eef1f4, var(--sp-ground));
+  border-top: 1px solid var(--sp-line);
+  box-shadow: var(--sp-highlight);
+}
+
+
+
+
+/* ==========================================================================
+   16. PRINT — strip the finish so calc sheets print clean
+   ========================================================================== */
+
+@media print {
+
+  body,
+  .app {
+    background: #ffffff;
+  }
+
+  .titlebar,
+  .side,
+  .status,
+  .toolbar,
+  .ring,
+  .menu,
+  .backdrop {
+    display: none !important;
+  }
+
+  .card,
+  .well,
+  .inp,
+  .btn,
+  .badge,
+  .meter,
+  .table th,
+  .tab-panel {
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  .card {
+    border-color: #999999;
+    break-inside: avoid;
+  }
+
+  .meter span {
+    background: #555555 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
+
+
+
+/* ==========================================================================
+   BRIDGE COMBINATIONS — own rules (sit on top of the Soft Platinum theme)
+   ========================================================================== */
+
+*{ box-sizing: border-box; }
+
+:root{
+  --bc-off:       #8c959f;   /* load case switched off                  */
+  --bc-lead:      #fff1b8;   /* leading (or accidental) action cell     */
+  --bc-lead-text: #5c4400;
+  --bc-warn-bg:   linear-gradient(#fffcf0, #fbf3d6);
+  --bc-warn-line: #e6d29a;
+}
+
+
+/* ── App shell: title bar, scrolling main area, status bar ───────────────── */
+
+html, body{ height: 100%; }
+
+.app{ height: 100vh; min-height: 0; }
+
+.body{ flex-wrap: nowrap; overflow: hidden; }
+
+.main{ flex: 1 1 auto; overflow: auto; }
+
+.intro{
+  margin: 0;
+  max-width: 90ch;
+  font-size: var(--sp-size-small);
+  color: var(--sp-text-muted);
+}
+.intro .src{ display: block; margin-top: 2px; font-size: var(--sp-size-tiny); }
+
+.muted{ color: var(--sp-text-muted); }
+.sr{ position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.grid2{
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+
+/* ── Cards: heading with its code reference and the card's own buttons ──── */
+
+.card{ min-width: 0; }
+
+.card h3{ flex-wrap: wrap; row-gap: 4px; }
+.card h3 .cite{
+  font-size: var(--sp-size-tiny);
+  font-weight: 400;
+  color: var(--sp-text-muted);
+}
+.card h3 .h-tools{
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.card-body{
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.hint{
+  margin: 0;
+  max-width: 90ch;
+  font-size: var(--sp-size-small);
+  color: var(--sp-text-muted);
+}
+
+.card h3 .h-tools .check{ margin-right: 6px; font-weight: 400; }
+
+
+/* ── Small line icons ───────────────────────────────────────────────────── */
+
+.ic{ display: inline-block; flex: none; width: 16px; height: 16px; vertical-align: -3px; }
+.btn .ic{ margin: 0 4px 0 -2px; }
+
+/* Row action (delete): 24×24, transparent until hover */
+.row-btn{
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--sp-text-muted);
+  cursor: pointer;
+}
+.row-btn svg{ display: block; width: 16px; height: 16px; pointer-events: none; }
+.row-btn:hover{ color: var(--sp-red-text); background: var(--sp-pressed); }
+
+
+/* ── Cell inputs: borderless until hovered (load-case table and rules) ──── */
+
+.cell-in{
+  font: inherit;
+  color: var(--sp-text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--sp-r-field);
+  padding: 3px 5px;
+  width: 100%;
+  min-width: 0;
+}
+.cell-in:hover{ border-color: var(--sp-line-field); }
+.cell-in:focus{
+  outline: none;
+  border-color: var(--sp-accent);
+  background: var(--sp-well);
+  box-shadow: var(--sp-focus);
+}
+.cell-in::placeholder{ color: var(--bc-off); }
+.cell-in:disabled{ color: var(--bc-off); opacity: .55; }
+.cell-in:disabled:hover{ border-color: transparent; }
+select.cell-in{ cursor: pointer; }
+select.cell-in option{ color: var(--sp-text); background: var(--sp-well); }
+
+
+/* ── Load-case table ────────────────────────────────────────────────────── */
+
+.lc{ font-variant-numeric: tabular-nums; }
+.lc th{ padding: 5px 8px; white-space: nowrap; }
+.lc td{ padding: 2px 4px; vertical-align: middle; }
+.lc td:first-child{ padding-left: 10px; }
+.lc td:last-child{ padding-right: 6px; width: 1%; }
+.lc input[type="checkbox"]{ width: 15px; height: 15px; margin: 0; display: block; }
+.lc tr.off td{ color: var(--bc-off); }
+.lc tr.off .cell-in{ color: var(--bc-off); }
+.lc .num{ font-family: var(--sp-font-mono); text-align: right; width: 4.4em; }
+.lc .c-id{ font-family: var(--sp-font-mono); font-weight: 600; width: 5.5em; }
+.lc .c-name{ min-width: 15em; }
+.lc .c-grp{ width: 6em; }
+.lc .c-kind{ width: 10.5em; }   /* wide enough for "Gset · Settlement" */
+.lc th.grp{ text-align: center; border-left: 1px solid var(--sp-line-row); }
+.lc td.gl{ border-left: 1px solid var(--sp-line-row); }
+
+
+/* ── Exclusion rules ────────────────────────────────────────────────────── */
+
+.rules{ display: flex; flex-direction: column; }
+.rule{
+  display: grid;
+  grid-template-columns: 1fr auto 1fr 1.2fr auto;
+  gap: 6px;
+  align-items: center;
+  padding: 3px 6px 3px 8px;
+  border-bottom: 1px solid var(--sp-line-row);
+  font-size: var(--sp-size-small);
+}
+.rule:last-child{ border-bottom: 0; }
+.rule .x{ color: var(--sp-text-muted); }
+.rules .hint{ padding: 8px 10px; }
+
+
+/* ── Options ────────────────────────────────────────────────────────────── */
+
+.opts{ gap: 14px; }
+fieldset{ border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+legend{ padding: 0; margin-bottom: 4px; font-weight: 600; font-size: var(--sp-size-small); }
+.check.opt{ align-items: flex-start; cursor: pointer; }
+.check.opt input{ margin-top: 2px; }
+.check small{ display: block; font-size: var(--sp-size-tiny); color: var(--sp-text-muted); }
+.lsgrid{ display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; }
+
+
+/* ── Combinations: limit-state switch, warnings, detail, legend ─────────── */
+
+.seg.ls-tabs{ flex-wrap: wrap; align-self: flex-start; }
+.seg.ls-tabs .n{
+  margin-left: 6px;
+  font-family: var(--sp-font-mono);
+  font-size: var(--sp-size-tiny);
+  font-weight: 400;
+  color: var(--sp-text-muted);
+}
+
+.warnings{ display: flex; flex-direction: column; gap: 4px; }
+.warnings:empty{ display: none; }
+.warning{
+  padding: 6px 10px;
+  font-size: var(--sp-size-small);
+  color: var(--sp-amber-text);
+  background: var(--bc-warn-bg);
+  border: 1px solid var(--bc-warn-line);
+  border-radius: var(--sp-r-ctrl);
+}
+
+.detail{
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 12px;
+  background: var(--sp-chrome);
+  border: 1px solid var(--sp-line);
+  border-radius: var(--sp-r-ctrl);
+}
+.detail .head{ display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.detail .cid{ font-family: var(--sp-font-mono); font-weight: 700; color: var(--sp-accent-text); }
+.detail .meta{ font-size: var(--sp-size-tiny); color: var(--sp-text-muted); }
+.detail .expr{ font-family: var(--sp-font-mono); font-size: var(--sp-size-small); overflow-wrap: anywhere; }
+
+.legend{
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+.sw{
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 5px;
+  vertical-align: -2px;
+  border-radius: 2px;
+  background: var(--bc-lead);
+  border: 1px solid var(--sp-line);
+}
+.count{ font-family: var(--sp-font-mono); }
+
+
+/* ── Factor matrix: dense, flat, pinned header and first column ─────────── */
+
+.mx-scroll{ max-height: 68vh; min-width: 0; }
+
+.table.mx{
+  width: auto;
+  min-width: 100%;
+  font-size: var(--sp-size-tiny);
+  font-variant-numeric: tabular-nums;
+}
+.mx th,
+.mx td{ padding: 4px 8px; white-space: nowrap; }
+.mx td{ font-family: var(--sp-font-mono); text-align: right; border-bottom: 1px solid var(--sp-line-row); }
+.mx thead th{
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  text-align: right;
+  vertical-align: bottom;
+  border-bottom: 1px solid var(--sp-line);
+}
+.mx thead th .k{ display: block; font-weight: 400; font-size: 11px; color: var(--sp-text-muted); }
+.mx thead th.l,
+.mx td.l{ text-align: left; }
+.mx th.stick,
+.mx td.stick{ position: sticky; left: 0; z-index: 1; background: var(--sp-well); border-right: 1px solid var(--sp-line); }
+.mx thead th.stick{ z-index: 3; background: var(--sp-chrome); }
+.mx tr:last-child td{ border-bottom: 1px solid var(--sp-line-row); }
+.mx tbody tr{ cursor: pointer; }
+.mx tbody tr:focus-visible{ outline: 2px solid var(--sp-accent); outline-offset: -2px; }
+.mx tbody tr:hover td{ background: var(--sp-selection-hov); }
+.mx tbody tr.sel td{ background: var(--sp-selection); }
+.mx tbody tr.sel td.stick{ color: var(--sp-accent-text); font-weight: 700; }
+.mx td.lead,
+.mx tbody tr:hover td.lead,
+.mx tbody tr.sel td.lead{ background: var(--bc-lead); color: var(--bc-lead-text); font-weight: 700; }
+.mx td.z{ color: var(--sp-line); }
+.mx td.txt{ color: var(--sp-text-muted); }
+.mx tr.lsbreak td{ border-top: 2px solid var(--sp-line); }
+
+
+/* ── Basis and assumptions: a card that folds ───────────────────────────── */
+
+details.notes > summary{
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 12px;
+  padding: 9px 2px 8px;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+}
+details.notes > summary::-webkit-details-marker{ display: none; }
+details.notes > summary .ic{ transition: transform .15s; color: var(--sp-text-muted); }
+details.notes[open] > summary{ border-bottom: 1px solid var(--sp-line-soft); box-shadow: 0 1px 0 #ffffff; padding-bottom: 7px; }
+details.notes[open] > summary .ic{ transform: rotate(90deg); }
+details.notes ul{
+  margin: 0;
+  padding-left: 1.2em;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-width: 90ch;
+  font-size: var(--sp-size-small);
+}
+
+
+/* ── Toast, copy fallback and reset dialogs ─────────────────────────────── */
+
+.toast{
+  position: fixed;
+  right: 16px;
+  bottom: 36px;
+  z-index: 200;
+  max-width: 380px;
+  padding: 8px 12px;
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-card);
+  background: var(--sp-panel);
+  box-shadow: var(--sp-float-shadow);
+  font-size: var(--sp-size-small);
+}
+.toast[hidden]{ display: none; }
+
+.backdrop[hidden]{ display: none; }
+.dialog.wide{ width: min(760px, 100%); }
+.dialog-body{ display: flex; flex-direction: column; gap: 10px; }
+.dialog-body p{ margin: 0; }
+.dialog .inp textarea{ height: 50vh; min-height: 120px; font-family: var(--sp-font-mono); font-size: var(--sp-size-tiny); resize: vertical; }
+
+@media (prefers-reduced-motion: reduce){ details.notes > summary .ic{ transition: none; } }
+
+@media print{
+  .main{ overflow: visible; }
+  .mx-scroll{ max-height: none; }
+}
+
+
+
+
+/* ==========================================================================
+
+   GITHUB SKIN — v2  (Nov 2026)   for Soft Platinum v2
+   Light:  <html data-theme="github">
+   Dark:   <html data-theme="github-dark">
+
+   Same layout, same class names; only the finish changes: flat surfaces,
+   hairline borders, no raised or sunken shading, GitHub's own button,
+   switch, tab and menu looks. The shared rules match both modes with
+   :root[data-theme^="github"]; each mode only sets colour values (the
+   --sp-* theme tokens plus a few --gh-* ones used below). With no
+   data-theme the Platinum look is untouched.
+
+   HOW TO USE: paste this block at the END of the tool's main <style>
+   (after the tool's own rules, so it wins ties), and paste the small
+   "Work Tools theme" <script> into the <head>. The script fills the
+   theme switch in the tool's settings menu (section 3) and keeps each
+   tool's own choice (localStorage key "worktools.theme:<file name>";
+   Platinum is the default). Tool-specific controls
+   that don't use the theme's classes get their own rules straight after
+   this block.
+
+   ========================================================================== */
+
+/* ----- 1a. GitHub light colours ----- */
+
+:root[data-theme="github"] {
+  --sp-ground:     #ffffff;
+  --sp-chrome:     #f6f8fa;
+  --sp-panel:      #ffffff;
+  --sp-well:       #ffffff;
+  --sp-pressed:    #eff2f5;
+
+  --sp-line:        #d1d9e0;
+  --sp-line-card:   #d1d9e0;
+  --sp-line-ctrl:   #d1d9e0;
+  --sp-line-field:  #d1d9e0;
+  --sp-line-soft:   #d1d9e0;
+  --sp-line-row:    #d8dee4;
+  --sp-ring:        #0969da;
+
+  --sp-text-label:  #1f2328;
+
+  --sp-selection:     #ddf4ff;
+  --sp-selection-hov: #f6f8fa;
+
+  --sp-green-top:     #1f883d;
+
+  --sp-raised:        0 1px 0 rgba(31, 35, 40, 0.04);
+  --sp-float-shadow:  0 1px 3px rgba(31, 35, 40, 0.12), 0 8px 24px rgba(66, 74, 83, 0.12);
+  --sp-dialog-shadow: 0 1px 3px rgba(31, 35, 40, 0.12), 0 8px 24px rgba(66, 74, 83, 0.12);
+
+  --sp-face:          #f6f8fa;
+  --sp-face-hover:    #eff2f5;
+
+  --gh-track:       #eff2f5;   /* switch track                         */
+  --gh-chip:        #ffffff;   /* chosen option in a switch            */
+  --gh-hover:       #e6eaef;   /* hovered switch option / menu row     */
+  --gh-sel-bg:      #ddf4ff;   /* an "on" toggle button                */
+  --gh-sel-line:    rgba(84, 174, 255, 0.4);
+  --gh-green:       #1f883d;
+  --gh-green-hover: #1c8139;
+  --gh-green-down:  #197935;
+  --gh-btn-line:    rgba(31, 35, 40, 0.15);
+  --gh-tab:         #fd8c73;   /* underline under the open tab         */
+  --gh-ok-bg:   #dafbe1;  --gh-ok-line:   rgba(26, 127, 55, 0.4);
+  --gh-warn-bg: #fff8c5;  --gh-warn-line: rgba(191, 135, 0, 0.4);
+  --gh-fail-bg: #ffebe9;  --gh-fail-line: rgba(207, 34, 46, 0.4);
+}
+
+
+/* ----- 1b. GitHub dark colours ----- */
+
+:root[data-theme="github-dark"] {
+  color-scheme: dark;
+
+  --sp-ground:     #0d1117;
+  --sp-chrome:     #151b23;
+  --sp-panel:      #0d1117;
+  --sp-well:       #0d1117;
+  --sp-pressed:    #212830;
+
+  --sp-line:        #3d444d;
+  --sp-line-card:   #3d444d;
+  --sp-line-ctrl:   #3d444d;
+  --sp-line-field:  #3d444d;
+  --sp-line-soft:   #3d444d;
+  --sp-line-row:    #262c36;
+  --sp-ring:        #4493f8;
+
+  --sp-text:        #f0f6fc;
+  --sp-text-label:  #f0f6fc;
+  --sp-text-muted:  #9198a1;
+
+  --sp-accent:        #4493f8;
+  --sp-accent-text:   #4493f8;
+  --sp-selection:     rgba(56, 139, 253, 0.15);
+  --sp-selection-hov: #151b23;
+
+  --sp-green:         #238636;
+  --sp-green-top:     #238636;
+  --sp-green-line:    rgba(240, 246, 252, 0.1);
+  --sp-green-text:    #3fb950;
+
+  --sp-amber:         #d29922;
+  --sp-amber-text:    #d29922;
+
+  --sp-red:           #da3633;
+  --sp-red-text:      #f85149;
+
+  --sp-raised:        0 0 transparent;
+  --sp-float-shadow:  0 0 0 1px #3d444d, 0 8px 24px rgba(1, 4, 9, 0.8);
+  --sp-dialog-shadow: 0 0 0 1px #3d444d, 0 8px 24px rgba(1, 4, 9, 0.8);
+  --sp-focus:         0 0 0 3px rgba(31, 111, 235, 0.4);
+
+  --sp-face:          #212830;
+  --sp-face-hover:    #262c36;
+
+  --gh-track:       #151b23;
+  --gh-chip:        #2a313c;
+  --gh-hover:       #262c36;
+  --gh-sel-bg:      rgba(56, 139, 253, 0.15);
+  --gh-sel-line:    rgba(56, 139, 253, 0.4);
+  --gh-green:       #238636;
+  --gh-green-hover: #29903b;
+  --gh-green-down:  #2e9a40;
+  --gh-btn-line:    rgba(240, 246, 252, 0.1);
+  --gh-tab:         #f78166;
+  --gh-ok-bg:   rgba(46, 160, 67, 0.15);  --gh-ok-line:   rgba(46, 160, 67, 0.4);
+  --gh-warn-bg: rgba(187, 128, 9, 0.15);  --gh-warn-line: rgba(187, 128, 9, 0.4);
+  --gh-fail-bg: rgba(248, 81, 73, 0.1);   --gh-fail-line: rgba(248, 81, 73, 0.4);
+}
+
+
+/* ----- 1c. Shared by both GitHub modes ----- */
+
+:root[data-theme^="github"] {
+  --sp-highlight:     0 0 transparent;
+  --sp-sunken:        0 0 transparent;
+  --sp-held:          0 0 transparent;
+  --sp-card-shadow:   0 0 transparent;
+
+  --sp-r-ctrl:   6px;
+  --sp-r-card:   6px;
+  --sp-r-field:  6px;
+  --sp-r-dialog: 12px;
+}
+
+
+/* ----- 2. The few places Platinum paints a finish directly ----- */
+
+/* Bars: flat, hairline border */
+:root[data-theme^="github"] .titlebar,
+:root[data-theme^="github"] .dialog-head {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+:root[data-theme^="github"] .status {
+  color: var(--sp-text-muted);
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+:root[data-theme^="github"] .side { box-shadow: none; }
+
+/* Buttons: flat face, no 1 px press */
+:root[data-theme^="github"] .btn:active,
+:root[data-theme^="github"] .icon-btn:active {
+  transform: none;
+  background: var(--gh-hover);
+}
+
+:root[data-theme^="github"] .btn.primary {
+  color: #ffffff;
+  background: var(--gh-green);
+  border-color: var(--gh-btn-line);
+  box-shadow: 0 1px 0 rgba(31, 35, 40, 0.1);
+}
+:root[data-theme^="github"] .btn.primary:hover  { background: var(--gh-green-hover); }
+:root[data-theme^="github"] .btn.primary:active { background: var(--gh-green-down); box-shadow: none; }
+
+/* No default-button ring on GitHub: drop the frame */
+:root[data-theme^="github"] .ring {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+/* Sidebar toggle "on", and any toggle button left on: GitHub's selected look */
+:root[data-theme^="github"] .btn.side-toggle[aria-expanded="true"],
+:root[data-theme^="github"] .icon-btn.side-toggle[aria-expanded="true"],
+:root[data-theme^="github"] .btn.on {
+  color: var(--sp-accent);
+  background: var(--gh-sel-bg);
+  border-color: var(--gh-sel-line);
+  box-shadow: none;
+}
+
+/* Switches: GitHub segmented control — a track, chosen option a raised chip.
+   Sizes stay exactly as Platinum has them, so no tool's layout shifts. */
+:root[data-theme^="github"] .seg {
+  background: var(--gh-track);
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--sp-line);
+}
+:root[data-theme^="github"] .seg button {
+  color: var(--sp-text);
+  border-color: transparent;
+  border-radius: 6px !important;
+  background: transparent;
+  box-shadow: none;
+}
+:root[data-theme^="github"] .seg button:hover { background: var(--gh-hover); }
+:root[data-theme^="github"] .seg button.on,
+:root[data-theme^="github"] .seg button[aria-pressed="true"] {
+  color: var(--sp-text);
+  font-weight: 600;
+  background: var(--gh-chip);
+  border-color: var(--sp-line);
+  box-shadow: 0 1px 0 rgba(31, 35, 40, 0.04);
+}
+
+/* Wells, fields, cards: flat, hairline only */
+:root[data-theme^="github"] .well,
+:root[data-theme^="github"] .inp,
+:root[data-theme^="github"] .card h3,
+:root[data-theme^="github"] .menu-sep {
+  box-shadow: none;
+}
+:root[data-theme^="github"] .inp:focus-within {
+  border-color: var(--sp-accent);
+  box-shadow: inset 0 0 0 1px var(--sp-accent);
+}
+
+/* Tables: GitHub header row */
+:root[data-theme^="github"] .table th {
+  background: var(--sp-chrome);
+  border-bottom: 1px solid var(--sp-line);
+  border-right: 0;
+  box-shadow: none;
+}
+:root[data-theme^="github"] .table tbody tr:hover td { background: var(--sp-chrome); }
+
+/* Meters: solid bar on a track, no stripes */
+:root[data-theme^="github"] .meter {
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--gh-track);
+  box-shadow: none;
+  overflow: hidden;
+}
+:root[data-theme^="github"] .meter span       { border-radius: 0; background: var(--gh-green); box-shadow: none; }
+:root[data-theme^="github"] .meter.warn span  { background: var(--sp-amber); }
+:root[data-theme^="github"] .meter.fail span  { background: var(--sp-red); }
+
+/* Badges: GitHub labels — pill, tinted, no lamp glow */
+:root[data-theme^="github"] .badge {
+  border-radius: 2em;
+  border-color: var(--gh-ok-line);
+  background: var(--gh-ok-bg);
+  box-shadow: none;
+}
+:root[data-theme^="github"] .badge.warn { color: var(--sp-amber-text); border-color: var(--gh-warn-line); background: var(--gh-warn-bg); }
+:root[data-theme^="github"] .badge.fail { color: var(--sp-red-text);   border-color: var(--gh-fail-line); background: var(--gh-fail-bg); }
+:root[data-theme^="github"] .lamp { box-shadow: none !important; background: currentColor !important; }
+
+/* Tabs: GitHub underline nav instead of folder tabs */
+:root[data-theme^="github"] .tabs {
+  border-bottom: 1px solid var(--sp-line);
+}
+:root[data-theme^="github"] .tab {
+  margin-bottom: -1px;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+:root[data-theme^="github"] .tab:hover { border-bottom-color: var(--sp-line); }
+:root[data-theme^="github"] .tab.on {
+  background: transparent;
+  border-bottom-color: var(--gh-tab);
+}
+:root[data-theme^="github"] .tab-panel {
+  border: 0;
+  border-radius: 0;
+  padding: 14px 0;
+  background: transparent;
+}
+
+/* Menus: grey hover, not the Platinum solid blue */
+:root[data-theme^="github"] .menu button:hover,
+:root[data-theme^="github"] .menu button:focus-visible {
+  color: var(--sp-text);
+  background: var(--gh-hover);
+}
+
+/* Keyboard keys */
+:root[data-theme^="github"] kbd {
+  background: var(--sp-chrome);
+  box-shadow: inset 0 -1px 0 var(--sp-line);
+}
+
+
+/* ----- 3. Settings menu: gear at the right end of the title bar (both themes) ----- */
+
+/* Markup, as the last item in the title bar:
+     <div class="settings">
+       <button class="icon-btn settings-btn" aria-haspopup="menu" aria-expanded="false"
+               aria-controls="settingsMenu" aria-label="Settings" title="Settings"> gear svg </button>
+       <div class="menu settings-menu" id="settingsMenu" role="menu" hidden>
+         <div class="menu-head">Theme</div>
+         <div data-theme-choice></div>          (filled by the theme script)
+         <div class="menu-sep"></div>
+         <div class="menu-head">Data</div>
+         <button role="menuitem">Back up…</button>  …
+       </div>
+     </div>                                                                  */
+/* Icon-only buttons in the title bar are the same size as the sidebar toggle */
+.titlebar .icon-btn,
+.titlebar .settings-btn,
+.titlebar .help-btn {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+.titlebar .icon-btn svg { display: block; width: 16px; height: 16px; }
+/* Help: one question-mark icon button, just left of the gear, in every tool that has help */
+.help-btn[aria-expanded="true"],
+.help-btn.on {
+  color: var(--sp-accent-text);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+:root[data-theme^="github"] .help-btn[aria-expanded="true"],
+:root[data-theme^="github"] .help-btn.on {
+  color: var(--sp-accent);
+  background: var(--gh-sel-bg);
+  border-color: var(--gh-sel-line);
+  box-shadow: none;
+}
+.settings { position: relative; flex: none; display: flex; align-items: center; }  /* flex, not block: a block wrapper sits the button on a text baseline, a pixel high */
+.settings-btn svg { width: 16px; height: 16px; display: block; }
+.settings-btn[aria-expanded="true"] {
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+.settings-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  min-width: 220px;
+}
+.settings-menu[hidden] { display: none; }
+.menu-head {
+  padding: 6px 10px 4px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-muted);
+}
+.menu .theme-choice { display: flex; margin: 2px 6px 6px; }
+/* Drawn in full here: the theme's ".menu button" rule (no border, flat,
+   left-aligned rows) would otherwise strip the switch's buttons */
+.menu .theme-choice button {
+  flex: 1;
+  width: auto;
+  text-align: center;
+  padding: 3px 8px;
+  min-height: 26px;
+  margin: 0 0 0 -1px;
+  font-size: var(--sp-size-small);
+  color: var(--sp-text);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: 0;
+  box-shadow: var(--sp-highlight);
+}
+.menu .theme-choice button:first-child { margin-left: 0; border-radius: var(--sp-r-ctrl) 0 0 var(--sp-r-ctrl); }
+.menu .theme-choice button:last-child  { border-radius: 0 var(--sp-r-ctrl) var(--sp-r-ctrl) 0; }
+/* menu rows hover blue in Platinum; the theme switch is a switch, not a row */
+.menu .theme-choice button:hover,
+.menu .theme-choice button:focus-visible { color: var(--sp-text); background: var(--sp-face-hover); }
+.menu .theme-choice button.on,
+.menu .theme-choice button.on:hover { color: var(--sp-accent-text); font-weight: 600; background: var(--sp-pressed); box-shadow: var(--sp-held); }
+:root[data-theme^="github"] .menu .theme-choice button:hover { background: var(--gh-hover); }
+:root[data-theme^="github"] .menu .theme-choice button.on,
+:root[data-theme^="github"] .menu .theme-choice button.on:hover { color: var(--sp-text); background: var(--gh-chip); }
+
+
+/* ----- GitHub light and dark: bridge_combinations' own pieces ----- */
+
+/* The skin drops the table's column lines; the pinned first column keeps its edge */
+:root[data-theme^="github"] .mx th.stick,
+:root[data-theme^="github"] .mx td.stick { border-right: 1px solid var(--sp-line); }
+
+/* The skin's row hover must not hide the selected row or the leading-action cells */
+:root[data-theme^="github"] .mx tbody tr.sel td { background: var(--sp-selection); }
+:root[data-theme^="github"] .mx tbody tr:hover td.lead,
+:root[data-theme^="github"] .mx tbody tr.sel td.lead { background: var(--bc-lead); }
+
+/* Warnings: GitHub's attention banner */
+:root[data-theme^="github"] {
+  --bc-warn-bg:   var(--gh-warn-bg);
+  --bc-warn-line: var(--gh-warn-line);
+}
+
+/* Folding card heading: flat, like the other card headings */
+:root[data-theme^="github"] details.notes[open] > summary { box-shadow: none; }
+
+
+/* ----- GitHub dark: bridge_combinations' own colours ----- */
+
+/* ==========================================================================
+   BRIDGE COMBINATIONS — GitHub dark fixes
+   Paste after the GitHub skin. Only the tool's own hard-coded light colours.
+   ========================================================================== */
+
+:root[data-theme="github-dark"] {
+  --bc-off:       #656c76;                    /* switched-off load case   */
+  --bc-lead:      rgba(187, 128, 9, 0.28);    /* leading action: amber    */
+  --bc-lead-text: #e3b341;
+}
+
+/* Pinned first column of the selected row: the selection tint made solid,
+   so cells scrolling underneath it don't show through */
+:root[data-theme="github-dark"] .mx tbody tr.sel td.stick { background: #142339; }
+
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="titlebar">
+    <div class="brand">Bridge Combinations<span class="ver">v1</span></div>
+    <div class="spacer"></div>
+    <div class="settings" id="settings">
+      <button class="icon-btn settings-btn" id="settings-btn" aria-haspopup="menu" aria-expanded="false"
+              aria-controls="settingsMenu" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+      <div class="menu settings-menu" id="settingsMenu" role="menu" aria-label="Settings" hidden>
+        <div class="menu-head">Theme</div>
+        <div data-theme-choice></div>
+        <div class="menu-sep"></div>
+        <div class="menu-head">Data</div>
+        <button type="button" role="menuitem" id="btnImport" title="Load a project saved with Export project">Import project…</button>
+        <button type="button" role="menuitem" id="btnExport" title="Download this project as a JSON file">Export project</button>
+        <button type="button" role="menuitem" id="btnCopyJson">Copy project JSON</button>
+        <div class="menu-sep"></div>
+        <button type="button" role="menuitem" id="btnReset">Reset to UK NA example…</button>
+      </div>
+      <input type="file" id="fileOpen" accept=".json,application/json" hidden>
+    </div>
+  </header>
+
+  <div class="body">
+    <main class="main" id="main">
+
+      <p class="intro">Generates ULS (Eq. 6.10), accidental (6.11a/b) and SLS (6.14b / 6.15b / 6.16b) combination factors for each load case.<span class="src">BS EN 1990 Annex A2 · UK National Annex · road bridges</span></p>
+
+      <section class="card" aria-labelledby="hLC">
+        <h3><span id="hLC">Load cases</span><span class="cite">Tables NA.A2.1 and NA.A2.4(B)</span>
+          <span class="h-tools"><button type="button" class="btn sm" id="btnAddQ"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Add variable</button><button type="button" class="btn sm" id="btnAddG"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Add permanent</button></span></h3>
+        <div class="card-body">
+          <p class="hint">One row per load case in your analysis model. Rows sharing a <b>group</b> act together as one action (gr1a = TS + UDL + footway). Groups sharing a <b>family</b> are mutually exclusive, so only one traffic group or one thermal case appears in any combination. For variable actions the first γ column is γ<sub>Q</sub>. Leave a ψ blank for “—” (not considered).</p>
+          <div class="well">
+            <table class="table lc" id="lcTable">
+              <thead>
+                <tr>
+                  <th scope="col"><span class="sr">On</span></th><th scope="col">ID</th><th scope="col">Description</th><th scope="col">Kind</th>
+                  <th scope="col">Group</th><th scope="col">Family</th>
+                  <th scope="col" class="grp">γ sup / γ<sub>Q</sub></th><th scope="col">γ inf</th>
+                  <th scope="col" class="grp">ψ<sub>0</sub></th><th scope="col">ψ<sub>1</sub></th><th scope="col">ψ<sub>2</sub></th><th scope="col"><span class="sr">Delete</span></th>
+                </tr>
+              </thead>
+              <tbody id="lcBody"></tbody>
+            </table>
+          </div>
+          <datalist id="dlNames"></datalist>
+        </div>
+      </section>
+
+      <div class="grid2">
+        <section class="card" aria-labelledby="hRules">
+          <h3><span id="hRules">Exclusion rules</span><span class="cite">A2.2.2 · NA.2.3.3</span>
+            <span class="h-tools"><button type="button" class="btn sm" id="btnAddRule"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Add rule</button></span></h3>
+          <div class="card-body">
+            <p class="hint">Pairs of families or groups that never appear together. Traffic groups are already exclusive of each other through their shared family.</p>
+            <div class="well rules" id="rules"></div>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="hOpts">
+          <h3><span id="hOpts">Options</span><span class="cite">Generation</span></h3>
+          <div class="card-body opts">
+            <fieldset>
+              <legend>Combinations to generate</legend>
+              <div class="lsgrid" id="lsChecks"></div>
+            </fieldset>
+            <fieldset>
+              <legend>Permanent actions</legend>
+              <label class="check opt"><input type="radio" name="perm" id="permGrouped" value="grouped"><span>All G from one source<small>Every G row takes γ sup, or every G row takes γ inf (Note 8).</small></span></label>
+              <label class="check opt"><input type="radio" name="perm" id="permIndep" value="independent"><span>Each G group independently<small>2ⁿ variants. Rows sharing a group stay together.</small></span></label>
+            </fieldset>
+            <fieldset>
+              <legend>Accompanying actions</legend>
+              <label class="check opt"><input type="radio" name="accomp" id="accMax" value="maximal"><span>Fullest compatible sets only<small>Omits combinations that are a subset of another, e.g. gr1a alone when gr1a + wind is allowed.</small></span></label>
+              <label class="check opt"><input type="radio" name="accomp" id="accAll" value="all"><span>Every compatible subset<small>Use where an accompanying action can be favourable.</small></span></label>
+            </fieldset>
+            <fieldset>
+              <legend>Accidental: main accompanying action</legend>
+              <label class="check opt"><input type="radio" name="accmain" id="amPsi1" value="psi1"><span>ψ<sub>1,1</sub> Q<sub>k,1</sub> (frequent)<small>Table NA.A2.5 note A.</small></span></label>
+              <label class="check opt"><input type="radio" name="accmain" id="amPsi2" value="psi2"><span>ψ<sub>2,1</sub> Q<sub>k,1</sub> (quasi-permanent)</span></label>
+            </fieldset>
+          </div>
+        </section>
+      </div>
+
+      <section class="card" aria-labelledby="hOut">
+        <h3><span id="hOut">Combinations</span><span class="cite">Factor matrix</span>
+          <span class="h-tools"><label class="check"><input type="checkbox" id="hideEmpty"><span>Hide unused load cases</span></label>
+            <button type="button" id="btnCopyTsv" class="btn sm primary">Copy for Excel</button><button type="button" id="btnCopyCsv" class="btn sm">Copy CSV</button></span></h3>
+        <div class="card-body">
+          <div class="seg ls-tabs" role="tablist" aria-label="Limit state" id="tabs"></div>
+          <div class="warnings" id="warnings"></div>
+          <div class="detail" id="detail" aria-live="polite"></div>
+          <div class="legend"><span><span class="sw"></span>Leading action (or accidental action)</span><span>Blank = 0 · tap a row for its full expression</span><span class="count" id="countLine"></span></div>
+          <div class="well mx-scroll"><table class="table flat mx" id="mx"></table></div>
+        </div>
+      </section>
+
+      <details class="card notes">
+        <summary><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>Basis and assumptions</summary>
+        <div class="card-body">
+          <ul>
+        <li>ULS uses Eq. 6.10 only, as required for bridges by NA.2.3.7.1. Partial factors in the example are from Table NA.A2.4(B): concrete self weight 1.35, steel self weight, superimposed dead and surfacing 1.20, all γ<sub>G,inf</sub> 0.95; settlement (linear analysis) 1.20 / 0.</li>
+        <li>γ<sub>Q</sub>: road traffic and pedestrian groups 1.35, wind 1.70, thermal 1.55. Notes 5 and 6 allow 1.55 (wind) and 1.45 (thermal) where the duration of the design situation is accounted for directly.</li>
+        <li>ψ factors are Table NA.A2.1. In gr1a, ψ<sub>0</sub> is per component (TS and UDL 0.75, footway 0.40); for other groups ψ<sub>0</sub> applies to every component. gr4 and gr5 have no frequent value, so they are never leading in the frequent combination.</li>
+        <li>Accidental (Table NA.A2.5): all γ = 1.0, A<sub>d</sub> plus the main accompanying action at ψ<sub>1</sub> (or ψ<sub>2</sub> by option) and the rest at ψ<sub>2</sub>.</li>
+        <li>SLS uses Table A2.6 with γ = 1.0. The infrequent combination is not generated; the UK NA says it need not be considered (NA.2.3.9.2).</li>
+        <li>Wind and thermal are not combined (NA.2.3.3.4) and snow is generally ignored (NA.2.3.3.3); both are rules you can delete.</li>
+        <li>Model each traffic group fully inside its own load cases, e.g. gr2 including the frequent LM1 vertical loads, and gr5 with the accompanying LM1 per NA to BS EN 1991-2. Likewise build thermal cases with the ω<sub>N</sub>/ω<sub>M</sub> combinations of BS EN 1991-1-5 6.1.5 already applied.</li>
+        <li>Settlement and prestress are permanent sources of their own: settlement is switched on or off; prestress takes its γ sup or γ inf. γ<sub>P</sub> comes from the relevant design Eurocode.</li>
+        <li>Not covered: EQU (Set A), Set C, seismic, execution stages and fatigue. Identical factor sets are generated once only.</li>
+          </ul>
+        </div>
+      </details>
+
+    </main>
+  </div>
+
+  <footer class="status">
+    <span id="statusLeft">Ready</span>
+    <span title="Keep a copy with Export project in the settings menu">Saved in this browser</span>
+  </footer>
+
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<!-- Copy fallback: shown when the browser refuses clipboard access -->
+<div class="backdrop" id="overlay" hidden>
+  <div class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="ovTitle">
+    <div class="dialog-head"><h2 id="ovTitle">Copy</h2></div>
+    <div class="dialog-body">
+      <p class="hint">Clipboard access was refused here. The text is selected below; copy it with Ctrl+C / ⌘C.</p>
+      <div class="inp"><textarea id="ovText" readonly aria-label="Text to copy"></textarea></div>
+    </div>
+    <div class="dialog-foot"><span class="ring"><button type="button" class="btn primary" id="ovClose">Close</button></span></div>
+  </div>
+</div>
+
+<!-- Reset confirmation -->
+<div class="backdrop" id="resetDlg" hidden>
+  <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="resetTitle" aria-describedby="resetMsg">
+    <div class="dialog-head"><h2 id="resetTitle">Reset to UK NA example</h2></div>
+    <div class="dialog-body">
+      <p id="resetMsg">Replace this project’s load cases, rules and options with the UK National Annex example? Your edits will be lost. Export the project first if you want to keep it.</p>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="btn" id="resetCancel">Cancel</button>
+      <button type="button" class="btn danger" id="resetOk">Reset</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const STORE='en1990-bridge-combos-v1';
+const BIN='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>';
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+const LS={
+  ULS:{pfx:'ULS',name:'ULS STR/GEO',eq:'Eq. 6.10 · Set B'},
+  ACC:{pfx:'ACC',name:'Accidental',eq:'Eq. 6.11a/b'},
+  CHR:{pfx:'CHR',name:'SLS characteristic',eq:'Eq. 6.14b'},
+  FRQ:{pfx:'FRQ',name:'SLS frequent',eq:'Eq. 6.15b'},
+  QP:{pfx:'QP',name:'SLS quasi-permanent',eq:'Eq. 6.16b'}
+};
+const LS_ORDER=['ULS','ACC','CHR','FRQ','QP'];
+const KINDS=[['G','G','Permanent'],['Gset','Gset','Settlement'],['P','P','Prestress'],['Q','Q','Variable'],['A','A','Accidental']];
+
+function R(on,id,name,kind,group,family,gs,gi,p0,p1,p2){return {on,id,name,kind,group,family,gs,gi,p0,p1,p2};}
+function defaults(){return {
+  version:1,
+  rows:[
+    R(true,'G1','Self weight – structural steel','G','','',1.20,0.95,null,null,null),
+    R(true,'G2','Self weight – concrete deck slab','G','','',1.35,0.95,null,null,null),
+    R(true,'G3','Superimposed dead – parapets, services','G','','',1.20,0.95,null,null,null),
+    R(true,'G4','Road surfacing','G','','',1.20,0.95,null,null,null),
+    R(false,'P1','Prestress','P','','',1.00,1.00,null,null,null),
+    R(true,'S1','Differential settlement (linear analysis)','Gset','','',1.20,0,null,null,null),
+    R(true,'TS','LM1 tandem system','Q','gr1a','Traffic',1.35,null,0.75,0.75,0),
+    R(true,'UDL','LM1 UDL','Q','gr1a','Traffic',1.35,null,0.75,0.75,0),
+    R(true,'FW','Footway and cycle track (combination value)','Q','gr1a','Traffic',1.35,null,0.40,0.40,0),
+    R(true,'LM2','LM2 single axle','Q','gr1b','Traffic',1.35,null,0,0.75,0),
+    R(true,'BRK','Braking and acceleration (gr2)','Q','gr2','Traffic',1.35,null,0,0,0),
+    R(true,'PED','Pedestrian loads on footways (gr3)','Q','gr3','Traffic',1.35,null,0,0.40,0),
+    R(false,'CRD','Crowd loading LM4 (gr4)','Q','gr4','Traffic',1.35,null,0,null,0),
+    R(true,'SV','SV/SOV vertical with LM1 (gr5)','Q','gr5','Traffic',1.35,null,0,null,0),
+    R(false,'SVH','SV/SOV horizontal (gr6)','Q','gr6','Traffic',1.35,null,0,0,0),
+    R(true,'W1','Wind, persistent','Q','','Wind',1.70,null,0.50,0.20,0),
+    R(true,'T1','Thermal – expansion and heating','Q','','Thermal',1.55,null,0.60,0.60,0.50),
+    R(true,'T2','Thermal – contraction and cooling','Q','','Thermal',1.55,null,0.60,0.60,0.50),
+    R(false,'SN','Snow','Q','','Snow',1.50,null,0.80,null,0),
+    R(true,'AD','Vehicle collision with pier','A','','',1.00,1.00,null,null,null)
+  ],
+  rules:[{a:'Wind',b:'Thermal',note:'NA.2.3.3.4'},{a:'Snow',b:'Traffic',note:'NA.2.3.3.3'}],
+  opt:{ls:{ULS:true,ACC:true,CHR:true,FRQ:true,QP:true},perm:'grouped',accomp:'maximal',accMain:'psi1',hideEmpty:false}
+};}
+
+let state=load()||defaults();
+let view={tab:'ALL',sel:null};
+let result={combos:[],warnings:[]};
+
+function load(){
+  const raw=store.get(STORE); if(!raw) return null;
+  try{const s=JSON.parse(raw); return valid(s)?normalise(s):null}catch(e){return null}
+}
+function valid(s){return s&&Array.isArray(s.rows)&&s.rows.every(r=>r&&typeof r==='object')}
+function normalise(s){
+  const d=defaults();
+  s.rules=Array.isArray(s.rules)?s.rules:d.rules;
+  s.opt=Object.assign({},d.opt,s.opt||{}); s.opt.ls=Object.assign({},d.opt.ls,(s.opt&&s.opt.ls)||{});
+  s.rows=s.rows.map(r=>({on:r.on!==false,id:String(r.id||''),name:String(r.name||''),kind:KINDS.some(k=>k[0]===r.kind)?r.kind:'Q',
+    group:String(r.group||''),family:String(r.family||''),gs:numOrNull(r.gs),gi:numOrNull(r.gi),p0:numOrNull(r.p0),p1:numOrNull(r.p1),p2:numOrNull(r.p2)}));
+  return s;
+}
+function numOrNull(v){if(v===null||v===undefined||v==='')return null;const n=typeof v==='number'?v:parseFloat(String(v).replace(',','.'));return isFinite(n)?n:null}
+const z=v=>v==null?0:v;
+function fmt(x){if(Math.abs(x)<1e-9)return '';let s=(Math.round(x*10000)/10000).toFixed(4).replace(/0+$/,'');const d=s.split('.')[1]||'';if(d.length<2)s=(+s).toFixed(2);return s}
+const vecKey=f=>Object.keys(f).filter(k=>Math.abs(f[k])>1e-9).sort().map(k=>k+'='+f[k].toFixed(5)).join('|');
+
+/* ---------------- engine ---------------- */
+function permSources(rows,mode){
+  const out=[];
+  const by=(arr,kind,keyFn)=>{const m=new Map();for(const r of arr){const k=keyFn(r);if(!m.has(k))m.set(k,{key:k,kind,rows:[]});m.get(k).rows.push(r)}out.push(...m.values())};
+  const G=rows.filter(r=>r.kind==='G');
+  if(mode==='grouped') by(G,'G',()=>'G'); else by(G,'G',r=>(r.group||r.id).trim());
+  by(rows.filter(r=>r.kind==='Gset'),'Gset',r=>(r.group||r.id).trim());
+  by(rows.filter(r=>r.kind==='P'),'P',r=>(r.group||r.id).trim());
+  return out;
+}
+function permFactor(r,side,ls){
+  if(ls==='ULS') return z(side==='sup'?r.gs:r.gi);
+  if(r.kind==='Gset') return side==='sup'?1:0;
+  return 1;
+}
+function permVariants(sources,ls){
+  let vars=[{f:{},sides:[]}];
+  for(const s of sources){const n=[];for(const v of vars)for(const side of ['sup','inf']){const f=Object.assign({},v.f);for(const r of s.rows)f[r.id]=permFactor(r,side,ls);n.push({f,sides:v.sides.concat(side)})}vars=n}
+  const matters=sources.map(s=>s.rows.some(r=>permFactor(r,'sup',ls)!==permFactor(r,'inf',ls)));
+  const seen=new Set(),out=[];
+  for(const v of vars){const k=vecKey(v.f);if(seen.has(k))continue;seen.add(k);
+    const lab=sources.map((s,i)=>{if(!matters[i])return null;const sd=v.sides[i];return s.kind==='Gset'?`${s.key} ${sd==='sup'?'on':'off'}`:`${s.key} ${sd}`}).filter(Boolean).join(' · ');
+    out.push({f:v.f,label:lab||'—'})}
+  return out;
+}
+function generate(st){
+  const warnings=[];
+  const rows=st.rows.filter(r=>r.on&&String(r.id).trim());
+  const ids=new Set();
+  for(const r of rows){if(ids.has(r.id))warnings.push(`Load case ID “${r.id}” is used more than once; its factors will overwrite each other.`);ids.add(r.id)}
+  for(const r of rows){if(r.kind!=='A'&&r.gs==null)warnings.push(`${r.id} has no γ sup / γQ, so it is treated as 0.`)}
+  // variable groups and families
+  const gmap=new Map();
+  for(const r of rows.filter(r=>r.kind==='Q')){
+    const k=(r.group||r.id).trim(),fam=(r.family||k).trim();
+    if(!gmap.has(k))gmap.set(k,{key:k,family:fam,rows:[]});
+    else if(gmap.get(k).family!==fam)warnings.push(`Group ${k} has rows in different families; using “${gmap.get(k).family}”.`);
+    gmap.get(k).rows.push(r);
+  }
+  const fams=new Map();for(const g of gmap.values()){if(!fams.has(g.family))fams.set(g.family,[]);fams.get(g.family).push(g)}
+  const rules=st.rules.filter(x=>x.a&&x.b).map(x=>[x.a.trim().toLowerCase(),x.b.trim().toLowerCase()]);
+  const names=g=>[g.key.toLowerCase(),g.family.toLowerCase()];
+  const clash=(g,h)=>rules.some(([a,b])=>(names(g).includes(a)&&names(h).includes(b))||(names(g).includes(b)&&names(h).includes(a)));
+  let sets=[[]];
+  for(const gs of fams.values()){const nx=[];for(const s of sets){nx.push(s);for(const g of gs)if(s.every(h=>!clash(g,h)))nx.push(s.concat(g))}sets=nx}
+  if(st.opt.accomp==='maximal')sets=sets.filter(s=>!sets.some(t=>t.length>s.length&&s.every(g=>t.includes(g))));
+
+  const sources=permSources(rows,st.opt.perm);
+  const accGroups=[];{const m=new Map();for(const r of rows.filter(r=>r.kind==='A')){const k=(r.group||r.id).trim();if(!m.has(k))m.set(k,{key:k,rows:[]});m.get(k).rows.push(r)}accGroups.push(...m.values())}
+
+  const combos=[],seen=new Set(),count={};
+  const add=(ls,pv,vf,lead,leadIds,accomp)=>{
+    const f=Object.assign({},pv.f,vf);const key=ls+'#'+vecKey(f);if(seen.has(key))return;seen.add(key);
+    count[ls]=(count[ls]||0)+1;
+    combos.push({ls,id:`${LS[ls].pfx}-${String(count[ls]).padStart(3,'0')}`,f,lead,leadIds,accomp,perm:pv.label});
+  };
+  const accompOf=(s,g,vf)=>s.filter(h=>h!==g&&h.rows.some(r=>Math.abs(vf[r.id]||0)>1e-9)).map(h=>h.key);
+  const on=st.opt.ls;
+
+  for(const ls of ['ULS','CHR']){
+    if(!on[ls])continue;const pvs=permVariants(sources,ls);
+    for(const s of sets){for(const g of (s.length?s:[null])){
+      const vf={};for(const h of s)for(const r of h.rows){const gam=ls==='ULS'?z(r.gs):1;vf[r.id]=gam*(h===g?1:z(r.p0))}
+      const acc=accompOf(s,g,vf);
+      for(const pv of pvs)add(ls,pv,vf,g?g.key:'—',g?g.rows.map(r=>r.id):[],acc);
+    }}
+  }
+  if(on.ACC){
+    if(!accGroups.length)warnings.push('Accidental combinations are on but no load case has kind A.');
+    const pvs=permVariants(sources,'ACC');const key=st.opt.accMain==='psi2'?'p2':'p1';
+    for(const a of accGroups)for(const s of sets)for(const m of [null].concat(s)){
+      if(m&&m.rows.some(r=>r[key]==null))continue;
+      const vf={};for(const r of a.rows)vf[r.id]=1;
+      for(const h of s)for(const r of h.rows)vf[r.id]=h===m?z(r[key]):z(r.p2);
+      const acc=accompOf(s,null,vf).map(k=>m&&k===m.key?`${k} (ψ${key==='p1'?1:2})`:k);
+      for(const pv of pvs)add('ACC',pv,vf,a.key,a.rows.map(r=>r.id),acc);
+    }
+  }
+  if(on.FRQ){
+    const pvs=permVariants(sources,'FRQ');
+    for(const s of sets){for(const g of (s.length?s:[null])){
+      if(g&&g.rows.some(r=>r.p1==null))continue;
+      const vf={};for(const h of s)for(const r of h.rows)vf[r.id]=h===g?z(r.p1):z(r.p2);
+      const acc=accompOf(s,g,vf);
+      for(const pv of pvs)add('FRQ',pv,vf,g?g.key:'—',g?g.rows.map(r=>r.id):[],acc);
+    }}
+  }
+  if(on.QP){
+    const pvs=permVariants(sources,'QP');
+    for(const s of sets){const vf={};for(const h of s)for(const r of h.rows)vf[r.id]=z(r.p2);
+      for(const pv of pvs)add('QP',pv,vf,'—',[],accompOf(s,null,vf))}
+  }
+  combos.sort((a,b)=>LS_ORDER.indexOf(a.ls)-LS_ORDER.indexOf(b.ls));
+  return {combos,warnings,cols:rows};
+}
+
+/* ---------------- load case table ---------------- */
+const lcBody=$('#lcBody');
+function cellNum(i,f,v,dis,ph){return `<input type="text" inputmode="decimal" class="cell-in num" id="lc-${i}-${f}" data-f="${f}" value="${v==null?'':esc(v)}" placeholder="${ph||'—'}" ${dis?'disabled':''} aria-label="${f}">`}
+function renderLC(){
+  lcBody.innerHTML=state.rows.map((r,i)=>{
+    const Q=r.kind==='Q',A=r.kind==='A';
+    return `<tr data-i="${i}" class="${r.on?'':'off'}">
+      <td><input type="checkbox" id="lc-${i}-on" data-f="on" ${r.on?'checked':''} aria-label="Include ${esc(r.id)}"></td>
+      <td><input type="text" class="cell-in c-id" id="lc-${i}-id" data-f="id" value="${esc(r.id)}" aria-label="Load case ID"></td>
+      <td><input type="text" class="cell-in c-name" id="lc-${i}-name" data-f="name" value="${esc(r.name)}" aria-label="Description"></td>
+      <td><select class="cell-in c-kind" id="lc-${i}-kind" data-f="kind" aria-label="Kind">${KINDS.map(k=>`<option value="${k[0]}" ${k[0]===r.kind?'selected':''} title="${k[2]}">${k[1]} · ${k[2]}</option>`).join('')}</select></td>
+      <td><input type="text" class="cell-in c-grp" id="lc-${i}-group" data-f="group" value="${esc(r.group)}" list="dlNames" placeholder="${esc(r.id)}" aria-label="Group"></td>
+      <td><input type="text" class="cell-in c-grp" id="lc-${i}-family" data-f="family" value="${esc(r.family)}" list="dlNames" placeholder="${Q?esc(r.group||r.id):'—'}" ${Q?'':'disabled'} aria-label="Family"></td>
+      <td class="gl">${cellNum(i,'gs',r.gs,A,A?'1.00':'—')}</td>
+      <td>${cellNum(i,'gi',r.gi,Q||A,Q?'0':'—')}</td>
+      <td class="gl">${cellNum(i,'p0',r.p0,!Q)}</td>
+      <td>${cellNum(i,'p1',r.p1,!Q)}</td>
+      <td>${cellNum(i,'p2',r.p2,!Q)}</td>
+      <td><button type="button" class="row-btn" data-act="del" aria-label="Delete ${esc(r.id)}" title="Delete">${BIN}</button></td></tr>`;
+  }).join('');
+  renderDatalist();
+}
+function renderDatalist(){
+  const s=new Set();for(const r of state.rows){if(r.group)s.add(r.group);if(r.family)s.add(r.family)}
+  $('#dlNames').innerHTML=[...s].map(x=>`<option value="${esc(x)}">`).join('');
+}
+lcBody.addEventListener('input',e=>{
+  const t=e.target,tr=t.closest('tr');if(!tr)return;const r=state.rows[+tr.dataset.i],f=t.dataset.f;if(!f)return;
+  if(f==='on'){r.on=t.checked;tr.classList.toggle('off',!r.on)}
+  else if(['gs','gi','p0','p1','p2'].includes(f)){const raw=t.value.trim();r[f]=(raw===''||raw==='—'||raw==='-')?null:numOrNull(raw)}
+  else if(f!=='kind')r[f]=t.value;
+  if(f==='group'||f==='family')renderDatalist();
+  schedule();
+});
+lcBody.addEventListener('change',e=>{
+  const t=e.target;if(t.dataset.f!=='kind')return;const r=state.rows[+t.closest('tr').dataset.i];r.kind=t.value;
+  if(r.kind==='Q'){if(r.gs==null)r.gs=1.5;if(r.p0==null)r.p0=0;if(r.p2==null)r.p2=0}
+  if(r.kind==='A'){r.gs=1;r.gi=1}
+  if(r.kind==='Gset'&&r.gi==null)r.gi=0;
+  renderLC();schedule();
+});
+lcBody.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act="del"]');if(!b)return;state.rows.splice(+b.closest('tr').dataset.i,1);renderLC();schedule();
+});
+function nextId(p){let n=1;while(state.rows.some(r=>r.id===p+n))n++;return p+n}
+$('#btnAddQ').onclick=()=>{state.rows.push(R(true,nextId('Q'),'New variable action','Q','','',1.50,null,0.6,0.6,0));renderLC();schedule();focusLast()};
+$('#btnAddG').onclick=()=>{const i=state.rows.findIndex(r=>r.kind==='Q');const row=R(true,nextId('G'),'New permanent action','G','','',1.35,0.95,null,null,null);if(i<0)state.rows.push(row);else state.rows.splice(i,0,row);renderLC();schedule()};
+function focusLast(){const el=document.getElementById(`lc-${state.rows.length-1}-name`);if(el){el.focus();el.select()}}
+
+/* ---------------- rules ---------------- */
+function renderRules(){
+  $('#rules').innerHTML=state.rules.map((x,i)=>`<div class="rule" data-i="${i}">
+    <input type="text" class="cell-in" id="rule-${i}-a" data-f="a" value="${esc(x.a)}" list="dlNames" aria-label="Family or group">
+    <span class="x" aria-hidden="true">⟂</span>
+    <input type="text" class="cell-in" id="rule-${i}-b" data-f="b" value="${esc(x.b)}" list="dlNames" aria-label="Excluded family or group">
+    <input type="text" class="cell-in" id="rule-${i}-note" data-f="note" value="${esc(x.note||'')}" placeholder="Reference" aria-label="Reference">
+    <button type="button" class="row-btn" data-act="del" aria-label="Delete rule" title="Delete rule">${BIN}</button></div>`).join('')||'<p class="hint">No exclusion rules.</p>';
+}
+$('#rules').addEventListener('input',e=>{const row=e.target.closest('.rule');if(!row)return;state.rules[+row.dataset.i][e.target.dataset.f]=e.target.value;schedule()});
+$('#rules').addEventListener('click',e=>{const b=e.target.closest('[data-act="del"]');if(!b)return;state.rules.splice(+b.closest('.rule').dataset.i,1);renderRules();schedule()});
+$('#btnAddRule').onclick=()=>{state.rules.push({a:'',b:'',note:''});renderRules();const el=document.getElementById(`rule-${state.rules.length-1}-a`);if(el)el.focus()};
+
+/* ---------------- options ---------------- */
+function renderOpts(){
+  $('#lsChecks').innerHTML=LS_ORDER.map(k=>`<label class="check opt"><input type="checkbox" id="ls-${k}" data-ls="${k}" ${state.opt.ls[k]?'checked':''}><span>${LS[k].name}<small>${LS[k].eq}</small></span></label>`).join('');
+  $('#permGrouped').checked=state.opt.perm==='grouped';$('#permIndep').checked=state.opt.perm!=='grouped';
+  $('#accMax').checked=state.opt.accomp==='maximal';$('#accAll').checked=state.opt.accomp!=='maximal';
+  $('#amPsi1').checked=state.opt.accMain!=='psi2';$('#amPsi2').checked=state.opt.accMain==='psi2';
+  $('#hideEmpty').checked=!!state.opt.hideEmpty;
+}
+$('#lsChecks').addEventListener('change',e=>{const k=e.target.dataset.ls;if(k){state.opt.ls[k]=e.target.checked;schedule()}});
+document.querySelectorAll('input[name=perm]').forEach(el=>el.addEventListener('change',()=>{state.opt.perm=el.value;schedule()}));
+document.querySelectorAll('input[name=accomp]').forEach(el=>el.addEventListener('change',()=>{state.opt.accomp=el.value;schedule()}));
+document.querySelectorAll('input[name=accmain]').forEach(el=>el.addEventListener('change',()=>{state.opt.accMain=el.value;schedule()}));
+$('#hideEmpty').addEventListener('change',e=>{state.opt.hideEmpty=e.target.checked;persist();renderOut()});
+
+/* ---------------- output ---------------- */
+let timer=null;
+function schedule(){clearTimeout(timer);timer=setTimeout(run,120)}
+function run(){result=generate(state);persist();renderOut()}
+function persist(){store.set(STORE,JSON.stringify(state))}
+
+function currentList(){return view.tab==='ALL'?result.combos:result.combos.filter(c=>c.ls===view.tab)}
+function currentCols(list){
+  let cols=result.cols;
+  if(state.opt.hideEmpty)cols=cols.filter(r=>list.some(c=>Math.abs(c.f[r.id]||0)>1e-9));
+  return cols;
+}
+function expr(c){
+  return result.cols.filter(r=>Math.abs(c.f[r.id]||0)>1e-9).map(r=>`${fmt(c.f[r.id])}·${r.id}`).join(' + ')||'(no actions)';
+}
+function renderOut(){
+  const counts={};for(const c of result.combos)counts[c.ls]=(counts[c.ls]||0)+1;
+  if(view.tab!=='ALL'&&!counts[view.tab])view.tab='ALL';
+  const tabs=[['ALL','All',result.combos.length]].concat(LS_ORDER.filter(k=>state.opt.ls[k]).map(k=>[k,LS[k].name,counts[k]||0]));
+  $('#tabs').innerHTML=tabs.map(([k,n,c])=>`<button type="button" class="${view.tab===k?'on':''}" role="tab" data-tab="${k}" aria-selected="${view.tab===k}">${esc(n)}<span class="n">${c}</span></button>`).join('');
+  $('#warnings').innerHTML=result.warnings.map(w=>`<div class="warning" role="note">${esc(w)}</div>`).join('');
+  renderStatus();
+
+  const list=currentList(),cols=currentCols(list);
+  const MAX=1500,shown=list.slice(0,MAX);
+  $('#countLine').textContent=`${list.length} combination${list.length===1?'':'s'} × ${cols.length} load cases`+(list.length>MAX?` · first ${MAX} shown, copy exports all`:'');
+  if(!view.sel||!list.some(c=>c.id===view.sel))view.sel=list.length?list[0].id:null;
+
+  const head=`<thead><tr><th class="l stick" scope="col">Comb.</th><th class="l" scope="col">Leading</th><th class="l" scope="col">With</th><th class="l" scope="col">Permanent</th>${
+    cols.map(r=>`<th scope="col" title="${esc(r.name)}">${esc(r.id)}<span class="k">${esc(r.kind==='Q'?(r.group||r.family||'Q'):r.kind)}</span></th>`).join('')}</tr></thead>`;
+  let prev=null;
+  const body=shown.map(c=>{
+    const brk=view.tab==='ALL'&&prev&&prev!==c.ls;prev=c.ls;
+    const lead=new Set(c.leadIds);
+    return `<tr data-id="${c.id}" tabindex="0" class="${c.id===view.sel?'sel':''}${brk?' lsbreak':''}"><td class="l stick">${c.id}</td><td class="l">${esc(c.lead)}</td><td class="l txt">${esc(c.accomp.join(' + ')||'—')}</td><td class="l txt">${esc(c.perm)}</td>${
+      cols.map(r=>{const v=c.f[r.id]||0;return `<td class="${lead.has(r.id)&&v?'lead':''}">${fmt(v)}</td>`}).join('')}</tr>`;
+  }).join('');
+  $('#mx').innerHTML=head+`<tbody>${body||`<tr><td class="l txt" colspan="${cols.length+4}">No combinations. Switch on a combination type and at least one load case.</td></tr>`}</tbody>`;
+  renderDetail();
+}
+function renderDetail(){
+  const c=result.combos.find(x=>x.id===view.sel);
+  $('#detail').innerHTML=c?`<div class="head"><span class="cid">${c.id}</span><span>${esc(LS[c.ls].name)}</span><span class="meta">${esc(LS[c.ls].eq)} · leading ${esc(c.lead)}${c.accomp.length?' · with '+esc(c.accomp.join(', ')):''} · ${esc(c.perm)}</span></div><div class="expr">${esc(expr(c))}</div>`
+    :'<span class="meta">No combination selected.</span>';
+}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;view.tab=b.dataset.tab;renderOut()});
+function selectRow(tr){if(!tr||!tr.dataset.id)return;view.sel=tr.dataset.id;document.querySelectorAll('#mx tr.sel').forEach(x=>x.classList.remove('sel'));tr.classList.add('sel');renderDetail()}
+$('#mx').addEventListener('click',e=>selectRow(e.target.closest('tbody tr')));
+$('#mx').addEventListener('keydown',e=>{const tr=e.target.closest('tbody tr');if(!tr)return;
+  if(e.key==='Enter'||e.key===' '){e.preventDefault();selectRow(tr)}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const n=e.key==='ArrowDown'?tr.nextElementSibling:tr.previousElementSibling;if(n){n.focus();selectRow(n)}}});
+
+/* ---------------- export ---------------- */
+function table(sep){
+  const list=currentList(),cols=currentCols(list);
+  const q=v=>{const s=String(v);return sep===','&&/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s.replace(/\t/g,' ')};
+  const lines=[['Combination','Limit state','Equation','Leading','Accompanying','Permanent'].concat(cols.map(r=>r.id),['Expression']).map(q).join(sep)];
+  lines.push(['','','','','','Description'].concat(cols.map(r=>r.name),['']).map(q).join(sep));
+  for(const c of list)lines.push([c.id,LS[c.ls].name,LS[c.ls].eq,c.lead,c.accomp.join(' + '),c.perm].concat(cols.map(r=>{const v=c.f[r.id]||0;return Math.abs(v)<1e-9?0:+v.toFixed(5)}),[expr(c)]).map(q).join(sep));
+  return lines.join('\n');
+}
+function copyText(text,label){
+  const fail=()=>{$('#ovTitle').textContent=label;$('#ovText').value=text;$('#overlay').hidden=false;const ta=$('#ovText');ta.focus();ta.select()};
+  try{navigator.clipboard.writeText(text).then(()=>toast(`${label} copied`),fail)}catch(e){fail()}
+}
+$('#btnCopyTsv').onclick=()=>copyText(table('\t'),'Combination table');
+$('#btnCopyCsv').onclick=()=>copyText(table(','),'CSV');
+$('#btnCopyJson').onclick=()=>copyText(JSON.stringify(state,null,2),'Project JSON');
+$('#ovClose').onclick=()=>{$('#overlay').hidden=true};
+$('#overlay').addEventListener('click',e=>{if(e.target.id==='overlay')$('#overlay').hidden=true});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#overlay').hidden=true;closeReset()}});
+let tt=null;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>{t.hidden=true},1800)}
+
+$('#btnImport').onclick=()=>$('#fileOpen').click();
+$('#btnExport').onclick=()=>{
+  const d=new Date(),p=n=>String(n).padStart(2,'0');
+  const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`bridge-combinations-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}.json`;
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('Project exported');
+};
+$('#fileOpen').addEventListener('change',e=>{
+  const file=e.target.files&&e.target.files[0];if(!file)return;const rd=new FileReader();
+  rd.onload=()=>{try{const s=JSON.parse(rd.result);if(!valid(s))throw 0;state=normalise(s);renderAll();toast(`Opened ${file.name}`)}catch(err){toast('That file is not a combinations project (expected JSON with a rows list).')}e.target.value=''};
+  rd.readAsText(file);
+});
+
+/* reset asks first, in the theme's dialog (no confirm() in the viewer) */
+let resetReturn=null;
+function openReset(){resetReturn=document.activeElement;$('#resetDlg').hidden=false;$('#resetCancel').focus()}
+function closeReset(){if($('#resetDlg').hidden)return;$('#resetDlg').hidden=true;const r=resetReturn;resetReturn=null;if(r&&r.focus&&document.contains(r))r.focus();else $('#settings-btn').focus()}
+$('#btnReset').onclick=()=>setTimeout(openReset);
+$('#resetCancel').onclick=closeReset;
+$('#resetOk').onclick=()=>{closeReset();state=defaults();renderAll();toast('Reset to the UK NA example')};
+$('#resetDlg').addEventListener('click',e=>{if(e.target.id==='resetDlg')closeReset()});
+$('#resetDlg').addEventListener('keydown',e=>{if(e.key!=='Tab')return;const f=[$('#resetCancel'),$('#resetOk')],i=f.indexOf(document.activeElement);
+  if(e.shiftKey&&i<=0){e.preventDefault();f[1].focus()}else if(!e.shiftKey&&i===1){e.preventDefault();f[0].focus()}});
+
+/* status bar: what the project generates */
+function renderStatus(){
+  const n=result.combos.length,c=(result.cols||[]).length,w=result.warnings.length;
+  $('#statusLeft').textContent=`${n} combination${n===1?'':'s'} × ${c} load case${c===1?'':'s'}`+(w?` · ${w} warning${w===1?'':'s'}`:'');
+}
+
+function renderAll(){renderLC();renderRules();renderOpts();run()}
+renderAll();
+})();
+</script>
+
+<script>
+// ── Settings menu (gear at the right end of the title bar) ────────────────
+(function() {
+  const wrap = document.getElementById('settings');
+  const btn  = document.getElementById('settings-btn');
+  const menu = document.getElementById('settingsMenu');
+  if (!wrap || !btn || !menu) return;
+
+  // Up/Down stops: the theme switch (as one stop, on its current choice), then each item
+  const items = () => {
+    const theme = menu.querySelector('.theme-choice button.on') || menu.querySelector('.theme-choice button');
+    return (theme ? [theme] : []).concat([...menu.querySelectorAll('[role="menuitem"]')].filter(b => !b.disabled));
+  };
+
+  function openMenu() {
+    menu.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    const first = items()[0];
+    if (first) first.focus();
+  }
+  function closeMenu(refocus) {
+    if (menu.hidden) return;
+    menu.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
+    if (refocus) btn.focus();
+  }
+
+  btn.addEventListener('click', () => {
+    menu.hidden ? openMenu() : closeMenu(true);
+  });
+  // Choosing an item closes the menu (theme clicks are stopped before here)
+  menu.addEventListener('click', e => {
+    if (e.target.closest('[role="menuitem"]')) closeMenu(true);
+  });
+  // Click outside closes; focus returns to the gear unless it went somewhere else
+  document.addEventListener('click', e => {
+    if (menu.hidden || wrap.contains(e.target)) return;
+    const a = document.activeElement;
+    closeMenu(!a || a === document.body || wrap.contains(a));
+  });
+  // Tabbing away closes without pulling focus back
+  wrap.addEventListener('focusout', e => {
+    if (e.relatedTarget && !wrap.contains(e.relatedTarget)) closeMenu(false);
+  });
+  menu.addEventListener('keydown', e => {
+    const list = items();
+    const a = document.activeElement;
+    const i = a && a.closest('.theme-choice') ? 0 : list.indexOf(a);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      const next = list[(i + step + list.length) % list.length] || list[0];
+      if (next) next.focus();
+    } else if (e.key === 'Home' || e.key === 'End') {
+      e.preventDefault();
+      const next = e.key === 'Home' ? list[0] : list[list.length - 1];
+      if (next) next.focus();
+    }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !menu.hidden) { e.preventDefault(); e.stopPropagation(); closeMenu(true); }
+  }, true);
+})();
+</script>
+</body>
+</html>
