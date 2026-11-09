@@ -1252,28 +1252,13 @@ kbd {
   .r-type.hC { border-color: #bc4c00; color: #bc4c00; }
   .r-type.hG { border-color: #1a7f37; color: #1a7f37; }
 
-  /* Leaflet: zoom +/- as theme buttons floating on the flat map */
-  .leaflet-top.leaflet-left { top: 12px; left: 12px; }
-  .leaflet-top.leaflet-left .leaflet-control { margin: 0; }
   .leaflet-container { font-family: var(--sp-font); }
-  .leaflet-container .leaflet-bar.leaflet-control-zoom {
-    border: 0; border-radius: var(--sp-r-ctrl); box-shadow: 0 1px 3px rgba(20, 30, 40, 0.18);
-    display: flex; flex-direction: column;
-  }
-  .leaflet-bar.leaflet-control-zoom a {
-    display: grid; place-items: center;
-    width: 32px; height: 32px; line-height: 1;
-    color: var(--sp-text); background: var(--sp-face);
-    border: 1px solid var(--sp-line-ctrl); box-shadow: var(--sp-highlight);
-  }
-  .leaflet-bar.leaflet-control-zoom a + a { margin-top: -1px; }
-  .leaflet-bar.leaflet-control-zoom a:first-child { border-radius: var(--sp-r-ctrl) var(--sp-r-ctrl) 0 0; }
-  .leaflet-bar.leaflet-control-zoom a:last-child { border-radius: 0 0 var(--sp-r-ctrl) var(--sp-r-ctrl); border-bottom: 1px solid var(--sp-line-ctrl); }
-  .leaflet-bar.leaflet-control-zoom a:hover { background: var(--sp-face-hover); color: var(--sp-text); }
-  .leaflet-bar.leaflet-control-zoom a:active { background: var(--sp-pressed); box-shadow: var(--sp-held); }
-  .leaflet-bar.leaflet-control-zoom a svg { display: block; }
-  .leaflet-bar.leaflet-control-zoom a.leaflet-disabled { color: #afb8c1; background: var(--sp-face); box-shadow: var(--sp-highlight); cursor: default; }
-  .leaflet-bar.leaflet-control-zoom a:focus-visible { outline: 2px solid var(--sp-accent); outline-offset: -2px; }
+  /* Zoom −/+ in the title bar */
+  .zoom-seg button { display: inline-grid; place-items: center; width: 34px; padding: 0; }
+  .zoom-seg button svg { display: block; }
+  .zoom-seg button:disabled { color: var(--sp-text-muted); opacity: .55; cursor: default; background: var(--sp-face); }
+  /* Every title-bar control here sits beside 30 px buttons, so the gear is 30 px tall too */
+  .titlebar #settingsBtn { height: 30px; min-height: 30px; }
   .leaflet-control-attribution { font-size: 11px; }
 
   /* Temporary pin */
@@ -1367,7 +1352,7 @@ kbd {
   #hillsMenu.inline, #offlineMenu.inline { position: static; display: block; border: none; box-shadow: none; border-radius: 0; padding: 0; min-width: 0; width: auto; background: none; }
 
   /* one line when there is room; below that the tools wrap onto a second row */
-  @media (min-width: 760px) { .titlebar { flex-wrap: nowrap; } }
+  @media (min-width: 880px) { .titlebar { flex-wrap: nowrap; } }
   @media (max-width: 560px) {
     #toolbar { display: none; }
     #menuBtn { display: inline-grid; }
@@ -1375,7 +1360,6 @@ kbd {
     .titlebar { flex-wrap: nowrap; }
     .titlebar > .spacer { display: none; }
     #routeChip { bottom: 32px; max-width: calc(100% - 24px); }
-    .leaflet-top.leaflet-left { display: none; }
     .status .st-right { display: none; }
   }
   @media (hover: none) and (pointer: coarse) {
@@ -1799,8 +1783,6 @@ kbd {
 :root[data-theme="github-dark"] .leaflet-control-scale-line { border-color: var(--sp-text-muted); }
 :root[data-theme="github-dark"] .leaflet-container .leaflet-control-attribution a { color: var(--sp-accent-text); }
 
-/* zoom button at its limit */
-:root[data-theme="github-dark"] .leaflet-bar.leaflet-control-zoom a.leaflet-disabled { color: #656c76; }
 
 /* hill-class chips in the search results: GitHub dark's purple / orange / green */
 :root[data-theme="github-dark"] .r-type.hM { border-color: #ab7df8; color: #ab7df8; }
@@ -1812,7 +1794,7 @@ kbd {
 <body>
 <div class="app">
 <header class="titlebar">
-  <div class="brand">OS Map Viewer<span class="ver">v1</span></div>
+  <div class="brand">OS Map Viewer<span class="ver">v2</span></div>
 
   <div id="search" role="search">
     <div class="inp search-row">
@@ -1828,6 +1810,10 @@ kbd {
   <div class="spacer"></div>
 
   <div id="toolbar">
+    <div class="seg zoom-seg" role="group" aria-label="Zoom">
+      <button id="zoomOut" type="button" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10"/></svg></button>
+      <button id="zoomIn" type="button" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button>
+    </div>
     <div class="seg" role="group" aria-label="Map style" id="styleSeg"></div>
     <button id="hillsBtn" class="btn" type="button" aria-expanded="false" aria-controls="hillsMenu">Hills<span class="cnt"></span></button>
     <button id="offlineBtn" class="btn" type="button" aria-expanded="false" aria-controls="offlineMenu">Offline</button>
@@ -1978,6 +1964,16 @@ kbd {
   // Anything that needs to re-attach to a new map registers here.
   let map = null;
   const mapHandlers = [];
+  // Zoom −/+ in the title bar (they used to float on the map)
+  const syncZoomBtns = () => {
+    if (!map) return;
+    const z = map.getZoom();
+    document.getElementById('zoomOut').disabled = z <= map.getMinZoom();
+    document.getElementById('zoomIn').disabled = z >= map.getMaxZoom();
+  };
+  document.getElementById('zoomOut').addEventListener('click', () => map && map.zoomOut());
+  document.getElementById('zoomIn').addEventListener('click', () => map && map.zoomIn());
+  mapHandlers.push(m => { m.on('zoomend zoomlevelschange', syncZoomBtns); setTimeout(syncZoomBtns); });
   const isMerc = () => !!STYLES[styleName].merc;
   const bngZoom = () => isMerc() ? mercToBng(map.getZoom(), map.getCenter().lat) : map.getZoom();   // current zoom as a BNG level
   const toStyleZoom = (zb, lat) => isMerc() ? bngToMerc(zb, lat ?? map.getCenter().lat) : zb;    // BNG level → current map's zoom
@@ -1995,9 +1991,6 @@ kbd {
       attributionControl: true,
       zoomControl: false
     });
-    L.control.zoom({ position: 'topleft', zoomInTitle: 'Zoom in', zoomOutTitle: 'Zoom out',
-      zoomInText: '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>',
-      zoomOutText: '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10"/></svg>' }).addTo(map);
     L.control.scale({ position: 'bottomright', imperial: false }).addTo(map);
     map.setView(center, zoom);
     mapHandlers.forEach(h => h(map));
