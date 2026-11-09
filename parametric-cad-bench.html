@@ -1204,10 +1204,10 @@ button, input, select { font: inherit; color: inherit; }
 .librow { display: flex; align-items: center; gap: 4px; border-radius: 4px; }
 .librow:hover { background: var(--surface); }
 .librow.cur { background: var(--accent-soft); }
-.menu .librow .libopen { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 8px; }
+.menu .librow .libopen { flex: 1; width: auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 8px; }   /* width: auto — the theme makes menu buttons full width */
 .libopen b { font-weight: 600; font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .libopen small { margin: 0 !important; font-size: 11.5px; }
-.menu .librow .libdel { flex: none; padding: 4px 8px; color: var(--muted); font-size: 12px; }
+.menu .librow .libdel { flex: none; width: auto; padding: 4px 8px; color: var(--muted); font-size: 12px; text-align: center; }
 .menu .librow .libdel.armed { color: var(--danger); font-weight: 600; }
 .libempty { padding: 14px 12px; color: var(--muted); font-size: 12.5px; }
 .app > .status { align-items: center; gap: 4px 16px; min-height: 30px; padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); padding-bottom: max(4px, env(safe-area-inset-bottom, 0px)); }
