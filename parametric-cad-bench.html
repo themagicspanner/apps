@@ -1230,8 +1230,8 @@ button, input, select { font: inherit; color: inherit; }
 @media (max-width: 900px) { .crumb-sep, .titlebar .crumb { display: none; } }
 
 /* ---- The Models window ---- */
-body.mw-open { overflow: hidden; }
-body.mw-open .toast { z-index: 130; }
+body.mw-showing { overflow: hidden; }
+body.mw-showing .toast { z-index: 130; }
 .mw-back { position: fixed; left: 0; right: 0; bottom: 0; top: var(--mw-top, 44px); z-index: 90; display: grid; place-items: center; padding: 16px; background: rgba(20, 30, 40, 0.25); }
 .mw-back[hidden] { display: none; }
 .mw { width: min(1056px, 100%); height: min(676px, 100%); display: flex; flex-direction: column; background: var(--sp-panel); border: 1px solid var(--sp-line-ctrl); border-radius: var(--sp-r-dialog); box-shadow: var(--sp-dialog-shadow); overflow: hidden; position: relative; }
@@ -11811,7 +11811,7 @@ function openMW(sel, opener) {
   MW.sel = sel || openPid() || 'unfiled'; MW.q = ''; $('mwQ').value = ''; MW.status = '';
   const tb = document.querySelector('.titlebar').getBoundingClientRect();
   $('mwBack').style.top = Math.max(0, Math.round(tb.bottom)) + 'px';
-  $('mwBack').hidden = false; document.body.classList.add('mw-open'); setBehind(true);
+  $('mwBack').hidden = false; document.body.classList.add('mw-showing'); setBehind(true);
   $('modelsBtn').setAttribute('aria-expanded', 'true');
   if (MW.opener === $('projCrumb')) $('projCrumb').setAttribute('aria-expanded', 'true');
   renderMW();
@@ -11822,7 +11822,7 @@ function closeMW(focus = true) {
   if (!MW.open) return;
   closeMWMenu(); closeMWNew();
   for (const d of document.querySelectorAll('.backdrop.mw-dlg')) d.remove();
-  MW.open = false; $('mwBack').hidden = true; document.body.classList.remove('mw-open'); setBehind(false);
+  MW.open = false; $('mwBack').hidden = true; document.body.classList.remove('mw-showing'); setBehind(false);
   $('modelsBtn').setAttribute('aria-expanded', 'false'); $('projCrumb').setAttribute('aria-expanded', 'false');
   saveMWPrefs();
   if (focus) (MW.opener && MW.opener.isConnected && !MW.opener.closest('[hidden]') && MW.opener.offsetParent ? MW.opener : $('modelsBtn')).focus();
