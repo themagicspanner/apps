@@ -1203,26 +1203,39 @@ body {
   align-items: start;
 }
 
-/* The drawing and results stay in view while the editing column scrolls,
-   so a point can be picked on the drawing from the Points card. */
-.col.pinned {
-  position: sticky;
-  top: 0;
-  max-height: calc(100vh - 104px);
-  overflow: auto;
-  padding: 0 2px 3px 0;
+/* Wide screens: two columns that scroll independently. The page itself
+   doesn't scroll; the heading stays put and each column has its own
+   scrollbar, so the drawing can stay in view while the other column moves. */
+@media (min-width: 1151px) {
+
+  .main:has(> .workspace) {
+    overflow: hidden;
+    padding-bottom: 0;
+  }
+
+  .main > .workspace {
+    flex: 1;
+    min-height: 0;
+    align-items: stretch;
+  }
+
+  .workspace > .col {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0 4px 16px 0;
+    margin-right: -4px;
+  }
+
+  .workspace > .col > * {
+    flex: none;
+  }
 }
 
 @media (max-width: 1150px) {
 
   .workspace {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .col.pinned {
-    position: static;
-    max-height: none;
-    overflow: visible;
   }
 }
 
