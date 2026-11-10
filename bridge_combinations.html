@@ -1912,7 +1912,7 @@ details.notes ul{
 <div class="app">
 
   <header class="titlebar">
-    <div class="brand">Bridge Combinations<span class="ver">v1</span></div>
+    <div class="brand">Bridge Combinations<span class="ver">v2</span></div>
     <div class="spacer"></div>
     <div class="settings" id="settings">
       <button class="icon-btn settings-btn" id="settings-btn" aria-haspopup="menu" aria-expanded="false"
@@ -1964,7 +1964,7 @@ details.notes ul{
           <h3><span id="hRules">Exclusion rules</span><span class="cite">A2.2.2 · NA.2.3.3</span>
             <span class="h-tools"><button type="button" class="btn sm" id="btnAddRule"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Add rule</button></span></h3>
           <div class="card-body">
-            <p class="hint">Pairs of families or groups that never appear together. Traffic groups are already exclusive of each other through their shared family.</p>
+            <p class="hint">Each rule names two families or groups. <b>Never with</b>: the pair never appears in the same combination. <b>Not leading with</b>: the first is never the leading action while the second is present, but may still accompany it. Traffic groups are already exclusive of each other through their shared family.</p>
             <div class="well rules" id="rules"></div>
           </div>
         </section>
@@ -2019,6 +2019,7 @@ details.notes ul{
         <li>SLS uses Table A2.6 with γ = 1.0. The infrequent combination is not generated; the UK NA says it need not be considered (NA.2.3.9.2).</li>
         <li>Wind and thermal are not combined (NA.2.3.3.4) and snow is generally ignored (NA.2.3.3.3); both are rules you can delete.</li>
         <li>Model each traffic group fully inside its own load cases, e.g. gr2 including the frequent LM1 vertical loads, and gr5 with the accompanying LM1 per NA to BS EN 1991-2. Likewise build thermal cases with the ω<sub>N</sub>/ω<sub>M</sub> combinations of BS EN 1991-1-5 6.1.5 already applied.</li>
+        <li>Wind is two load cases in one family: W1 on the loaded deck and W2 on the unloaded deck. W2 is never combined with traffic. W1 accompanies gr1a at ψ<sub>0</sub> but is never leading with it, because A2.2.2(5) does not allow wind above ψ<sub>0</sub>F<sub>Wk</sub> to be combined with LM1 or gr1a. Leading wind is therefore W2 on its own.</li>
         <li>Settlement and prestress are permanent sources of their own: settlement is switched on or off; prestress takes its γ sup or γ inf. γ<sub>P</sub> comes from the relevant design Eurocode.</li>
         <li>Not covered: EQU (Set A), Set C, seismic, execution stages and fatigue. Identical factor sets are generated once only.</li>
           </ul>
@@ -2101,13 +2102,15 @@ function defaults(){return {
     R(false,'CRD','Crowd loading LM4 (gr4)','Q','gr4','Traffic',1.35,null,0,null,0),
     R(true,'SV','SV/SOV vertical with LM1 (gr5)','Q','gr5','Traffic',1.35,null,0,null,0),
     R(false,'SVH','SV/SOV horizontal (gr6)','Q','gr6','Traffic',1.35,null,0,0,0),
-    R(true,'W1','Wind, persistent','Q','','Wind',1.70,null,0.50,0.20,0),
+    R(true,'W1','Wind – with traffic (loaded deck)','Q','','Wind',1.70,null,0.50,0.20,0),
+    R(true,'W2','Wind – without traffic (unloaded deck)','Q','','Wind',1.70,null,0.50,0.20,0),
     R(true,'T1','Thermal – expansion and heating','Q','','Thermal',1.55,null,0.60,0.60,0.50),
     R(true,'T2','Thermal – contraction and cooling','Q','','Thermal',1.55,null,0.60,0.60,0.50),
     R(false,'SN','Snow','Q','','Snow',1.50,null,0.80,null,0),
     R(true,'AD','Vehicle collision with pier','A','','',1.00,1.00,null,null,null)
   ],
-  rules:[{a:'Wind',b:'Thermal',note:'NA.2.3.3.4'},{a:'Snow',b:'Traffic',note:'NA.2.3.3.3'}],
+  rules:[{a:'Wind',b:'Thermal',type:'excl',note:'NA.2.3.3.4'},{a:'Snow',b:'Traffic',type:'excl',note:'NA.2.3.3.3'},
+    {a:'W2',b:'Traffic',type:'excl',note:'Unloaded-deck wind case'},{a:'W1',b:'gr1a',type:'nolead',note:'A2.2.2(5)'}],
   opt:{ls:{ULS:true,ACC:true,CHR:true,FRQ:true,QP:true},perm:'grouped',accomp:'maximal',accMain:'psi1',hideEmpty:false}
 };}
 
@@ -2122,7 +2125,8 @@ function load(){
 function valid(s){return s&&Array.isArray(s.rows)&&s.rows.every(r=>r&&typeof r==='object')}
 function normalise(s){
   const d=defaults();
-  s.rules=Array.isArray(s.rules)?s.rules:d.rules;
+  s.rules=(Array.isArray(s.rules)?s.rules:d.rules).filter(x=>x&&typeof x==='object')
+    .map(x=>({a:String(x.a||''),b:String(x.b||''),type:x.type==='nolead'?'nolead':'excl',note:String(x.note||'')}));
   s.opt=Object.assign({},d.opt,s.opt||{}); s.opt.ls=Object.assign({},d.opt.ls,(s.opt&&s.opt.ls)||{});
   s.rows=s.rows.map(r=>({on:r.on!==false,id:String(r.id||''),name:String(r.name||''),kind:KINDS.some(k=>k[0]===r.kind)?r.kind:'Q',
     group:String(r.group||''),family:String(r.family||''),gs:numOrNull(r.gs),gi:numOrNull(r.gi),p0:numOrNull(r.p0),p1:numOrNull(r.p1),p2:numOrNull(r.p2)}));
@@ -2164,6 +2168,7 @@ function generate(st){
   const ids=new Set();
   for(const r of rows){if(ids.has(r.id))warnings.push(`Load case ID “${r.id}” is used more than once; its factors will overwrite each other.`);ids.add(r.id)}
   for(const r of rows){if(r.kind!=='A'&&r.gs==null)warnings.push(`${r.id} has no γ sup / γQ, so it is treated as 0.`)}
+  for(const r of rows){if((r.kind==='G'||r.kind==='P')&&r.gi==null)warnings.push(`${r.id} has no γ inf, so its favourable (inf) factor is treated as 0 at ULS.`)}
   // variable groups and families
   const gmap=new Map();
   for(const r of rows.filter(r=>r.kind==='Q')){
@@ -2173,9 +2178,12 @@ function generate(st){
     gmap.get(k).rows.push(r);
   }
   const fams=new Map();for(const g of gmap.values()){if(!fams.has(g.family))fams.set(g.family,[]);fams.get(g.family).push(g)}
-  const rules=st.rules.filter(x=>x.a&&x.b).map(x=>[x.a.trim().toLowerCase(),x.b.trim().toLowerCase()]);
+  const rules=st.rules.filter(x=>x.a&&x.b).map(x=>({a:String(x.a).trim().toLowerCase(),b:String(x.b).trim().toLowerCase(),nolead:x.type==='nolead'}));
   const names=g=>[g.key.toLowerCase(),g.family.toLowerCase()];
-  const clash=(g,h)=>rules.some(([a,b])=>(names(g).includes(a)&&names(h).includes(b))||(names(g).includes(b)&&names(h).includes(a)));
+  // 'excl': a and b never appear together. 'nolead': a is never the leading action while b is present with a non-zero factor.
+  const clash=(g,h)=>rules.some(x=>!x.nolead&&((names(g).includes(x.a)&&names(h).includes(x.b))||(names(g).includes(x.b)&&names(h).includes(x.a))));
+  const noLead=(g,h)=>rules.some(x=>x.nolead&&names(g).includes(x.a)&&names(h).includes(x.b));
+  const barred=(s,g,vf)=>!!g&&s.some(h=>h!==g&&noLead(g,h)&&h.rows.some(r=>Math.abs(vf[r.id]||0)>1e-9));
   let sets=[[]];
   for(const gs of fams.values()){const nx=[];for(const s of sets){nx.push(s);for(const g of gs)if(s.every(h=>!clash(g,h)))nx.push(s.concat(g))}sets=nx}
   if(st.opt.accomp==='maximal')sets=sets.filter(s=>!sets.some(t=>t.length>s.length&&s.every(g=>t.includes(g))));
@@ -2196,6 +2204,7 @@ function generate(st){
     if(!on[ls])continue;const pvs=permVariants(sources,ls);
     for(const s of sets){for(const g of (s.length?s:[null])){
       const vf={};for(const h of s)for(const r of h.rows){const gam=ls==='ULS'?z(r.gs):1;vf[r.id]=gam*(h===g?1:z(r.p0))}
+      if(barred(s,g,vf))continue;
       const acc=accompOf(s,g,vf);
       for(const pv of pvs)add(ls,pv,vf,g?g.key:'—',g?g.rows.map(r=>r.id):[],acc);
     }}
@@ -2216,6 +2225,7 @@ function generate(st){
     for(const s of sets){for(const g of (s.length?s:[null])){
       if(g&&g.rows.some(r=>r.p1==null))continue;
       const vf={};for(const h of s)for(const r of h.rows)vf[r.id]=h===g?z(r.p1):z(r.p2);
+      if(barred(s,g,vf))continue;
       const acc=accompOf(s,g,vf);
       for(const pv of pvs)add('FRQ',pv,vf,g?g.key:'—',g?g.rows.map(r=>r.id):[],acc);
     }}
@@ -2268,6 +2278,8 @@ lcBody.addEventListener('change',e=>{
   if(r.kind==='Q'){if(r.gs==null)r.gs=1.5;if(r.p0==null)r.p0=0;if(r.p2==null)r.p2=0}
   if(r.kind==='A'){r.gs=1;r.gi=1}
   if(r.kind==='Gset'&&r.gi==null)r.gi=0;
+  if(r.kind==='G'&&r.gi==null)r.gi=0.95;
+  if(r.kind==='P'){if(r.gs==null)r.gs=1;if(r.gi==null)r.gi=1}
   renderLC();schedule();
 });
 lcBody.addEventListener('click',e=>{
@@ -2282,14 +2294,14 @@ function focusLast(){const el=document.getElementById(`lc-${state.rows.length-1}
 function renderRules(){
   $('#rules').innerHTML=state.rules.map((x,i)=>`<div class="rule" data-i="${i}">
     <input type="text" class="cell-in" id="rule-${i}-a" data-f="a" value="${esc(x.a)}" list="dlNames" aria-label="Family or group">
-    <span class="x" aria-hidden="true">⟂</span>
-    <input type="text" class="cell-in" id="rule-${i}-b" data-f="b" value="${esc(x.b)}" list="dlNames" aria-label="Excluded family or group">
+    <select class="cell-in" id="rule-${i}-type" data-f="type" aria-label="Rule type"><option value="excl" ${x.type!=='nolead'?'selected':''}>never with</option><option value="nolead" ${x.type==='nolead'?'selected':''}>not leading with</option></select>
+    <input type="text" class="cell-in" id="rule-${i}-b" data-f="b" value="${esc(x.b)}" list="dlNames" aria-label="Other family or group">
     <input type="text" class="cell-in" id="rule-${i}-note" data-f="note" value="${esc(x.note||'')}" placeholder="Reference" aria-label="Reference">
     <button type="button" class="row-btn" data-act="del" aria-label="Delete rule" title="Delete rule">${BIN}</button></div>`).join('')||'<p class="hint">No exclusion rules.</p>';
 }
 $('#rules').addEventListener('input',e=>{const row=e.target.closest('.rule');if(!row)return;state.rules[+row.dataset.i][e.target.dataset.f]=e.target.value;schedule()});
 $('#rules').addEventListener('click',e=>{const b=e.target.closest('[data-act="del"]');if(!b)return;state.rules.splice(+b.closest('.rule').dataset.i,1);renderRules();schedule()});
-$('#btnAddRule').onclick=()=>{state.rules.push({a:'',b:'',note:''});renderRules();const el=document.getElementById(`rule-${state.rules.length-1}-a`);if(el)el.focus()};
+$('#btnAddRule').onclick=()=>{state.rules.push({a:'',b:'',type:'excl',note:''});renderRules();const el=document.getElementById(`rule-${state.rules.length-1}-a`);if(el)el.focus()};
 
 /* ---------------- options ---------------- */
 function renderOpts(){
