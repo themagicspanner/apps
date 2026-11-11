@@ -1201,8 +1201,194 @@ html, body{ height: 100%; }
   overflow: auto;
   gap: 10px;
 }
-.side > .card{ flex: none; }
-.app.side-collapsed .side{ display: none; }
+.side > .card,
+.side > fieldset > .card{ flex: none; }
+.app.side-collapsed .side.inputs{ display: none; }
+
+/* The inputs sit in a bare fieldset, so a read-only copy can disable them all at once */
+fieldset.bare{ border: 0; margin: 0; padding: 0; min-width: 0; }
+.side > fieldset.bare{ display: flex; flex-direction: column; gap: 10px; }
+
+/* Nothing open: the inputs, plan and results give way to an empty state */
+.app.no-doc .doc-only{ display: none !important; }
+.app:not(.no-doc) .no-doc-only{ display: none !important; }
+
+.titlebar .deck-in{
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--sp-size-small);
+  color: var(--sp-text-muted);
+}
+
+
+/* ── Projects sidebar (as in Section Properties): projects → decks ────────── */
+
+.side.nav{
+  position: relative;
+  flex: 0 0 var(--side-w, 240px);
+  width: var(--side-w, 240px);
+  min-width: 180px;
+  max-width: 480px;
+  overflow: hidden;
+  gap: 8px;
+}
+.app.nav-collapsed .side.nav{ display: none; }
+
+/* The thin strip on the sidebar's right edge that resizes it */
+.side-grip{
+  position: absolute;
+  top: 0;
+  right: -3px;
+  width: 7px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 3;
+}
+.side-grip:hover{ background: rgba(9, 105, 218, 0.15); }
+
+.side-head{ gap: 6px; min-height: 24px; }
+.side-head .title{
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list-row{
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 4px 4px 8px;
+  border-radius: 3px;
+  cursor: pointer;
+  user-select: none;
+}
+.list-row:hover{ background: var(--sp-selection-hov); }
+.list-row.active{ background: var(--sp-selection); font-weight: 600; }
+.list-row .name{
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.list-row .meta{
+  font-size: var(--sp-size-tiny);
+  font-weight: 400;
+  color: var(--sp-text-muted);
+  white-space: nowrap;
+}
+
+.row-actions{
+  display: none;
+  gap: 1px;
+  margin: -4px 0;           /* 24 px buttons inside the row's padding: no jump on hover */
+}
+.list-row:hover .row-actions,
+.list-row.active .row-actions{ display: inline-flex; }
+
+/* Row buttons (rename, duplicate, delete, back): 24 x 24, a 16 px line icon,
+   transparent until hovered */
+.mini-btn{
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--sp-text-muted);
+  cursor: pointer;
+}
+.mini-btn:hover:not(:disabled){
+  border-color: var(--sp-line-ctrl);
+  background: var(--sp-face);
+  box-shadow: var(--sp-raised);
+  color: var(--sp-text);
+}
+.mini-btn.danger:hover:not(:disabled){ color: var(--sp-red-text); }
+.mini-btn:disabled{ opacity: 0.35; cursor: default; }
+.mini-btn svg{ display: block; width: 16px; height: 16px; pointer-events: none; }
+
+.lock-mark{
+  font-size: var(--sp-size-tiny);
+  font-weight: 400;
+  color: var(--sp-amber-text);
+  white-space: nowrap;
+}
+.lock-dot{
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: 0;
+}
+
+.empty-list{
+  padding: 10px 8px;
+  font-size: var(--sp-size-small);
+  color: var(--sp-text-muted);
+}
+
+
+/* ── Read-only banner, empty state, toasts, dialogs ──────────────────────── */
+
+.ro-banner{
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid #e6d29a;
+  border-radius: var(--sp-r-card);
+  background: linear-gradient(#fffcf0, #fbf3d6);
+  color: var(--sp-amber-text);
+  font-size: var(--sp-size-small);
+  box-shadow: var(--sp-highlight);
+}
+.ro-banner .grow{ flex: 1; }
+#roBanner{ flex: none; }
+
+.empty-state{
+  flex: none;
+  width: min(460px, 100%);
+  margin: 60px auto;
+  text-align: center;
+}
+.empty-state p{ color: var(--sp-text-muted); }
+
+.toasts{
+  position: fixed;
+  right: 16px;
+  bottom: 34px;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-end;
+  pointer-events: none;
+}
+.toast{
+  max-width: 380px;
+  padding: 8px 12px;
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-card);
+  background: var(--sp-panel);
+  box-shadow: var(--sp-float-shadow);
+  font-size: var(--sp-size-small);
+}
+.toast.warn{ border-color: #e6d29a; background: #fffcf0; color: var(--sp-amber-text); }
+.toast.fail{ border-color: #f1b5b9; background: #fff8f8; color: var(--sp-red-text); }
+
+.dialog-body .field + .field{ margin-top: 12px; }
+.dialog-body p{ margin: 0; }
 
 .main{
   flex: 1 1 auto;
@@ -1265,6 +1451,12 @@ html, body{ height: 100%; }
 }
 .row-btn svg{ display: block; width: 16px; height: 16px; pointer-events: none; }
 .row-btn:hover{ color: var(--sp-red-text); background: var(--sp-pressed); }
+.row-btn:disabled{ opacity: 0.35; cursor: default; }
+.row-btn:disabled:hover{ color: var(--sp-text-muted); background: none; }
+
+/* Read-only copy: the inputs' values read as held, not editable */
+#editFs:disabled input,
+#editFs:disabled select{ color: var(--sp-text-muted); }
 
 
 /* ── Sidebar cards that fold ─────────────────────────────────────────────── */
@@ -1596,6 +1788,28 @@ table.results tbody tr:first-child td{ border-top: 0; }
 
 /* ── Narrow screens: the sidebar becomes a drawer over the plan ─────────── */
 
+/* ── Medium screens (651–1100 px): the projects sidebar is a drawer over the
+   inputs, so the plan and results keep a usable width ─────────────────── */
+
+@media (max-width: 1100px){
+  .side.nav{
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 13;
+    width: min(280px, 88vw);
+    max-width: none;
+    box-shadow: 8px 0 24px rgba(0, 0, 0, 0.18);
+  }
+  .side-grip{ display: none; }
+  .status .basis{ display: none; }
+}
+
+@media (max-width: 800px){
+  .titlebar .deck-in{ display: none; }
+}
+
 @media (max-width: 650px){
   .side{
     position: absolute;
@@ -1606,6 +1820,7 @@ table.results tbody tr:first-child td{ border-top: 0; }
     width: min(360px, 92vw);
     box-shadow: 8px 0 24px rgba(0, 0, 0, 0.18);
   }
+  .side.nav{ width: min(280px, 88vw); }
   .main{ padding: 10px; }
   .status{ gap: 2px 16px; }
 }
@@ -2034,6 +2249,10 @@ table.results tbody tr:first-child td{ border-top: 0; }
   :root[data-theme="github"] .side      { box-shadow: 8px 0 24px rgba(66, 74, 83, 0.2); }
   :root[data-theme="github-dark"] .side { box-shadow: 8px 0 24px rgba(1, 4, 9, 0.8); }
 }
+@media (max-width: 1100px){
+  :root[data-theme="github"] .side.nav      { box-shadow: 8px 0 24px rgba(66, 74, 83, 0.2); }
+  :root[data-theme="github-dark"] .side.nav { box-shadow: 8px 0 24px rgba(1, 4, 9, 0.8); }
+}
 
 
 /* ----- GitHub dark: deck_influence's own colours ----- */
@@ -2075,6 +2294,20 @@ table.results tbody tr:first-child td{ border-top: 0; }
 
 :root[data-theme="github-dark"] .swatch { border-color: rgba(240, 246, 252, 0.15); }
 
+/* Sidebar resize grip: GitHub's dark accent tint */
+:root[data-theme="github-dark"] .side-grip:hover { background: rgba(56, 139, 253, 0.25); }
+
+/* Read-only banner: attention tint, not cream */
+:root[data-theme="github-dark"] .ro-banner {
+  border-color: var(--gh-warn-line);
+  background: var(--gh-warn-bg);
+  box-shadow: none;
+}
+
+/* Toasts float over the page, so their tints are solid */
+:root[data-theme="github-dark"] .toast.warn { border-color: var(--gh-warn-line); background: #272215; }
+:root[data-theme="github-dark"] .toast.fail { border-color: var(--gh-fail-line); background: #25171c; }
+
 </style>
 </head>
 <body>
@@ -2082,11 +2315,16 @@ table.results tbody tr:first-child td{ border-top: 0; }
 
   <header class="titlebar">
     <button class="btn side-toggle" id="sideToggle" aria-expanded="true"
-            aria-controls="side" aria-label="Show or hide the sidebar" title="Sidebar">
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+            aria-controls="nav" aria-label="Show or hide the sidebar" title="Sidebar">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
     </button>
-    <div class="brand">Deck Influence<span class="ver">v4</span></div>
+    <button class="btn side-toggle" id="inputsToggle" aria-expanded="true"
+            aria-controls="side" aria-label="Show or hide the inputs" title="Inputs">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5h5M10.5 4.5h3M2.5 8h8M2.5 11.5h1.5M7 11.5h6.5"/><circle cx="9" cy="4.5" r="1.5"/><circle cx="12" cy="8" r="1.5"/><circle cx="5.5" cy="11.5" r="1.5"/></svg>
+    </button>
+    <div class="brand">Deck Influence<span class="ver">v5</span></div>
     <div class="inp deck-name"><input type="text" id="deckName" placeholder="Deck name" aria-label="Deck name"></div>
+    <span class="deck-in" id="deckIn"></span>
     <div class="spacer"></div>
     <button class="btn primary" id="btnRun" type="button">Run</button>
     <div class="settings" id="settings">
@@ -2097,10 +2335,14 @@ table.results tbody tr:first-child td{ border-top: 0; }
         <div data-theme-choice></div>
         <div class="menu-sep"></div>
         <div class="menu-head">Data</div>
-        <button type="button" role="menuitem" id="btnImport" title="Open a deck saved with Export (.deck.json)">Import deck…</button>
+        <button type="button" role="menuitem" id="backupBtn" title="Download every project and deck as a JSON file">Back up…</button>
+        <button type="button" role="menuitem" id="restoreBtn" title="Load projects and decks from a backup file">Restore…</button>
+        <div class="menu-sep"></div>
+        <button type="button" role="menuitem" id="btnImport" title="Add a deck saved with Export (.deck.json) to this project as a new deck">Import deck…</button>
         <button type="button" role="menuitem" id="btnExport" title="Download this deck, its loading and factor as a .deck.json file">Export deck</button>
       </div>
       <input type="file" id="fileInput" accept=".json,application/json" hidden>
+      <input type="file" id="restoreFile" accept=".json,application/json" hidden>
     </div>
   </header>
 
@@ -2108,10 +2350,29 @@ table.results tbody tr:first-child td{ border-top: 0; }
   <div class="body">
 
     <!-- =================================================================
+         Sidebar: projects → decks (filled in by renderSidebar)
+         ================================================================= -->
+
+    <nav class="side nav" id="nav" aria-label="Projects and decks">
+
+      <div class="side-head" id="sideHead"></div>
+
+      <div class="well" id="sideList"></div>
+
+      <div class="side-grip" id="sideGrip" title="Drag to resize, double-click to reset"></div>
+
+    </nav>
+
+
+    <!-- =================================================================
          Inputs
          ================================================================= -->
 
-    <aside class="side" id="side" aria-label="Inputs">
+    <aside class="side inputs" id="side" aria-label="Inputs">
+
+      <div class="empty-list no-doc-only">No deck open.</div>
+
+      <fieldset class="bare doc-only" id="editFs">
 
       <details class="card" open>
         <summary><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>Spans <span class="summary-note" id="spanNote"></span></summary>
@@ -2279,6 +2540,8 @@ table.results tbody tr:first-child td{ border-top: 0; }
         </div>
       </details>
 
+      </fieldset>
+
     </aside>
 
 
@@ -2288,7 +2551,16 @@ table.results tbody tr:first-child td{ border-top: 0; }
 
     <main class="main" id="main">
 
-      <section class="card panel plan-panel">
+      <div id="roBanner" hidden></div>
+
+      <section class="card empty-state no-doc-only">
+        <h3>No deck open</h3>
+        <div class="card-body">
+          <p>Choose a deck from a project in the sidebar, or open a project and press <b>New</b>.</p>
+        </div>
+      </section>
+
+      <section class="card panel plan-panel doc-only">
         <div class="panel-head">
           <div class="seg sm" id="viewSeg" role="group" aria-label="View">
             <button type="button" data-v="plan" class="on">Plan</button>
@@ -2332,7 +2604,7 @@ table.results tbody tr:first-child td{ border-top: 0; }
       </section>
 
 
-      <section class="card panel results-panel" id="resultsPanel">
+      <section class="card panel results-panel doc-only" id="resultsPanel">
         <div class="panel-head">
           <h2>Results</h2>
           <span id="resultsNote" class="note"></span>
@@ -2369,10 +2641,13 @@ table.results tbody tr:first-child td{ border-top: 0; }
 
   <footer class="status">
     <span id="status">Ready</span>
-    <span>EN 1991-2 LM1 with UK NA · grillage with influence surfaces</span>
+    <span title="EN 1991-2 LM1 with UK NA · grillage with influence surfaces. Keep a copy with Back up… in the settings menu"><span class="basis">EN 1991-2 LM1 with UK NA · grillage with influence surfaces · </span>Saved in this browser</span>
   </footer>
 
 </div>
+
+
+<div class="toasts" id="toasts"></div>
 
 
 
@@ -4088,6 +4363,7 @@ if (typeof module !== 'undefined') module.exports = Engine;
 
 
   function markStale() {
+    scheduleSave();
     if (state.run && !state.stale) {
       state.stale = true;
       $('staleBadge').hidden = false;
@@ -4421,7 +4697,15 @@ if (typeof module !== 'undefined') module.exports = Engine;
 
   function bindInputs() {
 
-    $('deckName').addEventListener('input', e => { state.deck.name = e.target.value; });
+    $('deckName').addEventListener('input', e => { state.deck.name = e.target.value; scheduleSave(); });
+
+    // An empty name is not kept: the field goes back to the deck's stored name
+    $('deckName').addEventListener('change', e => {
+      if (e.target.value.trim() || !state.docId) return;
+      const doc = state.docs.get(state.docId);
+      state.deck.name = doc ? doc.name : '';
+      e.target.value = state.deck.name;
+    });
 
     $('spans').addEventListener('input', e => {
       const parts = e.target.value.split(/[,\s]+/).filter(Boolean).map(Number);
@@ -4518,6 +4802,7 @@ if (typeof module !== 'undefined') module.exports = Engine;
       state.factor = Number.isFinite(v) ? v : 1;
       renderResults();
       drawPlan();
+      scheduleSave();
     });
 
 
@@ -4667,7 +4952,12 @@ if (typeof module !== 'undefined') module.exports = Engine;
   }
 
 
+  let runSeq = 0;     // a run still waiting to start is dropped when another deck opens
+  let runBusy = false;
+
   function run() {
+    if (!state.docId) return;
+
     const problems = validate();
 
     if (problems.length) {
@@ -4675,11 +4965,15 @@ if (typeof module !== 'undefined') module.exports = Engine;
       return;
     }
 
+    const token = ++runSeq;
+
+    runBusy = true;
     $('btnRun').disabled = true;
     setStatus('Running…');
 
     // Let the status paint before the work starts
     setTimeout(() => {
+      if (token !== runSeq) return;
       try {
         const t0 = performance.now();
         const deck = JSON.parse(JSON.stringify(state.deck));
@@ -4717,7 +5011,8 @@ if (typeof module !== 'undefined') module.exports = Engine;
         setStatus(err.message || String(err), true);
       }
       finally {
-        $('btnRun').disabled = false;
+        runBusy = false;
+        $('btnRun').disabled = !state.docId;
       }
     }, 20);
   }
@@ -5849,6 +6144,29 @@ if (typeof module !== 'undefined') module.exports = Engine;
   }
 
 
+  // The deck, loading and factor from an Export file (or a stored deck),
+  // with anything missing filled in, so older or hand-edited files still open
+  function normaliseFile(data) {
+    if (!data || data.app !== APP || !data.deck) throw new Error('This is not a Deck Influence file.');
+
+    const base = defaultDeck();
+    const deck = { ...base, ...data.deck };
+
+    deck.slab = { ...base.slab, ...(data.deck.slab || {}) };
+    deck.diaphragms = { ...base.diaphragms, ...(data.deck.diaphragms || {}) };
+    deck.carriageway = { ...base.carriageway, ...(data.deck.carriageway || {}) };
+    deck.footways = Array.isArray(data.deck.footways) ? data.deck.footways : [];
+    deck.points = Array.isArray(data.deck.points) ? data.deck.points : [];
+
+    return {
+      deck,
+      loads: { ...defaultLoads(), ...(data.loads || {}) },
+      factor: Number.isFinite(data.factor) ? data.factor : 1,
+    };
+  }
+
+
+  // Import deck…: the file becomes a NEW deck in the current project, opened
   function importDeck(e) {
     const file = e.target.files[0];
     e.target.value = '';
@@ -5859,36 +6177,15 @@ if (typeof module !== 'undefined') module.exports = Engine;
     reader.onload = () => {
       try {
         const data = JSON.parse(reader.result);
+        const file_ = normaliseFile(data);
 
-        if (data.app !== APP || !data.deck) throw new Error('This is not a Deck Influence file.');
+        const name = (file_.deck.name || '').trim() || file.name.replace(/(\.deck)?\.json$/i, '') || 'Imported deck';
+        file_.deck.name = name;
 
-        const base = defaultDeck();
-        const deck = { ...base, ...data.deck };
+        const doc = createDoc(importProjectId(), name, file_);
 
-        deck.slab = { ...base.slab, ...(data.deck.slab || {}) };
-        deck.diaphragms = { ...base.diaphragms, ...(data.deck.diaphragms || {}) };
-        deck.carriageway = { ...base.carriageway, ...(data.deck.carriageway || {}) };
-        deck.footways = Array.isArray(data.deck.footways) ? data.deck.footways : [];
-        deck.points = Array.isArray(data.deck.points) ? data.deck.points : [];
-
-        state.deck = deck;
-        state.loads = { ...defaultLoads(), ...(data.loads || {}) };
-        state.factor = Number.isFinite(data.factor) ? data.factor : 1;
-
-        state.run = null;
-        state.selected = null;
-        state.cases = new Map();
-        state.stale = false;
-
-        $('staleBadge').hidden = true;
-        $('resultsPanel').classList.remove('stale');
-        $('resultsNote').textContent = '';
-
-        fillInputs();
-        renderResults();
-        drawPlan();
-
-        setStatus(`Opened ${file.name}`);
+        openDoc(doc.id);
+        toast('Imported ' + file.name + ' as "' + name + '".');
       }
       catch (err) {
         setStatus(`Could not open ${file.name}: ${err.message}`, true);
@@ -5899,16 +6196,1304 @@ if (typeof module !== 'undefined') module.exports = Engine;
   }
 
 
+  // The project an imported deck goes into: the open deck's, else the one
+  // showing in the sidebar, else the last used, else a new "Imported"
+  function importProjectId() {
+    const open = state.docId && state.docs.get(state.docId);
+    if (open && state.projects.has(open.projectId)) return open.projectId;
+    if (state.projectId && state.projects.has(state.projectId)) return state.projectId;
+    if (prefs.lastProjectId && state.projects.has(prefs.lastProjectId)) return prefs.lastProjectId;
+    return createProject('Imported').id;
+  }
+
+
+
+
+  // ========================================================================
+  //   STORAGE (multi-window safe, as in Section Properties and Calc pad)
+  //
+  //   One localStorage key per record: deckinf_p_<id> project,
+  //   deckinf_d_<id> deck, deckinf_lock_<id> edit lock. Every write is
+  //   read-modify-write. Only the window holding a deck's lock writes it;
+  //   any other window shows a read-only copy that follows the edits.
+  //
+  //   A deck record is { id, projectId, name, created, updated, data },
+  //   where data is what Export writes ({ app, version, deck, loads,
+  //   factor }) without the time stamp. Results are not stored: opening a
+  //   deck runs the analysis again.
+  // ========================================================================
+
+  const APP_VERSION = 5;
+
+  const KEY = 'deckinf';
+
+  const WIN_ID = Math.random().toString(36).slice(2, 10);
+
+  const LOCK_STALE_MS     = 3 * 60 * 1000;
+  const LOCK_HEARTBEAT_MS = 20 * 1000;
+  const SAVE_DELAY_MS     = 400;
+
+
+  const svgIcon = d =>
+    '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+
+  const ICON = {
+    back:      svgIcon('<path d="M10 4l-4 4 4 4"/>'),
+    edit:      svgIcon('<path d="M11.2 2.6l2.2 2.2L6 12.2l-3 .8.8-3z"/>'),
+    duplicate: svgIcon('<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M3.5 10.5V4a1.5 1.5 0 0 1 1.5-1.5h5.5"/>'),
+    del:       svgIcon('<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/>'),
+  };
+
+
+  function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+
+  function clone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function esc(text) {
+    return String(text == null ? '' : text)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+
+  const Store = {
+
+    projectKey: id => KEY + '_p_' + id,
+    docKey:     id => KEY + '_d_' + id,
+    lockKey:    id => KEY + '_lock_' + id,
+
+    prefsKey: KEY + '_prefs',
+    winKey:   KEY + '_win',
+
+
+    read(key) {
+      try {
+        const text = localStorage.getItem(key);
+        return text ? JSON.parse(text) : null;
+      } catch (err) {
+        return null;
+      }
+    },
+
+
+    write(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+        return true;
+      } catch (err) {
+        toast('Could not save: ' + err.message, 'fail');
+        return false;
+      }
+    },
+
+
+    remove(key) {
+      try { localStorage.removeItem(key); } catch (err) { /* nothing to do */ }
+    },
+
+
+    loadAll() {
+      const projects = new Map();
+      const docs = new Map();
+
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i);
+
+          if (key.startsWith(KEY + '_p_')) {
+            const p = this.read(key);
+            if (p && p.id) projects.set(p.id, p);
+          } else if (key.startsWith(KEY + '_d_')) {
+            const d = this.read(key);
+            if (d && d.id) docs.set(d.id, d);
+          }
+        }
+      } catch (err) { /* storage blocked: start empty */ }
+
+      return { projects, docs };
+    },
+
+
+    // Read-modify-write. fn returns the changed record, or false to skip.
+    update(key, fn) {
+      const current = this.read(key);
+
+      if (!current) return null;
+
+      const next = fn(current);
+
+      if (next === false) return current;
+
+      this.write(key, next || current);
+
+      return next || current;
+    },
+
+
+    updateProject(id, fn) { return this.update(this.projectKey(id), fn); },
+    updateDoc(id, fn)     { return this.update(this.docKey(id), fn); },
+  };
+
+
+  const Locks = {
+
+    get(docId) {
+      return Store.read(Store.lockKey(docId));
+    },
+
+    heldElsewhere(docId) {
+      const lock = this.get(docId);
+      return !!lock && lock.win !== WIN_ID && Date.now() - lock.t < LOCK_STALE_MS;
+    },
+
+    mine(docId) {
+      const lock = this.get(docId);
+      return !!lock && lock.win === WIN_ID;
+    },
+
+    take(docId) {
+      Store.write(Store.lockKey(docId), { win: WIN_ID, t: Date.now() });
+    },
+
+    release(docId) {
+      if (this.mine(docId)) Store.remove(Store.lockKey(docId));
+    },
+  };
+
+
+  // Projects, decks and which one is open, beside the analysis state above
+  Object.assign(state, {
+    projects: new Map(),
+    docs: new Map(),
+
+    sideView: 'projects',     // 'projects' or 'project'
+    projectId: null,
+
+    docId: null,
+    hasLock: false,
+
+    saveTimer: null,
+  });
+
+
+  let prefs = {
+    sideW: 240,
+    navCollapsed: false,
+    inputsCollapsed: false,
+    lastProjectId: null,
+    lastDocId: null,
+  };
+
+
+  function savePrefs() {
+    Store.write(Store.prefsKey, prefs);
+  }
+
+
+  function saveWinState() {
+    try {
+      sessionStorage.setItem(Store.winKey, JSON.stringify({
+        sideView: state.sideView,
+        projectId: state.projectId,
+        docId: state.docId,
+      }));
+    } catch (err) { /* private mode etc. */ }
+  }
+
+
+  function readWinState() {
+    try {
+      return JSON.parse(sessionStorage.getItem(Store.winKey) || 'null');
+    } catch (err) {
+      return null;
+    }
+  }
+
+
+  // What a deck record keeps: Export's payload without the time stamp
+  function fileData(deck, loads, factor) {
+    return { app: APP, version: FILE_VERSION, deck: clone(deck), loads: clone(loads), factor };
+  }
+
+
+  function createProject(name) {
+    const now = new Date().toISOString();
+    const project = { id: uid(), name, created: now, updated: now };
+    Store.write(Store.projectKey(project.id), project);
+    state.projects.set(project.id, project);
+    return project;
+  }
+
+
+  function createDoc(projectId, name, file) {
+    const now = new Date().toISOString();
+    const deck = { ...file.deck, name };
+    const doc = { id: uid(), projectId, name, created: now, updated: now, data: fileData(deck, file.loads, file.factor) };
+    Store.write(Store.docKey(doc.id), doc);
+    state.docs.set(doc.id, doc);
+    return doc;
+  }
+
+
+  // First run: a project "Examples" holding the built-in example deck
+  function seedExamples() {
+    const project = createProject('Examples');
+    const deck = defaultDeck();
+    const doc = createDoc(project.id, deck.name, { deck, loads: defaultLoads(), factor: 1 });
+    return { project, doc };
+  }
+
+
+
+
+  // ========================================================================
+  //   Opening, saving and locks
+  // ========================================================================
+
+  function cancelRun() {
+    runSeq++;
+    runBusy = false;
+    $('btnRun').disabled = !state.docId;
+  }
+
+
+  // Put a stored deck into the inputs. Results are cleared; the caller runs.
+  function loadDocData(doc) {
+    let file;
+    try {
+      file = normaliseFile(doc.data);
+    } catch (err) {
+      file = { deck: { ...defaultDeck(), name: doc.name }, loads: defaultLoads(), factor: 1 };
+    }
+
+    state.deck = file.deck;
+    state.loads = file.loads;
+    state.factor = file.factor;
+    state.deck.name = doc.name;
+  }
+
+
+  function clearResults() {
+    state.run = null;
+    state.selected = null;
+    state.cases = new Map();
+    state.stale = false;
+
+    $('staleBadge').hidden = true;
+    $('resultsPanel').classList.remove('stale');
+    $('resultsNote').textContent = '';
+  }
+
+
+  function openDoc(id) {
+    if (state.docId === id) {
+      closeDrawersAfterPick();
+      return;
+    }
+
+    closeDoc();
+
+    const doc = Store.read(Store.docKey(id));
+
+    if (!doc) {
+      toast('That deck no longer exists.', 'warn');
+      reloadAllFromStorage();
+      renderSidebar();
+      renderDocState();
+      return;
+    }
+
+    state.docs.set(id, doc);
+    state.docId = id;
+    state.projectId = doc.projectId;
+    state.sideView = 'project';
+    state.hasLock = false;
+
+    if (!Locks.heldElsewhere(id)) {
+      Locks.take(id);
+      state.hasLock = true;
+    }
+
+    prefs.lastProjectId = doc.projectId;
+    prefs.lastDocId = id;
+    savePrefs();
+
+    loadDocData(doc);
+    clearResults();
+    cancelRun();
+
+    stopPicking();
+
+    fillInputs();
+    saveWinState();
+    renderSidebar();
+    renderDocState();
+    renderResults();
+    drawPlan();
+
+    closeDrawersAfterPick();
+
+    // Results are not stored: run straight away (it shows the usual
+    // running state, or the first problem with the inputs)
+    setStatus(state.hasLock ? 'Ready' : 'Read only: open for editing in another window');
+    run();
+  }
+
+
+  function closeDoc() {
+    if (!state.docId) return;
+
+    flushSave();
+
+    if (state.hasLock) Locks.release(state.docId);
+
+    stopPicking();
+
+    state.docId = null;
+    state.hasLock = false;
+
+    clearResults();
+    cancelRun();
+    saveWinState();
+  }
+
+
+  // After a deck is closed in the UI (deleted here or elsewhere)
+  function showNothingOpen() {
+    renderDocState();
+    renderResults();
+    setStatus('Ready');
+  }
+
+
+  function scheduleSave() {
+    if (!state.docId || !state.hasLock) return;
+
+    clearTimeout(state.saveTimer);
+    state.saveTimer = setTimeout(() => saveNow(), SAVE_DELAY_MS);
+  }
+
+
+  function flushSave(force = false) {
+    if (!state.saveTimer && !force) return;
+
+    clearTimeout(state.saveTimer);
+    saveNow(force);
+  }
+
+
+  function saveNow(force = false) {
+    state.saveTimer = null;
+
+    if (!state.docId) return;
+    if (!state.hasLock && !force) return;
+
+    const data = fileData(state.deck, state.loads, state.factor);
+    let renamed = false;
+
+    const saved = Store.updateDoc(state.docId, doc => {
+      const name = (state.deck.name || '').trim() || doc.name;
+      data.deck.name = name;
+      if (doc.name === name && JSON.stringify(doc.data) === JSON.stringify(data)) return false;
+      renamed = doc.name !== name;
+      doc.name = name;
+      doc.data = data;
+      doc.updated = new Date().toISOString();
+      return doc;
+    });
+
+    if (!saved) {
+      toast('Not saved: this deck was deleted in another window.', 'fail');
+      return;
+    }
+
+    state.docs.set(saved.id, saved);
+
+    if (renamed) renderSidebar();
+  }
+
+
+  function heartbeat() {
+    if (!state.docId) return;
+
+    if (state.hasLock) {
+      if (Locks.heldElsewhere(state.docId)) {
+        loseLock();
+        return;
+      }
+
+      Locks.take(state.docId);
+      return;
+    }
+
+    // A read-only copy picks the deck up when the holder has gone quiet
+    if (!Locks.heldElsewhere(state.docId)) gainLock('The other window has let go of this deck. You can edit it here now.');
+  }
+
+
+  // Take up the stored deck in a read-only copy (or on gaining the lock).
+  // Inputs that changed make the results stale; a new factor just rescales.
+  function followDoc(doc) {
+    const before = JSON.stringify([state.deck, state.loads]);
+    const factorBefore = state.factor;
+
+    loadDocData(doc);
+
+    const changed = JSON.stringify([state.deck, state.loads]) !== before;
+
+    fillInputs();
+
+    if (changed) markStale();
+    else if (state.factor !== factorBefore) { renderResults(); drawPlan(); }
+  }
+
+
+  function gainLock(message) {
+    Locks.take(state.docId);
+
+    const doc = Store.read(Store.docKey(state.docId));
+
+    state.hasLock = true;
+
+    if (doc) {
+      state.docs.set(doc.id, doc);
+      followDoc(doc);
+    }
+
+    renderDocState();
+    renderSidebar();
+
+    if (message) toast(message);
+  }
+
+
+  function loseLock() {
+    flushSave(true);
+
+    state.hasLock = false;
+
+    stopPicking();
+
+    renderDocState();
+    renderSidebar();
+
+    toast('This deck is now being edited in another window. This copy is read-only.', 'warn');
+  }
+
+
+  // "Edit here instead": take the lock, give the other window a moment to
+  // save its last keystrokes, then read the deck again and carry on.
+  function editHereInstead() {
+    if (!state.docId) return;
+
+    const id = state.docId;
+
+    Locks.take(id);
+
+    setTimeout(() => {
+      if (state.docId !== id) return;
+      gainLock('');
+    }, 450);
+  }
+
+
+  function reloadAllFromStorage() {
+    const all = Store.loadAll();
+
+    state.projects = all.projects;
+    state.docs = all.docs;
+  }
+
+
+
+
+  // ========================================================================
+  //   Rendering: the sidebar, the title bar and the read-only state
+  // ========================================================================
+
+  function renderSidebar() {
+    const head = $('sideHead');
+    const list = $('sideList');
+
+    if (state.sideView === 'project' && state.projects.has(state.projectId)) {
+
+      const project = state.projects.get(state.projectId);
+
+      head.innerHTML =
+        '<button class="mini-btn" data-act="back" title="All projects" aria-label="All projects">' + ICON.back + '</button>' +
+        '<span class="title" title="' + esc(project.name) + '">' + esc(project.name) + '</span>' +
+        '<button class="btn sm" data-act="new-doc">New</button>';
+
+      const docs = [...state.docs.values()]
+        .filter(d => d.projectId === project.id)
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+
+      if (!docs.length) {
+        list.innerHTML = '<div class="empty-list">No decks yet. Press <b>New</b> to start one.</div>';
+        return;
+      }
+
+      list.innerHTML = docs.map(docRowHtml).join('');
+      return;
+    }
+
+    state.sideView = 'projects';
+
+    head.innerHTML =
+      '<span class="title">Projects</span>' +
+      '<button class="btn sm" data-act="new-project">New</button>';
+
+    const projects = [...state.projects.values()]
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+
+    if (!projects.length) {
+      list.innerHTML = '<div class="empty-list">No projects yet. Press <b>New</b> to start one.</div>';
+      return;
+    }
+
+    list.innerHTML = projects.map(project => {
+
+      const count = [...state.docs.values()].filter(d => d.projectId === project.id).length;
+
+      return (
+        '<div class="list-row" data-project="' + project.id + '">' +
+          '<span class="name">' + esc(project.name) + '</span>' +
+          '<span class="meta">' + count + '</span>' +
+          '<span class="row-actions">' +
+            '<button class="mini-btn" data-act="rename-project" title="Rename" aria-label="Rename">' + ICON.edit + '</button>' +
+            '<button class="mini-btn danger" data-act="delete-project" title="Delete" aria-label="Delete">' + ICON.del + '</button>' +
+          '</span>' +
+        '</div>'
+      );
+    }).join('');
+  }
+
+
+  function docRowHtml(doc) {
+    const active = doc.id === state.docId;
+    const elsewhere = !active && Locks.heldElsewhere(doc.id);
+
+    return (
+      '<div class="list-row' + (active ? ' active' : '') + '" data-doc="' + doc.id + '">' +
+        '<span class="name" title="' + esc(doc.name) + '">' + esc(doc.name) + '</span>' +
+        (elsewhere ? '<span class="lock-mark" title="Open for editing in another window"><span class="lock-dot"></span>other window</span>' : '') +
+        (active && !state.hasLock ? '<span class="lock-mark">read only</span>' : '') +
+        '<span class="row-actions">' +
+          '<button class="mini-btn" data-act="rename-doc" title="Rename" aria-label="Rename">' + ICON.edit + '</button>' +
+          '<button class="mini-btn" data-act="duplicate-doc" title="Duplicate" aria-label="Duplicate">' + ICON.duplicate + '</button>' +
+          '<button class="mini-btn danger" data-act="delete-doc" title="Delete" aria-label="Delete">' + ICON.del + '</button>' +
+        '</span>' +
+      '</div>'
+    );
+  }
+
+
+  // The title bar name and project, the read-only banner, and what can be used
+  function renderDocState() {
+    const doc = state.docId ? state.docs.get(state.docId) : null;
+    const project = doc ? state.projects.get(doc.projectId) : null;
+
+    $('app').classList.toggle('no-doc', !doc);
+
+    $('deckName').disabled = !doc || !state.hasLock;
+    if (!doc) $('deckName').value = '';
+    $('deckIn').textContent = doc ? 'in ' + (project ? project.name : '—') : '';
+    $('deckIn').title = doc && project ? 'Project: ' + project.name : '';
+
+    $('editFs').disabled = !doc || !state.hasLock;
+    $('btnExport').disabled = !doc;
+    $('btnRun').disabled = !doc || runBusy;
+
+    document.title = (doc ? doc.name + ' · ' : '') + 'Deck Influence';
+
+    const box = $('roBanner');
+
+    if (!doc || state.hasLock) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+
+    box.hidden = false;
+    box.innerHTML =
+      '<div class="ro-banner">' +
+        '<span class="grow">This deck is open for editing in another window. This is a read-only copy that updates as it changes. Run still works here.</span>' +
+        '<button class="btn sm" type="button" id="editHereBtn">Edit here instead</button>' +
+      '</div>';
+
+    $('editHereBtn').addEventListener('click', editHereInstead);
+  }
+
+
+  // Picking points stops when the deck closes or turns read-only
+  function stopPicking() {
+    if (!state.picking) return;
+    state.picking = false;
+    $('btnPick').classList.remove('on');
+    $('plan').classList.remove('picking');
+  }
+
+
+
+
+  // ========================================================================
+  //   Sidebar clicks
+  // ========================================================================
+
+  async function onSidebarClick(event) {
+    const button = event.target.closest('[data-act]');
+    const projectRow = event.target.closest('[data-project]');
+    const docRow = event.target.closest('[data-doc]');
+
+    const act = button ? button.dataset.act : null;
+
+    if (act === 'back') {
+      state.sideView = 'projects';
+      saveWinState();
+      renderSidebar();
+      return;
+    }
+
+    if (act === 'new-project') {
+      const name = await promptDialog('New project', 'Project name', 'Project ' + (state.projects.size + 1));
+      if (!name) return;
+      const project = createProject(name);
+      state.projectId = project.id;
+      state.sideView = 'project';
+      saveWinState();
+      renderSidebar();
+      return;
+    }
+
+    if (act === 'new-doc') {
+      const count = [...state.docs.values()].filter(d => d.projectId === state.projectId).length;
+      const name = await promptDialog('New deck', 'Deck name', 'Deck ' + (count + 1));
+      if (!name) return;
+      // A new deck starts from the example deck, ready to edit
+      const doc = createDoc(state.projectId, name, { deck: defaultDeck(), loads: defaultLoads(), factor: 1 });
+      openDoc(doc.id);
+      return;
+    }
+
+    if (projectRow) {
+
+      const id = projectRow.dataset.project;
+      const project = state.projects.get(id);
+
+      if (act === 'rename-project') {
+        const name = await promptDialog('Rename project', 'Project name', project.name);
+        if (!name) return;
+        const saved = Store.updateProject(id, p => { p.name = name; p.updated = new Date().toISOString(); return p; });
+        if (saved) state.projects.set(id, saved);
+        renderSidebar();
+        renderDocState();
+        return;
+      }
+
+      if (act === 'delete-project') {
+        const docs = [...state.docs.values()].filter(d => d.projectId === id);
+        const busy = docs.filter(d => Locks.heldElsewhere(d.id)).length;
+        const message =
+          'Delete "' + project.name + '" and its ' + docs.length + ' deck' + (docs.length === 1 ? '' : 's') + '? This cannot be undone.' +
+          (busy ? ' ' + busy + ' of them ' + (busy === 1 ? 'is' : 'are') + ' open in another window.' : '');
+        if (!await confirmDialog('Delete project', message, 'Delete')) return;
+        if (docs.some(d => d.id === state.docId)) { closeDoc(); showNothingOpen(); }
+        for (const d of docs) {
+          Store.remove(Store.docKey(d.id));
+          state.docs.delete(d.id);
+        }
+        Store.remove(Store.projectKey(id));
+        state.projects.delete(id);
+        renderSidebar();
+        return;
+      }
+
+      state.projectId = id;
+      state.sideView = 'project';
+      saveWinState();
+      renderSidebar();
+      return;
+    }
+
+    if (docRow) {
+
+      const id = docRow.dataset.doc;
+      const doc = state.docs.get(id);
+
+      if (act === 'rename-doc') {
+        const name = await promptDialog('Rename deck', 'Deck name', doc.name);
+        if (!name) return;
+        if (id === state.docId) flushSave();
+        const saved = Store.updateDoc(id, d => {
+          d.name = name;
+          if (d.data && d.data.deck) d.data.deck.name = name;
+          return d;
+        });
+        if (saved) state.docs.set(id, saved);
+        if (id === state.docId) {
+          state.deck.name = name;
+          $('deckName').value = name;
+        }
+        renderSidebar();
+        renderDocState();
+        return;
+      }
+
+      if (act === 'duplicate-doc') {
+        if (id === state.docId) flushSave();
+        const source = Store.read(Store.docKey(id)) || doc;
+        const now = new Date().toISOString();
+        const data = clone(source.data);
+        const name = source.name + ' (copy)';
+        if (data && data.deck) data.deck.name = name;
+        const copy = { id: uid(), projectId: source.projectId, name, created: now, updated: now, data };
+        Store.write(Store.docKey(copy.id), copy);
+        state.docs.set(copy.id, copy);
+        renderSidebar();
+        toast('Duplicated as "' + copy.name + '".');
+        return;
+      }
+
+      if (act === 'delete-doc') {
+        const elsewhere = id !== state.docId && Locks.heldElsewhere(id);
+        const message = 'Delete "' + doc.name + '"? This cannot be undone.' +
+          (elsewhere ? ' It is open for editing in another window.' : '');
+        if (!await confirmDialog('Delete deck', message, 'Delete')) return;
+        if (id === state.docId) {
+          closeDoc();
+          showNothingOpen();
+        }
+        Store.remove(Store.docKey(id));
+        Store.remove(Store.lockKey(id));
+        state.docs.delete(id);
+        renderSidebar();
+        return;
+      }
+
+      openDoc(id);
+    }
+  }
+
+
+
+
+  // ========================================================================
+  //   Dialogs and toasts (as in Section Properties)
+  // ========================================================================
+
+  function dialog({ title, bodyHtml, okLabel = 'OK', danger = false, onOpen, collect }) {
+
+    return new Promise(resolve => {
+
+      const backdrop = document.createElement('div');
+      backdrop.className = 'backdrop';
+
+      backdrop.innerHTML =
+        '<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">' +
+          '<div class="dialog-head"><h2 id="dlgTitle">' + esc(title) + '</h2></div>' +
+          '<div class="dialog-body">' + bodyHtml + '</div>' +
+          '<div class="dialog-foot">' +
+            '<button class="btn" type="button" data-act="cancel">Cancel</button>' +
+            '<span class="ring"><button class="btn ' + (danger ? 'danger' : 'primary') + '" type="button" data-act="ok">' + esc(okLabel) + '</button></span>' +
+          '</div>' +
+        '</div>';
+
+      document.body.appendChild(backdrop);
+
+      const back = document.activeElement;
+
+      const finish = value => {
+        backdrop.remove();
+        document.removeEventListener('keydown', onKey, true);
+        if (back && back.isConnected && back.focus) back.focus();
+        resolve(value);
+      };
+
+      const onKey = event => {
+        if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); finish(null); }
+        if (event.key === 'Enter' && event.target.tagName !== 'TEXTAREA') { event.preventDefault(); finish(collect ? collect(backdrop) : true); }
+      };
+
+      document.addEventListener('keydown', onKey, true);
+
+      backdrop.addEventListener('click', event => {
+        const act = event.target.closest('[data-act]');
+        if (act && act.dataset.act === 'cancel') finish(null);
+        if (act && act.dataset.act === 'ok') finish(collect ? collect(backdrop) : true);
+      });
+
+      if (onOpen) onOpen(backdrop);
+      else backdrop.querySelector('[data-act="ok"]').focus();
+    });
+  }
+
+
+  async function promptDialog(title, label, value) {
+    const result = await dialog({
+      title,
+      bodyHtml:
+        '<div class="field">' +
+          '<label for="dlgInput">' + esc(label) + '</label>' +
+          '<div class="inp"><input id="dlgInput" value="' + esc(value) + '"></div>' +
+        '</div>',
+      onOpen: root => {
+        const input = root.querySelector('#dlgInput');
+        input.focus();
+        input.select();
+      },
+      collect: root => root.querySelector('#dlgInput').value.trim(),
+    });
+
+    return result || null;
+  }
+
+
+  async function confirmDialog(title, message, okLabel) {
+    const result = await dialog({
+      title,
+      bodyHtml: '<p>' + esc(message) + '</p>',
+      okLabel,
+      danger: true,
+    });
+
+    return result === true;
+  }
+
+
+  function toast(message, kind = '') {
+    const box = $('toasts');
+
+    if (!box) return;
+
+    const el = document.createElement('div');
+    el.className = 'toast' + (kind ? ' ' + kind : '');
+    el.textContent = message;
+
+    box.appendChild(el);
+
+    setTimeout(() => el.remove(), kind ? 6000 : 3500);
+  }
+
+
+
+
+  // ========================================================================
+  //   Back up and restore
+  // ========================================================================
+
+  function backup() {
+    flushSave();
+    reloadAllFromStorage();
+
+    const payload = {
+      app: APP,
+      version: APP_VERSION,
+      exported: new Date().toISOString(),
+      projects: [...state.projects.values()],
+      docs: [...state.docs.values()],
+    };
+
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const link = document.createElement('a');
+
+    link.href = URL.createObjectURL(blob);
+    link.download = 'deck_influence_backup_' + new Date().toISOString().slice(0, 10) + '.json';
+    link.click();
+
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+
+    renderSidebar();
+  }
+
+
+  async function restore(file) {
+    let payload;
+
+    try {
+      payload = JSON.parse(await file.text());
+    } catch (err) {
+      toast('That file is not valid JSON.', 'fail');
+      return;
+    }
+
+    if (!payload || !Array.isArray(payload.projects) || !Array.isArray(payload.docs)) {
+      toast('That file is not a Deck Influence backup.', 'fail');
+      return;
+    }
+
+    const ok = await confirmDialog(
+      'Restore',
+      'Restore ' + payload.projects.length + ' project(s) and ' + payload.docs.length +
+      ' deck(s)? Anything here with the same identity is replaced by the copy in the file.',
+      'Restore'
+    );
+
+    if (!ok) return;
+
+    flushSave();
+
+    let skipped = 0;
+
+    for (const p of payload.projects) {
+      if (p && p.id) Store.write(Store.projectKey(p.id), p);
+    }
+
+    for (const d of payload.docs) {
+      if (!d || !d.id) continue;
+      if (Locks.heldElsewhere(d.id)) { skipped++; continue; }
+      Store.write(Store.docKey(d.id), d);
+    }
+
+    reloadAllFromStorage();
+
+    // The open deck is gone from storage (cleared by hand): nothing is open
+    if (state.docId && !state.docs.has(state.docId)) {
+      clearTimeout(state.saveTimer);
+      state.saveTimer = null;
+      state.docId = null;
+      state.hasLock = false;
+      clearResults();
+      cancelRun();
+      saveWinState();
+      showNothingOpen();
+    }
+
+    // The open deck may have been replaced: take it up and run again
+    if (state.docId && state.docs.has(state.docId)) {
+      const before = JSON.stringify([state.deck, state.loads, state.factor]);
+      loadDocData(state.docs.get(state.docId));
+      if (JSON.stringify([state.deck, state.loads, state.factor]) !== before) {
+        clearResults();
+        fillInputs();
+        renderResults();
+        drawPlan();
+        run();
+      }
+      renderDocState();
+    }
+
+    // Nothing open (a first visit, or after clearing): open the last deck used
+    else if (!state.docId) {
+      const last = prefs.lastDocId && state.docs.has(prefs.lastDocId) ? prefs.lastDocId : null;
+      if (last && !Locks.heldElsewhere(last)) openDoc(last);
+    }
+
+    renderSidebar();
+
+    toast('Restored.' + (skipped ? ' ' + skipped + ' deck(s) open in another window were left alone.' : ''));
+  }
+
+
+
+
+  // ========================================================================
+  //   Other windows
+  // ========================================================================
+
+  function onStorage(event) {
+    if (!event.key || !event.key.startsWith(KEY + '_')) return;
+
+    const key = event.key;
+
+    // Projects
+
+    if (key.startsWith(KEY + '_p_')) {
+      const id = key.slice((KEY + '_p_').length);
+      const project = Store.read(key);
+
+      if (project) state.projects.set(id, project);
+      else state.projects.delete(id);
+
+      renderSidebar();
+      renderDocState();
+      return;
+    }
+
+    // Decks
+
+    if (key.startsWith(KEY + '_d_')) {
+      const id = key.slice((KEY + '_d_').length);
+      const doc = Store.read(key);
+
+      if (doc) state.docs.set(id, doc);
+      else state.docs.delete(id);
+
+      if (id === state.docId) {
+
+        if (!doc) {
+          clearTimeout(state.saveTimer);
+          state.saveTimer = null;
+          state.docId = null;
+          state.hasLock = false;
+          clearResults();
+          cancelRun();
+          saveWinState();
+          showNothingOpen();
+          toast('This deck was deleted in another window.', 'warn');
+
+        } else if (!state.hasLock) {
+          // Follow the edits made in the other window
+          followDoc(doc);
+          renderDocState();
+
+        } else if (doc.name !== state.deck.name) {
+          // Renamed from another window's sidebar
+          state.deck.name = doc.name;
+          $('deckName').value = doc.name;
+          renderDocState();
+        }
+      }
+
+      renderSidebar();
+      return;
+    }
+
+    // Locks
+
+    if (key.startsWith(KEY + '_lock_')) {
+      const id = key.slice((KEY + '_lock_').length);
+
+      if (id === state.docId) {
+
+        if (state.hasLock && Locks.heldElsewhere(id)) {
+          loseLock();
+          return;
+        }
+
+        if (!state.hasLock && !Locks.heldElsewhere(id)) {
+          gainLock('The other window has let go of this deck. You can edit it here now.');
+          return;
+        }
+      }
+
+      renderSidebar();
+    }
+  }
+
+
+
+
+  // ========================================================================
+  //   Panels: the projects sidebar and the inputs
+  //
+  //   Over 1100 px both sit beside the plan and each remembers whether it
+  //   is shown. From 651 to 1100 px the projects sidebar is a drawer over
+  //   the inputs (it starts closed, so the plan and results keep their
+  //   width); the inputs stay docked and remembered. At 650 px and below
+  //   both are drawers over the plan, only one open at a time, neither
+  //   remembered.
+  // ========================================================================
+
+  const medium = window.matchMedia('(max-width: 1100px)');
+  const narrow = window.matchMedia('(max-width: 650px)');
+
+  const panels = { nav: true, inputs: true };
+
+
+  function applyPanels() {
+    $('app').classList.toggle('nav-collapsed', !panels.nav);
+    $('app').classList.toggle('side-collapsed', !panels.inputs);
+    $('sideToggle').setAttribute('aria-expanded', String(panels.nav));
+    $('inputsToggle').setAttribute('aria-expanded', String(panels.inputs));
+    $('nav').style.setProperty('--side-w', prefs.sideW + 'px');
+  }
+
+
+  function resetPanels() {
+    panels.nav = medium.matches ? false : !prefs.navCollapsed;
+    panels.inputs = narrow.matches ? false : !prefs.inputsCollapsed;
+    applyPanels();
+  }
+
+
+  function setPanel(which, open) {
+    panels[which] = open;
+
+    if (narrow.matches) {
+      // One drawer at a time
+      if (open) panels[which === 'nav' ? 'inputs' : 'nav'] = false;
+    } else if (which === 'inputs') {
+      prefs.inputsCollapsed = !open;
+      savePrefs();
+    } else if (!medium.matches) {
+      prefs.navCollapsed = !open;
+      savePrefs();
+    }
+
+    applyPanels();
+  }
+
+
+  // Drawers close when a deck is chosen
+  function closeDrawersAfterPick() {
+    if (medium.matches && panels.nav) setPanel('nav', false);
+  }
+
+
+  function closeDrawers() {
+    let closed = false;
+    if (medium.matches && panels.nav) { panels.nav = false; closed = true; }
+    if (narrow.matches && panels.inputs) { panels.inputs = false; closed = true; }
+    if (closed) applyPanels();
+    return closed;
+  }
+
+
+  function wirePanels() {
+    $('sideToggle').addEventListener('click', () => setPanel('nav', !panels.nav));
+    $('inputsToggle').addEventListener('click', () => setPanel('inputs', !panels.inputs));
+
+    medium.addEventListener('change', resetPanels);
+    narrow.addEventListener('change', resetPanels);
+
+    // A drawer closes with Escape, or a click on what is behind it
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || document.querySelector('.backdrop')) return;
+      if (!$('settingsMenu').hidden || state.picking) return;
+      const wasNav = medium.matches && panels.nav;
+      if (closeDrawers()) $(wasNav ? 'sideToggle' : 'inputsToggle').focus();
+    });
+
+    $('main').addEventListener('click', () => closeDrawers());
+    $('side').addEventListener('click', () => {
+      if (medium.matches && panels.nav) setPanel('nav', false);
+    });
+
+    // The strip on the projects sidebar's right edge resizes it
+    const grip = $('sideGrip');
+
+    grip.addEventListener('pointerdown', event => {
+      event.preventDefault();
+      grip.setPointerCapture(event.pointerId);
+
+      const startX = event.clientX;
+      const startW = $('nav').offsetWidth;
+
+      const move = e => {
+        prefs.sideW = Math.max(180, Math.min(480, startW + e.clientX - startX));
+        applyPanels();
+      };
+
+      const up = () => {
+        grip.removeEventListener('pointermove', move);
+        grip.removeEventListener('pointerup', up);
+        savePrefs();
+      };
+
+      grip.addEventListener('pointermove', move);
+      grip.addEventListener('pointerup', up);
+    });
+
+    grip.addEventListener('dblclick', () => {
+      prefs.sideW = 240;
+      savePrefs();
+      applyPanels();
+    });
+  }
+
+
 
 
   // ========================================================================
   //   Start
   // ========================================================================
 
-  bindInputs();
-  fillInputs();
-  renderResults();
-  drawPlan();
+  function wireStore() {
+    $('nav').addEventListener('click', event => {
+      if (event.target.closest('#sideGrip')) return;
+      onSidebarClick(event);
+    });
+
+    $('backupBtn').addEventListener('click', backup);
+    $('restoreBtn').addEventListener('click', () => $('restoreFile').click());
+
+    $('restoreFile').addEventListener('change', event => {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (file) restore(file);
+    });
+
+    window.addEventListener('storage', onStorage);
+
+    setInterval(heartbeat, LOCK_HEARTBEAT_MS);
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') heartbeat();
+    });
+
+    window.addEventListener('pagehide', () => {
+      flushSave();
+      if (state.docId && state.hasLock) Locks.release(state.docId);
+    });
+
+    window.addEventListener('pageshow', event => {
+      if (!event.persisted || !state.docId) return;
+      state.hasLock = false;
+      if (!Locks.heldElsewhere(state.docId)) gainLock('');
+      else { renderDocState(); renderSidebar(); }
+    });
+  }
+
+
+  function init() {
+    prefs = Object.assign(prefs, Store.read(Store.prefsKey) || {});
+
+    // The inputs panel's state from v4, if there is no newer choice
+    if (!Store.read(Store.prefsKey)) {
+      try { prefs.inputsCollapsed = localStorage.getItem('deck_influence_sidebar_collapsed') === '1'; } catch (e) {}
+    }
+
+    bindInputs();
+    wirePanels();
+    wireStore();
+    resetPanels();
+
+    reloadAllFromStorage();
+
+    // First run: "Examples" with the built-in example deck, opened
+    if (!state.projects.size) {
+      const { project, doc } = seedExamples();
+      prefs.lastProjectId = project.id;
+      prefs.lastDocId = doc.id;
+      savePrefs();
+    }
+
+    const win = readWinState();
+
+    // A reload reopens this window's deck
+    if (win && win.docId && state.docs.has(win.docId)) {
+      openDoc(win.docId);
+      return;
+    }
+
+    // A new window opens the last deck used, unless another window is editing it;
+    // then it starts in that deck's project with nothing open
+    const last = !win && prefs.lastDocId && state.docs.has(prefs.lastDocId) ? prefs.lastDocId : null;
+
+    if (last && !Locks.heldElsewhere(last)) {
+      openDoc(last);
+      return;
+    }
+
+    const projectId = (win && win.projectId) || prefs.lastProjectId;
+
+    if (projectId && state.projects.has(projectId)) {
+      state.projectId = projectId;
+      state.sideView = win ? win.sideView : 'project';
+    }
+
+    renderSidebar();
+    renderDocState();
+    renderResults();
+    drawPlan();
+  }
+
+
+  init();
 
   // Theme changed (settings menu, or the same tool in another tab):
   // re-read the plan and 3D colours and redraw whichever view is showing
@@ -5923,53 +7508,6 @@ if (typeof module !== 'undefined') module.exports = Engine;
 </script>
 
 
-<script>
-// ── Sidebar toggle ─────────────────────────────────────────────────────────
-(function () {
-
-  const app    = document.getElementById("app");
-  const toggle = document.getElementById("sideToggle");
-  const KEY    = "deck_influence_sidebar_collapsed";
-
-  // Below 650 px the sidebar is a drawer over the plan: it starts closed
-  // there, and opening or closing it on a narrow screen is not remembered
-
-  const narrow = window.matchMedia("(max-width: 650px)");
-
-  function saved() {
-    try { return localStorage.getItem(KEY) === "1"; } catch (e) { return false; }
-  }
-
-  function setCollapsed(collapsed, remember) {
-    app.classList.toggle("side-collapsed", collapsed);
-    toggle.setAttribute("aria-expanded", String(!collapsed));
-    if (remember) {
-      try { localStorage.setItem(KEY, collapsed ? "1" : "0"); } catch (e) {}
-    }
-  }
-
-  setCollapsed(narrow.matches ? true : saved(), false);
-
-  toggle.addEventListener("click", function () {
-    setCollapsed(!app.classList.contains("side-collapsed"), !narrow.matches);
-  });
-
-  narrow.addEventListener("change", function () {
-    setCollapsed(narrow.matches ? true : saved(), false);
-  });
-
-  // The drawer closes with Escape, or a click on the plan or results behind it
-  document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && narrow.matches && !app.classList.contains("side-collapsed")) {
-      setCollapsed(true, false);
-      toggle.focus();
-    }
-  });
-  document.getElementById("main").addEventListener("click", function () {
-    if (narrow.matches && !app.classList.contains("side-collapsed")) setCollapsed(true, false);
-  });
-})();
-</script>
 
 <script>
 // ── Settings menu (gear at the right end of the title bar) ────────────────
