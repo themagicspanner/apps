@@ -2434,6 +2434,8 @@ select.cell {
    A void takes away only the material it covers: it is clipped against
    every solid part and each overlap is removed at that part's material.
    Whatever of the void hangs outside the material has no effect.
+   Where voids overlap each other, the material under the overlap is
+   taken away once (the voids act as one combined hole).
 
    --------------------------------------------------------------------------
    AXES and SIGNS
@@ -2458,7 +2460,7 @@ select.cell {
    ========================================================================== */
 
 
-const APP_VERSION = 5;
+const APP_VERSION = 6;
 
 const KEY = 'secprops';
 
@@ -3441,6 +3443,7 @@ function geometryWarnings(entries, size) {
 
   for (const v of voids) {
     if (!v.cuts) warnings.push('Void "' + v.part.name + '" does not cut any part, so it has no effect.');
+    else if (Math.abs(v.area || 0) < 1e-9 * size * size) warnings.push('Void "' + v.part.name + '" lies inside other voids, so it has no effect.');
   }
 
   return warnings;
@@ -3510,25 +3513,90 @@ function computeSection(data) {
   const size = Math.max(bb.xmax - bb.xmin, bb.ymax - bb.ymin);
 
   // The pieces that make up the section: each solid part (sign +1), and
-  // the overlap of each void with each solid it cuts (sign -1, in that
-  // solid's material).
+  // the material the voids take out of each solid (in that solid's
+  // material, marked fromVoid).
+  //
+  // Voids may overlap each other, and material is taken away only once
+  // however many voids cover it: the region removed is the UNION of the
+  // voids. Each void is a set of convex pieces (+1 for its outline, -1 for
+  // its holes); the union is built by inclusion-exclusion over voids that
+  // actually overlap, each term being the intersection of one piece from
+  // each void in the group (convex, so clipToConvex finds it exactly):
+  //
+  //     union = Σ V_i − Σ V_i∩V_j + Σ V_i∩V_j∩V_k − …
+  //
+  // Each term is credited to the last void in its group, so a void's
+  // reported area is what it takes away that earlier voids had not.
 
   const voids = good.filter(e => e.part.void);
   const pieces = solids.map(e => ({ entry: e, mat: e.mat, sign: 1, rings: [e.geom.outer, ...e.geom.holes] }));
 
-  for (const v of voids) {
+  const tinyArea = 1e-12 * size * size;
 
-    v.cuts = 0;
+  const voidParts = voids.map(v => ({
+    box: bboxOf([v.geom.outer]),
+    pieces: [
+      ...convexPieces(v.geom.outer).map(poly => ({ poly, sign: 1 })),
+      ...v.geom.holes.flatMap(hole => convexPieces(hole).map(poly => ({ poly, sign: -1 }))),
+    ],
+  }));
 
-    const vb = bboxOf([v.geom.outer]);
+  const terms = [];          // { poly, sign, owner, own } — own: a void's own piece, not an overlap
+  const MAX_TERMS = 50000;
 
-    for (const s of solids) {
-      if (!boxesOverlap(vb, bboxOf([s.geom.outer]))) continue;
-      const rings = voidOverlap(s.geom, v.geom);
-      if (!rings.length) continue;
-      pieces.push({ entry: v, mat: s.mat, sign: -1, rings });
-      v.cuts++;
+  const extend = (last, poly, sign) => {
+    const pb = bboxOf([poly]);
+    for (let j = last + 1; j < voids.length && terms.length < MAX_TERMS; j++) {
+      if (!boxesOverlap(pb, voidParts[j].box)) continue;
+      for (const q of voidParts[j].pieces) {
+        const both = clipToConvex(poly, q.poly);
+        if (both.length < 3 || Math.abs(signedArea(both)) < tinyArea) continue;
+        const s = -sign * q.sign;
+        terms.push({ poly: both, sign: s, owner: j, own: false });
+        extend(j, both, s);
+      }
     }
+  };
+
+  voidParts.forEach((vp, i) => {
+    for (const piece of vp.pieces) {
+      terms.push({ poly: piece.poly, sign: piece.sign, owner: i, own: true });
+      extend(i, piece.poly, piece.sign);
+    }
+  });
+
+  if (terms.length >= MAX_TERMS) {
+    result.warnings.push('Too many overlapping voids to work out exactly; the result may be wrong where they overlap.');
+  }
+
+  for (const v of voids) v.cuts = 0;
+
+  for (const s of solids) {
+
+    const sb = bboxOf([s.geom.outer]);
+    const solidRings = [s.geom.outer, ...s.geom.holes];
+    const cut = new Set();
+
+    for (const t of terms) {
+
+      if (!boxesOverlap(bboxOf([t.poly]), sb)) continue;
+
+      const rings = [];
+
+      for (const ring of solidRings) {
+        const inside = clipToConvex(ring, t.poly);
+        if (inside.length < 3 || Math.abs(signedArea(inside)) < tinyArea) continue;
+        rings.push(inside);
+      }
+
+      if (!rings.length) continue;
+
+      pieces.push({ entry: voids[t.owner], mat: s.mat, sign: -t.sign, rings, fromVoid: true });
+
+      if (t.own) cut.add(t.owner);
+    }
+
+    for (const i of cut) voids[i].cuts++;
   }
 
   let A = 0, Sx = 0, Sy = 0, Ixx = 0, Iyy = 0, Ixy = 0;
@@ -3557,7 +3625,7 @@ function computeSection(data) {
     }
 
     // A solid's area, or the area a void takes away.
-    piece.entry.area += pieceArea;
+    piece.entry.area += (piece.fromVoid ? -piece.sign : 1) * pieceArea;
 
     mass += piece.sign * (Number(piece.mat.density) || 0) * pieceArea * 1e-6;
   }
@@ -3815,7 +3883,7 @@ function plasticForAngle(r, phi) {
   let smax = -Infinity;
 
   for (const { entry, rings } of frame) {
-    if (entry.sign < 0) continue;
+    if (entry.sign < 0 || entry.fromVoid) continue;
     for (const [, s] of rings[0]) {
       if (s < smin) smin = s;
       if (s > smax) smax = s;
