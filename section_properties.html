@@ -7885,18 +7885,6 @@ function referenceDensity() {
 }
 
 
-// Is a name one the tool gave (so "Use for selected part" may rename it)?
-function isAutoPartName(part) {
-
-  const name = String(part.name || '').trim();
-
-  if (!name) return true;
-  if (part.std && typeof part.std === 'object' && name === stdName(part.std)) return true;
-
-  return Object.values(SHAPES).some(s => name.startsWith(s.short + ' ') && /^\d+$/.test(name.slice(s.short.length + 1)));
-}
-
-
 function addStandardPart(fam, row) {
 
   if (!state.data || !state.hasLock) return false;
@@ -7925,16 +7913,14 @@ function useStandardForPart(fam, row) {
 
   if (!part || !state.hasLock) return false;
 
-  const rename = isAutoPartName(part);
-
   part.shape = fam.shape;
   part.params = Object.assign(defaultParams(fam.shape), row.p);
   part.std = { fam: fam.key, n: row.n };
 
-  if (rename) part.name = stdName(part.std);
+  part.name = stdName(part.std);
 
   commit({ editor: true });
-  toast(rename ? 'Changed to ' + part.name : part.name + ' changed to ' + stdName(part.std));
+  toast('Changed to ' + part.name);
 
   return true;
 }
@@ -7984,8 +7970,9 @@ function openSectionTables({ shape = null } = {}) {
     '</optgroup>'
   ).join('');
 
-  const addBtn = '<button class="btn' + (replaceMode ? '' : ' primary') + '" data-act="add">Add as new part</button>';
-  const useBtn = '<button class="btn' + (replaceMode ? ' primary' : '') + '" data-act="use">Use for selected part</button>';
+  // Enter and double-click always add a new part, so that is the primary button in both modes
+  const addBtn = '<button class="btn primary" data-act="add">Add as new part</button>';
+  const useBtn = '<button class="btn" data-act="use">Use for selected part</button>';
 
   const backdrop = document.createElement('div');
   backdrop.className = 'backdrop st-backdrop';
@@ -8014,9 +8001,7 @@ function openSectionTables({ shape = null } = {}) {
       '<div class="dialog-foot st-foot">' +
         '<div class="st-note" title="' + esc(BB_COPYRIGHT) + '">' + esc(BB_NOTE) + '</div>' +
         '<button class="btn" data-act="close">Close</button>' +
-        (replaceMode
-          ? addBtn + '<span class="ring">' + useBtn + '</span>'
-          : useBtn + '<span class="ring">' + addBtn + '</span>') +
+        useBtn + '<span class="ring">' + addBtn + '</span>' +
       '</div>' +
     '</div>';
 
@@ -8229,7 +8214,7 @@ function openSectionTables({ shape = null } = {}) {
     if (event.key === 'Enter') {
       if (tag === 'BUTTON') return;          // the focused button does its own thing
       event.preventDefault();
-      act(replaceMode ? 'use' : 'add');
+      act('add');
       return;
     }
 
@@ -8275,7 +8260,7 @@ function openSectionTables({ shape = null } = {}) {
     const tr = event.target.closest('tr[data-i]');
     if (!tr) return;
     select(fam.rows[tr.dataset.i].n);
-    act(replaceMode ? 'use' : 'add');
+    act('add');
   });
 
   famSel.addEventListener('change', () => showFamily(families.find(f => f.key === famSel.value)));
