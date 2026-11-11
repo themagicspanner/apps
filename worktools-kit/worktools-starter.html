@@ -1,8 +1,250 @@
-/* Work Tools theme kit — Soft Platinum v2 + GitHub skin v2 (light and dark).
-   Copied unchanged from the Work Tools suite. Paste it at the top of a tool's
-   <style> (the skin part may instead go at the END, after the tool's own rules,
-   so it wins ties — that is how the suite does it), or link it as one file.
-   The theme switch needs worktools-theme.js in the <head>. */
+<!DOCTYPE html>
+<!--
+
+WORK TOOLS STARTER — one file with everything a new tool needs to match the
+Work Tools suite: the Soft Platinum look, GitHub light and GitHub dark,
+switched per tool from a settings gear. Open it in a browser to see it work.
+
+The theme script, theme CSS and GitHub skin in this file are byte-for-byte
+the copies every tool in the suite carries. This guide also works as a
+CLAUDE.md (or part of one) in another project: copy the text between the
+comment markers.
+
+
+## Starting a new tool
+
+1. Copy this file and name it after the tool, e.g. `beam_check.html`. The file
+   name matters: the theme choice is saved under `worktools.theme:<file name>`,
+   so every tool keeps its own theme.
+2. Change `<title>`, the `.brand` text, `APP_VERSION`, the `STORE` prefix used
+   for localStorage keys, and the two headings that say "NEW TOOL" /
+   "new_tool" in the `<style>`.
+3. Replace the demo content in `<main>` and the sidebar. Delete the sidebar
+   (and its toggle) if the tool has no sidebar, and the help button if the tool
+   has no help. This guide comment can be deleted too.
+4. Keep the three shared blocks untouched: the head `<script>` ("Work Tools
+   theme"), the theme block at the top of `<style>` ("SOFT PLATINUM THEME —
+   v2") and the skin block at the end ("GITHUB SKIN — v2"). The tool's own CSS
+   goes between them; dark-only fixes go after the skin.
+
+Projects with a build step can lift the three shared blocks out into their own
+.js and .css files. Keep the script in the <head> (so the page draws in the
+right theme straight away) and load the skin AFTER the tool's own CSS so it
+wins ties, as here.
+
+
+## How the themes work
+
+- **Platinum** is the default: no attribute on `<html>`.
+- **GitHub light**: `<html data-theme="github">`. **GitHub dark**: `<html data-theme="github-dark">`.
+- Everything is driven by `--sp-*` tokens (plus a few `--gh-*` in the skin). Each mode only changes token
+  values and a few finishes, so **anything built from the theme's classes and tokens works in all three
+  modes for free**.
+- `worktools-theme.js` reads `localStorage["worktools.theme:<file name>"]` (`github`, `github-dark`,
+  anything else = Platinum), applies it before the page draws, follows changes from other tabs, and fills
+  every `<div data-theme-choice></div>` with the Platinum / Light / Dark switch. `window.WorkToolsTheme`
+  offers `get()`, `set(theme)` and `key`.
+
+---
+
+## Layout rules
+
+```
+┌ title bar ─────────────────────────────────────────────────────────────────┐
+│ [▯] Tool name v3   tool controls …          spacer …   [Main action] [?] [⚙] │
+├ sidebar ─┬ main ─────────────────────────────────────────────────────────────┤
+│          │ cards, wells, tables …                                            │
+├──────────┴───────────────────────────────────────────────────────────────────┤
+│ live state (counts, selection, file)                 where data lives / hint │
+└ status bar ──────────────────────────────────────────────────────────────────┘
+```
+
+- **Title bar** (`<header class="titlebar">`), left-aligned. Left to right: sidebar toggle (only with a
+  sidebar), `<div class="brand">Name<span class="ver">vN</span></div>`, the tool's controls,
+  `<div class="spacer"></div>`, right-hand actions, help button, settings gear **last**. No logo, no
+  pinstripes or grooves (in dialogs either), no badge round the version.
+- **Sidebar toggle**: `<button class="btn side-toggle" aria-expanded="true" aria-controls="side">` with the
+  panel icon. The theme shows it held down while `aria-expanded="true"`, so the script must set it every
+  time the sidebar opens or closes, including the remembered state on load and any automatic collapse on
+  narrow screens. One toggle per sidebar; a right-hand panel gets a second toggle at the right end with the
+  mirrored icon (`<path d="M10 2.5v11"/>`).
+- **Settings gear** (`.settings` > `.icon-btn.settings-btn` + `.menu.settings-menu`), the last item in the
+  title bar. Where a tool has a document switcher in the title bar, the gear sits immediately to its left
+  with a thin divider between them. Contents in this order:
+  1. `menu-head` "Theme" + `<div data-theme-choice></div>`
+  2. if the tool stores data: `menu-sep`, `menu-head` "Data", then Back up…, Restore…, Import…, Export…
+     (whole-app data in and out; document actions such as Save, Print, Export DXF stay where they are)
+  3. any app-wide settings
+  Click toggles; Escape and a click outside close it and return focus to the gear; Up/Down move between
+  items; choosing an item closes it, choosing a theme doesn't. The starter has all of this.
+- **Status bar** on every tool: `<footer class="status"><span>left</span><span>right</span></footer>`.
+  Left is live state; right is where the data is kept ("Saved in this browser") or a useful hint. Don't just
+  repeat the tool's name.
+- Narrow widths: test at 800 px and phone width. No horizontal page scroll; wide tables scroll inside their
+  card. The starter's sidebar opens over the main area below 650 px.
+- If a tool has two tall columns, give each its own scrollbar on wide screens rather than scrolling the page.
+
+## Components
+
+Use the theme's classes; don't restyle them per tool.
+
+| Need | Markup |
+|---|---|
+| Button | `.btn` · main action `.btn.primary` (green) · `.btn.danger` · small `.btn.sm` |
+| Default button (what Enter does) | wrap it: `<span class="ring"><button class="btn primary">…</button></span>` |
+| Switch / choice | `.seg` with buttons, the chosen one `.on` + `aria-pressed="true"` (pressed grey, blue text) |
+| Toggled toolbar button | `.btn` with `.on` (same pressed look) |
+| Card | `<section class="card"><h3>Title</h3><div class="card-body">…</div></section>` |
+| Fields | `.fields` > `.field` > `label` + `.inp` (input/select + optional `.unit`); calculated: `.inp.readonly` |
+| Sunken list / table area | `.well` |
+| Table | `table.table`, numbers `.num`; dense data `.table.flat` |
+| Utilisation | `.meter` (`.warn`, `.fail`) with `<span style="width: 79%">` |
+| Status badge | `.badge` (`.warn`, `.fail`) with `<span class="lamp"></span>` |
+| Tabs | `.tabs` > `.tab` (`.on`), then `.tab-panel` |
+| Menu | `.menu` with `role="menuitem"` buttons, `.menu-sep`, `.menu-head` |
+| Dialog | `.backdrop` > `.dialog` > `.dialog-head` (h2, left-aligned) / `.dialog-body` / `.dialog-foot` |
+| Sidebar | `nav.side` > `.side-head` + `.well` of rows; selected row `var(--sp-selection)` |
+
+- **Colour**: green is for the main action only. Blue is for links, focus rings and selection, never a
+  filled "chosen" state. Amber and red for warnings and failures.
+- **Type**: the UI font (`var(--sp-font)`) in **sentence case** for headings, buttons, labels and empty
+  states. No uppercase, letter-spaced or monospace labels; monospace is for code, numbers, coordinates and
+  data cells.
+- **Keep flat** (no theme finish): 3D viewports, maps, canvases, drawing sheets, very dense data tables,
+  printed output.
+
+## Icons
+
+- One family: `viewBox="0 0 16 16"`, `fill="none" stroke="currentColor" stroke-width="1.4"
+  stroke-linecap="round" stroke-linejoin="round"`, outline only. Exceptions: the settings gear (24-unit
+  grid, as in the starter) and dot glyphs (drag handles, status dots).
+- **16 px** everywhere: title bars, toolbars, menus, sidebars, row buttons. Dropdown carets are 10 px:
+  `<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5l3 3 3-3"/></svg>`.
+- Never thinner than 1.4 px on screen. If an icon must be smaller than 16 px, keep the drawing and raise the
+  stroke: 1.4 × 16 / size (14 px → 1.6, 12 px → 1.87).
+- **Buttons**: title-bar icon buttons are 30×24 (the skin sizes `.titlebar .icon-btn`, `.settings-btn`,
+  `.help-btn`). Row action buttons are 24×24, transparent until hover (the starter's `.row-btn`); in a very
+  dense table row use 20×20 with a 14 px icon at stroke 1.6.
+- **No text characters as icons** (× ✕ ✎ ▲ ▼ ◀ ‹ » + − ⋯ ⧉ …): use the drawings below, or a plain word.
+- **Same action, same drawing:**
+
+| Action | Paths (16-unit grid) |
+|---|---|
+| Close / remove × | `<path d="M4 4l8 8M12 4l-8 8"/>` |
+| Chevron down / up | `<path d="M4 6l4 4 4-4"/>` · `<path d="M4 10l4-4 4 4"/>` |
+| Chevron left / right | `<path d="M10 4l-4 4 4 4"/>` · `<path d="M6 4l4 4-4 4"/>` |
+| Plus / minus | `<path d="M8 3v10M3 8h10"/>` · `<path d="M3 8h10"/>` |
+| Undo | `<path d="M5.5 3.5L2.5 6.5l3 3"/><path d="M2.5 6.5H10a3.5 3.5 0 0 1 0 7H8"/>` |
+| Redo | `<path d="M10.5 3.5l3 3-3 3"/><path d="M13.5 6.5H6a3.5 3.5 0 0 0 0 7h2"/>` |
+| Edit / rename | `<path d="M11.2 2.6l2.2 2.2L6 12.2l-3 .8.8-3z"/>` |
+| Delete (bin) | `<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/>` |
+| Duplicate | `<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M3.5 10.5V4a1.5 1.5 0 0 1 1.5-1.5h5.5"/>` |
+| Search | `<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5l3 3"/>` |
+| Upload / download | `<path d="M8 10V3M5 6l3-3 3 3M3 11v2h10v-2"/>` · `<path d="M8 3v7M5 7l3 3 3-3M3 11v2h10v-2"/>` |
+| Document | `<path d="M4 2h5l3 3v9H4z"/><path d="M9 2v3h3"/>` |
+| Help | `<circle cx="8" cy="8" r="6.25"/><path d="M6.3 6.3a1.75 1.75 0 0 1 3.4.6c0 1.15-1.7 1.45-1.7 2.6"/><path d="M8 11.5v.05"/>` |
+| Sidebar (left / right) | `<rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/>` · `…<path d="M10 2.5v11"/>` |
+
+The help button is `<button class="icon-btn help-btn" aria-label="Help">`, immediately left of the gear; set
+`aria-expanded` when it toggles a panel and the skin shows it pressed.
+
+## GitHub dark: the tool's own colours
+
+The skin handles everything made from the theme's classes and tokens. What it can't reach is the tool's own
+CSS with hard-coded light colours (`#fff`, `white`, light greys, light gradients, `rgba(255,255,255,…)`,
+light tints behind warnings). For each, add a rule in the section after the skin:
+
+```css
+:root[data-theme="github-dark"] .my-banner { background: var(--sp-chrome); border-color: var(--sp-line); }
+```
+
+- Prefer tokens (`--sp-ground`, `--sp-chrome`, `--sp-panel`, `--sp-well`, `--sp-line`, `--sp-text`,
+  `--sp-text-muted`, `--sp-accent` …) over new colours. If a literal is needed, use GitHub's dark palette:
+  canvas `#0d1117`, subtle `#151b23`, muted `#212830`, border `#3d444d`, text `#f0f6fc`, muted text `#9198a1`,
+  accent `#4493f8`, success `#3fb950`, attention `#d29922`, danger `#f85149`, done `#ab7df8`.
+- Things that stand for paper or the real world may stay light (calc sheets, drawing sheets, map tiles,
+  user-chosen colours). Drawing viewports can follow the theme; if they do, set their colours through CSS
+  variables so dark mode is one block of overrides.
+- Better still: write the tool's CSS with tokens from the start and there's little or nothing to fix.
+
+## Checklist before calling a tool done
+
+- No console or page errors.
+- Look at it, with realistic content, in **Platinum, GitHub light and GitHub dark**, at 1280×800 and 800×800,
+  with the sidebar open and closed, the settings menu open and a dialog open. Look for light patches in dark,
+  faint text, and borders that vanish.
+- The theme choice survives a reload and doesn't change other tools.
+- Title-bar icon buttons measure 30×24 and sit centred with the other controls; icons 16 px at 1.4 px lines.
+- The sidebar toggle's `aria-expanded` matches the sidebar after a reload and at narrow widths.
+- Menus and dialogs work from the keyboard (Escape, arrows, focus returns to the button that opened them).
+
+-->
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>New Tool</title>
+<script>
+/* Work Tools theme: Soft Platinum (default), GitHub light or GitHub dark.
+   Each tool keeps its own choice (localStorage "worktools.theme:<file name>",
+   value "github" or "github-dark"; anything else means Platinum). A tool
+   that has never been set falls back to the old shared "worktools.theme".
+   Runs in the <head> so the page draws in the right theme straight away.
+   The tool's settings menu holds an element with [data-theme-choice];
+   this script fills it with the Platinum / Light / Dark switch. */
+(function () {
+  var file = (location.pathname.split('/').pop() || 'index').replace(/\.html?$/i, '');
+  var KEY = 'worktools.theme:' + file, OLD = 'worktools.theme';
+  function valid(v) { return v === 'github' || v === 'github-dark' ? v : 'platinum'; }
+  function read() {
+    try {
+      var v = localStorage.getItem(KEY);
+      return valid(v !== null ? v : localStorage.getItem(OLD));
+    } catch (e) { return 'platinum'; }
+  }
+  function apply(theme) {
+    var root = document.documentElement;
+    if (theme === 'platinum') { if (root.hasAttribute('data-theme')) root.removeAttribute('data-theme'); }
+    else if (root.getAttribute('data-theme') !== theme) root.setAttribute('data-theme', theme);
+    var buttons = document.querySelectorAll('[data-theme-choice] button');
+    for (var i = 0; i < buttons.length; i++) {
+      var on = buttons[i].getAttribute('data-choice') === theme;
+      buttons[i].classList.toggle('on', on);
+      buttons[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+  function set(theme) {
+    theme = valid(theme);
+    try { localStorage.setItem(KEY, theme); } catch (e) {}
+    apply(theme);
+  }
+  window.WorkToolsTheme = { get: read, set: set, key: KEY };
+  apply(read());
+  // The same tool open in another tab changed its theme
+  window.addEventListener('storage', function (e) { if (e.key === KEY) apply(read()); });
+  document.addEventListener('DOMContentLoaded', function () {
+    var slots = document.querySelectorAll('[data-theme-choice]');
+    for (var i = 0; i < slots.length; i++) {
+      var slot = slots[i];
+      if (slot.querySelector('button')) continue;
+      slot.classList.add('seg', 'theme-choice');
+      slot.setAttribute('role', 'group');
+      slot.setAttribute('aria-label', 'Theme');
+      slot.innerHTML = '<button type="button" data-choice="platinum">Platinum</button>' +
+                       '<button type="button" data-choice="github">Light</button>' +
+                       '<button type="button" data-choice="github-dark">Dark</button>';
+      slot.addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-choice]');
+        if (!b) return;
+        e.stopPropagation();          // choosing a theme keeps the menu open
+        set(b.getAttribute('data-choice'));
+      });
+    }
+    apply(read());
+  });
+})();
+</script>
+<style>
 
 /* ==========================================================================
 
@@ -1075,6 +1317,58 @@ kbd {
 
 /* ==========================================================================
 
+   NEW TOOL — rules specific to this tool (rename this heading)
+
+   Use the theme's classes and --sp-* tokens wherever you can. Anything
+   with a hard-coded colour here needs a matching rule in the
+   "GitHub dark: new_tool's own colours" section at the very end.
+
+   ========================================================================== */
+
+/* Full-height app: title bar, sidebar beside a scrolling main area, status bar */
+html, body { height: 100%; }
+.app { height: 100vh; min-height: 0; }
+.body { flex-wrap: nowrap; overflow: hidden; }
+.main { overflow: auto; }
+.side { flex: 0 0 250px; min-width: 0; overflow: auto; }
+.side.collapsed { display: none; }
+
+/* Narrow screens: the sidebar opens over the main area */
+@media (max-width: 650px) {
+  .body { position: relative; }
+  .side {
+    position: absolute; inset: 0 auto 0 0; z-index: 5;
+    width: min(280px, 85vw);
+    box-shadow: var(--sp-float-shadow);
+  }
+}
+
+.page-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.page-head h1 { margin: 0; font-size: 18px; font-weight: 600; }
+.muted { color: var(--sp-text-muted); }
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.icon16 { width: 16px; height: 16px; display: block; flex: none; }
+
+/* A list row with action buttons that appear on hover (24×24, 16 px icons) */
+.list-row { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 8px; border-radius: 3px; cursor: pointer; }
+.list-row:hover { background: var(--sp-selection-hov); }
+.list-row.active { background: var(--sp-selection); font-weight: 600; }
+.list-row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-btn {
+  width: 24px; height: 24px; padding: 0; display: inline-grid; place-items: center;
+  border: 1px solid transparent; border-radius: 4px; background: transparent;
+  color: var(--sp-text-muted); cursor: pointer; visibility: hidden;
+}
+.list-row:hover .row-btn, .list-row.active .row-btn, .row-btn:focus-visible { visibility: visible; }
+.row-btn:hover { color: var(--sp-text); border-color: var(--sp-line-ctrl); background: var(--sp-face); box-shadow: var(--sp-raised); }
+.row-btn svg { width: 16px; height: 16px; display: block; }
+
+.backdrop[hidden] { display: none; }
+
+
+
+/* ==========================================================================
+
    GITHUB SKIN — v2  (Nov 2026)   for Soft Platinum v2
    Light:  <html data-theme="github">
    Dark:   <html data-theme="github-dark">
@@ -1468,3 +1762,303 @@ kbd {
 :root[data-theme^="github"] .menu .theme-choice button:hover { background: var(--gh-hover); }
 :root[data-theme^="github"] .menu .theme-choice button.on,
 :root[data-theme^="github"] .menu .theme-choice button.on:hover { color: var(--sp-text); background: var(--gh-chip); }
+
+
+/* ----- GitHub dark: new_tool's own colours ----- */
+
+/* Put dark-only fixes for this tool's hard-coded colours here, e.g.
+   :root[data-theme="github-dark"] .my-thing { background: var(--sp-well); }   */
+
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+  <!-- ── Title bar: toggle, name + version, tool controls, spacer, help, gear ── -->
+  <header class="titlebar">
+
+    <button class="btn side-toggle" id="sideToggle" aria-expanded="true" aria-controls="side"
+            aria-label="Show or hide the sidebar" title="Sidebar">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+    </button>
+
+    <div class="brand">New Tool<span class="ver" id="appVer"></span></div>
+
+    <div class="spacer"></div>
+
+    <button class="btn primary" id="runBtn" type="button">Calculate</button>
+
+    <button class="icon-btn help-btn" id="helpBtn" type="button" aria-label="Help" title="Help">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.25"/><path d="M6.3 6.3a1.75 1.75 0 0 1 3.4.6c0 1.15-1.7 1.45-1.7 2.6"/><path d="M8 11.5v.05"/></svg>
+    </button>
+
+    <div class="settings" id="settings">
+      <button class="icon-btn settings-btn" id="settingsBtn" type="button" aria-haspopup="menu" aria-expanded="false"
+              aria-controls="settingsMenu" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+      <div class="menu settings-menu" id="settingsMenu" role="menu" hidden>
+        <div class="menu-head">Theme</div>
+        <div data-theme-choice></div>
+        <div class="menu-sep"></div>
+        <div class="menu-head">Data</div>
+        <button type="button" role="menuitem" id="backupBtn">Back up…</button>
+        <button type="button" role="menuitem" id="restoreBtn">Restore…</button>
+      </div>
+    </div>
+
+  </header>
+
+
+  <div class="body">
+
+    <!-- ── Sidebar ── -->
+    <nav class="side" id="side" aria-label="Documents">
+      <div class="side-head"><span>Documents</span><button class="btn sm" type="button">New</button></div>
+      <div class="well" id="docList">
+        <div class="list-row active"><span class="name">First document</span>
+          <button class="row-btn" type="button" aria-label="Rename" title="Rename"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.2 2.6l2.2 2.2L6 12.2l-3 .8.8-3z"/></svg></button>
+          <button class="row-btn" type="button" aria-label="Delete" title="Delete" data-act="delete"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg></button>
+        </div>
+        <div class="list-row"><span class="name">Second document</span>
+          <button class="row-btn" type="button" aria-label="Rename" title="Rename"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.2 2.6l2.2 2.2L6 12.2l-3 .8.8-3z"/></svg></button>
+          <button class="row-btn" type="button" aria-label="Delete" title="Delete" data-act="delete"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg></button>
+        </div>
+      </div>
+    </nav>
+
+
+    <!-- ── Main area ── -->
+    <main class="main" id="main">
+
+      <div class="page-head"><h1>First document</h1><span class="muted">in Examples</span></div>
+
+      <div class="row">
+        <div class="seg" role="group" aria-label="Member type">
+          <button type="button" class="on" aria-pressed="true">Beam</button>
+          <button type="button" aria-pressed="false">Slab</button>
+          <button type="button" aria-pressed="false">Column</button>
+        </div>
+        <label class="check"><input type="checkbox" checked> Include self weight</label>
+      </div>
+
+      <div class="grid">
+
+        <section class="card">
+          <h3>Inputs</h3>
+          <div class="card-body">
+            <div class="fields">
+              <div class="field">
+                <label for="b">Width b</label>
+                <div class="inp"><input id="b" inputmode="decimal" value="300"><span class="unit">mm</span></div>
+              </div>
+              <div class="field">
+                <label for="h">Depth h</label>
+                <div class="inp"><input id="h" inputmode="decimal" value="600"><span class="unit">mm</span></div>
+              </div>
+              <div class="field">
+                <label for="grade">Grade</label>
+                <div class="inp"><select id="grade"><option>S275</option><option selected>S355</option></select></div>
+              </div>
+              <div class="field">
+                <label>Area</label>
+                <div class="inp readonly"><input id="area" readonly value="180000"><span class="unit">mm²</span></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h3>Results<span class="badge" id="badge"><span class="lamp"></span>All checks pass</span></h3>
+          <div class="card-body">
+            <div class="well">
+              <table class="table">
+                <thead><tr><th>Check</th><th class="num">Utilisation</th></tr></thead>
+                <tbody>
+                  <tr><td>Bending</td><td class="num">0.79<div class="meter"><span style="width: 79%"></span></div></td></tr>
+                  <tr><td>Shear</td><td class="num">0.91<div class="meter warn"><span style="width: 91%"></span></div></td></tr>
+                  <tr><td>Deflection</td><td class="num">0.42<div class="meter"><span style="width: 42%"></span></div></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <div>
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab on" role="tab" aria-selected="true">Notes</button>
+          <button type="button" class="tab" role="tab" aria-selected="false">References</button>
+        </div>
+        <div class="tab-panel">
+          <p class="muted" style="margin: 0;">Tabs join the panel beneath them. Replace this demo content with the tool.</p>
+        </div>
+      </div>
+
+      <div class="row">
+        <button class="btn" type="button">Reset</button>
+        <button class="btn danger" type="button" id="deleteBtn">Delete…</button>
+        <button class="btn sm" type="button">Small button</button>
+      </div>
+
+    </main>
+
+  </div>
+
+
+  <!-- ── Status bar: live state on the left, where data lives on the right ── -->
+  <footer class="status">
+    <span id="statusLeft">Ready</span>
+    <span>Saved in this browser</span>
+  </footer>
+
+</div>
+
+
+<!-- ── Dialog (shown by Delete…) ── -->
+<div class="backdrop" id="confirmDlg" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+    <div class="dialog-head"><h2 id="dlgTitle">Delete document?</h2></div>
+    <div class="dialog-body"><p style="margin: 0;">“First document” will be deleted. This can't be undone.</p></div>
+    <div class="dialog-foot">
+      <button class="btn" type="button" data-act="cancel">Cancel</button>
+      <span class="ring"><button class="btn danger" type="button" data-act="ok">Delete</button></span>
+    </div>
+  </div>
+</div>
+
+
+<script>
+'use strict';
+
+const APP_VERSION = 1;
+const STORE = 'new_tool';           // prefix for this tool's localStorage keys — change it
+
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem(STORE + '.' + k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(STORE + '.' + k, v); } catch {} },
+};
+
+$('appVer').textContent = 'v' + APP_VERSION;
+const setStatus = (text) => { $('statusLeft').textContent = text; };
+
+
+// ── Sidebar toggle: aria-expanded always matches the sidebar (the theme shows it held down) ──
+(function () {
+  const side = $('side'), btn = $('sideToggle');
+  const narrow = () => matchMedia('(max-width: 650px)').matches;
+  function show(open, remember) {
+    side.classList.toggle('collapsed', !open);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (remember && !narrow()) store.set('sideOpen', open ? '1' : '0');
+  }
+  btn.addEventListener('click', () => show(side.classList.contains('collapsed'), true));
+  // narrow screens start closed and close again on Escape or a click outside
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && narrow() && !side.classList.contains('collapsed')) show(false); });
+  document.addEventListener('pointerdown', (e) => { if (narrow() && !side.contains(e.target) && !btn.contains(e.target)) show(false); });
+  show(narrow() ? false : store.get('sideOpen') !== '0');
+})();
+
+
+// ── Settings menu (gear at the right end of the title bar) ──
+(function () {
+  const wrap = $('settings'), btn = $('settingsBtn'), menu = $('settingsMenu');
+
+  // Up/Down stops: the theme switch (one stop, on its current choice), then each item
+  const items = () => {
+    const theme = menu.querySelector('.theme-choice button.on') || menu.querySelector('.theme-choice button');
+    return (theme ? [theme] : []).concat([...menu.querySelectorAll('[role="menuitem"]')].filter((b) => !b.disabled));
+  };
+  function place() {             // keep it on screen in a narrow window
+    menu.style.right = '';
+    const r = menu.getBoundingClientRect();
+    if (r.left < 8) menu.style.right = (r.left - 8) + 'px';
+  }
+  function openMenu() {
+    menu.hidden = false; btn.setAttribute('aria-expanded', 'true'); place();
+    const first = items()[0]; if (first) first.focus();
+  }
+  function closeMenu(refocus) {
+    if (menu.hidden) return;
+    menu.hidden = true; btn.setAttribute('aria-expanded', 'false');
+    if (refocus) btn.focus();
+  }
+
+  btn.addEventListener('click', () => { menu.hidden ? openMenu() : closeMenu(true); });
+  // Choosing an item closes the menu (theme clicks are stopped by the theme script)
+  menu.addEventListener('click', (e) => { if (e.target.closest('[role="menuitem"]')) closeMenu(true); });
+  document.addEventListener('click', (e) => {
+    if (menu.hidden || wrap.contains(e.target)) return;
+    const a = document.activeElement;
+    closeMenu(!a || a === document.body || wrap.contains(a));
+  });
+  wrap.addEventListener('focusout', (e) => { if (e.relatedTarget && !wrap.contains(e.relatedTarget)) closeMenu(false); });
+  menu.addEventListener('keydown', (e) => {
+    const list = items(), a = document.activeElement;
+    const i = a && a.closest('.theme-choice') ? 0 : list.indexOf(a);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const next = list[(i + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length] || list[0];
+      if (next) next.focus();
+    } else if (e.key === 'Home' || e.key === 'End') {
+      e.preventDefault();
+      const next = e.key === 'Home' ? list[0] : list[list.length - 1];
+      if (next) next.focus();
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !menu.hidden) { e.preventDefault(); e.stopPropagation(); closeMenu(true); }
+  }, true);
+  addEventListener('resize', () => { if (!menu.hidden) place(); });
+})();
+
+$('backupBtn').addEventListener('click', () => setStatus('Back up: wire this to your own export'));
+$('restoreBtn').addEventListener('click', () => setStatus('Restore: wire this to your own import'));
+
+
+// ── Switches: one .on button, pressed look ──
+document.querySelectorAll('.seg:not(.theme-choice)').forEach((seg) => {
+  seg.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    seg.querySelectorAll('button').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+    setStatus(b.textContent + ' selected');
+  });
+});
+
+// ── Tabs ──
+document.querySelectorAll('.tabs').forEach((tabs) => {
+  tabs.addEventListener('click', (e) => {
+    const t = e.target.closest('.tab'); if (!t) return;
+    tabs.querySelectorAll('.tab').forEach((x) => { x.classList.toggle('on', x === t); x.setAttribute('aria-selected', x === t ? 'true' : 'false'); });
+  });
+});
+
+// ── Help: toggles a panel in a real tool; aria-expanded shows it pressed ──
+$('helpBtn').addEventListener('click', () => {
+  const on = $('helpBtn').getAttribute('aria-expanded') !== 'true';
+  $('helpBtn').setAttribute('aria-expanded', on ? 'true' : 'false');
+  setStatus(on ? 'Help open' : 'Ready');
+});
+
+$('runBtn').addEventListener('click', () => setStatus('Calculated at ' + new Date().toLocaleTimeString()));
+
+
+// ── Dialog: Escape or Cancel closes, focus returns to the button that opened it ──
+(function () {
+  const dlg = $('confirmDlg');
+  let opener = null;
+  function open(from) { opener = from; dlg.hidden = false; dlg.querySelector('[data-act="cancel"]').focus(); }
+  function close() { dlg.hidden = true; if (opener) opener.focus(); }
+  $('deleteBtn').addEventListener('click', (e) => open(e.currentTarget));
+  dlg.addEventListener('click', (e) => {
+    const act = e.target.closest('[data-act]'); if (act) { if (act.dataset.act === 'ok') setStatus('Deleted'); close(); }
+    else if (e.target === dlg) close();
+  });
+  dlg.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
+})();
+</script>
+
+</body>
+</html>
