@@ -4308,6 +4308,26 @@ if (typeof module !== 'undefined') module.exports = Engine;
   }
 
 
+  // A new deck: no geometry yet (spans, beams, carriageway, footways and
+  // points are left for the user); material, slab, model and loading keep
+  // their usual starting values.
+  function emptyDeck() {
+    const d = defaultDeck();
+    return {
+      ...d,
+      name: '',
+      spans: [],
+      beams: [],
+      carriageway: { left: null, right: null },
+      footways: [],
+      points: [],
+    };
+  }
+
+
+  const isEmptyDeck = d => !(d.spans && d.spans.length) && !(d.beams && d.beams.length) && !(d.points && d.points.length);
+
+
   function defaultLoads() {
     return JSON.parse(JSON.stringify(Engine.UK_NA_LOADS));
   }
@@ -4888,8 +4908,8 @@ if (typeof module !== 'undefined') module.exports = Engine;
     const d = state.deck;
     const L = deckLength();
 
-    $('spanNote').textContent = `${d.spans.length} span${d.spans.length > 1 ? 's' : ''}, ${fmt(L, 2)} m`;
-    $('beamNote').textContent = `${d.beams.length} beam${d.beams.length > 1 ? 's' : ''}`;
+    $('spanNote').textContent = d.spans.length ? `${d.spans.length} span${d.spans.length > 1 ? 's' : ''}, ${fmt(L, 2)} m` : 'None yet';
+    $('beamNote').textContent = d.beams.length ? `${d.beams.length} beam${d.beams.length > 1 ? 's' : ''}` : 'None yet';
     $('pointNote').textContent = `${d.points.length}`;
 
     const w = d.carriageway.right - d.carriageway.left;
@@ -4901,7 +4921,9 @@ if (typeof module !== 'undefined') module.exports = Engine;
         (lanes.remaining > 1e-6 ? `, remaining area ${fmt(lanes.remaining, 2)} m` : ', no remaining area');
     }
     else {
-      $('laneNote').textContent = 'Carriageway width must be positive.';
+      $('laneNote').textContent = Number.isFinite(d.carriageway.left) && Number.isFinite(d.carriageway.right)
+        ? 'Carriageway width must be positive.'
+        : 'Enter the carriageway edges.';
     }
   }
 
@@ -4918,7 +4940,9 @@ if (typeof module !== 'undefined') module.exports = Engine;
 
     const L = deckLength();
 
-    if (!d.spans.length || !d.spans.every(v => v > 0)) problems.push('Span lengths must be positive.');
+    if (!d.spans.length) problems.push('Enter the span lengths.');
+    else if (!d.spans.every(v => v > 0)) problems.push('Span lengths must be positive.');
+    if (!d.beams.length) problems.push('Add at least one beam.');
     if (!(d.E > 0) || !(d.G > 0)) problems.push('E and G must be positive.');
     if (!(d.mesh > 0)) problems.push('The element length must be positive.');
 
@@ -6539,6 +6563,11 @@ if (typeof module !== 'undefined') module.exports = Engine;
 
     // Results are not stored: run straight away (it shows the usual
     // running state, or the first problem with the inputs)
+    if (isEmptyDeck(state.deck)) {
+      setStatus('New deck: enter the spans, beams, carriageway and points, then Run.');
+      return;
+    }
+
     setStatus(state.hasLock ? 'Ready' : 'Read only: open for editing in another window');
     run();
   }
@@ -6873,8 +6902,8 @@ if (typeof module !== 'undefined') module.exports = Engine;
       const count = [...state.docs.values()].filter(d => d.projectId === state.projectId).length;
       const name = await promptDialog('New deck', 'Deck name', 'Deck ' + (count + 1));
       if (!name) return;
-      // A new deck starts from the example deck, ready to edit
-      const doc = createDoc(state.projectId, name, { deck: defaultDeck(), loads: defaultLoads(), factor: 1 });
+      // A new deck starts empty: the user enters the spans, beams and so on
+      const doc = createDoc(state.projectId, name, { deck: { ...emptyDeck(), name }, loads: defaultLoads(), factor: 1 });
       openDoc(doc.id);
       return;
     }
