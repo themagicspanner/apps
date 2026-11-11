@@ -1542,6 +1542,7 @@ fieldset.bare {
   --sx-dim:          #57606a;                  /* dimensions               */
   --sx-mesh:         #24292f;
   --sx-select:       #0969da;                  /* the chosen part          */
+  --sx-anchor:       #bc4c00;                  /* its anchor and x′ / y′   */
   --sx-pna:          #1a7f37;                  /* plastic neutral axes     */
   --sx-principal:    #8250df;                  /* u-u and v-v              */
   --sx-point:        #cf222e;
@@ -2270,6 +2271,7 @@ select.cell {
   --sx-dim:          #9198a1;
   --sx-mesh:         #d1d7e0;
   --sx-select:       #4493f8;
+  --sx-anchor:       #f0883e;
   --sx-pna:          #3fb950;
   --sx-principal:    #ab7df8;
   --sx-point:        #f85149;
@@ -2460,7 +2462,7 @@ select.cell {
    ========================================================================== */
 
 
-const APP_VERSION = 6;
+const APP_VERSION = 7;
 
 const KEY = 'secprops';
 
@@ -6845,7 +6847,91 @@ function drawSection() {
     out.push(svgText(sx + 7, sy - 6, p.name, 'font-size="11" style="fill:var(--sx-point-text)" font-weight="600"'));
   }
 
+  // The selected part's anchor, as a small x′ / y′ origin turned with the part
+
+  const selPart = state.data.parts.find(p => p.id === state.selectedPartId);
+
+  if (selPart && !selPart.hidden) out.push(anchorSvg(selPart));
+
   svg.innerHTML = out.join('');
+}
+
+
+// The anchor of a part: where its anchor point sits (x, y), with the part's
+// own x′ and y′ directions turned through its rotation. When it is turned,
+// a dashed line along the global x direction and an arc show the angle.
+// Drawn in screen units, so it stays the same size at any zoom.
+function anchorSvg(part) {
+
+  const [sx, sy] = toScreen(Number(part.x) || 0, Number(part.y) || 0);
+  const rot = Number(part.rot) || 0;
+  const a = rot * Math.PI / 180;
+
+  // Screen y runs down, so a world direction (c, s) is (c, -s) on screen.
+  const ux = Math.cos(a), uy = -Math.sin(a);     // x′
+  const vx = uy, vy = -ux;                        // y′, 90° anticlockwise of x′: on screen (−sin, −cos)
+
+  const L = 34;                                   // arm length
+  const ink = 'style="stroke:var(--sx-anchor)"';
+  const halo = 'paint-order="stroke" stroke-width="3" style="fill:var(--sx-anchor);stroke:var(--sx-paper)"';
+  const out = ['<g class="anchor-mark" pointer-events="none">'];
+
+  const arrow = (dx, dy) => {
+    const tx = sx + dx * L, ty = sy + dy * L;
+    const hx = -dy, hy = dx;                      // across the arm
+    return svgLine(sx, sy, tx, ty, ink + ' stroke-width="1.5" stroke-linecap="round"') +
+      '<path d="M' + tx.toFixed(1) + ' ' + ty.toFixed(1) +
+      'L' + (tx - dx * 7 + hx * 3.5).toFixed(1) + ' ' + (ty - dy * 7 + hy * 3.5).toFixed(1) +
+      'L' + (tx - dx * 7 - hx * 3.5).toFixed(1) + ' ' + (ty - dy * 7 - hy * 3.5).toFixed(1) + 'Z" style="fill:var(--sx-anchor)"/>';
+  };
+
+  // Angle from global x, when the part is turned
+  const turned = Math.abs(((rot % 360) + 360) % 360) > 1e-9;
+
+  if (turned) {
+    out.push(svgLine(sx, sy, sx + L + 10, sy, ink + ' stroke-width="1" stroke-dasharray="3 3" opacity="0.7"'));
+    // The short way round from global x to x′: anticlockwise for a positive
+    // angle, clockwise for a negative one (screen y is flipped, so the SVG
+    // sweep flag is 0 for anticlockwise).
+    let d = ((rot % 360) + 540) % 360 - 180;      // −180 … 180
+    if (d === -180) d = 180;
+    const R = 20;
+    const ex = sx + R * Math.cos(a), ey = sy - R * Math.sin(a);
+    out.push('<path d="M' + (sx + R).toFixed(1) + ' ' + sy.toFixed(1) + 'A' + R + ' ' + R + ' 0 0 ' + (d > 0 ? 0 : 1) + ' ' +
+             ex.toFixed(1) + ' ' + ey.toFixed(1) + '" fill="none" ' + ink + ' stroke-width="1"/>');
+    // The angle, halfway round the arc; for a small angle that would sit on
+    // the arms, so it goes by the end of the dashed line, on the far side.
+    let lx, ly, anchorAt = 'middle';
+    if (Math.abs(d) >= 40) {
+      const half = (d / 2) * Math.PI / 180;
+      lx = sx + (R + 13) * Math.cos(half); ly = sy - (R + 13) * Math.sin(half) + 4;
+    } else {
+      lx = sx + L + 14; ly = sy + (d > 0 ? 14 : -6); anchorAt = 'start';
+    }
+    out.push(svgText(lx, ly, fmtAngle(rot), 'font-size="11" text-anchor="' + anchorAt + '" ' + halo));
+  }
+
+  out.push(arrow(ux, uy));
+  out.push(arrow(vx, vy));
+
+  // Labels just past the arrow tips
+  out.push(svgText(sx + ux * (L + 9), sy + uy * (L + 9) + 4, 'x′', 'font-size="11" font-style="italic" text-anchor="middle" ' + halo));
+  out.push(svgText(sx + vx * (L + 9), sy + vy * (L + 9) + 4, 'y′', 'font-size="11" font-style="italic" text-anchor="middle" ' + halo));
+
+  // The anchor point itself
+  out.push('<circle cx="' + sx.toFixed(1) + '" cy="' + sy.toFixed(1) + '" r="3.5" style="fill:var(--sx-paper);stroke:var(--sx-anchor)" stroke-width="1.5"/>');
+
+  out.push('</g>');
+
+  return out.join('');
+}
+
+
+function fmtAngle(deg) {
+
+  const r = Math.round(deg * 10) / 10;
+
+  return (Number.isInteger(r) ? String(r) : r.toFixed(1)) + '°';
 }
 
 
