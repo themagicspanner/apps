@@ -1,0 +1,6039 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deck Influence</title>
+<script>
+/* Work Tools theme: Soft Platinum (default), GitHub light or GitHub dark.
+   Each tool keeps its own choice (localStorage "worktools.theme:<file name>",
+   value "github" or "github-dark"; anything else means Platinum). A tool
+   that has never been set falls back to the old shared "worktools.theme".
+   Runs in the <head> so the page draws in the right theme straight away.
+   The tool's settings menu holds an element with [data-theme-choice];
+   this script fills it with the Platinum / Light / Dark switch. */
+(function () {
+  var file = (location.pathname.split('/').pop() || 'index').replace(/\.html?$/i, '');
+  var KEY = 'worktools.theme:' + file, OLD = 'worktools.theme';
+  function valid(v) { return v === 'github' || v === 'github-dark' ? v : 'platinum'; }
+  function read() {
+    try {
+      var v = localStorage.getItem(KEY);
+      return valid(v !== null ? v : localStorage.getItem(OLD));
+    } catch (e) { return 'platinum'; }
+  }
+  function apply(theme) {
+    var root = document.documentElement;
+    if (theme === 'platinum') { if (root.hasAttribute('data-theme')) root.removeAttribute('data-theme'); }
+    else if (root.getAttribute('data-theme') !== theme) root.setAttribute('data-theme', theme);
+    var buttons = document.querySelectorAll('[data-theme-choice] button');
+    for (var i = 0; i < buttons.length; i++) {
+      var on = buttons[i].getAttribute('data-choice') === theme;
+      buttons[i].classList.toggle('on', on);
+      buttons[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+  function set(theme) {
+    theme = valid(theme);
+    try { localStorage.setItem(KEY, theme); } catch (e) {}
+    apply(theme);
+  }
+  window.WorkToolsTheme = { get: read, set: set, key: KEY };
+  apply(read());
+  // The same tool open in another tab changed its theme
+  window.addEventListener('storage', function (e) { if (e.key === KEY) apply(read()); });
+  document.addEventListener('DOMContentLoaded', function () {
+    var slots = document.querySelectorAll('[data-theme-choice]');
+    for (var i = 0; i < slots.length; i++) {
+      var slot = slots[i];
+      if (slot.querySelector('button')) continue;
+      slot.classList.add('seg', 'theme-choice');
+      slot.setAttribute('role', 'group');
+      slot.setAttribute('aria-label', 'Theme');
+      slot.innerHTML = '<button type="button" data-choice="platinum">Platinum</button>' +
+                       '<button type="button" data-choice="github">Light</button>' +
+                       '<button type="button" data-choice="github-dark">Dark</button>';
+      slot.addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-choice]');
+        if (!b) return;
+        e.stopPropagation();          // choosing a theme keeps the menu open
+        set(b.getAttribute('data-choice'));
+      });
+    }
+    apply(read());
+  });
+})();
+</script>
+
+<!-- Three.js for the 3D view (needs an internet connection; the plan view works without it) -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+<style>
+/* ==========================================================================
+
+   SOFT PLATINUM THEME — v2  (Nov 2026)
+
+   Shared look for the Work Tools suite. GitHub light colours and type,
+   with a gently physical finish borrowed from Mac OS 9 "Platinum":
+   raised buttons and panels, sunken wells and fields, a ring round the
+   default button, a plain left-aligned title bar, striped meters.
+
+   v2: title bar is left-aligned with no grooves or logo; sidebar toggle
+   (.side-toggle) stays held down while the sidebar is showing.
+
+   --------------------------------------------------------------------------
+   HOW TO USE
+   --------------------------------------------------------------------------
+
+   The tools are single files with no build step, so this whole file is
+   pasted into the tool's <style> block, at the top, before the tool's own
+   rules. Keep the version line above so it is clear which theme a tool is
+   on. When the theme changes, bump the version and re-paste.
+
+   Everything is driven by the --sp-* variables in section 1. Change a
+   colour there, not in the component rules.
+
+   Class names are plain and readable (.btn, .card, .well ...). When
+   converting an older tool, remove its own rules for those classes so
+   the two sets do not fight.
+
+   Light source: from above. Two recipes are used throughout:
+
+     raised  = white top highlight + soft shadow underneath
+     sunken  = soft inner shadow at the top
+
+   Keep FLAT (do not theme): 3D viewports, canvases, very dense data
+   tables, and printed output (section 16 strips the finish for print).
+
+   --------------------------------------------------------------------------
+   MARKUP CHEAT SHEET
+   --------------------------------------------------------------------------
+
+   App shell
+
+     <div class="app">
+       <header class="titlebar">
+         <button class="btn side-toggle" aria-expanded="true" aria-controls="side"
+                 aria-label="Show or hide the sidebar" title="Sidebar"> svg </button>
+         <div class="brand">Tool name<span class="ver">v12</span></div>
+         ... tool controls ...
+         <div class="spacer"></div>
+         <button class="btn">Export</button>
+       </header>
+       <div class="body">
+         <nav class="side"> ... </nav>
+         <main class="main"> ... </main>
+       </div>
+       <footer class="status"><span>Saved</span><span>Code ref</span></footer>
+     </div>
+
+     The title bar reads left to right: sidebar toggle (only if the tool
+     has a sidebar), name and version, then the tool's controls. No logo,
+     no grooves. Every tool has a status bar.
+
+   Sidebar toggle (the panel icon; keep aria-expanded in step with the sidebar)
+
+     <button class="btn side-toggle" aria-expanded="true" aria-controls="side"
+             aria-label="Show or hide the sidebar" title="Sidebar">
+       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
+            aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+     </button>
+
+   Buttons
+
+     <button class="btn">Reset</button>
+     <button class="btn primary">Calculate</button>
+     <button class="btn danger">Delete</button>
+     <button class="btn sm">New</button>
+     <span class="ring"><button class="btn primary">Calculate</button></span>
+                                            ^ default button (what Enter does)
+
+   Switches (segmented control)
+
+     <div class="seg" role="group" aria-label="Member type">
+       <button class="on" aria-pressed="true">Beam</button>
+       <button aria-pressed="false">Slab</button>
+     </div>
+
+   Sidebar list
+
+     <nav class="side">
+       <div class="side-head"><span>Projects</span><button class="btn sm">New</button></div>
+       <div class="well">
+         <div class="proj">Project name</div>
+         <a class="doc active" href="#">Document</a>
+       </div>
+     </nav>
+
+   Card with fields
+
+     <section class="card">
+       <h3>Section</h3>
+       <div class="card-body">
+         <div class="fields">
+           <div class="field">
+             <label for="b">Width b</label>
+             <div class="inp"><input id="b" value="300"><span class="unit">mm</span></div>
+           </div>
+         </div>
+       </div>
+     </section>
+
+   Results table in a well, with a meter and status badge
+
+     <h3>Results<span class="badge ok"><span class="lamp"></span>All checks pass</span></h3>
+     <div class="well">
+       <table class="table">
+         <tr><td>Bending</td><td class="num">0.79<div class="meter"><span style="width: 79%"></span></div></td></tr>
+       </table>
+     </div>
+
+     Badge / meter states:  ok (green, default) · warn (amber) · fail (red)
+       <span class="badge warn"> ... </span>      <div class="meter fail"> ... </div>
+
+   Tabs
+
+     <div class="tabs" role="tablist">
+       <button class="tab on" role="tab" aria-selected="true">Inputs</button>
+       <button class="tab" role="tab" aria-selected="false">Results</button>
+     </div>
+     <div class="tab-panel"> ... </div>
+
+   Menu (dropdown / popover)
+
+     <div class="menu" role="menu">
+       <button role="menuitem">Open…</button>
+       <div class="menu-sep"></div>
+       <button role="menuitem">Export DXF</button>
+     </div>
+
+   Dialog
+
+     <div class="backdrop">
+       <div class="dialog" role="dialog" aria-labelledby="dlg-title">
+         <div class="dialog-head"><h2 id="dlg-title">Save as</h2></div>
+         <div class="dialog-body"> ... </div>
+         <div class="dialog-foot">
+           <button class="btn">Cancel</button>
+           <span class="ring"><button class="btn primary">Save</button></span>
+         </div>
+       </div>
+     </div>
+
+   ========================================================================== */
+
+
+
+
+/* ==========================================================================
+   1. VARIABLES
+   ========================================================================== */
+
+:root {
+
+  /* ----- Type ----- */
+
+  --sp-font:       -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  --sp-font-mono:  ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sp-size:       14px;
+  --sp-size-small: 13px;
+  --sp-size-tiny:  12px;
+
+
+  /* ----- Surfaces (back to front) ----- */
+
+  --sp-ground:     #e4e8ec;   /* behind everything                        */
+  --sp-chrome:     #eceff2;   /* sidebars, title / status bars            */
+  --sp-panel:      #f7f8fa;   /* cards, dialogs                           */
+  --sp-well:       #ffffff;   /* sunken lists, tables, fields             */
+  --sp-pressed:    #dfe4e9;   /* a button or switch that is held down     */
+
+
+  /* ----- Outlines ----- */
+
+  --sp-line:        #c3cad2;  /* panels, wells, bars                      */
+  --sp-line-card:   #c8ced5;  /* cards                                    */
+  --sp-line-ctrl:   #aab2bb;  /* buttons, switches                        */
+  --sp-line-field:  #b4bcc6;  /* text fields                              */
+  --sp-line-soft:   #d5dbe1;  /* etched divider under card headings       */
+  --sp-line-row:    #eef1f4;  /* table rows                               */
+  --sp-ring:        #8f99a4;  /* default-button ring                      */
+
+
+  /* ----- Text ----- */
+
+  --sp-text:        #1f2328;
+  --sp-text-label:  #3d4650;  /* headings in chrome, table headers        */
+  --sp-text-muted:  #59636e;
+
+
+  /* ----- Accents (GitHub) ----- */
+
+  --sp-accent:        #0969da;   /* links, focus, checkboxes              */
+  --sp-accent-text:   #0550ae;   /* the chosen switch, link hover         */
+  --sp-selection:     #d6e7fb;   /* selected list row                     */
+  --sp-selection-hov: #f0f4f8;   /* hovered list row                      */
+
+  --sp-green:         #1f883d;   /* primary action                        */
+  --sp-green-top:     #2c974b;
+  --sp-green-line:    #1a7536;
+  --sp-green-text:    #116329;
+
+  --sp-amber:         #bf8700;
+  --sp-amber-text:    #7d4e00;
+
+  --sp-red:           #cf222e;
+  --sp-red-text:      #a40e26;
+
+
+  /* ----- Depth ----- */
+
+  --sp-highlight:     inset 0 1px 0 #ffffff;
+
+  --sp-raised:        inset 0 1px 0 #ffffff,
+                      0 1px 2px rgba(20, 30, 40, 0.12);
+
+  --sp-sunken:        inset 0 1px 2px rgba(20, 30, 40, 0.10);
+
+  --sp-held:          inset 0 1px 3px rgba(20, 30, 40, 0.16);
+
+  --sp-card-shadow:   inset 0 1px 0 #ffffff,
+                      0 1px 2px rgba(20, 30, 40, 0.06),
+                      0 3px 8px rgba(20, 30, 40, 0.06);
+
+  --sp-float-shadow:  inset 0 1px 0 #ffffff,
+                      0 6px 16px rgba(20, 30, 40, 0.18);
+
+  --sp-dialog-shadow: inset 0 1px 0 #ffffff,
+                      0 12px 32px rgba(20, 30, 40, 0.25);
+
+  --sp-focus:         0 0 0 3px rgba(9, 105, 218, 0.2);
+
+  --sp-face:          linear-gradient(#ffffff, #eef1f4);   /* button face */
+  --sp-face-hover:    linear-gradient(#ffffff, #f4f6f8);
+
+
+  /* ----- Corners ----- */
+
+  --sp-r-ctrl:   5px;   /* buttons, switches, wells */
+  --sp-r-card:   6px;   /* cards, menus             */
+  --sp-r-field:  4px;   /* text fields              */
+  --sp-r-dialog: 8px;
+}
+
+
+
+
+/* ==========================================================================
+   2. BASE
+   ========================================================================== */
+
+body {
+  margin: 0;
+  font-family: var(--sp-font);
+  font-size: var(--sp-size);
+  line-height: 1.45;
+  color: var(--sp-text);
+  background: var(--sp-ground);
+}
+
+a       { color: var(--sp-accent); }
+a:hover { color: var(--sp-accent-text); }
+
+:focus-visible {
+  outline: 2px solid var(--sp-accent);
+  outline-offset: 1px;
+}
+
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+  accent-color: var(--sp-accent);
+}
+
+code, kbd, .mono {
+  font-family: var(--sp-font-mono);
+  font-size: 0.92em;
+}
+
+kbd {
+  padding: 0 5px;
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: 4px;
+  background: var(--sp-face);
+  box-shadow: var(--sp-raised);
+}
+
+
+
+
+/* ==========================================================================
+   3. APP SHELL
+   ========================================================================== */
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--sp-ground);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.main {
+  flex: 999 1 560px;
+  min-width: 0;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.spacer { flex: 1; }
+
+
+
+
+/* ==========================================================================
+   4. TITLE BAR
+   ========================================================================== */
+
+.titlebar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 7px 12px;
+  background: linear-gradient(#f9fafb, var(--sp-chrome));
+  border-bottom: 1px solid var(--sp-line);
+  box-shadow: var(--sp-highlight), 0 1px 3px rgba(20, 30, 40, 0.06);
+}
+
+/* Name and version sit at the left, straight after the sidebar toggle */
+.brand {
+  flex: none;
+  margin-right: 6px;
+  font-weight: 600;
+  font-size: var(--sp-size);
+  padding: 0 2px;
+  white-space: nowrap;
+}
+
+.ver {
+  margin-left: 6px;
+  font-weight: 500;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+
+
+
+/* ==========================================================================
+   5. BUTTONS
+   ========================================================================== */
+
+.btn,
+.icon-btn {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  font-weight: 500;
+  color: var(--sp-text);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-ctrl);
+  padding: 4px 14px;
+  min-height: 30px;
+  box-shadow: var(--sp-raised);
+  cursor: pointer;
+}
+
+.btn:hover,
+.icon-btn:hover {
+  background: var(--sp-face-hover);
+}
+
+/* Pressed: darkens and drops 1 px */
+.btn:active,
+.icon-btn:active {
+  transform: translateY(1px);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+.btn:disabled,
+.icon-btn:disabled {
+  color: var(--sp-text-muted);
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
+  background: var(--sp-face);
+  box-shadow: var(--sp-highlight);
+}
+
+.icon-btn {
+  width: 30px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+}
+
+.btn.sm {
+  min-height: 24px;
+  padding: 1px 8px;
+  font-size: var(--sp-size-tiny);
+}
+
+
+/* ----- Sidebar toggle: held down while the sidebar is showing ----- */
+
+.btn.side-toggle,
+.icon-btn.side-toggle {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+
+.side-toggle svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.btn.side-toggle[aria-expanded="true"],
+.icon-btn.side-toggle[aria-expanded="true"] {
+  color: var(--sp-accent-text);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+
+/* ----- Primary (green) ----- */
+
+.btn.primary {
+  color: #ffffff;
+  font-weight: 600;
+  background: linear-gradient(var(--sp-green-top), var(--sp-green));
+  border-color: var(--sp-green-line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2),
+              0 1px 2px rgba(20, 30, 40, 0.18);
+}
+
+.btn.primary:hover {
+  background: linear-gradient(#30a050, #22903f);
+}
+
+.btn.primary:active {
+  background: #1c7c38;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+
+/* ----- Danger (red text, red when pressed) ----- */
+
+.btn.danger {
+  color: var(--sp-red-text);
+}
+
+.btn.danger:active {
+  color: #ffffff;
+  background: var(--sp-red);
+  border-color: #a40e26;
+}
+
+
+/* ----- Default-button ring: wrap the button that Enter triggers ----- */
+
+.ring {
+  display: inline-flex;
+  padding: 2px;
+  border: 1.5px solid var(--sp-ring);
+  border-radius: 8px;
+  box-shadow: inset 0 1px 1px rgba(20, 30, 40, 0.08), 0 1px 0 #ffffff;
+}
+
+
+
+
+/* ==========================================================================
+   6. SWITCHES (segmented control) and TOOLBAR
+   ========================================================================== */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.seg {
+  display: inline-flex;
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: 0 1px 2px rgba(20, 30, 40, 0.12);
+}
+
+.seg button {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 4px 14px;
+  min-height: 30px;
+  margin-left: -1px;
+  border: 1px solid var(--sp-line-ctrl);
+  background: var(--sp-face);
+  color: var(--sp-text);
+  box-shadow: var(--sp-highlight);
+  cursor: pointer;
+}
+
+.seg button:first-child { margin-left: 0; border-radius: var(--sp-r-ctrl) 0 0 var(--sp-r-ctrl); }
+.seg button:last-child  { border-radius: 0 var(--sp-r-ctrl) var(--sp-r-ctrl) 0; }
+
+.seg button:hover { background: var(--sp-face-hover); }
+
+/* The chosen option stays held down */
+.seg button.on {
+  color: var(--sp-accent-text);
+  font-weight: 600;
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--sp-size-small);
+}
+
+.check input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+
+
+
+
+/* ==========================================================================
+   7. SIDEBAR and LISTS
+   ========================================================================== */
+
+.side {
+  flex: 1 1 240px;
+  background: var(--sp-chrome);
+  border-right: 1px solid var(--sp-line);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.7);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-label);
+}
+
+.side .well {
+  flex: 1;
+  padding: 4px;
+}
+
+.proj {
+  padding: 8px 8px 2px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-muted);
+}
+
+.doc {
+  display: block;
+  padding: 4px 8px 4px 16px;
+  border-radius: 3px;
+  color: var(--sp-text);
+  text-decoration: none;
+}
+
+.doc:hover  { background: var(--sp-selection-hov); color: var(--sp-text); }
+.doc.active { background: var(--sp-selection); font-weight: 600; }
+
+
+
+
+/* ==========================================================================
+   8. WELLS (sunken white areas for lists and tables)
+   ========================================================================== */
+
+.well {
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line);
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+  overflow: auto;
+}
+
+
+
+
+/* ==========================================================================
+   9. CARDS
+   ========================================================================== */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.card {
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-card);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-card-shadow);
+}
+
+/* Heading with an etched line beneath (dark line + white line) */
+.card h3 {
+  margin: 0 12px;
+  padding: 9px 2px 7px;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+.card-body { padding: 14px; }
+
+
+
+
+/* ==========================================================================
+   10. FIELDS
+   ========================================================================== */
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.field label {
+  display: block;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+/* The box. Holds an <input> or <select>, plus an optional .unit */
+.inp {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 8px;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-field);
+  border-radius: var(--sp-r-field);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+}
+
+.inp:focus-within {
+  border-color: var(--sp-accent);
+  box-shadow: var(--sp-sunken), var(--sp-focus);
+}
+
+.inp input,
+.inp select,
+.inp textarea {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  padding: 4px 0;
+}
+
+.inp textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+
+.unit {
+  margin-left: 6px;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+/* A field that is calculated, not typed */
+.inp.readonly {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+
+
+
+/* ==========================================================================
+   11. TABLES
+   ========================================================================== */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--sp-size-small);
+}
+
+.table th {
+  text-align: left;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-label);
+  padding: 5px 12px;
+  background: linear-gradient(#fbfcfd, #eef1f4);
+  border-bottom: 1px solid #d0d6dc;
+  border-right: 1px solid #e1e5ea;
+  box-shadow: var(--sp-highlight);
+}
+
+.table th:last-child { border-right: 0; }
+
+.table td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--sp-line-row);
+}
+
+.table tr:last-child td { border-bottom: 0; }
+
+.table tbody tr:hover td { background: #f8fafc; }
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dense tables: drop the header bevel so the data stays quiet */
+.table.flat th {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+
+
+
+/* ==========================================================================
+   12. METERS and STATUS BADGES
+   ========================================================================== */
+
+/* Utilisation / progress: a groove with a striped bar in it.
+   Set the bar's width inline:  <span style="width: 79%"></span> */
+
+.meter {
+  height: 9px;
+  margin-top: 3px;
+  padding: 1px;
+  box-sizing: border-box;
+  background: #eef1f4;
+  border: 1px solid var(--sp-line);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 1px rgba(20, 30, 40, 0.08);
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  max-width: 100%;
+  border-radius: 2px;
+  background: repeating-linear-gradient(-45deg, #2ea043 0, #2ea043 5px, #3fb153 5px, #3fb153 10px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.meter.warn span {
+  background: repeating-linear-gradient(-45deg, #bf8700 0, #bf8700 5px, #d4a72c 5px, #d4a72c 10px);
+}
+
+.meter.fail span {
+  background: repeating-linear-gradient(-45deg, #cf222e 0, #cf222e 5px, #e5534b 5px, #e5534b 10px);
+}
+
+
+/* Badge: a status lamp on a small raised plate */
+
+.badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  line-height: 18px;
+  padding: 1px 8px 1px 6px;
+  border: 1px solid #c3d9c8;
+  border-radius: 4px;
+  color: var(--sp-green-text);
+  background: linear-gradient(#f8fbf9, #edf5ef);
+  box-shadow: var(--sp-highlight), 0 1px 1px rgba(20, 30, 40, 0.06);
+  white-space: nowrap;
+}
+
+.lamp {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #c3f7c8, #2ea043 65%);
+  box-shadow: 0 0 3px rgba(46, 160, 67, 0.5);
+}
+
+.badge.warn {
+  color: var(--sp-amber-text);
+  border-color: #e6d29a;
+  background: linear-gradient(#fffcf0, #fbf3d6);
+}
+
+.badge.warn .lamp {
+  background: radial-gradient(circle at 35% 35%, #fff1b3, #d4a72c 65%);
+  box-shadow: 0 0 3px rgba(191, 135, 0, 0.5);
+}
+
+.badge.fail {
+  color: var(--sp-red-text);
+  border-color: #f1b5b9;
+  background: linear-gradient(#fff8f8, #ffebe9);
+}
+
+.badge.fail .lamp {
+  background: radial-gradient(circle at 35% 35%, #ffc1c0, #cf222e 65%);
+  box-shadow: 0 0 3px rgba(207, 34, 46, 0.5);
+}
+
+
+
+
+/* ==========================================================================
+   13. TABS
+   ========================================================================== */
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--sp-line-card);
+}
+
+.tab {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 5px 14px;
+  margin-bottom: -1px;
+  color: var(--sp-text-muted);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-bottom-color: var(--sp-line-card);
+  border-radius: var(--sp-r-ctrl) var(--sp-r-ctrl) 0 0;
+  box-shadow: var(--sp-highlight);
+  cursor: pointer;
+}
+
+.tab:hover { color: var(--sp-text); }
+
+/* The open tab joins the panel beneath it */
+.tab.on {
+  position: relative;
+  z-index: 1;
+  color: var(--sp-text);
+  font-weight: 600;
+  background: var(--sp-panel);
+  border-color: var(--sp-line-card);
+  border-bottom-color: var(--sp-panel);
+}
+
+.tab-panel {
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-card);
+  border-top: 0;
+  border-radius: 0 0 var(--sp-r-card) var(--sp-r-card);
+  padding: 14px;
+}
+
+
+
+
+/* ==========================================================================
+   14. MENUS and DIALOGS (the only things with a real drop shadow)
+   ========================================================================== */
+
+.menu {
+  min-width: 180px;
+  padding: 4px;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-float-shadow);
+}
+
+.menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--sp-text);
+  cursor: pointer;
+}
+
+/* Platinum nod: menu items highlight in solid blue */
+.menu button:hover,
+.menu button:focus-visible {
+  color: #ffffff;
+  background: var(--sp-accent);
+  outline: none;
+}
+
+.menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(20, 30, 40, 0.25);
+}
+
+.dialog {
+  width: min(480px, 100%);
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-dialog);
+  box-shadow: var(--sp-dialog-shadow);
+  overflow: hidden;
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  background: linear-gradient(#f9fafb, var(--sp-chrome));
+  border-bottom: 1px solid var(--sp-line);
+}
+
+.dialog-head h2 {
+  margin: 0;
+  font-size: var(--sp-size);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dialog-body { padding: 16px; }
+
+.dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px 14px;
+}
+
+
+
+
+/* ==========================================================================
+   15. STATUS BAR
+   ========================================================================== */
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 12px;
+  font-size: var(--sp-size-tiny);
+  color: #4f5964;
+  background: linear-gradient(#eef1f4, var(--sp-ground));
+  border-top: 1px solid var(--sp-line);
+  box-shadow: var(--sp-highlight);
+}
+
+
+
+
+/* ==========================================================================
+   16. PRINT — strip the finish so calc sheets print clean
+   ========================================================================== */
+
+@media print {
+
+  body,
+  .app {
+    background: #ffffff;
+  }
+
+  .titlebar,
+  .side,
+  .status,
+  .toolbar,
+  .ring,
+  .menu,
+  .backdrop {
+    display: none !important;
+  }
+
+  .card,
+  .well,
+  .inp,
+  .btn,
+  .badge,
+  .meter,
+  .table th,
+  .tab-panel {
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  .card {
+    border-color: #999999;
+    break-inside: avoid;
+  }
+
+  .meter span {
+    background: #555555 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
+
+
+
+/* ==========================================================================
+   DECK INFLUENCE — own rules (sit on top of the Soft Platinum theme)
+   ========================================================================== */
+
+*{ box-sizing: border-box; }
+
+[hidden]{ display: none !important; }
+
+:root{
+  /* Plan canvas and 3D view. The script reads these (readColours) and
+     redraws when the theme changes; GitHub dark overrides them below. */
+  --di-bg:          #ffffff;           /* ground behind the plan / 3D clear colour */
+  --di-deck:        #f6f8fa;           /* deck surface                       */
+  --di-footway:     #eaeef2;           /* footway strips                     */
+  --di-edge:        #8c959f;           /* carriageway edges, deck outline    */
+  --di-foot-edge:   #c5ccd3;           /* footway edges (3D)                 */
+  --di-mesh:        rgba(87, 96, 106, 0.25);
+  --di-beam:        #57606a;
+  --di-beam-sel:    #0550ae;           /* the selected point's beam (3D)     */
+  --di-support:     #1f2328;
+  --di-point:       #0969da;           /* salient points                     */
+  --di-point-fill:  #ffffff;
+  --di-lane:        #0969da;
+  --di-tandem:      #1f2328;           /* tandem wheels and their labels     */
+  --di-note:        #59636e;           /* axis notes on the plan             */
+  --di-label-bg:    rgba(255, 255, 255, 0.9);
+  --di-hover-bg:    rgba(255, 255, 255, 0.85);
+
+  /* Influence surface: pale end → strong end, as "r, g, b" */
+  --di-adverse-lo:  255, 235, 230;
+  --di-adverse-hi:  209, 36, 47;
+  --di-relieve-lo:  240, 247, 255;
+  --di-relieve-hi:  9, 105, 218;
+
+  /* Legend swatches (match the surface above) */
+  --di-sw-adverse:  #d1242f;
+  --di-sw-unloaded: #ffb8a8;
+  --di-sw-relieve:  #6cb6ff;
+
+  /* 3D labels */
+  --di-label3d-bg:  rgba(255, 255, 255, 0.88);
+  --di-key:         #0550ae;
+  --di-key-line:    #54aeff;
+}
+
+
+/* ── App shell: title bar, inputs sidebar | plan and results, status bar ── */
+
+html, body{ height: 100%; }
+
+.app{ height: 100vh; min-height: 0; }
+
+.body{ position: relative; flex-wrap: nowrap; overflow: hidden; }
+
+.side{
+  flex: 0 0 360px;
+  width: 360px;
+  min-height: 0;
+  overflow: auto;
+  gap: 10px;
+}
+.side > .card{ flex: none; }
+.app.side-collapsed .side{ display: none; }
+
+.main{
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px;
+  gap: 12px;
+}
+
+.titlebar .deck-name{
+  flex: 0 1 240px;
+  min-width: 110px;
+  height: 30px;
+}
+.titlebar .deck-name input{ padding: 0; }
+
+.status span:last-child{ text-align: right; }
+.status .error{ color: var(--sp-red-text); }
+
+
+/* ── Small line icons ───────────────────────────────────────────────────── */
+
+.ic{ display: inline-block; flex: none; width: 16px; height: 16px; vertical-align: -3px; }
+.btn .ic{ margin: 0 4px 0 -2px; }
+.btn.sm{ display: inline-flex; align-items: center; }
+
+/* A .btn that stays held down while it is on (Pick on plan) */
+.btn.on{
+  color: var(--sp-accent-text);
+  font-weight: 600;
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+/* Smaller switch, for panel headings and the 3D tools */
+.seg.sm button{
+  min-height: 24px;
+  padding: 1px 10px;
+  font-size: var(--sp-size-tiny);
+}
+.seg button:disabled{
+  color: var(--sp-text-muted);
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Row action (remove): 24×24, transparent until hover */
+.row-btn{
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--sp-text-muted);
+  cursor: pointer;
+}
+.row-btn svg{ display: block; width: 16px; height: 16px; pointer-events: none; }
+.row-btn:hover{ color: var(--sp-red-text); background: var(--sp-pressed); }
+
+
+/* ── Sidebar cards that fold ─────────────────────────────────────────────── */
+
+details.card > summary{
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 12px;
+  padding: 9px 2px 8px;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+}
+details.card > summary::-webkit-details-marker{ display: none; }
+details.card > summary .ic{ margin-left: -3px; color: var(--sp-text-muted); transition: transform .15s; }
+details.card[open] > summary{
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+details.card[open] > summary .ic{ transform: rotate(90deg); }
+
+.summary-note{
+  margin-left: auto;
+  font-weight: 400;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+.side .card-body{
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px 12px;
+}
+
+
+/* ── Fields ─────────────────────────────────────────────────────────────── */
+
+.side .fields{ gap: 8px 12px; align-items: end; }
+.inp input[type="number"]{ width: 100%; text-align: right; font-variant-numeric: tabular-nums; }
+.inp:has(> input.bad){ border-color: var(--sp-red); }
+
+/* Cell fields: the editable tables, and the small inline fields */
+.fld,
+table.edit input,
+table.edit select{
+  font: inherit;
+  font-size: var(--sp-size-small);
+  color: var(--sp-text);
+  width: 100%;
+  min-width: 0;
+  min-height: 26px;
+  padding: 2px 6px;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-field);
+  border-radius: var(--sp-r-field);
+  box-shadow: var(--sp-sunken);
+}
+.fld:focus,
+table.edit input:focus,
+table.edit select:focus{
+  outline: none;
+  border-color: var(--sp-accent);
+  box-shadow: var(--sp-sunken), var(--sp-focus);
+}
+input.num{ text-align: right; font-variant-numeric: tabular-nums; }
+input.bad{ border-color: var(--sp-red); }
+select option{ color: var(--sp-text); background: var(--sp-well); }
+
+.row{
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.row > label{ flex: 1; font-size: var(--sp-size-small); }
+
+.note{
+  margin: 0;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+.readout{
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+  background: var(--sp-chrome);
+  border: 1px solid var(--sp-line-soft);
+  border-radius: var(--sp-r-ctrl);
+  padding: 4px 8px;
+}
+
+
+/* Equal-spacing row above the beam table */
+.beam-gen{
+  display: grid;
+  grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+.beam-gen .btn{ margin-bottom: 3px; }
+.beam-gen label{ white-space: nowrap; }
+
+
+/* Small tables in the sidebar */
+table.edit{
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--sp-size-small);
+}
+table.edit th{
+  text-align: left;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-label);
+  padding: 0 3px 4px;
+  white-space: nowrap;
+}
+table.edit td{ padding: 2px 3px; vertical-align: middle; }
+table.edit td.idx{
+  width: 30px;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+  white-space: nowrap;
+}
+table.edit td.del{ width: 28px; }
+table.edit.loads{ table-layout: fixed; }
+table.edit.loads th:first-child{ width: 46px; }
+table.edit.loads th{ white-space: normal; vertical-align: bottom; }
+
+
+/* ── Plan / 3D card ─────────────────────────────────────────────────────── */
+
+.panel{
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.plan-panel{ flex: 3 1 320px; min-height: 240px; }
+.results-panel{ flex: 2 1 220px; min-height: 160px; }
+
+/* Heading row: like a card heading, with the card's own switches in it */
+.panel-head{
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin: 0 12px;
+  padding: 7px 2px 6px;
+  min-height: 39px;
+  font-size: var(--sp-size-small);
+  border-bottom: 1px solid var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+.panel-head h2{
+  margin: 0;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+}
+.panel-head .note{ font-size: var(--sp-size-tiny); }
+
+.tools3d{
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin: 0 12px;
+  padding: 6px 2px;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+  border-bottom: 1px solid var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+.tools3d .check{ font-size: var(--sp-size-tiny); }
+.tools3d input[type="range"]{ width: 110px; }
+
+.arr-line{
+  margin: 0 12px;
+  padding: 6px 2px;
+  min-height: 30px;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+.arr-line b{ color: var(--sp-text); font-weight: 600; }
+
+.legend{
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-left: auto;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+.swatch{
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
+  vertical-align: -2px;
+  border-radius: 2px;
+  border: 1px solid rgba(31, 35, 40, 0.15);
+}
+.swatch.adverse { background: var(--di-sw-adverse); }
+.swatch.unloaded{ background: var(--di-sw-unloaded); }
+.swatch.relieve { background: var(--di-sw-relieve); }
+.swatch.tandem  { background: var(--di-tandem); }
+
+/* The plan and the 3D view: a flat viewport, its ground drawn from --di-bg */
+.plan-wrap{
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 0 12px 12px;
+  overflow: hidden;
+  background: var(--di-bg);
+  border: 1px solid var(--sp-line);
+  border-radius: var(--sp-r-ctrl);
+}
+
+#plan{
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#plan.picking{ cursor: crosshair; }
+
+#view3d{
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--di-bg);
+}
+#view3d canvas{ display: block; }
+
+.labels3d{
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.label3d{
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 16px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--di-label3d-bg);
+  color: var(--sp-text);
+  border: 1px solid var(--sp-line-soft);
+  font-variant-numeric: tabular-nums;
+}
+.label3d.key  { font-weight: 600; color: var(--di-key); border-color: var(--di-key-line); }
+.label3d.peak { color: var(--di-key); }
+.label3d.quiet{ color: var(--sp-text-muted); background: transparent; border-color: transparent; }
+.label3d.lane { color: var(--di-lane); font-weight: 600; }
+
+.caption3d{
+  position: absolute;
+  left: 10px;
+  top: 8px;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+  pointer-events: none;
+}
+
+.hover{
+  position: absolute;
+  left: 10px;
+  bottom: 8px;
+  font-family: var(--sp-font-mono);
+  font-size: 11px;
+  color: var(--sp-text-muted);
+  background: var(--di-hover-bg);
+  padding: 1px 6px;
+  border-radius: 4px;
+  pointer-events: none;
+}
+.hover:empty{ display: none; }
+
+
+/* ── Results card ───────────────────────────────────────────────────────── */
+
+.results-scroll{
+  flex: 1;
+  min-height: 0;
+  margin: 10px 12px 12px;
+}
+
+table.results th{
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 5px 10px;
+  white-space: nowrap;
+}
+table.results td{
+  padding: 4px 10px;
+  white-space: nowrap;
+}
+table.results td.gov{ font-weight: 600; }
+table.results tbody tr{ cursor: pointer; }
+table.results tbody tr:hover td{ background: var(--sp-selection-hov); }
+table.results tbody tr.sel td{ background: var(--sp-selection); }
+table.results tr.first-of-point td{ border-top: 1px solid var(--sp-line); }
+table.results tbody tr:first-child td{ border-top: 0; }
+
+.stale table.results{ opacity: 0.45; }
+
+.empty{
+  padding: 24px;
+  text-align: center;
+  color: var(--sp-text-muted);
+  font-size: var(--sp-size-small);
+}
+
+
+/* ── Narrow screens: the sidebar becomes a drawer over the plan ─────────── */
+
+@media (max-width: 650px){
+  .side{
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 12;
+    width: min(360px, 92vw);
+    box-shadow: 8px 0 24px rgba(0, 0, 0, 0.18);
+  }
+  .main{ padding: 10px; }
+  .status{ gap: 2px 16px; }
+}
+
+@media (prefers-reduced-motion: reduce){ details.card > summary .ic{ transition: none; } }
+
+
+
+
+/* ==========================================================================
+
+   GITHUB SKIN — v2  (Nov 2026)   for Soft Platinum v2
+   Light:  <html data-theme="github">
+   Dark:   <html data-theme="github-dark">
+
+   Same layout, same class names; only the finish changes: flat surfaces,
+   hairline borders, no raised or sunken shading, GitHub's own button,
+   switch, tab and menu looks. The shared rules match both modes with
+   :root[data-theme^="github"]; each mode only sets colour values (the
+   --sp-* theme tokens plus a few --gh-* ones used below). With no
+   data-theme the Platinum look is untouched.
+
+   HOW TO USE: paste this block at the END of the tool's main <style>
+   (after the tool's own rules, so it wins ties), and paste the small
+   "Work Tools theme" <script> into the <head>. The script fills the
+   theme switch in the tool's settings menu (section 3) and keeps each
+   tool's own choice (localStorage key "worktools.theme:<file name>";
+   Platinum is the default). Tool-specific controls
+   that don't use the theme's classes get their own rules straight after
+   this block.
+
+   ========================================================================== */
+
+/* ----- 1a. GitHub light colours ----- */
+
+:root[data-theme="github"] {
+  --sp-ground:     #ffffff;
+  --sp-chrome:     #f6f8fa;
+  --sp-panel:      #ffffff;
+  --sp-well:       #ffffff;
+  --sp-pressed:    #eff2f5;
+
+  --sp-line:        #d1d9e0;
+  --sp-line-card:   #d1d9e0;
+  --sp-line-ctrl:   #d1d9e0;
+  --sp-line-field:  #d1d9e0;
+  --sp-line-soft:   #d1d9e0;
+  --sp-line-row:    #d8dee4;
+  --sp-ring:        #0969da;
+
+  --sp-text-label:  #1f2328;
+
+  --sp-selection:     #ddf4ff;
+  --sp-selection-hov: #f6f8fa;
+
+  --sp-green-top:     #1f883d;
+
+  --sp-raised:        0 1px 0 rgba(31, 35, 40, 0.04);
+  --sp-float-shadow:  0 1px 3px rgba(31, 35, 40, 0.12), 0 8px 24px rgba(66, 74, 83, 0.12);
+  --sp-dialog-shadow: 0 1px 3px rgba(31, 35, 40, 0.12), 0 8px 24px rgba(66, 74, 83, 0.12);
+
+  --sp-face:          #f6f8fa;
+  --sp-face-hover:    #eff2f5;
+
+  --gh-track:       #eff2f5;   /* switch track                         */
+  --gh-chip:        #ffffff;   /* chosen option in a switch            */
+  --gh-hover:       #e6eaef;   /* hovered switch option / menu row     */
+  --gh-sel-bg:      #ddf4ff;   /* an "on" toggle button                */
+  --gh-sel-line:    rgba(84, 174, 255, 0.4);
+  --gh-green:       #1f883d;
+  --gh-green-hover: #1c8139;
+  --gh-green-down:  #197935;
+  --gh-btn-line:    rgba(31, 35, 40, 0.15);
+  --gh-tab:         #fd8c73;   /* underline under the open tab         */
+  --gh-ok-bg:   #dafbe1;  --gh-ok-line:   rgba(26, 127, 55, 0.4);
+  --gh-warn-bg: #fff8c5;  --gh-warn-line: rgba(191, 135, 0, 0.4);
+  --gh-fail-bg: #ffebe9;  --gh-fail-line: rgba(207, 34, 46, 0.4);
+}
+
+
+/* ----- 1b. GitHub dark colours ----- */
+
+:root[data-theme="github-dark"] {
+  color-scheme: dark;
+
+  --sp-ground:     #0d1117;
+  --sp-chrome:     #151b23;
+  --sp-panel:      #0d1117;
+  --sp-well:       #0d1117;
+  --sp-pressed:    #212830;
+
+  --sp-line:        #3d444d;
+  --sp-line-card:   #3d444d;
+  --sp-line-ctrl:   #3d444d;
+  --sp-line-field:  #3d444d;
+  --sp-line-soft:   #3d444d;
+  --sp-line-row:    #262c36;
+  --sp-ring:        #4493f8;
+
+  --sp-text:        #f0f6fc;
+  --sp-text-label:  #f0f6fc;
+  --sp-text-muted:  #9198a1;
+
+  --sp-accent:        #4493f8;
+  --sp-accent-text:   #4493f8;
+  --sp-selection:     rgba(56, 139, 253, 0.15);
+  --sp-selection-hov: #151b23;
+
+  --sp-green:         #238636;
+  --sp-green-top:     #238636;
+  --sp-green-line:    rgba(240, 246, 252, 0.1);
+  --sp-green-text:    #3fb950;
+
+  --sp-amber:         #d29922;
+  --sp-amber-text:    #d29922;
+
+  --sp-red:           #da3633;
+  --sp-red-text:      #f85149;
+
+  --sp-raised:        0 0 transparent;
+  --sp-float-shadow:  0 0 0 1px #3d444d, 0 8px 24px rgba(1, 4, 9, 0.8);
+  --sp-dialog-shadow: 0 0 0 1px #3d444d, 0 8px 24px rgba(1, 4, 9, 0.8);
+  --sp-focus:         0 0 0 3px rgba(31, 111, 235, 0.4);
+
+  --sp-face:          #212830;
+  --sp-face-hover:    #262c36;
+
+  --gh-track:       #151b23;
+  --gh-chip:        #2a313c;
+  --gh-hover:       #262c36;
+  --gh-sel-bg:      rgba(56, 139, 253, 0.15);
+  --gh-sel-line:    rgba(56, 139, 253, 0.4);
+  --gh-green:       #238636;
+  --gh-green-hover: #29903b;
+  --gh-green-down:  #2e9a40;
+  --gh-btn-line:    rgba(240, 246, 252, 0.1);
+  --gh-tab:         #f78166;
+  --gh-ok-bg:   rgba(46, 160, 67, 0.15);  --gh-ok-line:   rgba(46, 160, 67, 0.4);
+  --gh-warn-bg: rgba(187, 128, 9, 0.15);  --gh-warn-line: rgba(187, 128, 9, 0.4);
+  --gh-fail-bg: rgba(248, 81, 73, 0.1);   --gh-fail-line: rgba(248, 81, 73, 0.4);
+}
+
+
+/* ----- 1c. Shared by both GitHub modes ----- */
+
+:root[data-theme^="github"] {
+  --sp-highlight:     0 0 transparent;
+  --sp-sunken:        0 0 transparent;
+  --sp-held:          0 0 transparent;
+  --sp-card-shadow:   0 0 transparent;
+
+  --sp-r-ctrl:   6px;
+  --sp-r-card:   6px;
+  --sp-r-field:  6px;
+  --sp-r-dialog: 12px;
+}
+
+
+/* ----- 2. The few places Platinum paints a finish directly ----- */
+
+/* Bars: flat, hairline border */
+:root[data-theme^="github"] .titlebar,
+:root[data-theme^="github"] .dialog-head {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+:root[data-theme^="github"] .status {
+  color: var(--sp-text-muted);
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+:root[data-theme^="github"] .side { box-shadow: none; }
+
+/* Buttons: flat face, no 1 px press */
+:root[data-theme^="github"] .btn:active,
+:root[data-theme^="github"] .icon-btn:active {
+  transform: none;
+  background: var(--gh-hover);
+}
+
+:root[data-theme^="github"] .btn.primary {
+  color: #ffffff;
+  background: var(--gh-green);
+  border-color: var(--gh-btn-line);
+  box-shadow: 0 1px 0 rgba(31, 35, 40, 0.1);
+}
+:root[data-theme^="github"] .btn.primary:hover  { background: var(--gh-green-hover); }
+:root[data-theme^="github"] .btn.primary:active { background: var(--gh-green-down); box-shadow: none; }
+
+/* No default-button ring on GitHub: drop the frame */
+:root[data-theme^="github"] .ring {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+/* Sidebar toggle "on", and any toggle button left on: GitHub's selected look */
+:root[data-theme^="github"] .btn.side-toggle[aria-expanded="true"],
+:root[data-theme^="github"] .icon-btn.side-toggle[aria-expanded="true"],
+:root[data-theme^="github"] .btn.on {
+  color: var(--sp-accent);
+  background: var(--gh-sel-bg);
+  border-color: var(--gh-sel-line);
+  box-shadow: none;
+}
+
+/* Switches: GitHub segmented control — a track, chosen option a raised chip.
+   Sizes stay exactly as Platinum has them, so no tool's layout shifts. */
+:root[data-theme^="github"] .seg {
+  background: var(--gh-track);
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--sp-line);
+}
+:root[data-theme^="github"] .seg button {
+  color: var(--sp-text);
+  border-color: transparent;
+  border-radius: 6px !important;
+  background: transparent;
+  box-shadow: none;
+}
+:root[data-theme^="github"] .seg button:hover { background: var(--gh-hover); }
+:root[data-theme^="github"] .seg button.on,
+:root[data-theme^="github"] .seg button[aria-pressed="true"] {
+  color: var(--sp-text);
+  font-weight: 600;
+  background: var(--gh-chip);
+  border-color: var(--sp-line);
+  box-shadow: 0 1px 0 rgba(31, 35, 40, 0.04);
+}
+
+/* Wells, fields, cards: flat, hairline only */
+:root[data-theme^="github"] .well,
+:root[data-theme^="github"] .inp,
+:root[data-theme^="github"] .card h3,
+:root[data-theme^="github"] .menu-sep {
+  box-shadow: none;
+}
+:root[data-theme^="github"] .inp:focus-within {
+  border-color: var(--sp-accent);
+  box-shadow: inset 0 0 0 1px var(--sp-accent);
+}
+
+/* Tables: GitHub header row */
+:root[data-theme^="github"] .table th {
+  background: var(--sp-chrome);
+  border-bottom: 1px solid var(--sp-line);
+  border-right: 0;
+  box-shadow: none;
+}
+:root[data-theme^="github"] .table tbody tr:hover td { background: var(--sp-chrome); }
+
+/* Meters: solid bar on a track, no stripes */
+:root[data-theme^="github"] .meter {
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--gh-track);
+  box-shadow: none;
+  overflow: hidden;
+}
+:root[data-theme^="github"] .meter span       { border-radius: 0; background: var(--gh-green); box-shadow: none; }
+:root[data-theme^="github"] .meter.warn span  { background: var(--sp-amber); }
+:root[data-theme^="github"] .meter.fail span  { background: var(--sp-red); }
+
+/* Badges: GitHub labels — pill, tinted, no lamp glow */
+:root[data-theme^="github"] .badge {
+  border-radius: 2em;
+  border-color: var(--gh-ok-line);
+  background: var(--gh-ok-bg);
+  box-shadow: none;
+}
+:root[data-theme^="github"] .badge.warn { color: var(--sp-amber-text); border-color: var(--gh-warn-line); background: var(--gh-warn-bg); }
+:root[data-theme^="github"] .badge.fail { color: var(--sp-red-text);   border-color: var(--gh-fail-line); background: var(--gh-fail-bg); }
+:root[data-theme^="github"] .lamp { box-shadow: none !important; background: currentColor !important; }
+
+/* Tabs: GitHub underline nav instead of folder tabs */
+:root[data-theme^="github"] .tabs {
+  border-bottom: 1px solid var(--sp-line);
+}
+:root[data-theme^="github"] .tab {
+  margin-bottom: -1px;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+:root[data-theme^="github"] .tab:hover { border-bottom-color: var(--sp-line); }
+:root[data-theme^="github"] .tab.on {
+  background: transparent;
+  border-bottom-color: var(--gh-tab);
+}
+:root[data-theme^="github"] .tab-panel {
+  border: 0;
+  border-radius: 0;
+  padding: 14px 0;
+  background: transparent;
+}
+
+/* Menus: grey hover, not the Platinum solid blue */
+:root[data-theme^="github"] .menu button:hover,
+:root[data-theme^="github"] .menu button:focus-visible {
+  color: var(--sp-text);
+  background: var(--gh-hover);
+}
+
+/* Keyboard keys */
+:root[data-theme^="github"] kbd {
+  background: var(--sp-chrome);
+  box-shadow: inset 0 -1px 0 var(--sp-line);
+}
+
+
+/* ----- 3. Settings menu: gear at the right end of the title bar (both themes) ----- */
+
+/* Markup, as the last item in the title bar:
+     <div class="settings">
+       <button class="icon-btn settings-btn" aria-haspopup="menu" aria-expanded="false"
+               aria-controls="settingsMenu" aria-label="Settings" title="Settings"> gear svg </button>
+       <div class="menu settings-menu" id="settingsMenu" role="menu" hidden>
+         <div class="menu-head">Theme</div>
+         <div data-theme-choice></div>          (filled by the theme script)
+         <div class="menu-sep"></div>
+         <div class="menu-head">Data</div>
+         <button role="menuitem">Back up…</button>  …
+       </div>
+     </div>                                                                  */
+/* Icon-only buttons in the title bar are the same size as the sidebar toggle */
+.titlebar .icon-btn,
+.titlebar .settings-btn,
+.titlebar .help-btn {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+.titlebar .icon-btn svg { display: block; width: 16px; height: 16px; }
+/* Help: one question-mark icon button, just left of the gear, in every tool that has help */
+.help-btn[aria-expanded="true"],
+.help-btn.on {
+  color: var(--sp-accent-text);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+:root[data-theme^="github"] .help-btn[aria-expanded="true"],
+:root[data-theme^="github"] .help-btn.on {
+  color: var(--sp-accent);
+  background: var(--gh-sel-bg);
+  border-color: var(--gh-sel-line);
+  box-shadow: none;
+}
+.settings { position: relative; flex: none; display: flex; align-items: center; }  /* flex, not block: a block wrapper sits the button on a text baseline, a pixel high */
+.settings-btn svg { width: 16px; height: 16px; display: block; }
+.settings-btn[aria-expanded="true"] {
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+.settings-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  min-width: 220px;
+}
+.settings-menu[hidden] { display: none; }
+.menu-head {
+  padding: 6px 10px 4px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-muted);
+}
+.menu .theme-choice { display: flex; margin: 2px 6px 6px; }
+/* Drawn in full here: the theme's ".menu button" rule (no border, flat,
+   left-aligned rows) would otherwise strip the switch's buttons */
+.menu .theme-choice button {
+  flex: 1;
+  width: auto;
+  text-align: center;
+  padding: 3px 8px;
+  min-height: 26px;
+  margin: 0 0 0 -1px;
+  font-size: var(--sp-size-small);
+  color: var(--sp-text);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: 0;
+  box-shadow: var(--sp-highlight);
+}
+.menu .theme-choice button:first-child { margin-left: 0; border-radius: var(--sp-r-ctrl) 0 0 var(--sp-r-ctrl); }
+.menu .theme-choice button:last-child  { border-radius: 0 var(--sp-r-ctrl) var(--sp-r-ctrl) 0; }
+/* menu rows hover blue in Platinum; the theme switch is a switch, not a row */
+.menu .theme-choice button:hover,
+.menu .theme-choice button:focus-visible { color: var(--sp-text); background: var(--sp-face-hover); }
+.menu .theme-choice button.on,
+.menu .theme-choice button.on:hover { color: var(--sp-accent-text); font-weight: 600; background: var(--sp-pressed); box-shadow: var(--sp-held); }
+:root[data-theme^="github"] .menu .theme-choice button:hover { background: var(--gh-hover); }
+:root[data-theme^="github"] .menu .theme-choice button.on,
+:root[data-theme^="github"] .menu .theme-choice button.on:hover { color: var(--sp-text); background: var(--gh-chip); }
+
+
+
+/* ----- GitHub light and dark: deck_influence's own pieces ----- */
+
+/* Flat: no etched white line under the headings and dividers */
+:root[data-theme^="github"] details.card[open] > summary,
+:root[data-theme^="github"] .panel-head,
+:root[data-theme^="github"] .tools3d,
+:root[data-theme^="github"] .beam-gen { box-shadow: none; }
+
+/* Cell fields: GitHub's focus ring */
+:root[data-theme^="github"] .fld:focus,
+:root[data-theme^="github"] table.edit input:focus,
+:root[data-theme^="github"] table.edit select:focus { box-shadow: inset 0 0 0 1px var(--sp-accent); }
+
+/* The skin's row hover must not hide the selected result */
+:root[data-theme^="github"] table.results tbody tr.sel td { background: var(--sp-selection); }
+
+/* The narrow-screen drawer keeps a shadow (the skin flattens .side); darker on the dark page */
+@media (max-width: 650px){
+  :root[data-theme="github"] .side      { box-shadow: 8px 0 24px rgba(66, 74, 83, 0.2); }
+  :root[data-theme="github-dark"] .side { box-shadow: 8px 0 24px rgba(1, 4, 9, 0.8); }
+}
+
+
+/* ----- GitHub dark: deck_influence's own colours ----- */
+
+/* The plan and the 3D view follow the theme: the script re-reads these
+   --di-* tokens whenever data-theme changes and redraws. Dark ground,
+   light lines; adverse stays red and relieving blue, both brighter. */
+:root[data-theme="github-dark"] {
+  --di-bg:          #0d1117;
+  --di-deck:        #151b23;
+  --di-footway:     #212830;
+  --di-edge:        #768390;
+  --di-foot-edge:   #3d444d;
+  --di-mesh:        rgba(145, 152, 161, 0.22);
+  --di-beam:        #b7bdc8;
+  --di-beam-sel:    #79c0ff;
+  --di-support:     #d1d7e0;
+  --di-point:       #4493f8;
+  --di-point-fill:  #0d1117;
+  --di-lane:        #4493f8;
+  --di-tandem:      #f0f6fc;
+  --di-note:        #9198a1;
+  --di-label-bg:    rgba(13, 17, 23, 0.88);
+  --di-hover-bg:    rgba(13, 17, 23, 0.85);
+
+  --di-adverse-lo:  64, 30, 32;
+  --di-adverse-hi:  248, 81, 73;
+  --di-relieve-lo:  22, 36, 58;
+  --di-relieve-hi:  68, 147, 248;
+
+  --di-sw-adverse:  #f85149;
+  --di-sw-unloaded: #7d3532;
+  --di-sw-relieve:  #2f6db8;
+
+  --di-label3d-bg:  rgba(13, 17, 23, 0.85);
+  --di-key:         #79c0ff;
+  --di-key-line:    rgba(56, 139, 253, 0.5);
+}
+
+:root[data-theme="github-dark"] .swatch { border-color: rgba(240, 246, 252, 0.15); }
+
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <header class="titlebar">
+    <button class="btn side-toggle" id="sideToggle" aria-expanded="true"
+            aria-controls="side" aria-label="Show or hide the sidebar" title="Sidebar">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+    </button>
+    <div class="brand">Deck Influence<span class="ver">v4</span></div>
+    <div class="inp deck-name"><input type="text" id="deckName" placeholder="Deck name" aria-label="Deck name"></div>
+    <div class="spacer"></div>
+    <button class="btn primary" id="btnRun" type="button">Run</button>
+    <div class="settings" id="settings">
+      <button class="icon-btn settings-btn" id="settings-btn" aria-haspopup="menu" aria-expanded="false"
+              aria-controls="settingsMenu" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+      <div class="menu settings-menu" id="settingsMenu" role="menu" aria-label="Settings" hidden>
+        <div class="menu-head">Theme</div>
+        <div data-theme-choice></div>
+        <div class="menu-sep"></div>
+        <div class="menu-head">Data</div>
+        <button type="button" role="menuitem" id="btnImport" title="Open a deck saved with Export (.deck.json)">Import deck…</button>
+        <button type="button" role="menuitem" id="btnExport" title="Download this deck, its loading and factor as a .deck.json file">Export deck</button>
+      </div>
+      <input type="file" id="fileInput" accept=".json,application/json" hidden>
+    </div>
+  </header>
+
+
+  <div class="body">
+
+    <!-- =================================================================
+         Inputs
+         ================================================================= -->
+
+    <aside class="side" id="side" aria-label="Inputs">
+
+      <details class="card" open>
+        <summary><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>Spans <span class="summary-note" id="spanNote"></span></summary>
+        <div class="card-body">
+          <div class="field">
+            <label for="spans">Span lengths (m), comma separated</label>
+            <div class="inp"><input type="text" id="spans"></div>
+          </div>
+          <div class="row">
+            <label>Continuity</label>
+            <div class="seg" id="continuity" role="group" aria-label="Continuity">
+              <button type="button" data-v="true">Continuous</button>
+              <button type="button" data-v="false">Simply supported</button>
+            </div>
+          </div>
+        </div>
+      </details>
+
+
+      <details class="card" open>
+        <summary><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>Beams <span class="summary-note" id="beamNote"></span></summary>
+        <div class="card-body">
+          <div class="beam-gen">
+            <div class="field"><label for="genN">No.</label><div class="inp"><input type="number" class="num" id="genN" min="1" step="1"></div></div>
+            <div class="field"><label for="genS">Spacing (m)</label><div class="inp"><input type="number" class="num" id="genS" step="any"></div></div>
+            <div class="field"><label for="genY0">First y (m)</label><div class="inp"><input type="number" class="num" id="genY0" step="any"></div></div>
+            <button class="btn sm" id="btnSetBeams" type="button" title="Rewrite the table with equally spaced beams">Set beams</button>
+          </div>
+          <table class="edit">
+            <thead>
+              <tr><th></th><th>y (m)</th><th>I (m⁴)</th><th>J (m⁴)</th><th></th></tr>
+            </thead>
+            <tbody id="beamRows"></tbody>
+          </table>
+          <div class="row">
+            <button class="btn sm" id="btnAddBeam" type="button"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Add beam</button>
+            <span class="note">y is across the deck; rows sort by y.</span>
+          </div>
+          <div class="fields">
+            <div class="field"><label for="E">E (GPa)</label><div class="inp"><input type="number" class="num" id="E" step="any"></div></div>
+            <div class="field"><label for="G">G (GPa)</label><div class="inp"><input type="number" class="num" id="G" step="any"></div></div>
+          </div>
+        </div>
+      </details>
+
+
+      <details class="card">
+        <summary><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>Transverse</summary>
+        <div class="card-body">
+          <div class="fields">
+            <div class="field"><label for="slabI">Slab I (m⁴/m)</label><div class="inp"><input type="number" class="num" id="slabI" step="any"></div></div>
+            <div class="field"><label for="slabJ">Slab J (m⁴/m)</label><div class="inp"><input type="number" class="num" id="slabJ" step="any"></div></div>
+          </div>
+          <label class="check"><input type="checkbox" id="diaOn"> Diaphragms at supports</label>
+          <div class="fields">
+            <div class="field"><label for="diaI">Diaphragm I (m⁴)</label><div class="inp"><input type="number" class="num" id="diaI" step="any"></div></div>
+            <div class="field"><label for="diaJ">Diaphragm J (m⁴)</label><div class="inp"><input type="number" class="num" id="diaJ" step="any"></div></div>
+          </div>
+          <div class="note">Slab members are spaced at the mesh size and take the slab
+            properties times their share of the length.</div>
+        </div>
+      </details>
+
+
+      <details class="card" open>
+        <summary><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>Carriageway and footways</summary>
+        <div class="card-body">
+          <div class="fields">
+            <div class="field"><label for="cwL">Carriageway from y (m)</label><div class="inp"><input type="number" class="num" id="cwL" step="any"></div></div>
+            <div class="field"><label for="cwR">to y (m)</label><div class="inp"><input type="number" class="num" id="cwR" step="any"></div></div>
+          </div>
+          <div class="readout" id="laneNote"></div>
+          <div class="fields">
+            <div class="field"><label for="f1L">Footway 1 from y</label><div class="inp"><input type="number" class="num" id="f1L" step="any" placeholder="none"></div></div>
+            <div class="field"><label for="f1R">to y</label><div class="inp"><input type="number" class="num" id="f1R" step="any" placeholder="none"></div></div>
+            <div class="field"><label for="f2L">Footway 2 from y</label><div class="inp"><input type="number" class="num" id="f2L" step="any" placeholder="none"></div></div>
+            <div class="field"><label for="f2R">to y</label><div class="inp"><input type="number" class="num" id="f2R" step="any" placeholder="none"></div></div>
+          </div>
+        </div>
+      </details>
+
+
+      <details class="card">
+        <summary><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>Loading <span class="summary-note">LM1, UK NA</span></summary>
+        <div class="card-body">
+          <table class="edit loads">
+            <thead>
+              <tr><th></th><th>Q (kN/axle)</th><th>αQ</th><th>q (kN/m²)</th><th>αq</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="idx">Lane 1</td>
+                <td><input type="number" class="num" id="Q1" step="any"></td>
+                <td><input type="number" class="num" id="aQ1" step="any"></td>
+                <td><input type="number" class="num" id="q1" step="any"></td>
+                <td><input type="number" class="num" id="aq1" step="any"></td>
+              </tr>
+              <tr>
+                <td class="idx">Lane 2</td>
+                <td><input type="number" class="num" id="Q2" step="any"></td>
+                <td><input type="number" class="num" id="aQ2" step="any"></td>
+                <td rowspan="2"><input type="number" class="num" id="qi" step="any"></td>
+                <td rowspan="2"><input type="number" class="num" id="aqi" step="any"></td>
+              </tr>
+              <tr>
+                <td class="idx">Lane 3</td>
+                <td><input type="number" class="num" id="Q3" step="any"></td>
+                <td><input type="number" class="num" id="aQ3" step="any"></td>
+              </tr>
+              <tr>
+                <td class="idx">Rem.</td>
+                <td></td>
+                <td></td>
+                <td><input type="number" class="num" id="qr" step="any"></td>
+                <td><input type="number" class="num" id="aqr" step="any"></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <label class="check"><input type="checkbox" id="footOn"> Footway loading</label>
+          <div class="fields">
+            <div class="field"><label for="footGr1a">With gr1a (kN/m²)</label><div class="inp"><input type="number" class="num" id="footGr1a" step="any"></div></div>
+            <div class="field"><label for="footGr3">Alone, gr3 (kN/m²)</label><div class="inp"><input type="number" class="num" id="footGr3" step="any"></div></div>
+          </div>
+
+          <div class="row">
+            <button class="btn sm" id="btnResetLoads" type="button">Reset to UK NA</button>
+            <span class="spacer"></span>
+            <label for="factor" style="flex: none">Factor on results</label>
+            <input type="number" class="num fld" id="factor" step="any" style="width: 70px">
+          </div>
+          <div class="note">Results are characteristic unless a factor is applied.
+            Lanes follow EN 1991-2 Table 4.1; tandems run along the lane centres.</div>
+        </div>
+      </details>
+
+
+      <details class="card">
+        <summary><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>Model</summary>
+        <div class="card-body">
+          <div class="row">
+            <label for="mesh">Element length along the beams (m)</label>
+            <input type="number" class="num fld" id="mesh" step="any" style="width: 80px">
+          </div>
+          <label class="check"><input type="checkbox" id="torsionRestrained"> Beams restrained against torsion at supports</label>
+        </div>
+      </details>
+
+
+      <details class="card" open>
+        <summary><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>Points <span class="summary-note" id="pointNote"></span></summary>
+        <div class="card-body">
+          <table class="edit">
+            <thead>
+              <tr><th></th><th>Beam</th><th>x (m)</th><th>Effect</th><th></th></tr>
+            </thead>
+            <tbody id="pointRows"></tbody>
+          </table>
+          <div class="row">
+            <button class="btn sm" id="btnAddPoint" type="button"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Add point</button>
+            <button class="btn sm" id="btnPick" type="button">Pick on plan</button>
+            <select id="pickEffect" class="fld" aria-label="Effect for picked points" style="flex: 1 1 100px; width: auto; min-height: 24px; font-size: 12px"></select>
+          </div>
+          <div class="note">Reaction points snap to the nearest support.</div>
+        </div>
+      </details>
+
+    </aside>
+
+
+    <!-- =================================================================
+         Plan and results
+         ================================================================= -->
+
+    <main class="main" id="main">
+
+      <section class="card panel plan-panel">
+        <div class="panel-head">
+          <div class="seg sm" id="viewSeg" role="group" aria-label="View">
+            <button type="button" data-v="plan" class="on">Plan</button>
+            <button type="button" data-v="3d">3D</button>
+          </div>
+          <h2 id="planTitle">Plan</h2>
+          <label class="check" style="margin-left: 8px" id="meshToggle"><input type="checkbox" id="showMesh"> Mesh</label>
+          <div class="legend" id="legend">
+            <span><span class="swatch adverse"></span>Adverse, loaded</span>
+            <span><span class="swatch unloaded"></span>Adverse, unloaded</span>
+            <span><span class="swatch relieve"></span>Relieving</span>
+            <span><span class="swatch tandem"></span>Tandem wheels</span>
+          </div>
+        </div>
+        <div class="tools3d" id="tools3d" hidden>
+          <span>Diagram</span>
+          <div class="seg sm" id="diagramSeg" role="group" aria-label="Diagram">
+            <button type="button" data-v="M" class="on">Moment</button>
+            <button type="button" data-v="V">Shear</button>
+            <button type="button" data-v="T">Torsion</button>
+            <button type="button" data-v="D">Deflection</button>
+            <button type="button" data-v="none">None</button>
+          </div>
+          <label class="check" for="diagScale">Scale</label>
+          <input type="range" id="diagScale" min="-2" max="2" step="0.05" value="0">
+          <label class="check"><input type="checkbox" id="showLoads" checked> Loads</label>
+          <span class="spacer"></span>
+          <div class="seg sm" role="group" aria-label="Camera">
+            <button type="button" data-cam="iso">Iso</button>
+            <button type="button" data-cam="plan">Plan</button>
+            <button type="button" data-cam="elev">Elevation</button>
+            <button type="button" data-cam="fit">Fit</button>
+          </div>
+        </div>
+        <div class="arr-line" id="arrLine">Run the analysis, then pick a result to see its loading.</div>
+        <div class="plan-wrap">
+          <canvas id="plan"></canvas>
+          <div id="view3d" hidden><div class="caption3d" id="signNote"></div></div>
+          <div class="hover" id="hover"></div>
+        </div>
+      </section>
+
+
+      <section class="card panel results-panel" id="resultsPanel">
+        <div class="panel-head">
+          <h2>Results</h2>
+          <span id="resultsNote" class="note"></span>
+          <span class="spacer"></span>
+          <span class="badge warn" id="staleBadge" hidden><span class="lamp"></span>Inputs changed. Run again.</span>
+        </div>
+        <div class="well results-scroll">
+          <table class="table flat results">
+            <thead>
+              <tr>
+                <th>Point</th>
+                <th>Location</th>
+                <th>Effect</th>
+                <th></th>
+                <th class="num">Value</th>
+                <th>Group</th>
+                <th class="num">M (kN·m)</th>
+                <th class="num">V⁻ (kN)</th>
+                <th class="num">V⁺ (kN)</th>
+                <th class="num">T (kN·m)</th>
+                <th>Tandems</th>
+              </tr>
+            </thead>
+            <tbody id="resultRows"></tbody>
+          </table>
+          <div class="empty" id="resultsEmpty">No results yet. Press Run.</div>
+        </div>
+      </section>
+
+    </main>
+
+  </div>
+
+
+  <footer class="status">
+    <span id="status">Ready</span>
+    <span>EN 1991-2 LM1 with UK NA · grillage with influence surfaces</span>
+  </footer>
+
+</div>
+
+
+
+<!-- ======================================================================
+     Engine
+     ====================================================================== -->
+
+<script>
+// ==========================================================================
+//
+//   DECK INFLUENCE — ENGINE
+//
+//   Grillage model of a multi-span, multi-beam deck, influence surfaces
+//   by reciprocity, and the search for the worst EN 1991-2 LM1 (+ footway)
+//   loading at a point.
+//
+//   Units: m, kN, kN·m. E and G are entered in GPa.
+//
+//   Axes: x along the deck from the first support, y across the deck,
+//   z up. Loads act downwards.
+//
+//   Sign conventions for results:
+//     M  sagging positive
+//     V  = dM/dx  (positive near a left-hand support under downward load)
+//     T  torsion about +x
+//     R  upward reaction positive
+//     D  downward deflection positive (reported in mm)
+//
+// ==========================================================================
+
+
+const Engine = (() => {
+
+
+  // ------------------------------------------------------------------------
+  //   Constants
+  // ------------------------------------------------------------------------
+
+  const GRID_STEP   = 0.1;    // influence grid spacing, m (x and y)
+  const AXLE_SPACE  = 1.2;    // tandem axle spacing, m
+  const WHEEL_GAUGE = 2.0;    // tandem wheel spacing, m
+  const PATCH       = 0.4;    // tandem wheel contact patch, m square
+  const TOL         = 1e-6;
+
+  const MAX_PLACEMENTS = 250000;   // above this, lanes are kept together as a block
+
+
+  const EFFECTS = {
+    M: { label: 'Moment',          short: 'M',  unit: 'kN·m' },
+    Vl: { label: 'Shear, left',    short: 'V⁻', unit: 'kN'   },
+    Vr: { label: 'Shear, right',   short: 'V⁺', unit: 'kN'   },
+    T: { label: 'Torsion',         short: 'T',  unit: 'kN·m' },
+    R: { label: 'Reaction',        short: 'R',  unit: 'kN'   },
+    D: { label: 'Deflection',      short: 'δ',  unit: 'mm'   },
+  };
+
+
+  const UK_NA_LOADS = {
+    Q:   [300, 200, 100],   // tandem axle loads Q1k, Q2k, Q3k (kN per axle)
+    aQ:  [1.0, 1.0, 1.0],   // αQ1, αQ2, αQ3
+    q1:  9.0,               // q1k, kN/m²
+    qi:  2.5,               // qik for other lanes, kN/m²
+    qr:  2.5,               // qrk for the remaining area, kN/m²
+    aq1: 0.61,              // αq1
+    aqi: 2.2,               // αqi
+    aqr: 2.2,               // αqr
+    footway:   true,
+    footGr1a:  3.0,         // footway combination value with gr1a, kN/m²
+    footGr3:   5.0,         // footway characteristic value (gr3), kN/m²
+  };
+
+
+
+
+  // ========================================================================
+  //   1.  MODEL — stations, nodes, members
+  // ========================================================================
+
+  function totalLength(deck) {
+    return deck.spans.reduce((a, b) => a + b, 0);
+  }
+
+
+  function supportPositions(deck) {
+    const xs = [0];
+    let x = 0;
+
+    for (const L of deck.spans) {
+      x += L;
+      xs.push(x);
+    }
+
+    return xs;
+  }
+
+
+  // Stations are the x positions of the transverse grid lines.
+  // For simply supported spans, each internal support has two stations at
+  // the same x, one ending the span on the left, one starting the span on
+  // the right, and they are not joined longitudinally.
+
+  function buildStations(deck) {
+    const supports = supportPositions(deck);
+    const mesh = Math.max(0.05, deck.mesh || 0.5);
+
+    const pointXs = (deck.points || [])
+      .map(p => p.x)
+      .filter(x => Number.isFinite(x));
+
+    const stations = [];
+
+    for (let s = 0; s < deck.spans.length; s++) {
+      const x0 = supports[s];
+      const x1 = supports[s + 1];
+      const n  = Math.max(1, Math.ceil((x1 - x0) / mesh - TOL));
+
+      const xs = [];
+      for (let k = 0; k <= n; k++) xs.push(x0 + (x1 - x0) * k / n);
+
+      for (const px of pointXs) {
+        if (px > x0 + TOL && px < x1 - TOL) xs.push(px);
+      }
+
+      xs.sort((a, b) => a - b);
+
+      const unique = [];
+      for (const x of xs) {
+        if (!unique.length || x - unique[unique.length - 1] > TOL) unique.push(x);
+      }
+
+      for (let k = 0; k < unique.length; k++) {
+        const x = unique[k];
+        const atStart = k === 0;
+        const atEnd   = k === unique.length - 1;
+
+        // Continuous: the support station is shared with the previous span
+        if (deck.continuous && atStart && s > 0) continue;
+
+        stations.push({
+          x,
+          span: s,
+          support: atStart || atEnd,
+        });
+      }
+    }
+
+    return stations;
+  }
+
+
+  function buildModel(deck) {
+    const beams = deck.beams.map(b => ({ ...b })).sort((a, b) => a.y - b.y);
+    const nb = beams.length;
+
+    if (nb < 1) throw new Error('The deck needs at least one beam.');
+    if (!deck.spans.length) throw new Error('The deck needs at least one span.');
+
+    const stations = buildStations(deck);
+    const ns = stations.length;
+
+    const E = deck.E * 1e6;    // GPa → kN/m²
+    const G = deck.G * 1e6;
+
+    const nodeOf = (j, i) => j * nb + i;
+    const nNodes = ns * nb;
+    const nDof   = nNodes * 3;    // per node: w, θx, θy
+
+
+    // ----- Members -----
+
+    const members = [];
+
+    // Longitudinal: along each beam, between consecutive stations of a span
+    for (let j = 0; j + 1 < ns; j++) {
+      const a = stations[j];
+      const b = stations[j + 1];
+
+      if (b.x - a.x < TOL) continue;          // simply supported joint
+      if (a.span !== b.span && !deck.continuous) continue;
+
+      for (let i = 0; i < nb; i++) {
+        members.push({
+          dir: 'x',
+          n1: nodeOf(j, i),
+          n2: nodeOf(j + 1, i),
+          L:  b.x - a.x,
+          EI: E * beams[i].I,
+          GJ: G * beams[i].J,
+          beam: i,
+          j1: j,
+          j2: j + 1,
+        });
+      }
+    }
+
+    // Transverse: between adjacent beams at every station
+    for (let j = 0; j < ns; j++) {
+      const width = tributaryWidth(stations, j);
+
+      let I = deck.slab.I * width;
+      let J = deck.slab.J * width;
+
+      if (stations[j].support && deck.diaphragms && deck.diaphragms.on) {
+        I += deck.diaphragms.I;
+        J += deck.diaphragms.J;
+      }
+
+      if (I <= 0 && J <= 0) continue;
+
+      for (let i = 0; i + 1 < nb; i++) {
+        members.push({
+          dir: 'y',
+          n1: nodeOf(j, i),
+          n2: nodeOf(j, i + 1),
+          L:  beams[i + 1].y - beams[i].y,
+          EI: E * I,
+          GJ: G * J,
+        });
+      }
+    }
+
+
+    // ----- Restraints -----
+
+    const restrained = new Uint8Array(nDof);
+
+    for (let j = 0; j < ns; j++) {
+      if (!stations[j].support) continue;
+
+      for (let i = 0; i < nb; i++) {
+        const n = nodeOf(j, i);
+        restrained[3 * n] = 1;                              // w
+        if (deck.torsionRestrained) restrained[3 * n + 1] = 1;   // θx
+      }
+    }
+
+
+    // ----- Free DOF numbering (keeps node order, so the band stays narrow) -----
+
+    const freeIndex = new Int32Array(nDof).fill(-1);
+    let nFree = 0;
+
+    for (let d = 0; d < nDof; d++) {
+      if (!restrained[d]) freeIndex[d] = nFree++;
+    }
+
+
+    // ----- Assemble -----
+
+    let band = 0;
+    for (const m of members) {
+      const dofs = memberDofs(m).dofs;
+      for (const p of dofs) {
+        for (const q of dofs) {
+          const fp = freeIndex[p];
+          const fq = freeIndex[q];
+          if (fp >= 0 && fq >= 0) band = Math.max(band, Math.abs(fp - fq));
+        }
+      }
+    }
+
+    const width = band + 1;
+    const K = new Float64Array(nFree * width);
+
+    // Rows of the full stiffness for restrained DOFs (for reactions)
+    const restrainedRows = new Map();
+
+    for (const m of members) {
+      const { dofs, k } = memberStiffness(m);
+
+      for (let a = 0; a < dofs.length; a++) {
+        const p  = dofs[a];
+        const fp = freeIndex[p];
+
+        for (let b = 0; b < dofs.length; b++) {
+          const q  = dofs[b];
+          const fq = freeIndex[q];
+          const kv = k[a][b];
+
+          if (kv === 0) continue;
+
+          if (fp >= 0 && fq >= 0) {
+            if (fq >= fp) K[fp * width + (fq - fp)] += kv;
+          }
+          else if (fp < 0 && fq >= 0) {
+            if (!restrainedRows.has(p)) restrainedRows.set(p, new Map());
+            const row = restrainedRows.get(p);
+            row.set(fq, (row.get(fq) || 0) + kv);
+          }
+        }
+      }
+    }
+
+    bandCholesky(nFree, band, K);
+
+    return {
+      deck,
+      beams,
+      nb,
+      stations,
+      nodeOf,
+      nNodes,
+      nDof,
+      members,
+      restrained,
+      freeIndex,
+      nFree,
+      band,
+      K,
+      restrainedRows,
+      length: totalLength(deck),
+    };
+  }
+
+
+  function tributaryWidth(stations, j) {
+    // Half the distance to the neighbouring stations on each side,
+    // ignoring a duplicate station at a simply supported joint.
+    const x = stations[j].x;
+    let left = 0;
+    let right = 0;
+
+    for (let k = j - 1; k >= 0; k--) {
+      if (x - stations[k].x > TOL) { left = (x - stations[k].x) / 2; break; }
+    }
+
+    for (let k = j + 1; k < stations.length; k++) {
+      if (stations[k].x - x > TOL) { right = (stations[k].x - x) / 2; break; }
+    }
+
+    // At a simply supported joint, the two stations share the width
+    const twin = (j > 0 && Math.abs(stations[j - 1].x - x) < TOL) ||
+                 (j + 1 < stations.length && Math.abs(stations[j + 1].x - x) < TOL);
+
+    if (twin) {
+      const onLeftSpan = j + 1 < stations.length && Math.abs(stations[j + 1].x - x) < TOL;
+      return onLeftSpan ? left : right;
+    }
+
+    return left + right;
+  }
+
+
+
+
+  // ========================================================================
+  //   2.  MEMBER STIFFNESS
+  // ========================================================================
+  //
+  //   Local bending DOFs [w1, φ1, w2, φ2] with φ = dw/ds, and twist [t1, t2].
+  //
+  //   x-member: φ = −θy,  twist = θx
+  //   y-member: φ = +θx,  twist = θy
+  //
+  // ------------------------------------------------------------------------
+
+  function memberDofs(m) {
+    const rot  = m.dir === 'x' ? 2 : 1;    // bending rotation DOF
+    const twst = m.dir === 'x' ? 1 : 2;    // twist DOF
+    const sign = m.dir === 'x' ? -1 : 1;
+
+    return {
+      dofs: [
+        3 * m.n1,        3 * m.n1 + rot,  3 * m.n2,        3 * m.n2 + rot,
+        3 * m.n1 + twst, 3 * m.n2 + twst,
+      ],
+      sign,
+    };
+  }
+
+
+  function memberStiffness(m) {
+    const { dofs, sign } = memberDofs(m);
+    const L  = m.L;
+    const c  = m.EI / (L * L * L);
+    const t  = m.GJ / L;
+
+    const kb = [
+      [ 12 * c,      6 * L * c,     -12 * c,      6 * L * c     ],
+      [ 6 * L * c,   4 * L * L * c, -6 * L * c,   2 * L * L * c ],
+      [-12 * c,     -6 * L * c,      12 * c,     -6 * L * c     ],
+      [ 6 * L * c,   2 * L * L * c, -6 * L * c,   4 * L * L * c ],
+    ];
+
+    const s = [1, sign, 1, sign];
+    const k = [];
+
+    for (let a = 0; a < 6; a++) k.push(new Array(6).fill(0));
+
+    for (let a = 0; a < 4; a++) {
+      for (let b = 0; b < 4; b++) {
+        k[a][b] = s[a] * s[b] * kb[a][b];
+      }
+    }
+
+    k[4][4] =  t;
+    k[4][5] = -t;
+    k[5][4] = -t;
+    k[5][5] =  t;
+
+    return { dofs, k };
+  }
+
+
+
+
+  // ========================================================================
+  //   3.  BANDED CHOLESKY  (A = UᵀU, upper band stored row by row)
+  // ========================================================================
+
+  function bandCholesky(n, b, a) {
+    const w = b + 1;
+
+    for (let i = 0; i < n; i++) {
+      let sum = a[i * w];
+
+      for (let k = Math.max(0, i - b); k < i; k++) {
+        const u = a[k * w + (i - k)];
+        sum -= u * u;
+      }
+
+      if (!(sum > 1e-12 * Math.abs(a[i * w] || 1))) {
+        throw new Error('The model is unstable. Check the supports, ' +
+                        'or restrain torsion when there is only one beam.');
+      }
+
+      const d = Math.sqrt(sum);
+      a[i * w] = d;
+
+      const jMax = Math.min(n - 1, i + b);
+
+      for (let j = i + 1; j <= jMax; j++) {
+        let s = a[i * w + (j - i)];
+
+        for (let k = Math.max(0, j - b); k < i; k++) {
+          s -= a[k * w + (i - k)] * a[k * w + (j - k)];
+        }
+
+        a[i * w + (j - i)] = s / d;
+      }
+    }
+  }
+
+
+  function bandSolve(n, b, a, rhs) {
+    const w = b + 1;
+    const y = Float64Array.from(rhs);
+
+    // Uᵀ y = rhs
+    for (let i = 0; i < n; i++) {
+      let s = y[i];
+      for (let k = Math.max(0, i - b); k < i; k++) s -= a[k * w + (i - k)] * y[k];
+      y[i] = s / a[i * w];
+    }
+
+    // U x = y
+    for (let i = n - 1; i >= 0; i--) {
+      let s = y[i];
+      const jMax = Math.min(n - 1, i + b);
+      for (let j = i + 1; j <= jMax; j++) s -= a[i * w + (j - i)] * y[j];
+      y[i] = s / a[i * w];
+    }
+
+    return y;
+  }
+
+
+
+
+  // ========================================================================
+  //   4.  EFFECTS AS LINEAR FUNCTIONALS OF THE DISPLACEMENTS
+  // ========================================================================
+  //
+  //   Each effect is E = g·u (+ a direct term for loads applied straight
+  //   onto a support). By reciprocity the influence of a unit downward load
+  //   with nodal load vector p is  E = h·p,  where h = K⁻¹g on the free DOFs
+  //   and h holds the direct coefficients on restrained DOFs.
+  //
+  // ------------------------------------------------------------------------
+
+  // Stations at a given x (one, or two at a simply supported joint)
+  function stationsAt(model, x) {
+    const found = [];
+    model.stations.forEach((s, j) => {
+      if (Math.abs(s.x - x) < 1e-4) found.push(j);
+    });
+    return found;
+  }
+
+
+  function longMember(model, beam, j1, j2) {
+    return model.members.find(m =>
+      m.dir === 'x' && m.beam === beam && m.j1 === j1 && m.j2 === j2);
+  }
+
+
+  // Adds coeffs (on the member's local bending DOFs) into g
+  function addBending(g, m, coeffs) {
+    const { dofs, sign } = memberDofs(m);
+    const s = [1, sign, 1, sign];
+    for (let a = 0; a < 4; a++) g[dofs[a]] += coeffs[a] * s[a];
+  }
+
+
+  // Sagging moment at the j2 end (ξ = 1) and j1 end (ξ = 0) of a member
+  function momentEnd(m, end) {
+    const L = m.L;
+    const c = m.EI / (L * L);
+    return end === 2
+      ? [ 6 * c,  2 * L * c, -6 * c,  4 * L * c]
+      : [-6 * c, -4 * L * c,  6 * c, -2 * L * c];
+  }
+
+
+  // Shear V = dM/dx (constant along the member)
+  function shearCoeffs(m) {
+    const L = m.L;
+    const c = m.EI / (L * L * L);
+    return [12 * c, 6 * L * c, -12 * c, 6 * L * c];
+  }
+
+
+  // Builds the functional for one effect at (beam, x)
+  function effectFunctional(model, point) {
+    const { nb, nDof } = model;
+    const beam = point.beam;
+    const js = stationsAt(model, point.x);
+
+    if (!js.length) throw new Error(`No grid line at x = ${point.x}.`);
+    if (beam < 0 || beam >= nb) throw new Error(`Beam ${beam + 1} does not exist.`);
+
+    const jFirst = js[0];
+    const jLast  = js[js.length - 1];
+
+    const left  = jFirst > 0 ? longMember(model, beam, jFirst - 1, jFirst) : null;
+    const right = longMember(model, beam, jLast, jLast + 1);
+
+    const g = new Float64Array(nDof);
+    const direct = new Map();     // restrained DOF → coefficient on p
+
+    // Members at the section whose own internal force needs the fixed-end
+    // correction when the load sits inside them (see section 5)
+    const corrections = [];
+
+    switch (point.effect) {
+
+      case 'M': {
+        const parts = [];
+        if (left)  parts.push([left, 2]);
+        if (right) parts.push([right, 1]);
+
+        for (const [m, end] of parts) {
+          addBending(g, m, momentEnd(m, end).map(v => v / parts.length));
+          corrections.push({ member: m, kind: 'M', end, weight: 1 / parts.length });
+        }
+        break;
+      }
+
+      case 'Vl': {
+        if (left) {
+          addBending(g, left, shearCoeffs(left));
+          corrections.push({ member: left, kind: 'V', end: 2, weight: 1 });
+        }
+        break;
+      }
+
+      case 'Vr': {
+        if (right) {
+          addBending(g, right, shearCoeffs(right));
+          corrections.push({ member: right, kind: 'V', end: 1, weight: 1 });
+        }
+        break;
+      }
+
+      case 'T': {
+        const parts = [];
+        if (left)  parts.push([left, 2]);
+        if (right) parts.push([right, 1]);
+
+        for (const [m, end] of parts) {
+          const { dofs } = memberDofs(m);
+          const t = m.GJ / m.L / parts.length;
+          g[dofs[4]] -= t;
+          g[dofs[5]] += t;
+          corrections.push({ member: m, kind: 'T', end, weight: 1 / parts.length });
+        }
+        break;
+      }
+
+      case 'D': {
+        // Downward deflection in mm
+        const n = model.nodeOf(jFirst, beam);
+        g[3 * n] = -1000;
+        break;
+      }
+
+      case 'R': {
+        for (const j of js) {
+          if (!model.stations[j].support) {
+            throw new Error(`x = ${point.x} is not a support.`);
+          }
+
+          const n = model.nodeOf(j, beam);
+          const d = 3 * n;
+          const row = model.restrainedRows.get(d);
+
+          // R_up = (K u)_d − p_d
+          direct.set(d, (direct.get(d) || 0) - 1);
+          if (!row) continue;
+
+          for (const [fq, kv] of row) {
+            g[freeToFull(model, fq)] += kv;
+          }
+        }
+        break;
+      }
+
+      default:
+        throw new Error(`Unknown effect "${point.effect}".`);
+    }
+
+    return { g, direct, corrections };
+  }
+
+
+  function freeToFull(model, fq) {
+    if (!model.fullOf) {
+      model.fullOf = new Int32Array(model.nFree);
+      for (let d = 0; d < model.nDof; d++) {
+        const f = model.freeIndex[d];
+        if (f >= 0) model.fullOf[f] = d;
+      }
+    }
+    return model.fullOf[fq];
+  }
+
+
+  // Influence vector h over all DOFs. The fixed-end corrections ride along
+  // on h.corrections.
+  function influenceVector(model, point) {
+    const { g, direct, corrections } = effectFunctional(model, point);
+
+    // Restrained DOFs carry no displacement, so their entries of g drop out
+    const gFree = new Float64Array(model.nFree);
+    for (let d = 0; d < model.nDof; d++) {
+      const f = model.freeIndex[d];
+      if (f >= 0) gFree[f] = g[d];
+    }
+
+    const v = bandSolve(model.nFree, model.band, model.K, gFree);
+
+    const h = new Float64Array(model.nDof);
+    for (let d = 0; d < model.nDof; d++) {
+      const f = model.freeIndex[d];
+      h[d] = f >= 0 ? v[f] : (direct.get(d) || 0);
+    }
+
+    h.corrections = corrections;
+
+    return h;
+  }
+
+
+
+
+  // ========================================================================
+  //   5.  INFLUENCE OF A UNIT DOWNWARD LOAD ANYWHERE ON THE DECK
+  // ========================================================================
+  //
+  //   Across the deck the load is shared between the two beams either side
+  //   by the lever rule. Outside the outer beams it goes to the edge beam as
+  //   a force plus a torque about x.
+  //
+  //   Along each beam the share is turned into consistent (Hermite) nodal
+  //   forces and moments, and the torque into linear nodal torques. For the
+  //   member at the section itself, the fixed-end forces are added back, so
+  //   the influence lines are exact for beam theory between the nodes.
+  //
+  // ------------------------------------------------------------------------
+
+  function locateX(model, x) {
+    const st = model.stations;
+
+    if (x <= st[0].x) return { j1: 0, j2: 0, t: 0 };
+    if (x >= st[st.length - 1].x) return { j1: st.length - 1, j2: st.length - 1, t: 0 };
+
+    // Binary search for the interval
+    let lo = 0;
+    let hi = st.length - 1;
+
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (st[mid].x <= x) lo = mid; else hi = mid;
+    }
+
+    // Skip a zero-length interval at a simply supported joint
+    while (hi + 1 < st.length && st[hi].x - st[lo].x < TOL) { lo = hi; hi++; }
+
+    // A load within rounding of a grid line sits on that grid line
+    if (x - st[lo].x < 1e-9) return { j1: lo, j2: lo, t: 0 };
+    if (st[hi].x - x < 1e-9) return { j1: hi, j2: hi, t: 0 };
+
+    const span = st[hi].x - st[lo].x;
+    const t = span > TOL ? (x - st[lo].x) / span : 0;
+
+    return { j1: lo, j2: hi, t };
+  }
+
+
+  function locateY(model, y) {
+    const b = model.beams;
+    const n = b.length;
+
+    if (n === 1 || y <= b[0].y) return { i1: 0, i2: 0, t: 0, lever: y - b[0].y };
+    if (y >= b[n - 1].y)       return { i1: n - 1, i2: n - 1, t: 0, lever: y - b[n - 1].y };
+
+    let i = 0;
+    while (i + 1 < n && b[i + 1].y <= y) i++;
+
+    const t = (y - b[i].y) / (b[i + 1].y - b[i].y);
+    return { i1: i, i2: i + 1, t, lever: 0 };
+  }
+
+
+  // Influence ordinate at (x, y) from the vector h
+  function ordinate(model, h, x, y) {
+    const lx = locateX(model, x);
+    const ly = locateY(model, y);
+
+    const ys = ly.i1 === ly.i2 ? [[ly.i1, 1]] : [[ly.i1, 1 - ly.t], [ly.i2, ly.t]];
+
+    // Torque about +x from a unit downward load on a lever d:  τ = −d
+    const tau = -ly.lever;
+
+    let value = 0;
+
+
+    // ----- Load exactly on a grid line: nodal force (and torque) only -----
+
+    if (lx.j1 === lx.j2) {
+      for (const [i, wy] of ys) {
+        const n = model.nodeOf(lx.j1, i);
+        value += wy * (-h[3 * n] + tau * h[3 * n + 1]);
+      }
+      return value;
+    }
+
+
+    // ----- Load inside a bay: consistent nodal loads -----
+
+    const L = model.stations[lx.j2].x - model.stations[lx.j1].x;
+    const a = lx.t * L;
+    const b = L - a;
+    const s = lx.t;
+
+    const N1 = 1 - 3 * s * s + 2 * s * s * s;
+    const N2 = L * (s - 2 * s * s + s * s * s);
+    const N3 = 3 * s * s - 2 * s * s * s;
+    const N4 = L * (-s * s + s * s * s);
+
+    for (const [i, wy] of ys) {
+      const n1 = model.nodeOf(lx.j1, i);
+      const n2 = model.nodeOf(lx.j2, i);
+
+      // Forces p_w = −N1, −N3.  Moments p_φ = −N2, −N4, and φ = −θy, so p_θy = +N2, +N4.
+      value += wy * (
+        - N1 * h[3 * n1] + N2 * h[3 * n1 + 2]
+        - N3 * h[3 * n2] + N4 * h[3 * n2 + 2]
+        + tau * ((b / L) * h[3 * n1 + 1] + (a / L) * h[3 * n2 + 1])
+      );
+    }
+
+
+    // ----- Fixed-end correction for the member at the section -----
+
+    for (const c of h.corrections || []) {
+      const m = c.member;
+      if (m.j1 !== lx.j1 || m.j2 !== lx.j2) continue;
+
+      const share = ys.find(([i]) => i === m.beam);
+      if (!share) continue;
+
+      value += share[1] * c.weight * fixedEnd(c, a, b, L, tau);
+    }
+
+    return value;
+  }
+
+
+  // Internal force at a member end for a fixed-fixed member carrying a unit
+  // downward load (and torque τ) at a from end 1, b from end 2.
+  function fixedEnd(c, a, b, L, tau) {
+    const L2 = L * L;
+    const L3 = L2 * L;
+
+    switch (c.kind) {
+      case 'M':    // sagging moment (hogging at fixed ends)
+        return c.end === 1 ? -a * b * b / L2 : -a * a * b / L2;
+
+      case 'V':    // dM/dx just inside each end
+        return c.end === 1 ?  b * b * (L + 2 * a) / L3 : -a * a * (L + 2 * b) / L3;
+
+      case 'T':    // torsion about +x just inside each end
+        return c.end === 1 ? tau * b / L : -tau * a / L;
+    }
+
+    return 0;
+  }
+
+
+
+
+  // ========================================================================
+  //   6.  INFLUENCE GRID
+  // ========================================================================
+  //
+  //   Ordinates sampled at cell centres on a 0.1 m grid. The y grid is
+  //   anchored on the carriageway's left edge so lanes and wheel patches
+  //   fall on whole cells.
+  //
+  // ------------------------------------------------------------------------
+
+  function gridFrame(model) {
+    const deck = model.deck;
+    const d = GRID_STEP;
+
+    const edges = [
+      deck.carriageway.left, deck.carriageway.right,
+      model.beams[0].y, model.beams[model.nb - 1].y,
+    ];
+
+    for (const f of activeFootways(deck)) edges.push(f.left, f.right);
+
+    const yMin = Math.min(...edges);
+    const yMax = Math.max(...edges);
+
+    const y0 = deck.carriageway.left;
+    const kBelow = Math.ceil((y0 - yMin) / d - TOL);
+    const kAbove = Math.ceil((yMax - y0) / d - TOL);
+
+    const nx = Math.max(1, Math.round(model.length / d));
+
+    return {
+      dx: model.length / nx,
+      dy: d,
+      nx,
+      ny: kBelow + kAbove,
+      yStart: y0 - kBelow * d,       // y of the grid's lower edge
+      kCarriage: kBelow,             // first cell row of the carriageway
+    };
+  }
+
+
+  function activeFootways(deck) {
+    return (deck.footways || []).filter(f =>
+      Number.isFinite(f.left) && Number.isFinite(f.right) && f.right - f.left > TOL);
+  }
+
+
+  function influenceGrid(model, h, frame) {
+    const { nx, ny, dx, dy, yStart } = frame;
+    const values = new Float64Array(nx * ny);
+
+    for (let ix = 0; ix < nx; ix++) {
+      const x = (ix + 0.5) * dx;
+      for (let iy = 0; iy < ny; iy++) {
+        const y = yStart + (iy + 0.5) * dy;
+        values[ix * ny + iy] = ordinate(model, h, x, y);
+      }
+    }
+
+    return values;
+  }
+
+
+
+
+  // ========================================================================
+  //   7.  NOTIONAL LANES  (EN 1991-2 Table 4.1, used unchanged by the UK NA)
+  // ========================================================================
+
+  function notionalLanes(w) {
+    if (w < 5.4 - TOL) return { n: 1, width: 3.0, remaining: Math.max(0, w - 3.0) };
+    if (w < 6.0 - TOL) return { n: 2, width: w / 2, remaining: 0 };
+
+    const n = Math.floor(w / 3 + TOL);
+    return { n, width: 3.0, remaining: w - 3 * n };
+  }
+
+
+
+
+  // ========================================================================
+  //   8.  WORST LOADING SEARCH
+  // ========================================================================
+
+  // Summed-area table, for quick averages over wheel patches
+  function summedArea(values, nx, ny) {
+    const S = new Float64Array((nx + 1) * (ny + 1));
+    const W = ny + 1;
+
+    for (let ix = 0; ix < nx; ix++) {
+      for (let iy = 0; iy < ny; iy++) {
+        S[(ix + 1) * W + (iy + 1)] =
+          values[ix * ny + iy] +
+          S[ix * W + (iy + 1)] +
+          S[(ix + 1) * W + iy] -
+          S[ix * W + iy];
+      }
+    }
+
+    return S;
+  }
+
+
+  function boxSum(S, ny, x0, x1, y0, y1) {
+    const W = ny + 1;
+    return S[x1 * W + y1] - S[x0 * W + y1] - S[x1 * W + y0] + S[x0 * W + y0];
+  }
+
+
+  // Average ordinate over a wheel patch centred at (x, y)
+  function patchAverage(ctx, x, y) {
+    const { frame, S } = ctx;
+    const { nx, ny, dx, dy, yStart } = frame;
+    const half = PATCH / 2;
+
+    const cx0 = Math.round((x - half) / dx);
+    const cx1 = Math.round((x + half) / dx);
+    const cy0 = Math.round((y - half - yStart) / dy);
+    const cy1 = Math.round((y + half - yStart) / dy);
+
+    const fullCells = Math.max(1, (cx1 - cx0) * (cy1 - cy0));
+
+    // Parts of the patch off the deck carry nothing to it
+    const ax0 = Math.max(0, Math.min(nx, cx0));
+    const ax1 = Math.max(0, Math.min(nx, cx1));
+    const ay0 = Math.max(0, Math.min(ny, cy0));
+    const ay1 = Math.max(0, Math.min(ny, cy1));
+
+    if (ax1 <= ax0 || ay1 <= ay0) return 0;
+
+    return boxSum(S, ny, ax0, ax1, ay0, ay1) / fullCells;
+  }
+
+
+  // Effect of a tandem (unit axle load) centred at x on lane centre yc
+  function tandemValue(ctx, x, yc) {
+    let v = 0;
+    for (const ax of [x - AXLE_SPACE / 2, x + AXLE_SPACE / 2]) {
+      v += 0.5 * patchAverage(ctx, ax, yc - WHEEL_GAUGE / 2);
+      v += 0.5 * patchAverage(ctx, ax, yc + WHEEL_GAUGE / 2);
+    }
+    return v;
+  }
+
+
+  // Fraction of each cell row covered by the band [ya, yb]
+  function rowCoverage(frame, ya, yb) {
+    const cover = new Float64Array(frame.ny);
+    for (let iy = 0; iy < frame.ny; iy++) {
+      const c0 = frame.yStart + iy * frame.dy;
+      const c1 = c0 + frame.dy;
+      const o = Math.min(c1, yb) - Math.max(c0, ya);
+      if (o > 0) cover[iy] = o / frame.dy;
+    }
+    return cover;
+  }
+
+
+  // Adverse integral across a band:  Σ over cells of max(0, s·I)·dA
+  function bandAdverse(ctx, ya, yb) {
+    const cover = rowCoverage(ctx.frame, ya, yb);
+    let sum = 0;
+    for (let iy = 0; iy < cover.length; iy++) {
+      if (cover[iy]) sum += cover[iy] * ctx.rowAdverse[iy];
+    }
+    return sum;
+  }
+
+
+  function makeContext(model, values, frame, sense) {
+    const { nx, ny, dx, dy } = frame;
+
+    // Per cell row, the adverse integral along the deck
+    const rowAdverse = new Float64Array(ny);
+    for (let ix = 0; ix < nx; ix++) {
+      for (let iy = 0; iy < ny; iy++) {
+        const v = sense * values[ix * ny + iy];
+        if (v > 0) rowAdverse[iy] += v * dx * dy;
+      }
+    }
+
+    return {
+      model,
+      values,
+      frame,
+      sense,
+      S: summedArea(values, nx, ny),
+      rowAdverse,
+    };
+  }
+
+
+  // Best tandem position along a lane: returns { value, x } in the sense s
+  function bestTandem(ctx, yc) {
+    const L = ctx.model.length;
+    const step = ctx.frame.dx;
+
+    let best = { value: 0, x: null };
+
+    const xMin = AXLE_SPACE / 2;
+    const xMax = L - AXLE_SPACE / 2;
+
+    if (xMax < xMin) return best;
+
+    const n = Math.max(0, Math.round((xMax - xMin) / step));
+
+    for (let k = 0; k <= n; k++) {
+      const x = n ? xMin + (xMax - xMin) * k / n : xMin;
+      const v = ctx.sense * tandemValue(ctx, x, yc);
+      if (v > best.value) best = { value: v, x };
+    }
+
+    return best;
+  }
+
+
+  // Lane placements: lists of lane left-edge offsets from the carriageway's
+  // left edge, in grid steps, for n lanes of a given width with gaps that
+  // use up the remaining area.
+  function lanePlacements(lanes, dy) {
+    const { n, width, remaining } = lanes;
+    const R = Math.floor(remaining / dy + TOL);
+
+    const count = binomial(R + n, n);
+    const block = count > MAX_PLACEMENTS;
+
+    const out = [];
+
+    if (block) {
+      for (let g = 0; g <= R; g++) {
+        out.push(Array.from({ length: n }, (_, k) => g * dy + k * width));
+      }
+      return { placements: out, block: true };
+    }
+
+    // G_0 ≤ G_1 ≤ … ≤ G_{n−1} ≤ R   (cumulative gap before each lane)
+    const G = new Array(n).fill(0);
+
+    const recurse = (k, min) => {
+      if (k === n) {
+        out.push(G.map((g, i) => g * dy + i * width));
+        return;
+      }
+      for (let g = min; g <= R; g++) {
+        G[k] = g;
+        recurse(k + 1, g);
+      }
+    };
+
+    recurse(0, 0);
+    return { placements: out, block: false };
+  }
+
+
+  function binomial(n, k) {
+    let r = 1;
+    for (let i = 1; i <= k; i++) r = r * (n - k + i) / i;
+    return Math.round(r);
+  }
+
+
+  // The search for one effect in one sense (+1 = maximum, −1 = minimum)
+  function worstLM1(ctx, loads) {
+    const deck = ctx.model.deck;
+    const cw = deck.carriageway;
+    const w = cw.right - cw.left;
+
+    const lanes = notionalLanes(w);
+    const { placements, block } = lanePlacements(lanes, ctx.frame.dy);
+
+    const q1 = loads.aq1 * loads.q1;
+    const qi = loads.aqi * loads.qi;
+    const qr = loads.aqr * loads.qr;
+    const Q  = loads.Q.map((q, k) => q * (loads.aQ[k] ?? 1));
+
+    const uCarriage = bandAdverse(ctx, cw.left, cw.right);
+
+    // Cache lane values by offset
+    const cache = new Map();
+    const laneAt = offset => {
+      const key = offset.toFixed(4);
+      if (!cache.has(key)) {
+        const ya = cw.left + offset;
+        const yb = ya + lanes.width;
+        const ts = bestTandem(ctx, (ya + yb) / 2);
+        cache.set(key, { ya, yb, U: bandAdverse(ctx, ya, yb), t: ts.value, x: ts.x });
+      }
+      return cache.get(key);
+    };
+
+    let best = null;
+
+    for (const offsets of placements) {
+      const ls = offsets.map(laneAt);
+      const uLanes = ls.reduce((s, l) => s + l.U, 0);
+      const uRemain = Math.max(0, uCarriage - uLanes);
+
+      // Try each lane as Lane 1; the rest take Q2, Q3 … in order of tandem effect
+      for (let first = 0; first < ls.length; first++) {
+        const others = ls.map((l, k) => k).filter(k => k !== first)
+          .sort((a, b) => ls[b].t - ls[a].t);
+        const order = [first, ...others];
+
+        let value = qr * uRemain;
+        order.forEach((k, rank) => {
+          const l = ls[k];
+          value += (rank === 0 ? q1 : qi) * l.U;
+          value += (Q[rank] || 0) * l.t;
+        });
+
+        if (!best || value > best.value + 1e-9) {
+          best = {
+            value,
+            lanes: order.map((k, rank) => ({
+              number: rank + 1,
+              ya: ls[k].ya,
+              yb: ls[k].yb,
+              q: rank === 0 ? q1 : qi,
+              tandem: (Q[rank] || 0) > 0 && ls[k].t > 0 && ls[k].x !== null
+                ? { x: ls[k].x, Q: Q[rank] } : null,
+            })),
+          };
+        }
+      }
+    }
+
+    return {
+      value: best ? best.value : 0,
+      lanes: best ? best.lanes : [],
+      remaining: { q: qr },
+      laneInfo: lanes,
+      block,
+    };
+  }
+
+
+  // Footway adverse integral
+  function footwayAdverse(ctx) {
+    return activeFootways(ctx.model.deck)
+      .reduce((s, f) => s + bandAdverse(ctx, f.left, f.right), 0);
+  }
+
+
+  // All groups for one effect and sense; returns the governing arrangement
+  function worstLoading(model, values, frame, sense, loads) {
+    const ctx = makeContext(model, values, frame, sense);
+
+    const lm1 = worstLM1(ctx, loads);
+    const foot = loads.footway ? footwayAdverse(ctx) : 0;
+
+    const gr1a = lm1.value + (loads.footway ? loads.footGr1a * foot : 0);
+    const gr3  = loads.footway ? loads.footGr3 * foot : 0;
+
+    const useGr3 = loads.footway && gr3 > gr1a + 1e-9;
+
+    const arrangement = {
+      sense,
+      group: useGr3 ? 'gr3' : 'gr1a',
+      lanes: useGr3 ? [] : lm1.lanes,
+      remainingQ: useGr3 ? 0 : lm1.remaining.q,
+      footwayQ: loads.footway ? (useGr3 ? loads.footGr3 : loads.footGr1a) : 0,
+      laneInfo: lm1.laneInfo,
+      block: lm1.block,
+    };
+
+    arrangement.value = sense * (useGr3 ? gr3 : gr1a);
+
+    return arrangement;
+  }
+
+
+  // Value of any influence grid under a given arrangement. The UDL acts on
+  // the cells where the governing effect (adverseValues) is adverse.
+  function applyArrangement(model, frame, values, adverseValues, arr) {
+    const { nx, ny, dx, dy } = frame;
+    const rowQ = rowIntensity(model, frame, arr);
+
+    let value = 0;
+
+    for (let ix = 0; ix < nx; ix++) {
+      for (let iy = 0; iy < ny; iy++) {
+        if (!rowQ[iy]) continue;
+        const k = ix * ny + iy;
+        if (arr.sense * adverseValues[k] > 0) value += rowQ[iy] * values[k] * dx * dy;
+      }
+    }
+
+    const ctx = { frame, S: summedArea(values, nx, ny) };
+
+    for (const l of arr.lanes) {
+      if (l.tandem) value += l.tandem.Q * tandemValue(ctx, l.tandem.x, (l.ya + l.yb) / 2);
+    }
+
+    return value;
+  }
+
+
+  // UDL intensity on each cell row under an arrangement, kN/m²
+  function rowIntensity(model, frame, arr) {
+    const { ny } = frame;
+    const deck = model.deck;
+    const cw = deck.carriageway;
+
+    const rowQ = new Float64Array(ny);
+
+    if (arr.lanes.length) {
+      const cover = rowCoverage(frame, cw.left, cw.right);
+      for (let iy = 0; iy < ny; iy++) rowQ[iy] += cover[iy] * arr.remainingQ;
+
+      for (const l of arr.lanes) {
+        const c = rowCoverage(frame, l.ya, l.yb);
+        for (let iy = 0; iy < ny; iy++) rowQ[iy] += c[iy] * (l.q - arr.remainingQ);
+      }
+    }
+
+    if (arr.footwayQ) {
+      for (const f of activeFootways(deck)) {
+        const c = rowCoverage(frame, f.left, f.right);
+        for (let iy = 0; iy < ny; iy++) rowQ[iy] += c[iy] * arr.footwayQ;
+      }
+    }
+
+    return rowQ;
+  }
+
+
+
+
+  // ========================================================================
+  //   9.  ONE LOAD CASE — the governing arrangement applied to the grillage
+  // ========================================================================
+  //
+  //   The arrangement becomes a load on each grid cell (kN), exactly as the
+  //   search counted it: UDL on the adverse loaded cells, and each wheel's
+  //   load spread over the cells of its patch. One solve gives the nodal
+  //   displacements; the force diagrams along each beam then add, inside
+  //   every element, the fixed-end solution for the loads it carries.
+  //
+  // ------------------------------------------------------------------------
+
+  function cellLoads(model, frame, adverseValues, arr) {
+    const { nx, ny, dx, dy, yStart } = frame;
+    const loads = new Float64Array(nx * ny);
+
+    // UDL
+    const rowQ = rowIntensity(model, frame, arr);
+
+    for (let ix = 0; ix < nx; ix++) {
+      for (let iy = 0; iy < ny; iy++) {
+        const k = ix * ny + iy;
+        if (rowQ[iy] && arr.sense * adverseValues[k] > 0) loads[k] += rowQ[iy] * dx * dy;
+      }
+    }
+
+    // Tandem wheels: Q/2 each, spread over the patch (the part off the deck is lost)
+    const half = PATCH / 2;
+
+    for (const l of arr.lanes) {
+      if (!l.tandem) continue;
+
+      const yc = (l.ya + l.yb) / 2;
+
+      for (const ax of [l.tandem.x - AXLE_SPACE / 2, l.tandem.x + AXLE_SPACE / 2]) {
+        for (const wy of [yc - WHEEL_GAUGE / 2, yc + WHEEL_GAUGE / 2]) {
+          const cx0 = Math.round((ax - half) / dx);
+          const cx1 = Math.round((ax + half) / dx);
+          const cy0 = Math.round((wy - half - yStart) / dy);
+          const cy1 = Math.round((wy + half - yStart) / dy);
+
+          const perCell = (l.tandem.Q / 2) / Math.max(1, (cx1 - cx0) * (cy1 - cy0));
+
+          for (let ix = Math.max(0, cx0); ix < Math.min(nx, cx1); ix++) {
+            for (let iy = Math.max(0, cy0); iy < Math.min(ny, cy1); iy++) {
+              loads[ix * ny + iy] += perCell;
+            }
+          }
+        }
+      }
+    }
+
+    return loads;
+  }
+
+
+  function solveCase(model, frame, adverseValues, arr) {
+    const { nx, ny, dx, dy, yStart } = frame;
+    const { nb, stations } = model;
+
+    const loads = cellLoads(model, frame, adverseValues, arr);
+
+
+    // ----- Share each cell load to the beams: force F and torque τ per x cell -----
+
+    const beamF = Array.from({ length: nb }, () => new Float64Array(nx));
+    const beamT = Array.from({ length: nb }, () => new Float64Array(nx));
+
+    let total = 0;
+
+    for (let ix = 0; ix < nx; ix++) {
+      for (let iy = 0; iy < ny; iy++) {
+        const P = loads[ix * ny + iy];
+        if (!P) continue;
+
+        total += P;
+
+        const ly = locateY(model, yStart + (iy + 0.5) * dy);
+
+        if (ly.i1 === ly.i2) {
+          beamF[ly.i1][ix] += P;
+          beamT[ly.i1][ix] += -ly.lever * P;
+        }
+        else {
+          beamF[ly.i1][ix] += P * (1 - ly.t);
+          beamF[ly.i2][ix] += P * ly.t;
+        }
+      }
+    }
+
+
+    // ----- Nodal load vector (same consistent loads as the influence ordinates) -----
+
+    const p = new Float64Array(model.nDof);
+
+    for (let i = 0; i < nb; i++) {
+      for (let ix = 0; ix < nx; ix++) {
+        const F = beamF[i][ix];
+        const tau = beamT[i][ix];
+        if (!F && !tau) continue;
+
+        const x = (ix + 0.5) * dx;
+        const lx = locateX(model, x);
+
+        if (lx.j1 === lx.j2) {
+          const n = model.nodeOf(lx.j1, i);
+          p[3 * n]     -= F;
+          p[3 * n + 1] += tau;
+          continue;
+        }
+
+        const L = stations[lx.j2].x - stations[lx.j1].x;
+        const s = lx.t;
+        const a = s * L;
+        const b = L - a;
+
+        const n1 = model.nodeOf(lx.j1, i);
+        const n2 = model.nodeOf(lx.j2, i);
+
+        p[3 * n1]     -= F * (1 - 3 * s * s + 2 * s * s * s);
+        p[3 * n1 + 2] += F * L * (s - 2 * s * s + s * s * s);
+        p[3 * n2]     -= F * (3 * s * s - 2 * s * s * s);
+        p[3 * n2 + 2] += F * L * (-s * s + s * s * s);
+
+        p[3 * n1 + 1] += tau * b / L;
+        p[3 * n2 + 1] += tau * a / L;
+      }
+    }
+
+
+    // ----- Solve -----
+
+    const pFree = new Float64Array(model.nFree);
+    for (let d = 0; d < model.nDof; d++) {
+      const f = model.freeIndex[d];
+      if (f >= 0) pFree[f] = p[d];
+    }
+
+    const uFree = bandSolve(model.nFree, model.band, model.K, pFree);
+
+    const u = new Float64Array(model.nDof);
+    for (let d = 0; d < model.nDof; d++) {
+      const f = model.freeIndex[d];
+      if (f >= 0) u[d] = uFree[f];
+    }
+
+
+    // ----- Diagrams along each beam -----
+
+    const beams = [];
+
+    for (let i = 0; i < nb; i++) {
+      const members = model.members
+        .filter(m => m.dir === 'x' && m.beam === i)
+        .sort((m1, m2) => m1.j1 - m2.j1);
+
+      const out = { x: [], M: [], V: [], T: [], D: [], tag: [] };
+
+      for (const m of members) {
+        memberDiagram(model, m, u, beamF[i], beamT[i], frame, out);
+      }
+
+      beams.push({ beam: i, y: model.beams[i].y, ...out });
+    }
+
+    return { beams, loads, total, u };
+  }
+
+
+  // Samples along one member: its ends, and either side of each load in it.
+  // tag: 's' member start, 'e' member end, 'i' inside.
+  function memberDiagram(model, m, u, F, T, frame, out) {
+    const st = model.stations;
+    const x1 = st[m.j1].x;
+    const L = m.L;
+
+    const w1 = u[3 * m.n1],  p1 = -u[3 * m.n1 + 2],  t1 = u[3 * m.n1 + 1];
+    const w2 = u[3 * m.n2],  p2 = -u[3 * m.n2 + 2],  t2 = u[3 * m.n2 + 1];
+
+    const EI = m.EI;
+    const L2 = L * L;
+    const L3 = L2 * L;
+
+    const Vu = EI / L3 * (12 * w1 + 6 * L * p1 - 12 * w2 + 6 * L * p2);
+    const Tu = m.GJ * (t2 - t1) / L;
+
+    const Mu = s => {
+      const xi = s / L;
+      return EI / L2 * (
+        (-6 + 12 * xi) * w1 + L * (-4 + 6 * xi) * p1 +
+        ( 6 - 12 * xi) * w2 + L * (-2 + 6 * xi) * p2
+      );
+    };
+
+    const Wu = s => {
+      const xi = s / L;
+      return (1 - 3 * xi * xi + 2 * xi * xi * xi) * w1
+           + L * (xi - 2 * xi * xi + xi * xi * xi) * p1
+           + (3 * xi * xi - 2 * xi * xi * xi) * w2
+           + L * (-xi * xi + xi * xi * xi) * p2;
+    };
+
+
+    // Loads strictly inside the member (loads on a node are already nodal)
+    const inside = [];
+    const ix0 = Math.max(0, Math.floor(x1 / frame.dx) - 1);
+    const ix1 = Math.min(frame.nx - 1, Math.ceil((x1 + L) / frame.dx) + 1);
+
+    for (let ix = ix0; ix <= ix1; ix++) {
+      if (!F[ix] && !T[ix]) continue;
+      const a = (ix + 0.5) * frame.dx - x1;
+      if (a > 1e-9 && a < L - 1e-9) inside.push({ a, F: F[ix], tau: T[ix] });
+    }
+
+
+    // Fixed-end solution of all inside loads, at s (side −1 just before, +1 just after)
+    const particular = (s, side) => {
+      let M = 0, V = 0, Tq = 0;
+
+      for (const q of inside) {
+        const a = q.a;
+        const b = L - a;
+        const RA = q.F * b * b * (L + 2 * a) / L3;
+        const MA = -q.F * a * b * b / L2;
+
+        const past = s > a + 1e-12 || (Math.abs(s - a) <= 1e-12 && side > 0);
+
+        M += MA + RA * s - (s > a ? q.F * (s - a) : 0);
+        V += RA - (past ? q.F : 0);
+        Tq += past ? -q.tau * a / L : q.tau * b / L;
+      }
+
+      return { M, V, T: Tq };
+    };
+
+
+    const push = (s, side, tag) => {
+      const pp = particular(s, side);
+      out.x.push(x1 + s);
+      out.M.push(Mu(s) + pp.M);
+      out.V.push(Vu + pp.V);
+      out.T.push(Tu + pp.T);
+      out.D.push(-1000 * Wu(s));     // downward, mm
+      out.tag.push(tag);
+    };
+
+    push(0, 1, 's');
+
+    for (const q of inside) {
+      push(q.a, -1, 'i');
+      push(q.a, +1, 'i');
+    }
+
+    push(L, -1, 'e');
+  }
+
+
+  // Value of an effect at a point, read from a solved case's diagrams.
+  // Matches the influence-surface result (a check on both).
+  function diagramValueAt(sol, point) {
+    const b = sol.beams[point.beam];
+    const at = [];
+
+    for (let k = 0; k < b.x.length; k++) {
+      if (Math.abs(b.x[k] - point.x) < 1e-6 && b.tag[k] !== 'i') at.push(k);
+    }
+
+    if (!at.length) return NaN;
+
+    const ends   = at.filter(k => b.tag[k] === 'e');
+    const starts = at.filter(k => b.tag[k] === 's');
+
+    const mean = (ks, key) => ks.reduce((s, k) => s + b[key][k], 0) / ks.length;
+
+    switch (point.effect) {
+      case 'M':  return mean(at, 'M');
+      case 'T':  return mean(at, 'T');
+      case 'D':  return b.D[at[0]];
+      case 'Vl': return ends.length   ? b.V[ends[0]]   : 0;
+      case 'Vr': return starts.length ? b.V[starts[0]] : 0;
+    }
+
+    return NaN;
+  }
+
+
+
+
+  // ========================================================================
+  //   10.  RUN — every point, both senses, with coexistent effects
+  // ========================================================================
+
+  const COMPANIONS = ['M', 'Vl', 'Vr', 'T'];
+
+
+  function run(deck, loads, onProgress) {
+    const model = buildModel(deck);
+    const frame = gridFrame(model);
+
+    const results = [];
+    const grids = new Map();
+
+    const gridFor = (p, effect) => {
+      const key = `${p.beam}|${p.x}|${effect}`;
+      if (!grids.has(key)) {
+        const h = influenceVector(model, { beam: p.beam, x: p.x, effect });
+        grids.set(key, influenceGrid(model, h, frame));
+      }
+      return grids.get(key);
+    };
+
+    deck.points.forEach((p, index) => {
+      if (onProgress) onProgress(index, deck.points.length);
+
+      const main = gridFor(p, p.effect);
+
+      for (const sense of [1, -1]) {
+        const arr = worstLoading(model, main, frame, sense, loads);
+
+        const coexist = {};
+        for (const e of COMPANIONS) {
+          coexist[e] = e === p.effect
+            ? arr.value
+            : applyArrangement(model, frame, gridFor(p, e), main, arr);
+        }
+
+        results.push({
+          point: p,
+          index,
+          sense,
+          value: arr.value,
+          arrangement: arr,
+          coexist,
+        });
+      }
+    });
+
+    return { model, frame, results, grids };
+  }
+
+
+
+
+  return {
+    EFFECTS,
+    UK_NA_LOADS,
+    GRID_STEP,
+    AXLE_SPACE,
+    WHEEL_GAUGE,
+    PATCH,
+
+    totalLength,
+    supportPositions,
+    buildModel,
+    influenceVector,
+    ordinate,
+    gridFrame,
+    influenceGrid,
+    notionalLanes,
+    worstLoading,
+    applyArrangement,
+    solveCase,
+    diagramValueAt,
+    activeFootways,
+    run,
+  };
+
+})();
+
+
+if (typeof module !== 'undefined') module.exports = Engine;
+</script>
+
+
+
+<!-- ======================================================================
+     Interface
+     ====================================================================== -->
+
+<script>
+
+(() => {
+
+  const APP = 'Deck Influence';
+  const FILE_VERSION = 1;     // sidecar format, not the app version
+
+  const $ = id => document.getElementById(id);
+
+  // Icon for the row "remove" buttons (bin)
+  const BIN = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>';
+
+
+  // ========================================================================
+  //   State
+  // ========================================================================
+
+  function defaultDeck() {
+    return {
+      name: 'Example three-span deck',
+      spans: [20, 25, 20],
+      continuous: true,
+      torsionRestrained: true,
+      E: 34,
+      G: 14.2,
+      beams: [0, 1.4, 2.8, 4.2, 5.6, 7.0, 8.4, 9.8].map(y => ({ y, I: 0.15, J: 0.03 })),
+      slab: { I: 0.000667, J: 0.001333 },
+      diaphragms: { on: true, I: 0.05, J: 0.02 },
+      carriageway: { left: 1.5, right: 8.8 },
+      footways: [{ left: -0.5, right: 1.5 }, { left: 8.8, right: 10.3 }],
+      mesh: 0.5,
+      points: [
+        { beam: 3, x: 32.5, effect: 'M' },
+        { beam: 3, x: 20,   effect: 'M' },
+        { beam: 0, x: 0,    effect: 'Vr' },
+        { beam: 7, x: 20,   effect: 'R' },
+      ],
+    };
+  }
+
+
+  function defaultLoads() {
+    return JSON.parse(JSON.stringify(Engine.UK_NA_LOADS));
+  }
+
+
+  const state = {
+    deck: defaultDeck(),
+    loads: defaultLoads(),
+    factor: 1.0,
+
+    run: null,          // last run: { model, frame, results, grids }
+    selected: null,     // index into run.results
+    cases: new Map(),   // solved load cases, by result index
+    stale: false,
+    picking: false,
+
+    view: 'plan',       // 'plan' or '3d'
+    diagram: 'M',       // M, V, T, D or none
+    diagScale: 0,       // log10 of the diagram height factor
+    showLoads: true,
+  };
+
+
+
+
+  // ========================================================================
+  //   Helpers
+  // ========================================================================
+
+  function num(v) {
+    if (v === '' || v === null || v === undefined) return NaN;
+    return Number(v);
+  }
+
+
+  function fmt(v, dp = 1) {
+    if (!Number.isFinite(v)) return '–';
+    const r = Math.abs(v) < 0.5 * Math.pow(10, -dp) ? 0 : v;
+    return r.toLocaleString('en-GB', { minimumFractionDigits: dp, maximumFractionDigits: dp });
+  }
+
+
+  function fmtX(x) {
+    return (Math.round(x * 1000) / 1000).toFixed(x % 1 === 0 ? 1 : 2);
+  }
+
+
+  function setStatus(text, isError) {
+    const el = $('status');
+    el.textContent = text;
+    el.className = isError ? 'error' : '';
+  }
+
+
+  function markStale() {
+    if (state.run && !state.stale) {
+      state.stale = true;
+      $('staleBadge').hidden = false;
+      $('resultsPanel').classList.add('stale');
+    }
+    updateNotes();
+    drawPlan();
+  }
+
+
+  function supports() {
+    return Engine.supportPositions(state.deck);
+  }
+
+
+  function deckLength() {
+    return Engine.totalLength(state.deck);
+  }
+
+
+
+
+  // ========================================================================
+  //   Sidebar: write state into the inputs
+  // ========================================================================
+
+  function fillInputs() {
+    const d = state.deck;
+    const l = state.loads;
+
+    $('deckName').value = d.name || '';
+    $('spans').value = d.spans.join(', ');
+    setSeg('continuity', String(d.continuous));
+
+    $('E').value = d.E;
+    $('G').value = d.G;
+
+    $('slabI').value = d.slab.I;
+    $('slabJ').value = d.slab.J;
+    $('diaOn').checked = !!d.diaphragms.on;
+    $('diaI').value = d.diaphragms.I;
+    $('diaJ').value = d.diaphragms.J;
+
+    $('cwL').value = d.carriageway.left;
+    $('cwR').value = d.carriageway.right;
+
+    const f = d.footways || [];
+    $('f1L').value = f[0] ? f[0].left  : '';
+    $('f1R').value = f[0] ? f[0].right : '';
+    $('f2L').value = f[1] ? f[1].left  : '';
+    $('f2R').value = f[1] ? f[1].right : '';
+
+    $('mesh').value = d.mesh;
+    $('torsionRestrained').checked = !!d.torsionRestrained;
+
+    fillLoads();
+    $('factor').value = state.factor;
+
+    renderBeams();
+    renderPoints();
+    updateNotes();
+  }
+
+
+  function fillLoads() {
+    const l = state.loads;
+
+    $('Q1').value = l.Q[0];   $('aQ1').value = l.aQ[0];
+    $('Q2').value = l.Q[1];   $('aQ2').value = l.aQ[1];
+    $('Q3').value = l.Q[2];   $('aQ3').value = l.aQ[2];
+
+    $('q1').value = l.q1;     $('aq1').value = l.aq1;
+    $('qi').value = l.qi;     $('aqi').value = l.aqi;
+    $('qr').value = l.qr;     $('aqr').value = l.aqr;
+
+    $('footOn').checked = !!l.footway;
+    $('footGr1a').value = l.footGr1a;
+    $('footGr3').value = l.footGr3;
+  }
+
+
+  function setSeg(id, value) {
+    for (const b of $(id).querySelectorAll('button')) {
+      b.classList.toggle('on', b.dataset.v === value);
+    }
+  }
+
+
+
+
+  // ========================================================================
+  //   Sidebar: beams table
+  // ========================================================================
+
+  function renderBeams() {
+    const body = $('beamRows');
+    body.innerHTML = '';
+
+    state.deck.beams.forEach((b, i) => {
+      const tr = document.createElement('tr');
+
+      tr.innerHTML = `
+        <td class="idx">B${i + 1}</td>
+        <td><input type="number" class="num" step="any" data-k="y" value="${b.y}"></td>
+        <td><input type="number" class="num" step="any" data-k="I" value="${b.I}"></td>
+        <td><input type="number" class="num" step="any" data-k="J" value="${b.J}"></td>
+        <td class="del"><button class="row-btn" type="button" title="Remove beam" aria-label="Remove beam">${BIN}</button></td>
+      `;
+
+      for (const input of tr.querySelectorAll('input')) {
+        input.addEventListener('input', () => {
+          b[input.dataset.k] = num(input.value);
+          markStale();
+        });
+
+        // Keep the table in y order, carrying the points' beam numbers with it
+        if (input.dataset.k === 'y') input.addEventListener('change', sortBeams);
+      }
+
+      tr.querySelector('.row-btn').addEventListener('click', () => removeBeam(i));
+
+      body.appendChild(tr);
+    });
+
+    fillBeamSpacing();
+    renderPoints();
+  }
+
+
+  // Number, spacing and first y, read back from the current table
+  function fillBeamSpacing() {
+    const beams = state.deck.beams;
+    const n = beams.length;
+
+    $('genN').value = n;
+    $('genY0').value = n ? beams[0].y : 0;
+    $('genS').value = n > 1
+      ? Math.round((beams[n - 1].y - beams[0].y) / (n - 1) * 1000) / 1000
+      : 1.5;
+  }
+
+
+  // Rewrites the table with equally spaced beams. Beams that still exist keep
+  // their I and J; new ones copy the last beam's. Points on beams that no
+  // longer exist are removed.
+  function setBeams() {
+    const n  = Math.round(num($('genN').value));
+    const sp = num($('genS').value);
+    const y0 = num($('genY0').value);
+
+    if (!(n >= 1 && n <= 60)) return setStatus('Number of beams must be between 1 and 60.', true);
+    if (n > 1 && !(sp > 0))    return setStatus('Beam spacing must be positive.', true);
+    if (!Number.isFinite(y0))  return setStatus('First beam y is needed.', true);
+
+    const old  = state.deck.beams;
+    const last = old[old.length - 1] || { I: 0.1, J: 0.02 };
+
+    state.deck.beams = Array.from({ length: n }, (_, k) => ({
+      y: Math.round((y0 + k * sp) * 1e6) / 1e6,
+      I: old[k] ? old[k].I : last.I,
+      J: old[k] ? old[k].J : last.J,
+    }));
+
+    const dropped = [];
+    state.deck.points = state.deck.points.filter((p, i) => {
+      if (p.beam < n) return true;
+      dropped.push(`P${i + 1}`);
+      return false;
+    });
+
+    renderBeams();
+    markStale();
+
+    const width = n > 1 ? ` from y ${fmt(y0, 2)} to ${fmt(y0 + (n - 1) * sp, 2)} m` : ` at y ${fmt(y0, 2)} m`;
+    setStatus(`Set ${n} beam${n > 1 ? 's' : ''}${width}.` +
+      (dropped.length === 1 ? ` Removed ${dropped[0]}: its beam no longer exists.` : '') +
+      (dropped.length > 1 ? ` Removed ${dropped.join(', ')}: their beams no longer exist.` : ''));
+  }
+
+
+  function sortBeams() {
+    const beams = state.deck.beams;
+    const order = beams.map((b, i) => i).sort((a, b) => beams[a].y - beams[b].y);
+    const newIndexOf = new Map(order.map((old, k) => [old, k]));
+
+    state.deck.beams = order.map(i => beams[i]);
+
+    for (const p of state.deck.points) {
+      if (newIndexOf.has(p.beam)) p.beam = newIndexOf.get(p.beam);
+    }
+
+    renderBeams();
+    markStale();
+  }
+
+
+  function addBeam() {
+    const beams = state.deck.beams;
+    const last = beams[beams.length - 1];
+    const prev = beams[beams.length - 2];
+    const gap  = last && prev ? last.y - prev.y : 1.5;
+
+    beams.push(last
+      ? { y: Math.round((last.y + gap) * 1000) / 1000, I: last.I, J: last.J }
+      : { y: 0, I: 0.1, J: 0.02 });
+
+    renderBeams();
+    markStale();
+  }
+
+
+  function removeBeam(i) {
+    const beams = state.deck.beams;
+    if (beams.length <= 1) return;
+
+    beams.splice(i, 1);
+
+    // Points on the removed beam go; later beams shift down by one
+    state.deck.points = state.deck.points
+      .filter(p => p.beam !== i)
+      .map(p => ({ ...p, beam: p.beam > i ? p.beam - 1 : p.beam }));
+
+    renderBeams();
+    markStale();
+  }
+
+
+
+
+  // ========================================================================
+  //   Sidebar: points table
+  // ========================================================================
+
+  function effectOptions(selected) {
+    return Object.entries(Engine.EFFECTS)
+      .map(([k, e]) => `<option value="${k}" ${k === selected ? 'selected' : ''}>${e.label}</option>`)
+      .join('');
+  }
+
+
+  function renderPoints() {
+    const body = $('pointRows');
+    body.innerHTML = '';
+
+    const nb = state.deck.beams.length;
+
+    state.deck.points.forEach((p, i) => {
+      const tr = document.createElement('tr');
+
+      const beamOpts = state.deck.beams
+        .map((b, k) => `<option value="${k}" ${k === p.beam ? 'selected' : ''}>B${k + 1}</option>`)
+        .join('');
+
+      tr.innerHTML = `
+        <td class="idx">P${i + 1}</td>
+        <td style="width: 70px"><select data-k="beam">${beamOpts}</select></td>
+        <td style="width: 80px"><input type="number" class="num" step="any" data-k="x" value="${p.x}"></td>
+        <td><select data-k="effect">${effectOptions(p.effect)}</select></td>
+        <td class="del"><button class="row-btn" type="button" title="Remove point" aria-label="Remove point">${BIN}</button></td>
+      `;
+
+      const xInput = tr.querySelector('[data-k="x"]');
+
+      tr.querySelector('[data-k="beam"]').addEventListener('change', e => {
+        p.beam = Number(e.target.value);
+        markStale();
+      });
+
+      tr.querySelector('[data-k="effect"]').addEventListener('change', e => {
+        p.effect = e.target.value;
+        if (p.effect === 'R') {
+          p.x = nearestSupport(p.x);
+          xInput.value = p.x;
+        }
+        markStale();
+      });
+
+      xInput.addEventListener('input', () => {
+        p.x = num(xInput.value);
+        xInput.classList.toggle('bad', !(p.x >= 0 && p.x <= deckLength()));
+        markStale();
+      });
+
+      xInput.addEventListener('change', () => {
+        if (p.effect === 'R') {
+          p.x = nearestSupport(p.x);
+          xInput.value = p.x;
+          markStale();
+        }
+      });
+
+      tr.querySelector('.row-btn').addEventListener('click', () => {
+        state.deck.points.splice(i, 1);
+        renderPoints();
+        markStale();
+      });
+
+      if (p.beam >= nb) p.beam = nb - 1;
+
+      body.appendChild(tr);
+    });
+
+    updateNotes();
+  }
+
+
+  function nearestSupport(x) {
+    const s = supports();
+    let best = s[0];
+    for (const v of s) if (Math.abs(v - x) < Math.abs(best - x)) best = v;
+    return Math.round(best * 1000) / 1000;
+  }
+
+
+  function addPoint(beam, x, effect) {
+    state.deck.points.push({
+      beam: beam ?? 0,
+      x: x ?? Math.round(deckLength() / 2 * 10) / 10,
+      effect: effect || 'M',
+    });
+    renderPoints();
+    markStale();
+  }
+
+
+
+
+  // ========================================================================
+  //   Sidebar: read the simple inputs back into state
+  // ========================================================================
+
+  function bindInputs() {
+
+    $('deckName').addEventListener('input', e => { state.deck.name = e.target.value; });
+
+    $('spans').addEventListener('input', e => {
+      const parts = e.target.value.split(/[,\s]+/).filter(Boolean).map(Number);
+      const ok = parts.length > 0 && parts.every(v => v > 0);
+      e.target.classList.toggle('bad', !ok);
+      if (ok) {
+        state.deck.spans = parts;
+        markStale();
+      }
+    });
+
+    for (const b of $('continuity').querySelectorAll('button')) {
+      b.addEventListener('click', () => {
+        state.deck.continuous = b.dataset.v === 'true';
+        setSeg('continuity', b.dataset.v);
+        markStale();
+      });
+    }
+
+    const bindNum = (id, set) => {
+      $(id).addEventListener('input', e => {
+        set(num(e.target.value));
+        markStale();
+      });
+    };
+
+    bindNum('E', v => state.deck.E = v);
+    bindNum('G', v => state.deck.G = v);
+
+    bindNum('slabI', v => state.deck.slab.I = v);
+    bindNum('slabJ', v => state.deck.slab.J = v);
+    bindNum('diaI',  v => state.deck.diaphragms.I = v);
+    bindNum('diaJ',  v => state.deck.diaphragms.J = v);
+
+    $('diaOn').addEventListener('change', e => {
+      state.deck.diaphragms.on = e.target.checked;
+      markStale();
+    });
+
+    bindNum('cwL', v => state.deck.carriageway.left  = v);
+    bindNum('cwR', v => state.deck.carriageway.right = v);
+
+    for (const id of ['f1L', 'f1R', 'f2L', 'f2R']) {
+      $(id).addEventListener('input', () => {
+        state.deck.footways = [
+          { left: num($('f1L').value), right: num($('f1R').value) },
+          { left: num($('f2L').value), right: num($('f2R').value) },
+        ];
+        markStale();
+      });
+    }
+
+    bindNum('mesh', v => state.deck.mesh = v);
+
+    $('torsionRestrained').addEventListener('change', e => {
+      state.deck.torsionRestrained = e.target.checked;
+      markStale();
+    });
+
+
+    // ----- Loading -----
+
+    bindNum('Q1',  v => state.loads.Q[0] = v);
+    bindNum('Q2',  v => state.loads.Q[1] = v);
+    bindNum('Q3',  v => state.loads.Q[2] = v);
+    bindNum('aQ1', v => state.loads.aQ[0] = v);
+    bindNum('aQ2', v => state.loads.aQ[1] = v);
+    bindNum('aQ3', v => state.loads.aQ[2] = v);
+
+    bindNum('q1',  v => state.loads.q1 = v);
+    bindNum('qi',  v => state.loads.qi = v);
+    bindNum('qr',  v => state.loads.qr = v);
+    bindNum('aq1', v => state.loads.aq1 = v);
+    bindNum('aqi', v => state.loads.aqi = v);
+    bindNum('aqr', v => state.loads.aqr = v);
+
+    $('footOn').addEventListener('change', e => {
+      state.loads.footway = e.target.checked;
+      markStale();
+    });
+
+    bindNum('footGr1a', v => state.loads.footGr1a = v);
+    bindNum('footGr3',  v => state.loads.footGr3 = v);
+
+    $('btnResetLoads').addEventListener('click', () => {
+      state.loads = defaultLoads();
+      fillLoads();
+      markStale();
+    });
+
+    // The factor only scales the display, so it does not need a re-run
+    $('factor').addEventListener('input', e => {
+      const v = num(e.target.value);
+      state.factor = Number.isFinite(v) ? v : 1;
+      renderResults();
+      drawPlan();
+    });
+
+
+    // ----- Beams and points -----
+
+    $('btnAddBeam').addEventListener('click', addBeam);
+    $('btnSetBeams').addEventListener('click', setBeams);
+
+    for (const id of ['genN', 'genS', 'genY0']) {
+      $(id).addEventListener('keydown', e => { if (e.key === 'Enter') setBeams(); });
+    }
+    $('btnAddPoint').addEventListener('click', () => addPoint());
+
+    $('pickEffect').innerHTML = effectOptions('M');
+
+    $('btnPick').addEventListener('click', () => {
+      state.picking = !state.picking;
+      $('btnPick').classList.toggle('on', state.picking);
+      $('plan').classList.toggle('picking', state.picking);
+      setStatus(state.picking
+        ? 'Click on the plan to add points. Press Esc or the button again to stop.'
+        : 'Ready');
+    });
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && state.picking) $('btnPick').click();
+    });
+
+
+    // ----- Plan / 3D -----
+
+    if (!View3D.available()) {
+      const b3 = $('viewSeg').querySelector('[data-v="3d"]');
+      b3.disabled = true;
+      b3.title = 'The 3D view needs an internet connection to load Three.js.';
+    }
+
+    for (const b of $('viewSeg').querySelectorAll('button')) {
+      b.addEventListener('click', () => setView(b.dataset.v));
+    }
+
+    for (const b of $('diagramSeg').querySelectorAll('button')) {
+      b.addEventListener('click', () => {
+        state.diagram = b.dataset.v;
+        setSeg('diagramSeg', b.dataset.v);
+        drawPlan();
+      });
+    }
+
+    $('diagScale').addEventListener('input', e => {
+      state.diagScale = Number(e.target.value);
+      drawPlan();
+    });
+
+    $('showLoads').addEventListener('change', e => {
+      state.showLoads = e.target.checked;
+      drawPlan();
+    });
+
+    for (const b of document.querySelectorAll('[data-cam]')) {
+      b.addEventListener('click', () => View3D.camera(b.dataset.cam));
+    }
+
+
+    // ----- Header -----
+
+    $('btnRun').addEventListener('click', run);
+    $('btnExport').addEventListener('click', exportDeck);
+    $('btnImport').addEventListener('click', () => $('fileInput').click());
+    $('fileInput').addEventListener('change', importDeck);
+
+    $('showMesh').addEventListener('change', drawPlan);
+  }
+
+
+
+
+  // ========================================================================
+  //   Notes beside the inputs
+  // ========================================================================
+
+  function updateNotes() {
+    const d = state.deck;
+    const L = deckLength();
+
+    $('spanNote').textContent = `${d.spans.length} span${d.spans.length > 1 ? 's' : ''}, ${fmt(L, 2)} m`;
+    $('beamNote').textContent = `${d.beams.length} beam${d.beams.length > 1 ? 's' : ''}`;
+    $('pointNote').textContent = `${d.points.length}`;
+
+    const w = d.carriageway.right - d.carriageway.left;
+
+    if (Number.isFinite(w) && w > 0) {
+      const lanes = Engine.notionalLanes(w);
+      $('laneNote').textContent =
+        `w = ${fmt(w, 2)} m → ${lanes.n} lane${lanes.n > 1 ? 's' : ''} of ${fmt(lanes.width, 2)} m` +
+        (lanes.remaining > 1e-6 ? `, remaining area ${fmt(lanes.remaining, 2)} m` : ', no remaining area');
+    }
+    else {
+      $('laneNote').textContent = 'Carriageway width must be positive.';
+    }
+  }
+
+
+
+
+  // ========================================================================
+  //   Validation and run
+  // ========================================================================
+
+  function validate() {
+    const d = state.deck;
+    const problems = [];
+
+    const L = deckLength();
+
+    if (!d.spans.length || !d.spans.every(v => v > 0)) problems.push('Span lengths must be positive.');
+    if (!(d.E > 0) || !(d.G > 0)) problems.push('E and G must be positive.');
+    if (!(d.mesh > 0)) problems.push('The element length must be positive.');
+
+    d.beams.forEach((b, i) => {
+      if (!Number.isFinite(b.y)) problems.push(`Beam ${i + 1} needs a y position.`);
+      if (!(b.I > 0)) problems.push(`Beam ${i + 1} needs a positive I.`);
+      if (!(b.J >= 0)) problems.push(`Beam ${i + 1} needs J of zero or more.`);
+    });
+
+    for (let i = 1; i < d.beams.length; i++) {
+      if (!(d.beams[i].y - d.beams[i - 1].y > 1e-3)) {
+        problems.push('Beams need distinct y positions, in order.');
+        break;
+      }
+    }
+
+    if (d.beams.length > 1 && !(d.slab.I > 0) && !(d.diaphragms.on && d.diaphragms.I > 0)) {
+      problems.push('With more than one beam, the slab (or diaphragms) needs a positive I.');
+    }
+
+    if (!(d.carriageway.right - d.carriageway.left > 0)) problems.push('The carriageway width must be positive.');
+
+    d.points.forEach((p, i) => {
+      if (!(p.x >= -1e-9 && p.x <= L + 1e-9)) problems.push(`Point P${i + 1} is off the deck.`);
+      if (p.beam >= d.beams.length) problems.push(`Point P${i + 1} is on a beam that no longer exists.`);
+    });
+
+    if (!d.points.length) problems.push('Add at least one point.');
+
+    return problems;
+  }
+
+
+  function run() {
+    const problems = validate();
+
+    if (problems.length) {
+      setStatus(problems[0], true);
+      return;
+    }
+
+    $('btnRun').disabled = true;
+    setStatus('Running…');
+
+    // Let the status paint before the work starts
+    setTimeout(() => {
+      try {
+        const t0 = performance.now();
+        const deck = JSON.parse(JSON.stringify(state.deck));
+
+        deck.footways = Engine.activeFootways(deck);
+
+        state.run = Engine.run(deck, state.loads);
+        state.cases = new Map();
+        state.stale = false;
+        state.selected = state.run.results.length ? 0 : null;
+
+        $('staleBadge').hidden = true;
+        $('resultsPanel').classList.remove('stale');
+
+        const m = state.run.model;
+        const ms = Math.round(performance.now() - t0);
+        const lanes = state.run.results[0]?.arrangement.laneInfo;
+        const block = state.run.results.some(r => r.arrangement.block);
+
+        $('resultsNote').textContent =
+          `${m.nNodes} nodes, ${m.members.length} members · ` +
+          (lanes ? `${lanes.n} × ${fmt(lanes.width, 2)} m lanes · ` : '') +
+          (state.factor !== 1 ? `× ${state.factor} · ` : 'characteristic · ') +
+          `${ms} ms`;
+
+        setStatus(block
+          ? 'Done. Too many lane layouts to try them all, so the lanes were kept side by side.'
+          : 'Done.');
+
+        renderResults();
+        drawPlan();
+      }
+      catch (err) {
+        console.error(err);
+        setStatus(err.message || String(err), true);
+      }
+      finally {
+        $('btnRun').disabled = false;
+      }
+    }, 20);
+  }
+
+
+
+
+  // ========================================================================
+  //   Results table
+  // ========================================================================
+
+  function renderResults() {
+    const body = $('resultRows');
+    body.innerHTML = '';
+
+    const results = state.run ? state.run.results : [];
+    $('resultsEmpty').hidden = results.length > 0;
+
+    const f = state.factor;
+
+    results.forEach((r, k) => {
+      const p = r.point;
+      const e = Engine.EFFECTS[p.effect];
+      const dp = p.effect === 'D' ? 2 : 1;
+      const arr = r.arrangement;
+
+      const tandems = arr.lanes
+        .filter(l => l.tandem)
+        .map(l => `L${l.number} @ ${fmt(l.tandem.x, 1)}`)
+        .join(', ') || '–';
+
+      const tr = document.createElement('tr');
+      if (r.sense === 1) tr.classList.add('first-of-point');
+      if (k === state.selected) tr.classList.add('sel');
+
+      const co = e => {
+        const v = r.coexist[e] * f;
+        return `<td class="num ${p.effect === e ? 'gov' : ''}">${fmt(v)}</td>`;
+      };
+
+      tr.innerHTML = `
+        <td>${r.sense === 1 ? `P${r.index + 1}` : ''}</td>
+        <td>${r.sense === 1 ? `B${p.beam + 1} @ ${fmtX(p.x)} m` : ''}</td>
+        <td>${r.sense === 1 ? e.label : ''}</td>
+        <td>${r.sense === 1 ? 'max' : 'min'}</td>
+        <td class="num gov">${fmt(r.value * f, dp)} ${e.unit}</td>
+        <td>${arr.group}</td>
+        ${co('M')}${co('Vl')}${co('Vr')}${co('T')}
+        <td>${tandems}</td>
+      `;
+
+      tr.addEventListener('click', () => {
+        state.selected = k;
+        renderResults();
+        drawPlan();
+      });
+
+      body.appendChild(tr);
+    });
+  }
+
+
+
+
+  // ========================================================================
+  //   Plan
+  // ========================================================================
+
+  const canvas = $('plan');
+  const ctx = canvas.getContext('2d');
+
+  let view = null;    // current world → screen mapping
+
+
+  // Plan and 3D colours come from the --di-* tokens in the stylesheet, so
+  // they follow the theme (re-read when it changes; see Start)
+  function readColours() {
+    const cs = getComputedStyle(document.documentElement);
+    const v = n => cs.getPropertyValue(n).trim();
+    const rgb = n => v(n).split(',').map(Number);
+    return {
+      bg: v('--di-bg'), deck: v('--di-deck'), footway: v('--di-footway'),
+      edge: v('--di-edge'), footEdge: v('--di-foot-edge'), mesh: v('--di-mesh'),
+      beam: v('--di-beam'), beamSel: v('--di-beam-sel'), support: v('--di-support'),
+      point: v('--di-point'), pointFill: v('--di-point-fill'), lane: v('--di-lane'),
+      tandem: v('--di-tandem'), note: v('--di-note'), labelBg: v('--di-label-bg'),
+      adverseLo: rgb('--di-adverse-lo'), adverseHi: rgb('--di-adverse-hi'),
+      relieveLo: rgb('--di-relieve-lo'), relieveHi: rgb('--di-relieve-hi'),
+    };
+  }
+
+  let C = readColours();
+
+
+  function deckExtents() {
+    const d = state.deck;
+
+    const ys = d.beams.map(b => b.y)
+      .concat([d.carriageway.left, d.carriageway.right])
+      .concat(Engine.activeFootways(d).flatMap(f => [f.left, f.right]))
+      .filter(Number.isFinite);
+
+    return {
+      x0: 0,
+      x1: Math.max(1, deckLength()),
+      y0: Math.min(...ys),
+      y1: Math.max(...ys),
+    };
+  }
+
+
+  function makeView(w, h) {
+    const ext = deckExtents();
+
+    const pad = { l: 56, r: 24, t: 30, b: 36 };
+
+    const kx = (w - pad.l - pad.r) / (ext.x1 - ext.x0);
+    let   ky = (h - pad.t - pad.b) / Math.max(0.5, ext.y1 - ext.y0);
+
+    // Never squash across the deck; stretch it if the deck is long and thin
+    ky = Math.max(ky, kx);
+    ky = Math.min(ky, (h - pad.t - pad.b) / Math.max(0.5, ext.y1 - ext.y0));
+
+    const used = (ext.y1 - ext.y0) * ky;
+    const top = pad.t + Math.max(0, (h - pad.t - pad.b - used) / 2);
+
+    return {
+      ext,
+      kx,
+      ky,
+      sx: x => pad.l + (x - ext.x0) * kx,
+      sy: y => top + (y - ext.y0) * ky,
+      wx: px => ext.x0 + (px - pad.l) / kx,
+      wy: py => ext.y0 + (py - top) / ky,
+      stretched: ky > kx * 1.05,
+    };
+  }
+
+
+  // Redraws whichever view is showing, and the description above it
+  function drawPlan() {
+    describeSelection(selectedResult());
+
+    if (state.view === '3d') View3D.update();
+    else drawPlan2D();
+  }
+
+
+  function drawPlan2D() {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+
+    canvas.width  = Math.max(1, Math.round(rect.width * dpr));
+    canvas.height = Math.max(1, Math.round(rect.height * dpr));
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, rect.width, rect.height);
+
+    if (rect.width < 50 || rect.height < 50) return;
+
+    const d = state.deck;
+    const ext = deckExtents();
+
+    if (![ext.y0, ext.y1].every(Number.isFinite)) return;
+
+    view = makeView(rect.width, rect.height);
+    const { sx, sy } = view;
+
+    const result = selectedResult();
+
+
+    // ----- Deck background -----
+
+    ctx.fillStyle = C.deck;
+    ctx.fillRect(sx(0), sy(ext.y0), sx(ext.x1) - sx(0), sy(ext.y1) - sy(ext.y0));
+
+
+    // ----- Footways -----
+
+    for (const f of Engine.activeFootways(d)) {
+      ctx.fillStyle = C.footway;
+      ctx.fillRect(sx(0), sy(f.left), sx(ext.x1) - sx(0), sy(f.right) - sy(f.left));
+    }
+
+
+    // ----- Influence surface -----
+
+    if (result) drawInfluence(result);
+
+
+    // ----- Carriageway edges -----
+
+    ctx.save();
+    ctx.strokeStyle = C.edge;
+    ctx.setLineDash([6, 4]);
+    ctx.lineWidth = 1;
+    for (const y of [d.carriageway.left, d.carriageway.right]) {
+      line(sx(0), sy(y), sx(ext.x1), sy(y));
+    }
+    ctx.restore();
+
+
+    // ----- Mesh -----
+
+    if ($('showMesh').checked && state.run && !state.stale) {
+      ctx.save();
+      ctx.strokeStyle = C.mesh;
+      ctx.lineWidth = 1;
+      const m = state.run.model;
+      for (const s of m.stations) {
+        line(sx(s.x), sy(m.beams[0].y), sx(s.x), sy(m.beams[m.nb - 1].y));
+      }
+      ctx.restore();
+    }
+
+
+    // ----- Beams -----
+
+    ctx.save();
+    ctx.strokeStyle = C.beam;
+    ctx.lineWidth = 2;
+    ctx.fillStyle = C.beam;
+    ctx.font = '11px ' + getComputedStyle(document.body).fontFamily;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+
+    d.beams.forEach((b, i) => {
+      if (!Number.isFinite(b.y)) return;
+      line(sx(0), sy(b.y), sx(ext.x1), sy(b.y));
+      ctx.fillText(`B${i + 1}`, sx(0) - 8, sy(b.y));
+    });
+    ctx.restore();
+
+
+    // ----- Supports -----
+
+    ctx.save();
+    ctx.strokeStyle = C.support;
+    ctx.fillStyle = C.support;
+    ctx.lineWidth = 1.5;
+    ctx.font = '11px ' + getComputedStyle(document.body).fontFamily;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+
+    for (const x of supports()) {
+      line(sx(x), sy(ext.y0) - 6, sx(x), sy(ext.y1) + 6);
+
+      // Small triangle under the deck
+      const px = sx(x);
+      const py = sy(ext.y1) + 8;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(px - 5, py + 8);
+      ctx.lineTo(px + 5, py + 8);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillText(fmtX(x), px, py + 11);
+    }
+    ctx.restore();
+
+
+    // ----- Lanes and tandems -----
+
+    if (result) drawArrangement(result.arrangement);
+
+
+    // ----- Points -----
+
+    ctx.save();
+    ctx.font = '600 11px ' + getComputedStyle(document.body).fontFamily;
+    ctx.textBaseline = 'bottom';
+    ctx.textAlign = 'left';
+
+    d.points.forEach((p, i) => {
+      const b = d.beams[p.beam];
+      if (!b || !Number.isFinite(p.x)) return;
+
+      const isSel = result && result.index === i;
+      const px = sx(p.x);
+      const py = sy(b.y);
+
+      ctx.beginPath();
+      ctx.arc(px, py, isSel ? 6 : 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = isSel ? C.point : C.pointFill;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = C.point;
+      ctx.stroke();
+
+      ctx.fillStyle = C.point;
+      ctx.fillText(`P${i + 1}`, px + 6, py - 4);
+    });
+    ctx.restore();
+
+
+    // ----- Notes -----
+
+    ctx.save();
+    ctx.fillStyle = C.note;
+    ctx.font = '11px ' + getComputedStyle(document.body).fontFamily;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText('x →', sx(0), 8);
+    ctx.fillText('y ↓', 12, 8);
+    if (view.stretched) {
+      ctx.textAlign = 'right';
+      ctx.fillText('y scale exaggerated', rect.width - 24, 8);
+    }
+    ctx.restore();
+
+
+  }
+
+
+  function line(x0, y0, x1, y1) {
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+  }
+
+
+  function selectedResult() {
+    if (!state.run || state.stale || state.selected === null) return null;
+    return state.run.results[state.selected] || null;
+  }
+
+
+  function gridOf(result) {
+    const p = result.point;
+    return state.run.grids.get(`${p.beam}|${p.x}|${p.effect}`);
+  }
+
+
+  // Influence surface drawn on the plan
+  function drawInfluence(result) {
+    const off = influenceImage(result);
+    if (!off) return;
+
+    const { nx, ny, dx, dy, yStart } = state.run.frame;
+    const { sx, sy } = view;
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(off, sx(0), sy(yStart), sx(nx * dx) - sx(0), sy(yStart + ny * dy) - sy(yStart));
+    ctx.restore();
+  }
+
+
+  // Influence surface as an image, one pixel per grid cell (row iy = y)
+  function influenceImage(result) {
+    const { frame } = state.run;
+    const values = gridOf(result);
+    if (!values) return null;
+
+    const { nx, ny, dx, dy, yStart } = frame;
+    const arr = result.arrangement;
+    const d = state.run.model.deck;
+
+    // Which cell rows carry load under this arrangement
+    const loadedRow = new Uint8Array(ny);
+    const mark = (ya, yb) => {
+      for (let iy = 0; iy < ny; iy++) {
+        const c = yStart + (iy + 0.5) * dy;
+        if (c > ya && c < yb) loadedRow[iy] = 1;
+      }
+    };
+
+    if (arr.lanes.length) mark(d.carriageway.left, d.carriageway.right);
+    if (arr.footwayQ) for (const f of Engine.activeFootways(d)) mark(f.left, f.right);
+
+    let max = 0;
+    for (const v of values) max = Math.max(max, Math.abs(v));
+    if (max === 0) return null;
+
+    const img = new ImageData(nx, ny);
+
+    for (let ix = 0; ix < nx; ix++) {
+      for (let iy = 0; iy < ny; iy++) {
+        const v = values[ix * ny + iy] * arr.sense;
+        const t = Math.pow(Math.abs(v) / max, 0.6);
+        const o = (iy * nx + ix) * 4;
+
+        let c;
+        if (v > 0) {
+          // Adverse: pale to strong red
+          c = mix(C.adverseLo, C.adverseHi, t);
+          img.data[o + 3] = loadedRow[iy] ? 235 : 120;
+        }
+        else {
+          // Relieving: pale to strong blue
+          c = mix(C.relieveLo, C.relieveHi, t);
+          img.data[o + 3] = 150;
+        }
+
+        img.data[o]     = c[0];
+        img.data[o + 1] = c[1];
+        img.data[o + 2] = c[2];
+      }
+    }
+
+    const off = document.createElement('canvas');
+    off.width = nx;
+    off.height = ny;
+    off.getContext('2d').putImageData(img, 0, 0);
+
+    return off;
+  }
+
+
+  function mix(a, b, t) {
+    return [0, 1, 2].map(k => Math.round(a[k] + (b[k] - a[k]) * t));
+  }
+
+
+  function drawArrangement(arr) {
+    const { sx, sy, ext } = view;
+    const font = getComputedStyle(document.body).fontFamily;
+
+    ctx.save();
+
+    for (const l of arr.lanes) {
+
+      // Lane outline
+      ctx.strokeStyle = C.lane;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(sx(0) + 1, sy(l.ya) + 1, sx(ext.x1) - sx(0) - 2, sy(l.yb) - sy(l.ya) - 2);
+
+      // Label at the left end
+      ctx.fillStyle = C.labelBg;
+      const label = `Lane ${l.number} · ${fmt(l.q, 2)} kN/m²`;
+      ctx.font = '600 11px ' + font;
+      const w = ctx.measureText(label).width;
+      const ly = (sy(l.ya) + sy(l.yb)) / 2;
+      ctx.fillRect(sx(0) + 6, ly - 8, w + 8, 16);
+      ctx.fillStyle = C.lane;
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, sx(0) + 10, ly);
+
+      // Tandem
+      if (l.tandem) {
+        const yc = (l.ya + l.yb) / 2;
+        const half = Engine.PATCH / 2;
+
+        ctx.fillStyle = C.tandem;
+        ctx.strokeStyle = C.tandem;
+        ctx.lineWidth = 1;
+
+        for (const ax of [l.tandem.x - Engine.AXLE_SPACE / 2, l.tandem.x + Engine.AXLE_SPACE / 2]) {
+          line(sx(ax), sy(yc - Engine.WHEEL_GAUGE / 2), sx(ax), sy(yc + Engine.WHEEL_GAUGE / 2));
+
+          for (const wy of [yc - Engine.WHEEL_GAUGE / 2, yc + Engine.WHEEL_GAUGE / 2]) {
+            const x0 = sx(ax - half);
+            const y0 = sy(wy - half);
+            ctx.fillRect(x0, y0, Math.max(3, sx(ax + half) - x0), Math.max(3, sy(wy + half) - y0));
+          }
+        }
+
+        ctx.font = '600 11px ' + font;
+        ctx.textBaseline = 'bottom';
+        ctx.textAlign = 'center';
+        const tx = sx(l.tandem.x);
+        const ty = sy(yc - Engine.WHEEL_GAUGE / 2 - half) - 3;
+        const t = `${fmt(l.tandem.Q, 0)} kN/axle`;
+        const tw = ctx.measureText(t).width;
+        ctx.fillStyle = C.labelBg;
+        ctx.fillRect(tx - tw / 2 - 3, ty - 14, tw + 6, 14);
+        ctx.fillStyle = C.tandem;
+        ctx.fillText(t, tx, ty);
+        ctx.textAlign = 'left';
+      }
+    }
+
+    ctx.restore();
+  }
+
+
+  function describeSelection(result) {
+    if (!result) {
+      $('planTitle').textContent = 'Plan';
+      $('arrLine').innerHTML = state.stale
+        ? 'Inputs have changed since the last run. Press Run.'
+        : 'Run the analysis, then pick a result to see its loading.';
+      return;
+    }
+
+    const p = result.point;
+    const e = Engine.EFFECTS[p.effect];
+    const arr = result.arrangement;
+    const dp = p.effect === 'D' ? 2 : 1;
+
+    $('planTitle').textContent =
+      `P${result.index + 1} · ${e.label} ${result.sense === 1 ? 'max' : 'min'}, B${p.beam + 1} @ ${fmtX(p.x)} m`;
+
+    const parts = [`<b>${fmt(result.value * state.factor, dp)} ${e.unit}</b>`, arr.group];
+
+    if (arr.lanes.length) {
+      const ordered = [...arr.lanes].sort((a, b) => a.ya - b.ya);
+      parts.push(ordered.map(l =>
+        `Lane ${l.number} y ${fmt(l.ya, 2)}–${fmt(l.yb, 2)}` +
+        (l.tandem ? ` (TS ${fmt(l.tandem.Q, 0)} kN/axle at x ${fmt(l.tandem.x, 1)})` : '')
+      ).join(' · '));
+      parts.push(`remaining area ${fmt(arr.remainingQ, 2)} kN/m²`);
+    }
+
+    if (arr.footwayQ) parts.push(`footways ${fmt(arr.footwayQ, 1)} kN/m²`);
+
+    parts.push('UDL on adverse areas only');
+
+    $('arrLine').innerHTML = parts.join(' · ');
+  }
+
+
+
+
+  // ========================================================================
+  //   Plan: hover readout and picking
+  // ========================================================================
+
+  canvas.addEventListener('mousemove', e => {
+    if (!view) return;
+
+    const r = canvas.getBoundingClientRect();
+    const x = view.wx(e.clientX - r.left);
+    const y = view.wy(e.clientY - r.top);
+
+    if (x < 0 || x > deckLength() || y < view.ext.y0 - 0.5 || y > view.ext.y1 + 0.5) {
+      $('hover').textContent = '';
+      return;
+    }
+
+    let text = `x ${x.toFixed(2)}  y ${y.toFixed(2)}`;
+
+    const result = selectedResult();
+    if (result) {
+      const { frame } = state.run;
+      const ix = Math.floor(x / frame.dx);
+      const iy = Math.floor((y - frame.yStart) / frame.dy);
+      if (ix >= 0 && ix < frame.nx && iy >= 0 && iy < frame.ny) {
+        const v = gridOf(result)[ix * frame.ny + iy];
+        text += `  ordinate ${v.toPrecision(4)} per kN`;
+      }
+    }
+
+    $('hover').textContent = text;
+  });
+
+
+  canvas.addEventListener('mouseleave', () => { $('hover').textContent = ''; });
+
+
+  canvas.addEventListener('click', e => {
+    if (!state.picking || !view) return;
+
+    const r = canvas.getBoundingClientRect();
+    let x = view.wx(e.clientX - r.left);
+    const y = view.wy(e.clientY - r.top);
+
+    if (x < -0.5 || x > deckLength() + 0.5) return;
+
+    // Nearest beam
+    const beams = state.deck.beams;
+    let beam = 0;
+    beams.forEach((b, i) => {
+      if (Math.abs(b.y - y) < Math.abs(beams[beam].y - y)) beam = i;
+    });
+
+    // Snap to a support if close, otherwise to 0.1 m
+    const effect = $('pickEffect').value;
+    const sup = nearestSupport(x);
+
+    if (effect === 'R' || Math.abs(sup - x) < 0.3) x = sup;
+    else x = Math.round(x * 10) / 10;
+
+    x = Math.max(0, Math.min(deckLength(), x));
+
+    addPoint(beam, x, effect);
+    setStatus(`Added P${state.deck.points.length}: ${Engine.EFFECTS[effect].label}, B${beam + 1} @ ${fmtX(x)} m`);
+  });
+
+
+  new ResizeObserver(() => { if (state.view === 'plan') drawPlan2D(); }).observe(canvas);
+
+
+
+
+  // ========================================================================
+  //   Plan / 3D switch
+  // ========================================================================
+
+  function setView(v) {
+    if (v === '3d' && !View3D.available()) return;
+
+    state.view = v;
+    setSeg('viewSeg', v);
+
+    const is3d = v === '3d';
+
+    $('plan').hidden = is3d;
+    $('view3d').hidden = !is3d;
+    $('tools3d').hidden = !is3d;
+    $('legend').hidden = is3d;
+    $('meshToggle').hidden = is3d;
+
+    if (is3d) View3D.show();
+
+    drawPlan();
+  }
+
+
+  // The solved load case behind a result (cached)
+  function caseOf(index) {
+    if (!state.cases.has(index)) {
+      const r = state.run.results[index];
+      state.cases.set(index, Engine.solveCase(state.run.model, state.run.frame, gridOf(r), r.arrangement));
+    }
+    return state.cases.get(index);
+  }
+
+
+
+
+  // ========================================================================
+  //   3D view (Three.js)
+  // ========================================================================
+  //
+  //   Three.js axes: X along the deck, Z across it (deck y), Y up.
+  //   The scene is centred on the deck so orbiting turns about its middle.
+  //
+  // ------------------------------------------------------------------------
+
+  const View3D = (() => {
+
+    let renderer = null;
+    let scene = null;
+    let camera = null;
+    let controls = null;
+    let labelLayer = null;
+
+    let labels = [];
+    let fitted = '';           // signature of the deck the camera was last fitted to
+    let size = { L: 1, W: 1, R: 1 };
+    let origin = { x: 0, y: 0 };
+
+    const DIAGRAMS = {
+      M: { key: 'M', unit: 'kN·m', sign: -1, note: 'Sagging drawn below the beam (tension side).' },
+      V: { key: 'V', unit: 'kN',   sign:  1, note: 'Positive shear (dM/dx) drawn up.' },
+      T: { key: 'T', unit: 'kN·m', sign:  1, note: 'Torsion about +x drawn up.' },
+      D: { key: 'D', unit: 'mm',   sign: -1, note: 'Deflected shape, downward drawn down.' },
+    };
+
+
+    function available() {
+      return typeof THREE !== 'undefined' && !!THREE.OrbitControls;
+    }
+
+
+    function init() {
+      const wrap = $('view3d');
+
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(window.devicePixelRatio || 1);
+      renderer.setClearColor(C.bg, 1);
+      wrap.appendChild(renderer.domElement);
+
+      labelLayer = document.createElement('div');
+      labelLayer.className = 'labels3d';
+      wrap.appendChild(labelLayer);
+
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(35, 1, 0.1, 10000);
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.screenSpacePanning = true;
+      controls.addEventListener('change', render);
+
+      new ResizeObserver(resize).observe(wrap);
+
+      renderer.domElement.addEventListener('mousemove', () => {
+        $('hover').textContent = 'Left-drag orbit · right-drag pan · wheel zoom';
+      });
+      renderer.domElement.addEventListener('mouseleave', () => { $('hover').textContent = ''; });
+    }
+
+
+    function show() {
+      if (!renderer) init();
+      resize();
+    }
+
+
+    function resize() {
+      if (!renderer) return;
+
+      const wrap = $('view3d');
+      const w = Math.max(1, wrap.clientWidth);
+      const h = Math.max(1, wrap.clientHeight);
+
+      renderer.setSize(w, h);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      render();
+    }
+
+
+    function render() {
+      if (!renderer) return;
+
+      renderer.render(scene, camera);
+
+      // Keep the HTML labels over their 3D points
+      const w = renderer.domElement.clientWidth;
+      const h = renderer.domElement.clientHeight;
+      const v = new THREE.Vector3();
+
+      for (const l of labels) {
+        v.copy(l.pos).project(camera);
+
+        if (v.z < -1 || v.z > 1) {
+          l.el.style.display = 'none';
+          continue;
+        }
+
+        l.el.style.display = '';
+        const x = (v.x + 1) / 2 * w;
+        const y = (1 - v.y) / 2 * h;
+        l.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, ${l.below ? '4px' : 'calc(-100% - 4px)'})`;
+      }
+    }
+
+
+    // Deck coordinates → Three.js position
+    function P(x, y, z = 0) {
+      return new THREE.Vector3(x - origin.x, z, y - origin.y);
+    }
+
+
+    function clear() {
+      scene.traverse(o => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) {
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          for (const m of mats) {
+            if (m.map) m.map.dispose();
+            m.dispose();
+          }
+        }
+      });
+
+      while (scene.children.length) scene.remove(scene.children[0]);
+
+      labelLayer.innerHTML = '';
+      labels = [];
+      $('signNote').textContent = '';
+    }
+
+
+    function addLine(points, color, opts = {}) {
+      const geom = new THREE.BufferGeometry().setFromPoints(points);
+
+      const mat = opts.dashed
+        ? new THREE.LineDashedMaterial({ color, dashSize: opts.dash || 0.5, gapSize: (opts.dash || 0.5) * 0.7 })
+        : new THREE.LineBasicMaterial({ color, transparent: opts.opacity !== undefined, opacity: opts.opacity ?? 1 });
+
+      const line = new THREE.Line(geom, mat);
+      if (opts.dashed) line.computeLineDistances();
+
+      scene.add(line);
+      return line;
+    }
+
+
+    function addLabel(text, pos, cls = '', below = false) {
+      const el = document.createElement('div');
+      el.className = 'label3d ' + cls;
+      el.textContent = text;
+      labelLayer.appendChild(el);
+      labels.push({ el, pos, below });
+    }
+
+
+    function signature() {
+      const d = state.deck;
+      return JSON.stringify([d.spans, d.beams.map(b => b.y), d.carriageway, Engine.activeFootways(d)]);
+    }
+
+
+    // ----------------------------------------------------------------------
+    //   Build the scene for the current state
+    // ----------------------------------------------------------------------
+
+    function update() {
+      if (!renderer) return;
+
+      clear();
+      renderer.setClearColor(C.bg, 1);
+
+      const d = state.deck;
+      const ext = deckExtents();
+
+      if (![ext.y0, ext.y1].every(Number.isFinite)) return;
+
+      const L = ext.x1;
+      const W = Math.max(0.5, ext.y1 - ext.y0);
+
+      origin = { x: L / 2, y: (ext.y0 + ext.y1) / 2 };
+      size = { L, W, R: Math.max(L, W) };
+
+      const result = selectedResult();
+      const s = size.R / 60;       // a convenient size for markers
+
+
+      // ----- Deck surface: influence colours when a result is selected -----
+
+      const img = result ? influenceImage(result) : null;
+
+      let y0 = ext.y0;
+      let y1 = ext.y1;
+      let x1 = L;
+
+      if (img) {
+        const f = state.run.frame;
+        y0 = f.yStart;
+        y1 = f.yStart + f.ny * f.dy;
+        x1 = f.nx * f.dx;
+      }
+
+      const deckGeom = new THREE.BufferGeometry();
+      const corners = [P(0, y0, -0.01), P(x1, y0, -0.01), P(x1, y1, -0.01), P(0, y1, -0.01)];
+
+      deckGeom.setAttribute('position', new THREE.Float32BufferAttribute(
+        corners.flatMap(v => [v.x, v.y, v.z]), 3));
+
+      // Canvas row 0 is at y0; textures are flipped, so v = 1 there
+      deckGeom.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 0], 2));
+      deckGeom.setIndex([0, 2, 1, 0, 3, 2]);
+
+      const deckMat = img
+        ? new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(img), side: THREE.DoubleSide, transparent: true, depthWrite: false })
+        : new THREE.MeshBasicMaterial({ color: C.deck, side: THREE.DoubleSide, depthWrite: false });
+
+      scene.add(new THREE.Mesh(deckGeom, deckMat));
+
+      addLine([P(0, ext.y0), P(L, ext.y0), P(L, ext.y1), P(0, ext.y1), P(0, ext.y0)], C.edge);
+
+
+      // ----- Carriageway and footway edges -----
+
+      for (const y of [d.carriageway.left, d.carriageway.right]) {
+        addLine([P(0, y, 0.005), P(L, y, 0.005)], C.edge, { dashed: true, dash: s * 1.5 });
+      }
+
+      for (const f of Engine.activeFootways(d)) {
+        for (const y of [f.left, f.right]) addLine([P(0, y, 0.005), P(L, y, 0.005)], C.footEdge);
+      }
+
+
+      // ----- Beams -----
+
+      const selBeam = result ? result.point.beam : -1;
+
+      d.beams.forEach((b, i) => {
+        if (!Number.isFinite(b.y)) return;
+        addLine([P(0, b.y), P(L, b.y)], i === selBeam ? C.beamSel : C.beam);
+        addLabel(`B${i + 1}`, P(-s * 1.5, b.y), 'quiet');
+      });
+
+
+      // ----- Bearings -----
+
+      const cone = new THREE.ConeGeometry(s * 0.6, s * 1.2, 4);
+      const coneMat = new THREE.MeshBasicMaterial({ color: C.beam });
+
+      for (const x of supports()) {
+        for (const b of d.beams) {
+          const m = new THREE.Mesh(cone, coneMat);
+          m.position.copy(P(x, b.y, -s * 0.6));
+          scene.add(m);
+        }
+        addLabel(fmtX(x), P(x, ext.y1 + s * 2, 0), 'quiet', true);
+      }
+
+
+      // ----- Loads -----
+
+      if (result && state.showLoads) drawLoads(result.arrangement, s);
+
+
+      // ----- Diagrams -----
+
+      if (result && state.diagram !== 'none') drawDiagrams(result, s);
+
+      $('signNote').textContent = state.diagram !== 'none' ? DIAGRAMS[state.diagram].note : '';
+
+
+      // ----- Salient points -----
+
+      const ball = new THREE.SphereGeometry(s * 0.45, 16, 12);
+
+      d.points.forEach((p, i) => {
+        const b = d.beams[p.beam];
+        if (!b || !Number.isFinite(p.x)) return;
+
+        const isSel = result && result.index === i;
+        const m = new THREE.Mesh(ball, new THREE.MeshBasicMaterial({ color: isSel ? C.point : C.edge }));
+        m.position.copy(P(p.x, b.y, 0));
+        scene.add(m);
+
+        if (!isSel) addLabel(`P${i + 1}`, P(p.x, b.y, s), 'quiet');
+      });
+
+
+      // ----- Camera -----
+
+      const sig = signature();
+
+      if (sig !== fitted) {
+        fitted = sig;
+        setCamera('iso');
+      }
+
+      render();
+    }
+
+
+    // Lanes as outlines, tandems as wheel blocks with arrows
+    function drawLoads(arr, s) {
+      const L = size.L;
+
+      for (const l of arr.lanes) {
+        const z = 0.02;
+        addLine([P(0, l.ya, z), P(L, l.ya, z), P(L, l.yb, z), P(0, l.yb, z), P(0, l.ya, z)], C.lane);
+        addLabel(`Lane ${l.number}`, P(0, (l.ya + l.yb) / 2, 0), 'lane');
+
+        if (!l.tandem) continue;
+
+        const yc = (l.ya + l.yb) / 2;
+        const half = Engine.PATCH / 2;
+        const wheel = new THREE.BoxGeometry(Engine.PATCH, s * 0.5, Engine.PATCH);
+        const wheelMat = new THREE.MeshBasicMaterial({ color: C.tandem });
+        const arrowLen = s * 3;
+
+        for (const ax of [l.tandem.x - Engine.AXLE_SPACE / 2, l.tandem.x + Engine.AXLE_SPACE / 2]) {
+          for (const wy of [yc - Engine.WHEEL_GAUGE / 2, yc + Engine.WHEEL_GAUGE / 2]) {
+            const m = new THREE.Mesh(wheel, wheelMat);
+            m.position.copy(P(ax, wy, s * 0.25));
+            scene.add(m);
+
+            const arrow = new THREE.ArrowHelper(
+              new THREE.Vector3(0, -1, 0),
+              P(ax, wy, s * 0.5 + arrowLen),
+              arrowLen, C.tandem, s * 1.2, s * 0.6);
+            scene.add(arrow);
+          }
+        }
+
+        addLabel(`${fmt(l.tandem.Q, 0)} kN/axle`, P(l.tandem.x, yc, s * 0.5 + arrowLen), '');
+      }
+    }
+
+
+    // A ribbon for each beam, standing in its own vertical plane
+    function drawDiagrams(result, s) {
+      const sol = caseOf(state.selected);
+      const dg = DIAGRAMS[state.diagram];
+      const f = state.factor;
+
+      let vmax = 0;
+      for (const b of sol.beams) for (const v of b[dg.key]) vmax = Math.max(vmax, Math.abs(v));
+      if (vmax === 0) return;
+
+      // Tallest ordinate is a tenth of the deck's larger dimension, times the slider
+      const height = size.R * 0.1 * Math.pow(10, state.diagScale);
+      const k = dg.sign * height / vmax;
+
+      const selBeam = result.point.beam;
+
+      for (const b of sol.beams) {
+        const isSel = b.beam === selBeam;
+        const xs = b.x;
+        const vs = b[dg.key];
+        const n = xs.length;
+
+        // Filled ribbon
+        const pos = [];
+        for (let i = 0; i + 1 < n; i++) {
+          const a0 = P(xs[i], b.y, 0),     a1 = P(xs[i], b.y, k * vs[i]);
+          const b0 = P(xs[i + 1], b.y, 0), b1 = P(xs[i + 1], b.y, k * vs[i + 1]);
+          pos.push(a0.x, a0.y, a0.z, a1.x, a1.y, a1.z, b1.x, b1.y, b1.z);
+          pos.push(a0.x, a0.y, a0.z, b1.x, b1.y, b1.z, b0.x, b0.y, b0.z);
+        }
+
+        const geom = new THREE.BufferGeometry();
+        geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+
+        scene.add(new THREE.Mesh(geom, new THREE.MeshBasicMaterial({
+          color: isSel ? C.point : C.edge,
+          transparent: true,
+          opacity: isSel ? 0.35 : 0.12,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        })));
+
+        // Outline
+        const outline = [P(xs[0], b.y, 0)];
+        for (let i = 0; i < n; i++) outline.push(P(xs[i], b.y, k * vs[i]));
+        outline.push(P(xs[n - 1], b.y, 0));
+
+        addLine(outline, isSel ? C.beamSel : C.edge, isSel ? {} : { opacity: 0.6 });
+
+        if (isSel) labelSelected(b, vs, k, dg, f, result);
+      }
+    }
+
+
+    // Value at the salient point, and the peaks, on the selected beam
+    function labelSelected(b, vs, k, dg, f, result) {
+      const p = result.point;
+      const dp = dg.key === 'D' ? 2 : 1;
+      const sol = caseOf(state.selected);
+
+      // Value at the point, read the same way as the table
+      let effect = dg.key;
+      if (dg.key === 'V') effect = p.effect === 'Vl' ? 'Vl' : 'Vr';
+
+      const atPoint = Engine.diagramValueAt(sol, { beam: p.beam, x: p.x, effect });
+
+      if (Number.isFinite(atPoint)) {
+        const tag = dg.key === 'V' ? Engine.EFFECTS[effect].short : dg.key === 'D' ? 'δ' : dg.key;
+        addLabel(`P${result.index + 1}  ${tag} = ${fmt(atPoint * f, dp)} ${dg.unit}`,
+                 P(p.x, b.y, k * atPoint), 'key', k * atPoint < 0);
+      }
+
+      // Peaks, unless they sit at the point already
+      let iMax = 0, iMin = 0;
+      for (let i = 0; i < vs.length; i++) {
+        if (vs[i] > vs[iMax]) iMax = i;
+        if (vs[i] < vs[iMin]) iMin = i;
+      }
+
+      const range = Math.max(Math.abs(vs[iMax]), Math.abs(vs[iMin]));
+
+      for (const i of new Set([iMax, iMin])) {
+        if (Math.abs(vs[i]) < 0.02 * range) continue;
+        if (Math.abs(b.x[i] - p.x) < 0.5 && Number.isFinite(atPoint) &&
+            Math.abs(vs[i] - atPoint) < 0.02 * range) continue;
+
+        addLabel(`${fmt(vs[i] * f, dp)} ${dg.unit} @ ${fmt(b.x[i], 1)}`,
+                 P(b.x[i], b.y, k * vs[i]), 'peak', k * vs[i] < 0);
+      }
+    }
+
+
+    // ----------------------------------------------------------------------
+    //   Camera presets
+    // ----------------------------------------------------------------------
+
+    function setCamera(which) {
+      if (!camera) return;
+
+      // Far enough back to see the whole length across, and the width plus
+      // the diagrams up and down
+      const vHalf = THREE.MathUtils.degToRad(camera.fov / 2);
+      const hHalf = Math.atan(Math.tan(vHalf) * camera.aspect);
+
+      const dist = Math.max(
+        0.72 * size.L / Math.tan(hHalf),
+        0.75 * Math.max(size.W, 0.25 * size.L) / Math.tan(vHalf),
+      );
+
+      camera.near = dist / 200;
+      camera.far = dist * 20;
+      camera.updateProjectionMatrix();
+
+      const target = new THREE.Vector3(0, 0, 0);
+      let dir;
+
+      switch (which) {
+        case 'plan': dir = new THREE.Vector3(0, 1, 0.0005); break;
+        case 'elev': dir = new THREE.Vector3(0, 0, 1);      break;
+        case 'fit':  dir = camera.position.clone().sub(controls.target).normalize(); break;
+        default:     dir = new THREE.Vector3(-0.25, 0.5, 1).normalize();
+      }
+
+      camera.position.copy(target).addScaledVector(dir, dist);
+      controls.target.copy(target);
+      controls.update();
+      render();
+    }
+
+
+    return {
+      available,
+      show,
+      update,
+      camera: setCamera,
+    };
+
+  })();
+
+
+
+
+  // ========================================================================
+  //   Import and export
+  // ========================================================================
+
+  function exportDeck() {
+    const data = {
+      app: APP,
+      version: FILE_VERSION,
+      saved: new Date().toISOString(),
+      deck: state.deck,
+      loads: state.loads,
+      factor: state.factor,
+    };
+
+    const name = (state.deck.name || 'deck').trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '_') || 'deck';
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+
+    a.href = URL.createObjectURL(blob);
+    a.download = `${name}.deck.json`;
+    a.click();
+
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    setStatus(`Exported ${a.download}`);
+  }
+
+
+  function importDeck(e) {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+
+    const reader = new FileReader();
+
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(reader.result);
+
+        if (data.app !== APP || !data.deck) throw new Error('This is not a Deck Influence file.');
+
+        const base = defaultDeck();
+        const deck = { ...base, ...data.deck };
+
+        deck.slab = { ...base.slab, ...(data.deck.slab || {}) };
+        deck.diaphragms = { ...base.diaphragms, ...(data.deck.diaphragms || {}) };
+        deck.carriageway = { ...base.carriageway, ...(data.deck.carriageway || {}) };
+        deck.footways = Array.isArray(data.deck.footways) ? data.deck.footways : [];
+        deck.points = Array.isArray(data.deck.points) ? data.deck.points : [];
+
+        state.deck = deck;
+        state.loads = { ...defaultLoads(), ...(data.loads || {}) };
+        state.factor = Number.isFinite(data.factor) ? data.factor : 1;
+
+        state.run = null;
+        state.selected = null;
+        state.cases = new Map();
+        state.stale = false;
+
+        $('staleBadge').hidden = true;
+        $('resultsPanel').classList.remove('stale');
+        $('resultsNote').textContent = '';
+
+        fillInputs();
+        renderResults();
+        drawPlan();
+
+        setStatus(`Opened ${file.name}`);
+      }
+      catch (err) {
+        setStatus(`Could not open ${file.name}: ${err.message}`, true);
+      }
+    };
+
+    reader.readAsText(file);
+  }
+
+
+
+
+  // ========================================================================
+  //   Start
+  // ========================================================================
+
+  bindInputs();
+  fillInputs();
+  renderResults();
+  drawPlan();
+
+  // Theme changed (settings menu, or the same tool in another tab):
+  // re-read the plan and 3D colours and redraw whichever view is showing
+  new MutationObserver(() => { C = readColours(); drawPlan(); })
+    .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  // For testing from the console
+  window.DeckInfluence = { state, run };
+
+})();
+
+</script>
+
+
+<script>
+// ── Sidebar toggle ─────────────────────────────────────────────────────────
+(function () {
+
+  const app    = document.getElementById("app");
+  const toggle = document.getElementById("sideToggle");
+  const KEY    = "deck_influence_sidebar_collapsed";
+
+  // Below 650 px the sidebar is a drawer over the plan: it starts closed
+  // there, and opening or closing it on a narrow screen is not remembered
+
+  const narrow = window.matchMedia("(max-width: 650px)");
+
+  function saved() {
+    try { return localStorage.getItem(KEY) === "1"; } catch (e) { return false; }
+  }
+
+  function setCollapsed(collapsed, remember) {
+    app.classList.toggle("side-collapsed", collapsed);
+    toggle.setAttribute("aria-expanded", String(!collapsed));
+    if (remember) {
+      try { localStorage.setItem(KEY, collapsed ? "1" : "0"); } catch (e) {}
+    }
+  }
+
+  setCollapsed(narrow.matches ? true : saved(), false);
+
+  toggle.addEventListener("click", function () {
+    setCollapsed(!app.classList.contains("side-collapsed"), !narrow.matches);
+  });
+
+  narrow.addEventListener("change", function () {
+    setCollapsed(narrow.matches ? true : saved(), false);
+  });
+
+  // The drawer closes with Escape, or a click on the plan or results behind it
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && narrow.matches && !app.classList.contains("side-collapsed")) {
+      setCollapsed(true, false);
+      toggle.focus();
+    }
+  });
+  document.getElementById("main").addEventListener("click", function () {
+    if (narrow.matches && !app.classList.contains("side-collapsed")) setCollapsed(true, false);
+  });
+})();
+</script>
+
+<script>
+// ── Settings menu (gear at the right end of the title bar) ────────────────
+(function() {
+  const wrap = document.getElementById('settings');
+  const btn  = document.getElementById('settings-btn');
+  const menu = document.getElementById('settingsMenu');
+  if (!wrap || !btn || !menu) return;
+
+  // Up/Down stops: the theme switch (as one stop, on its current choice), then each item
+  const items = () => {
+    const theme = menu.querySelector('.theme-choice button.on') || menu.querySelector('.theme-choice button');
+    return (theme ? [theme] : []).concat([...menu.querySelectorAll('[role="menuitem"]')].filter(b => !b.disabled));
+  };
+
+  function openMenu() {
+    menu.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    const first = items()[0];
+    if (first) first.focus();
+  }
+  function closeMenu(refocus) {
+    if (menu.hidden) return;
+    menu.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
+    if (refocus) btn.focus();
+  }
+
+  btn.addEventListener('click', () => {
+    menu.hidden ? openMenu() : closeMenu(true);
+  });
+  // Choosing an item closes the menu (theme clicks are stopped before here)
+  menu.addEventListener('click', e => {
+    if (e.target.closest('[role="menuitem"]')) closeMenu(true);
+  });
+  // Click outside closes; focus returns to the gear unless it went somewhere else
+  document.addEventListener('click', e => {
+    if (menu.hidden || wrap.contains(e.target)) return;
+    const a = document.activeElement;
+    closeMenu(!a || a === document.body || wrap.contains(a));
+  });
+  // Tabbing away closes without pulling focus back
+  wrap.addEventListener('focusout', e => {
+    if (e.relatedTarget && !wrap.contains(e.relatedTarget)) closeMenu(false);
+  });
+  menu.addEventListener('keydown', e => {
+    const list = items();
+    const a = document.activeElement;
+    const i = a && a.closest('.theme-choice') ? 0 : list.indexOf(a);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      const next = list[(i + step + list.length) % list.length] || list[0];
+      if (next) next.focus();
+    } else if (e.key === 'Home' || e.key === 'End') {
+      e.preventDefault();
+      const next = e.key === 'Home' ? list[0] : list[list.length - 1];
+      if (next) next.focus();
+    }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !menu.hidden) { e.preventDefault(); e.stopPropagation(); closeMenu(true); }
+  }, true);
+})();
+</script>
+</body>
+</html>
