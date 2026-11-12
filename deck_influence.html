@@ -3190,6 +3190,7 @@ const Engine = (() => {
   const LM2_PATCH_X = 0.35;   // LM2 wheel contact patch along the deck, m
   const LM2_PATCH_Y = 0.60;   // LM2 wheel contact patch across the deck, m
   const TOL         = 1e-6;
+  const SNAP        = 1e-3;   // a point this close to a grid line sits on it, m
 
   const MAX_PLACEMENTS = 250000;   // above this, lanes are kept together as a block
 
@@ -3352,8 +3353,12 @@ const Engine = (() => {
       const xs = [];
       for (let k = 0; k <= n; k++) xs.push(x0 + (x1 - x0) * k / n);
 
+      // A point within SNAP of a grid line uses that line: a sliver of an
+      // element there would wreck the stiffness matrix's conditioning
       for (const px of pointXs) {
-        if (px > x0 + TOL && px < x1 - TOL) xs.push(px);
+        if (px <= x0 || px >= x1) continue;
+        if (xs.some(x => Math.abs(x - px) < SNAP)) continue;
+        xs.push(px);
       }
 
       xs.sort((a, b) => a - b);
@@ -3717,7 +3722,7 @@ const Engine = (() => {
   function stationsAt(model, x) {
     const found = [];
     model.stations.forEach((s, j) => {
-      if (Math.abs(s.x - x) < 1e-4) found.push(j);
+      if (Math.abs(s.x - x) < SNAP) found.push(j);
     });
     return found;
   }
@@ -4009,8 +4014,13 @@ const Engine = (() => {
 
   // Influence ordinate at (x, y) from the vector h
   function ordinate(model, h, x, y) {
-    const lx = locateX(model, x);
-    const ly = locateY(model, y);
+    return ordinateAt(model, h, locateX(model, x), locateY(model, y));
+  }
+
+
+  // The same from the located x and y (influenceGrid locates each grid
+  // column and row once, not once per cell)
+  function ordinateAt(model, h, lx, ly) {
 
     const ys = ly.i1 === ly.i2 ? [[ly.i1, 1]] : [[ly.i1, 1 - ly.t], [ly.i2, ly.t]];
 
@@ -4156,11 +4166,13 @@ const Engine = (() => {
     const { nx, ny, dx, dy, yStart } = frame;
     const values = new Float64Array(nx * ny);
 
+    const rows = [];
+    for (let iy = 0; iy < ny; iy++) rows.push(locateY(model, yStart + (iy + 0.5) * dy));
+
     for (let ix = 0; ix < nx; ix++) {
-      const x = (ix + 0.5) * dx;
+      const lx = locateX(model, (ix + 0.5) * dx);
       for (let iy = 0; iy < ny; iy++) {
-        const y = yStart + (iy + 0.5) * dy;
-        values[ix * ny + iy] = ordinate(model, h, x, y);
+        values[ix * ny + iy] = ordinateAt(model, h, lx, rows[iy]);
       }
     }
 
@@ -4175,7 +4187,8 @@ const Engine = (() => {
   // ========================================================================
 
   function notionalLanes(w) {
-    if (w < 5.4 - TOL) return { n: 1, width: 3.0, remaining: Math.max(0, w - 3.0) };
+    // (under 3 m the one lane is the carriageway: no load beyond the kerbs)
+    if (w < 5.4 - TOL) return { n: 1, width: Math.min(3.0, w), remaining: Math.max(0, w - 3.0) };
     if (w < 6.0 - TOL) return { n: 2, width: w / 2, remaining: 0 };
 
     const n = Math.floor(w / 3 + TOL);
@@ -4240,12 +4253,26 @@ const Engine = (() => {
       return boxSum(S, ny, ax0, ax1, ay0, ay1) / fullCells;
     }
 
-    const px = patchParts(x - w / 2, x + w / 2, dx, nx);
-    const py = patchParts(y - h / 2 - yStart, y + h / 2 - yStart, dy, ny);
+    return partsAverage(S, ny,
+      patchParts(x - w / 2, x + w / 2, dx, nx),
+      patchParts(y - h / 2 - yStart, y + h / 2 - yStart, dy, ny));
+  }
 
+
+  // The average over a patch from its parts along x and y (patchParts).
+  // The searches work the parts out once per row and per column of
+  // positions, not once per position.
+  function partsAverage(S, ny, px, py) {
+    const xs = px.parts;
+    const ys = py.parts;
     let sum = 0;
-    for (const [a0, a1, wa] of px.parts) {
-      for (const [b0, b1, wb] of py.parts) sum += wa * wb * boxSum(S, ny, a0, a1, b0, b1);
+
+    for (let i = 0; i < xs.length; i++) {
+      const a = xs[i];
+      for (let j = 0; j < ys.length; j++) {
+        const b = ys[j];
+        sum += a[2] * b[2] * boxSum(S, ny, a[0], a[1], b[0], b[1]);
+      }
     }
 
     return sum / (px.size * py.size);
@@ -4395,7 +4422,7 @@ const Engine = (() => {
   function bestAxleLM2(ctx, Q) {
     const cw = ctx.model.deck.carriageway;
     const L = ctx.model.length;
-    const { dx, dy } = ctx.frame;
+    const { nx, ny, dx, dy, yStart } = ctx.frame;
     const s = ctx.sense;
 
     let best = { value: 0, x: null, y: null, wheels: 0 };
@@ -4413,12 +4440,18 @@ const Engine = (() => {
 
     const col = new Float64Array(nY + 1);
 
+    // The patch's cells across the deck, once for each wheel position
+    const pys = [];
+    for (let j = 0; j <= nY; j++) {
+      const y = yMin + j * dy;
+      pys.push(patchParts(y - LM2_PATCH_Y / 2 - yStart, y + LM2_PATCH_Y / 2 - yStart, dy, ny));
+    }
+
     for (let k = 0; k <= nX; k++) {
       const x = nX ? xMin + (xMax - xMin) * k / nX : xMin;
+      const px = patchParts(x - LM2_PATCH_X / 2, x + LM2_PATCH_X / 2, dx, nx);
 
-      for (let j = 0; j <= nY; j++) {
-        col[j] = patchAverage(ctx, x, yMin + j * dy, LM2_PATCH_X, LM2_PATCH_Y, false);
-      }
+      for (let j = 0; j <= nY; j++) col[j] = partsAverage(ctx.S, ny, px, pys[j]);
 
       for (let j = 0; j <= nY; j++) {
         if (j + gauge <= nY) {
@@ -4908,7 +4941,11 @@ const Engine = (() => {
       let f = wheelCache.get(key);
       if (!f) {
         f = new Float64Array(kHi - kLo + 1);
-        for (let k = kLo; k <= kHi; k++) f[k - kLo] = patchAverage(ctx, k * H, y, SV_PATCH, SV_PATCH, false);
+        const py = patchParts(y - SV_PATCH / 2 - ctx.frame.yStart, y + SV_PATCH / 2 - ctx.frame.yStart, dy, ny);
+        for (let k = kLo; k <= kHi; k++) {
+          const x = k * H;
+          f[k - kLo] = partsAverage(ctx.S, ny, patchParts(x - SV_PATCH / 2, x + SV_PATCH / 2, dx, nx), py);
+        }
         wheelCache.set(key, f);
       }
       return f;
@@ -6750,7 +6787,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
       if (!spans) return { error: `Give span numbers from 1 to ${ns}.` };
       if (!fs.every(f => f >= 0 && f <= 1)) return { error: 'Span fractions run from 0 to 1.' };
       const xs = [];
-      for (const s of spans) for (const f of fs) xs.push(Math.round((sup[s] + f * (sup[s + 1] - sup[s])) * 1000) / 1000);
+      for (const s of spans) for (const f of fs) xs.push(tidyX(sup[s] + f * (sup[s + 1] - sup[s])));
       return { xs };
     };
 
@@ -6766,7 +6803,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     const xs = nums(t);
     if (!xs) return { error: 'Positions: x in m (“12.5, 20”) or span fractions (“0.5 of span 2”).' };
     if (!xs.every(x => x >= 0 && x <= L + 1e-9)) return { error: `x must be from 0 to ${fmt(L, 2)} m.` };
-    return { xs: xs.map(x => Math.round(x * 1000) / 1000) };
+    return { xs: xs.map(tidyX) };
   }
 
 
@@ -6854,7 +6891,16 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     const s = supports();
     let best = s[0];
     for (const v of s) if (Math.abs(v - x) < Math.abs(best - x)) best = v;
-    return Math.round(best * 1000) / 1000;
+    return Math.round(best * 1e6) / 1e6;
+  }
+
+
+  // An x for a new point: to the millimetre, but a position within a
+  // millimetre of a support is that support (its x is not rounded, so span
+  // lengths with more decimals still give points on the supports)
+  function tidyX(x) {
+    const sup = nearestSupport(x);
+    return Math.abs(sup - x) < 1e-3 ? sup : Math.round(x * 1000) / 1000;
   }
 
 
@@ -6876,7 +6922,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
         if (!first) effects.push('Vl');
         if (!last) effects.push('Vr');
         effects.push('R');
-        for (const effect of effects) out.push({ beam, x: Math.round(x * 1000) / 1000, effect, auto: true });
+        for (const effect of effects) out.push({ beam, x: Math.round(x * 1e6) / 1e6, effect, auto: true });
       });
     });
 
@@ -7245,6 +7291,9 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     d.points.forEach((p, i) => {
       if (!(p.x >= -1e-9 && p.x <= L + 1e-9)) problems.push(`Point P${i + 1} is off the deck.`);
       if (p.beam >= d.beams.length) problems.push(`Point P${i + 1} is on a beam that no longer exists.`);
+      if (p.effect === 'R' && !supports().some(x => Math.abs(x - p.x) < 1e-3)) {
+        problems.push(`Point P${i + 1} is a reaction, but x = ${fmtX(p.x)} m is not a support.`);
+      }
     });
 
     if (!d.points.length && !d.sagEnvelope) problems.push('Add at least one point.');
@@ -7433,6 +7482,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
         const results = t.kind === 'points'
           ? t.indices.flatMap(i => Engine.pointResults(j.prep, j.loads, j.deck.points[i], i))
           : [Engine.spanEnvelope(j.prep, j.loads, t.beam, t.span)];
+        j.prep.grids.clear();      // a task's grids are not needed again
         taskDone(j, t, results);
         if (job === j) setTimeout(step, 0);
       }
@@ -8282,7 +8332,13 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
   // (the run itself happens in the background workers)
   function gridOf(result) {
     const p = result.point;
-    return Engine.gridAt(state.run, p.beam, p.x, p.effect);
+    const values = Engine.gridAt(state.run, p.beam, p.x, p.effect);
+
+    // Only the most recent are kept (each is nx × ny doubles)
+    const grids = state.run.grids;
+    if (grids.size > 24) grids.delete(grids.keys().next().value);
+
+    return values;
   }
 
 
@@ -8301,8 +8357,20 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
   }
 
 
-  // Influence surface as an image, one pixel per grid cell (row iy = y)
+  // Influence surface as an image, one pixel per grid cell (row iy = y).
+  // The last one is kept: the plan redraws far more often than the
+  // selection or the theme's colours change.
+  let lastImage = { result: null, colours: null, image: null };
+
   function influenceImage(result) {
+    if (lastImage.result !== result || lastImage.colours !== C) {
+      lastImage = { result, colours: C, image: makeInfluenceImage(result) };
+    }
+    return lastImage.image;
+  }
+
+
+  function makeInfluenceImage(result) {
     const { frame } = state.run;
     const values = gridOf(result);
     if (!values) return null;
@@ -8818,6 +8886,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     if (!state.cases.has(index)) {
       const r = state.run.results[index];
       state.cases.set(index, Engine.solveCase(state.run.model, state.run.frame, gridOf(r), r.arrangement));
+      if (state.cases.size > 8) state.cases.delete(state.cases.keys().next().value);
     }
     return state.cases.get(index);
   }
