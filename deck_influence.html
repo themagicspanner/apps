@@ -1694,6 +1694,14 @@ table.svtab td:first-child, table.svtab th:first-child{ text-align: left; }
 
 /* Run progress in the results heading */
 .run-progress{ display: inline-flex; align-items: center; gap: 8px; }
+/* Running spinner: a ring with a turning quarter arc, in the accent colour */
+.spinner{ width: 16px; height: 16px; flex: none; color: var(--sp-accent); animation: di-spin 0.8s linear infinite; }
+@keyframes di-spin{ to{ transform: rotate(360deg); } }
+.status-left{ display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.status-spin{ display: inline-flex; }
+.status-spin[hidden]{ display: none; }
+.status-spin .spinner{ width: 12px; height: 12px; }
+@media (prefers-reduced-motion: reduce){ .spinner{ animation-duration: 2.4s; } }
 .run-progress .meter{ width: 140px; margin-top: 0; }
 .run-progress .meter span{ transition: width 0.15s; }
 
@@ -2712,6 +2720,7 @@ table.results tbody tr:first-child td{ border-top: 0; }
           <h2>Results</h2>
           <span id="resultsNote" class="note"></span>
           <span class="run-progress" id="runProgress" hidden>
+            <svg class="spinner" viewBox="0 0 16 16" fill="none" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor" opacity="0.25"/><path d="M8 2a6 6 0 0 1 6 6" stroke="currentColor"/></svg>
             <span class="meter" role="progressbar" aria-label="Run progress" aria-valuemin="0" aria-valuemax="100" id="runMeter"><span id="runBar" style="width: 0%"></span></span>
             <span class="note" id="runText"></span>
             <button class="btn sm" id="btnStop" type="button"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1"/></svg>Stop</button>
@@ -2760,7 +2769,7 @@ table.results tbody tr:first-child td{ border-top: 0; }
 
 
   <footer class="status">
-    <span id="status">Ready</span>
+    <span class="status-left"><span class="status-spin" id="statusSpin" hidden><svg class="spinner" viewBox="0 0 16 16" fill="none" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor" opacity="0.25"/><path d="M8 2a6 6 0 0 1 6 6" stroke="currentColor"/></svg></span><span id="status">Ready</span></span>
     <span title="EN 1991-2 LM1–LM4 with UK NA · grillage with influence surfaces. Keep a copy with Back up… in the settings menu"><span class="basis">EN 1991-2 LM1–LM4 with UK NA · grillage with influence surfaces · </span>Saved in this browser</span>
   </footer>
 
@@ -6626,8 +6635,11 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
 
     if (!j) {
       box.hidden = true;
+      $('statusSpin').hidden = true;
       return;
     }
+
+    $('statusSpin').hidden = false;
 
     const total = j.nPoints + ENV_WEIGHT * j.nEnv;
     const done = j.pointsDone + ENV_WEIGHT * j.envDone;
