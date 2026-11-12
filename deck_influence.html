@@ -1164,6 +1164,7 @@ kbd {
   --di-point-fill:  #ffffff;
   --di-lane:        #0969da;
   --di-tandem:      #1f2328;           /* tandem wheels and their labels     */
+  --di-vehicle:     #8250df;           /* LM3 special vehicle and its zones  */
   --di-note:        #59636e;           /* axis notes on the plan             */
   --di-label-bg:    rgba(255, 255, 255, 0.9);
   --di-hover-bg:    rgba(255, 255, 255, 0.85);
@@ -1659,6 +1660,14 @@ table.edit.loads th{ white-space: normal; vertical-align: bottom; }
 .arr-line b{ color: var(--sp-text); font-weight: 600; }
 .arr-line .grp-line{ margin-top: 2px; opacity: 0.85; font-variant-numeric: tabular-nums; }
 
+/* LM3 vehicle data (Loading card) */
+details.svdata > summary{ cursor: pointer; font-size: var(--sp-size-small); font-weight: 600; }
+details.svdata .note{ margin: 4px 0; }
+table.svtab{ width: 100%; border-collapse: collapse; font-size: var(--sp-size-tiny); font-variant-numeric: tabular-nums; }
+table.svtab th, table.svtab td{ padding: 2px 4px; text-align: right; border-bottom: 1px solid var(--sp-line-soft); }
+table.svtab th{ font-weight: 600; color: var(--sp-text-muted); }
+table.svtab td:first-child, table.svtab th:first-child{ text-align: left; }
+
 .legend{
   display: flex;
   align-items: center;
@@ -1681,6 +1690,7 @@ table.edit.loads th{ white-space: normal; vertical-align: bottom; }
 .swatch.unloaded{ background: var(--di-sw-unloaded); }
 .swatch.relieve { background: var(--di-sw-relieve); }
 .swatch.tandem  { background: var(--di-tandem); }
+.swatch.vehicle { background: var(--di-vehicle); }
 
 /* The plan and the 3D view: a flat viewport, its ground drawn from --di-bg */
 .plan-wrap{
@@ -2283,6 +2293,7 @@ table.results tbody tr:first-child td{ border-top: 0; }
   --di-point-fill:  #0d1117;
   --di-lane:        #4493f8;
   --di-tandem:      #f0f6fc;
+  --di-vehicle:     #d2a8ff;
   --di-note:        #9198a1;
   --di-label-bg:    rgba(13, 17, 23, 0.88);
   --di-hover-bg:    rgba(13, 17, 23, 0.85);
@@ -2331,7 +2342,7 @@ table.results tbody tr:first-child td{ border-top: 0; }
             aria-controls="side" aria-label="Show or hide the inputs" title="Inputs">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5h5M10.5 4.5h3M2.5 8h8M2.5 11.5h1.5M7 11.5h6.5"/><circle cx="9" cy="4.5" r="1.5"/><circle cx="12" cy="8" r="1.5"/><circle cx="5.5" cy="11.5" r="1.5"/></svg>
     </button>
-    <div class="brand">Deck Influence<span class="ver">v6</span></div>
+    <div class="brand">Deck Influence<span class="ver">v7</span></div>
     <div class="inp deck-name"><input type="text" id="deckName" placeholder="Deck name" aria-label="Deck name"></div>
     <span class="deck-in" id="deckIn"></span>
     <div class="spacer"></div>
@@ -2465,7 +2476,7 @@ table.results tbody tr:first-child td{ border-top: 0; }
 
 
       <details class="card">
-        <summary><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>Loading <span class="summary-note">LM1, LM2, LM4 · UK NA</span></summary>
+        <summary><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>Loading <span class="summary-note">LM1–LM4 · UK NA</span></summary>
         <div class="card-body">
           <table class="edit loads">
             <thead>
@@ -2519,6 +2530,21 @@ table.results tbody tr:first-child td{ border-top: 0; }
             <div class="field"><label for="crowdQ">q (kN/m²)</label><div class="inp"><input type="number" class="num" id="crowdQ" step="any"></div></div>
           </div>
           <div class="note">On the adverse parts of carriageway and footways, alone. Only where the project calls for it.</div>
+          <label class="check"><input type="checkbox" id="svOn"> LM3 special vehicle (gr5)</label>
+          <div class="fields">
+            <div class="field" style="grid-column: 1 / -1"><label for="svVehicle">Vehicle</label><div class="inp"><select id="svVehicle"></select></div></div>
+            <div class="field"><label for="svPsiTS">ψ1 TS (frequent LM1)</label><div class="inp"><input type="number" class="num" id="svPsiTS" step="any"></div></div>
+            <div class="field"><label for="svPsiUDL">ψ1 UDL</label><div class="inp"><input type="number" class="num" id="svPsiUDL" step="any"></div></div>
+          </div>
+          <div class="row">
+            <label class="check" style="flex: none"><input type="checkbox" id="svDaf"> Apply DAF</label>
+            <label class="check" style="flex: none"><input type="checkbox" id="svBoth"> Both directions</label>
+          </div>
+          <div class="note">One SV/SOV (NA.2.16) in one lane or across two, with frequent LM1 (ψ1 from NA to BS EN 1990, Table NA.A2.1) and no LM1 within 5 m of its outer axles; no footway load. Not modelled: the six-tractor SOV for gradients steeper than 1 in 25, horizontal forces.</div>
+          <details class="svdata" id="svData">
+            <summary>Vehicle data</summary>
+            <div id="svDataBody"></div>
+          </details>
 
           <div class="row">
             <button class="btn sm" id="btnResetLoads" type="button">Reset to UK NA</button>
@@ -2595,6 +2621,7 @@ table.results tbody tr:first-child td{ border-top: 0; }
             <span><span class="swatch unloaded"></span>Adverse, unloaded</span>
             <span><span class="swatch relieve"></span>Relieving</span>
             <span><span class="swatch tandem"></span>Wheels</span>
+            <span id="svLegend" hidden><span class="swatch vehicle"></span>Special vehicle, no-LM1 zone</span>
           </div>
         </div>
         <div class="tools3d" id="tools3d" hidden>
@@ -2663,7 +2690,7 @@ table.results tbody tr:first-child td{ border-top: 0; }
 
   <footer class="status">
     <span id="status">Ready</span>
-    <span title="EN 1991-2 LM1, LM2, LM4 with UK NA · grillage with influence surfaces. Keep a copy with Back up… in the settings menu"><span class="basis">EN 1991-2 LM1, LM2, LM4 with UK NA · grillage with influence surfaces · </span>Saved in this browser</span>
+    <span title="EN 1991-2 LM1–LM4 with UK NA · grillage with influence surfaces. Keep a copy with Back up… in the settings menu"><span class="basis">EN 1991-2 LM1–LM4 with UK NA · grillage with influence surfaces · </span>Saved in this browser</span>
   </footer>
 
 </div>
@@ -2684,7 +2711,8 @@ table.results tbody tr:first-child td{ border-top: 0; }
 //
 //   Grillage model of a multi-span, multi-beam deck, influence surfaces
 //   by reciprocity, and the search for the worst EN 1991-2 loading at a
-//   point: gr1a (LM1 + footway), gr1b (LM2), gr3 (footway), gr4 (LM4).
+//   point: gr1a (LM1 + footway), gr1b (LM2), gr3 (footway), gr4 (LM4),
+//   gr5 (LM3 special vehicle, UK NA, with frequent LM1).
 //
 //   Units: m, kN, kN·m. E and G are entered in GPa.
 //
@@ -2743,7 +2771,91 @@ const Engine = (() => {
     footGr3:   5.0,         // footway characteristic value (gr3), kN/m²
     lm2:   { on: true, Qak: 400, betaQ: 1.0 },   // LM2 single axle (gr1b): βQ·Qak, βQ = αQ1
     crowd: { on: false, q: 5.0 },                // LM4 crowd (gr4), kN/m²
+    // LM3 special vehicle (gr5) with frequent LM1; ψ1 from the UK NA to BS EN 1990, Table NA.A2.1
+    sv:    { on: false, vehicle: 'SV100', psiTS: 0.75, psiUDL: 0.75, daf: true, both: true },
   };
+
+
+  // ------------------------------------------------------------------------
+  //   LM3 special vehicles — UK NA to BS EN 1991-2, NA.2.16
+  // ------------------------------------------------------------------------
+  //
+  //   Each vehicle is written as DRAWN in the NA figure, left to right:
+  //   group a, then the variable gap, then group b. In a group, numbers
+  //   alternate axle load (basic, kN) and spacing to the next axle (m);
+  //   a 'T' before a load marks an SOV trailer axle (four wheels, Fig. NA.3),
+  //   every other axle has two wheels. travel: the figure's direction of
+  //   travel (+1 = towards the drawn right end, -1 = towards the left).
+  //   Every spacing is a multiple of 0.05 m (the search relies on it).
+
+  const SV_WIDTH = 3.0;                           // overall width = outside track, m
+  const SV_PATCH = 0.35;                          // square wheel contact patch, m
+  const SV_WHEELS_2 = [0.175, 2.825];             // wheel centres from the vehicle side, m
+  const SV_WHEELS_4 = [0.175, 0.975, 2.025, 2.825];   // SOV trailer axle (Fig. NA.3)
+  const SV_DAF = { 100: 1.20, 130: 1.16, 165: 1.12, 180: 1.10, 225: 1.07 };   // Table NA.2
+  const SV_CLEAR = 5.0;                           // no LM1 within 5 m of the outer axles (NA.2.16.4)
+  const SV_WIDE = 2.5;                            // remaining lane width that may carry LM1 alongside
+
+  const SOV_TRACTOR = [100, 1.85, 165, 1.35, 165, 1.35, 165];
+  const sovBogie = n => Array.from({ length: n }, () => ['T', 225]).flatMap((a, k) => k ? [1.5, ...a] : a);
+
+  const SV_VEHICLES = [
+    { id: 'SV80',  ref: 'NA.2.16.1.1, Fig. NA.1(a)', travel: 1,
+      a: [130, 1.2, 130, 1.2, 130], gaps: [1.2, 5.0, 9.0], b: [130, 1.2, 130, 1.2, 130] },
+    { id: 'SV100', ref: 'NA.2.16.1.2, Fig. NA.1(b)', travel: 1,
+      a: [165, 1.2, 165, 1.2, 165], gaps: [1.2, 5.0, 9.0], b: [165, 1.2, 165, 1.2, 165] },
+    { id: 'SV196', ref: 'NA.2.16.1.3, Fig. NA.1(c)', travel: 1,
+      a: [165, 1.2, 165, 1.2, 165, 1.2, 165, 1.2, 165], gaps: [1.2, 5.0, 9.0],
+      b: [165, 1.2, 165, 1.2, 165, 1.2, 165, 4.0, 180, 1.6, 180, 4.4, 100] },
+    ...[['SOV-250', 6, 5, 'a'], ['SOV-350', 8, 8, 'b'], ['SOV-450', 10, 10, 'c'], ['SOV-600', 14, 13, 'd']]
+      .map(([id, n1, n2, fig]) => ({
+        id, ref: `NA.2.16.2, Fig. NA.2(${fig}), NA.3`, travel: -1,
+        a: [...SOV_TRACTOR, 5.0, ...sovBogie(n1)],
+        gaps: { min: 1.5, max: 40, coarse: 0.5 },
+        b: [...sovBogie(n2), 5.0, ...SOV_TRACTOR],
+      })),
+  ];
+
+
+  // A group of the table as axles [{ u, P, trailer }], u from its first axle
+  function svGroup(list) {
+    const out = [];
+    let u = 0;
+    let trailer = false;
+    let expectLoad = true;
+
+    for (const t of list) {
+      if (t === 'T') { trailer = true; continue; }
+      if (expectLoad) { out.push({ u, P: t, trailer }); trailer = false; }
+      else u += t;
+      expectLoad = !expectLoad;
+    }
+    return out;
+  }
+
+
+  // Every axle of a vehicle for a gap G, as drawn, u from the drawn-left axle:
+  // [{ u, P (basic), daf, wheels: offsets from the vehicle side }]
+  function svAxles(veh, G) {
+    const a = svGroup(veh.a);
+    const b = svGroup(veh.b);
+    const la = a[a.length - 1].u;
+
+    return [...a.map(x => ({ ...x })), ...b.map(x => ({ ...x, u: la + G + x.u }))].map(x => ({
+      u: x.u,
+      P: x.P,
+      daf: SV_DAF[x.P] ?? 1,
+      wheels: x.trailer ? SV_WHEELS_4 : SV_WHEELS_2,
+    }));
+  }
+
+
+  function svGaps(veh) {
+    if (Array.isArray(veh.gaps)) return veh.gaps;
+    const out = [];
+    for (let g = veh.gaps.min; g <= veh.gaps.max + 1e-9; g += 0.1) out.push(Math.round(g * 10) / 10);
+    return out;
+  }
 
 
 
@@ -3943,6 +4055,522 @@ const Engine = (() => {
   }
 
 
+  // ------------------------------------------------------------------------
+  //   gr5 — one LM3 special vehicle with LM1 at frequent values
+  //   (UK NA to BS EN 1991-2, NA.2.16.4, Figs NA.4 and NA.5, Table NA.3)
+  // ------------------------------------------------------------------------
+  //
+  //   The vehicle (side parallel to the kerb) lies wholly within one notional
+  //   lane or straddles two adjacent ones, anywhere along the deck (axles off
+  //   the deck carry nothing; none is dropped). In a lane it lies wholly in,
+  //   or partly in with less than 2.5 m left beside it, no LM1 within 5 m of
+  //   its outer axles: x in [x_rear - 5, x_front + 5]. In a lane it is partly
+  //   in with 2.5 m or more left, the UDL stays on that remaining width beside
+  //   it, and the lane's tandem may run there (centred on the remaining width)
+  //   or anywhere along the lane clear of the zone (on the lane centre).
+  //   Every other lane and the remaining area carry LM1 as usual. All LM1
+  //   values are frequent: ψ1·αQ·Q and ψ1·αq·q.
+  //
+  //   Exact over: vehicle position x (0.1 m), side y (grid step), direction,
+  //   SV gap (its three values), lane layout and numbering; the SOV bogie gap
+  //   runs at 0.5 m and is refined to 0.1 m around the best. A bound (the
+  //   lanes' LM1 with no exclusion, tandems at their best lateral place) skips
+  //   positions that cannot win.
+
+  function worstSV(ctx, loads) {
+    const sv = loads.sv;
+    const veh = SV_VEHICLES.find(v => v.id === sv.vehicle);
+    if (!veh) return null;
+
+    const model = ctx.model;
+    const deck = model.deck;
+    const cw = deck.carriageway;
+    const L = model.length;
+    const { nx, ny, dx, dy } = ctx.frame;
+    const s = ctx.sense;
+    const H = 0.05;                  // axle line grid; every spacing is a multiple
+    const reach = AXLE_SPACE / 2 + PATCH / 2;   // tandem footprint half-length
+
+    const lanes = notionalLanes(cw.right - cw.left);
+    const { placements } = lanePlacements(lanes, dy);
+
+    const psiQ = Number(sv.psiTS) || 0;
+    const psiq = Number(sv.psiUDL) || 0;
+    const q1 = psiq * loads.aq1 * loads.q1;
+    const qi = psiq * loads.aqi * loads.qi;
+    const qr = psiq * loads.aqr * loads.qr;
+    const Q = loads.Q.map((q, k) => psiQ * q * (loads.aQ[k] ?? 1));
+    const dafOn = sv.daf !== false;
+
+
+    // ----- Adverse UDL integrals: per row prefix sums along x -----
+
+    const W = nx + 1;
+    const rowPre = new Float64Array(ny * W);
+    for (let iy = 0; iy < ny; iy++) {
+      let acc = 0;
+      for (let ix = 0; ix < nx; ix++) {
+        const v = s * ctx.values[ix * ny + iy];
+        if (v > 0) acc += v * dx * dy;
+        rowPre[iy * W + ix + 1] = acc;
+      }
+    }
+
+    const bandCache = new Map();
+    const bandPre = (ya, yb) => {
+      const key = ya.toFixed(6) + '|' + yb.toFixed(6);
+      let P = bandCache.get(key);
+      if (!P) {
+        P = new Float64Array(W);
+        const cover = rowCoverage(ctx.frame, ya, yb);
+        for (let iy = 0; iy < ny; iy++) {
+          if (!cover[iy]) continue;
+          for (let i = 0; i < W; i++) P[i] += cover[iy] * rowPre[iy * W + i];
+        }
+        bandCache.set(key, P);
+      }
+      return P;
+    };
+    const preAt = (P, x) => {
+      const u = Math.max(0, Math.min(nx, x / dx));
+      const i = Math.min(nx - 1, Math.floor(u));
+      return P[i] + (u - i) * (P[i + 1] - P[i]);
+    };
+    const zoneIntegral = (P, za, zb) => Math.max(0, preAt(P, zb) - preAt(P, za));
+
+    const uCarriage = bandAdverse(ctx, cw.left, cw.right);
+
+
+    // ----- Tandem lines: the tandem at bestTandem's x positions -----
+
+    const tXmin = AXLE_SPACE / 2;
+    const tXmax = L - AXLE_SPACE / 2;
+    const tN = tXmax >= tXmin ? Math.max(0, Math.round((tXmax - tXmin) / dx)) : -1;
+    const tX = k => tN ? tXmin + (tXmax - tXmin) * k / tN : tXmin;
+
+    const lineCache = new Map();
+    const tStep = tN ? (tXmax - tXmin) / tN : 1;
+    const tandemLine = yc => {
+      const key = yc.toFixed(6);
+      let ln = lineCache.get(key);
+      if (ln) return ln;
+
+      const n = tN + 1;
+      const v = new Float64Array(Math.max(0, n));
+      for (let k = 0; k < n; k++) v[k] = s * tandemValue(ctx, tX(k), yc);
+
+      // prefix / suffix best (value > 0, first one wins as in bestTandem)
+      const pre = new Int32Array(Math.max(0, n));
+      const suf = new Int32Array(Math.max(0, n));
+      for (let k = 0; k < n; k++) {
+        const b = k ? pre[k - 1] : -1;
+        pre[k] = (v[k] > (b >= 0 ? v[b] : 0)) ? k : b;
+      }
+      for (let k = n - 1; k >= 0; k--) {
+        const b = k < n - 1 ? suf[k + 1] : -1;
+        suf[k] = (v[k] >= (b >= 0 ? v[b] : 0) && v[k] > 0) ? k : b;
+      }
+
+      ln = { yc, v, pre, suf, n, best: n ? pre[n - 1] : -1, sparse: null };
+      lineCache.set(key, ln);
+      return ln;
+    };
+
+    // Best index in [k0, k1] (sparse table, built when first needed)
+    const rangeBest = (ln, k0, k1) => {
+      k0 = Math.max(0, k0); k1 = Math.min(ln.n - 1, k1);
+      if (k1 < k0) return -1;
+      if (!ln.sparse) {
+        const lev = [Int32Array.from({ length: ln.n }, (_, k) => k)];
+        for (let j = 1; (1 << j) <= ln.n; j++) {
+          const p = lev[j - 1], h = 1 << (j - 1);
+          const c = new Int32Array(ln.n - (1 << j) + 1);
+          for (let k = 0; k < c.length; k++) c[k] = ln.v[p[k + h]] > ln.v[p[k]] ? p[k + h] : p[k];
+          lev.push(c);
+        }
+        ln.sparse = lev;
+      }
+      const j = 31 - Math.clz32(k1 - k0 + 1);
+      const a = ln.sparse[j][k0], b = ln.sparse[j][k1 - (1 << j) + 1];
+      const k = ln.v[b] > ln.v[a] ? b : a;
+      return ln.v[k] > 0 ? k : -1;
+    };
+
+    // Tandem clear of the zone [za, zb]: best index before and after it
+    const clearBest = (ln, za, zb) => {
+      if (ln.n <= 0) return -1;
+      const kLo = Math.floor((za - reach - tXmin) / (tN ? (tXmax - tXmin) / tN : 1) + 1e-9);
+      const kHi = Math.ceil((zb + reach - tXmin) / (tN ? (tXmax - tXmin) / tN : 1) - 1e-9);
+      const a = kLo >= 0 ? ln.pre[Math.min(ln.n - 1, kLo)] : -1;
+      const b = kHi <= ln.n - 1 ? ln.suf[Math.max(0, kHi)] : -1;
+      if (a < 0) return b;
+      if (b < 0) return a;
+      return ln.v[b] > ln.v[a] ? b : a;
+    };
+
+
+    // ----- Vehicle side positions, and the lane layouts each fits -----
+
+    const yPos = [];
+    for (let j = 0; cw.left + j * dy + SV_WIDTH <= cw.right + TOL; j++) yPos.push(cw.left + j * dy);
+
+    const laneData = new Map();
+    const laneOf = (ya, yb) => {
+      const key = ya.toFixed(6);
+      if (!laneData.has(key)) {
+        const c = tandemLine((ya + yb) / 2);
+        laneData.set(key, { ya, yb, U: bandAdverse(ctx, ya, yb), line: c, tFull: c.best >= 0 ? c.v[c.best] : 0 });
+      }
+      return laneData.get(key);
+    };
+
+    // Lane numbering as worstLM1: each lane as Lane 1, the rest by tandem
+    // effect (a stable sort, as there). U, t: per lane (U less any zone);
+    // uFull: the lanes' whole integrals, so the remaining area stays the
+    // area outside the lanes. Returns the value, or with detail
+    // { value, order }. Allocation-free: it runs very often.
+    const nMax = lanes.n;
+    const Qr = Float64Array.from({ length: nMax + 1 }, (_, r) => Q[r] || 0);
+    const sorted = new Int32Array(nMax);
+    const numbering = (U, t, n, detail, uFull) => {
+      const base = qr * Math.max(0, uCarriage - uFull);
+
+      for (let k = 0; k < n; k++) {
+        let i = k;
+        while (i > 0 && t[sorted[i - 1]] < t[k]) { sorted[i] = sorted[i - 1]; i--; }
+        sorted[i] = k;
+      }
+
+      let bestV = base, bestF = -1;
+      for (let first = 0; first < n; first++) {
+        let v = base + q1 * U[first] + Qr[0] * t[first];
+        let r = 1;
+        for (let i = 0; i < n; i++) {
+          const k = sorted[i];
+          if (k === first) continue;
+          v += qi * U[k] + Qr[r] * t[k];
+          r++;
+        }
+        if (bestF < 0 || v > bestV + 1e-9) { bestV = v; bestF = first; }
+      }
+
+      if (!detail) return bestV;
+      const order = bestF < 0 ? [] : [bestF];
+      for (let i = 0; i < n; i++) if (sorted[i] !== bestF) order.push(sorted[i]);
+      return { value: bestV, order };
+    };
+
+    // pairs[j]: the lane layouts that the vehicle at yPos[j] fits, with what
+    // each lane does: 'free', 'full' (no LM1 in the zone) or 'wide'
+    const pairs = yPos.map(() => []);
+    const touchList = yPos.map(() => []);
+    const FREE = { kind: 'free' };
+    const touchCache = new Map();
+    let stamp = 0;          // one per zone tried
+
+    for (const offsets of placements) {
+      const ls = offsets.map(o => laneOf(cw.left + o, cw.left + o + lanes.width));
+
+      yPos.forEach((yv, j) => {
+        const y1 = yv + SV_WIDTH;
+        const touched = [];
+        ls.forEach((l, k) => { if (Math.min(l.yb, y1) - Math.max(l.ya, yv) > TOL) touched.push(k); });
+
+        if (touched.length === 1) {
+          const l = ls[touched[0]];
+          if (yv < l.ya - TOL || y1 > l.yb + TOL) return;
+        }
+        else if (touched.length === 2) {
+          const [a, b] = touched;
+          if (b !== a + 1 || Math.abs(ls[a].yb - ls[b].ya) > TOL) return;
+          if (yv < ls[a].ya - TOL || y1 > ls[b].yb + TOL) return;
+        }
+        else return;
+
+        // (a touched lane's info is shared by every layout with that lane
+        // and that vehicle side, so evalPair works it out once per zone)
+        const info = ls.map((l, k) => {
+          if (!touched.includes(k)) return FREE;
+          const key = j + '|' + l.ya.toFixed(6);
+          if (touchCache.has(key)) return touchCache.get(key);
+          const inside = yv >= l.ya - TOL && y1 <= l.yb + TOL;
+          const rest = yv < l.ya ? l.yb - y1 : yv - l.ya;
+          let f;
+          if (inside || rest < SV_WIDE - TOL) f = { kind: 'full', band: bandPre(l.ya, l.yb), ya: l.ya, yb: l.yb };
+          else {
+            const za = Math.max(l.ya, yv), zb = Math.min(l.yb, y1);
+            const side = yv < l.ya ? [y1, l.yb] : [l.ya, yv];
+            f = { kind: 'wide', band: bandPre(za, zb), ya: za, yb: zb, side: tandemLine((side[0] + side[1]) / 2) };
+          }
+          // its bound: no exclusion, the tandem at its best place in the lane
+          const tUb = Math.max(l.tFull, f.kind === 'wide' && f.side.best >= 0 ? f.side.v[f.side.best] : 0);
+          Object.assign(f, { lane: l, tUb, stamp: -1, U: 0, t: 0, line: null, k: -1, cut: 0 });
+          touchCache.set(key, f);
+          touchList[j].push(f);
+          return f;
+        });
+
+        const tUb = ls.map((l, k) => info[k].kind === 'free' ? l.tFull : info[k].tUb);
+        const uFull = ls.reduce((a, l) => a + l.U, 0);
+        const ub = numbering(ls.map(l => l.U), tUb, ls.length, false, uFull);
+
+        pairs[j].push({ ls, info, ub, uFull, touch: info.filter(f => f.kind !== 'free') });
+      });
+    }
+
+    for (const p of pairs) p.sort((a, b) => b.ub - a.ub);
+    const ubMax = pairs.map(p => p.length ? p[0].ub : -Infinity);
+
+    // Every lane takes q1 or qi and, if among the first three, a tandem:
+    // whatever the numbering, taking δU of UDL integral and δt of tandem
+    // effect from a lane lowers the value by at least qMin·δU + QMin·δt
+    const qMin = Math.min(q1, nMax > 1 ? qi : q1);
+    const QMin = Math.min(...Array.from(Qr.subarray(0, nMax)));
+
+    // A touched lane under the zone [za, zb] (once per zone: stamp)
+    const touchEval = (f, za, zb) => {
+      if (f.stamp === stamp) return;
+      const l = f.lane;
+      f.stamp = stamp;
+      f.U = Math.max(0, l.U - zoneIntegral(f.band, za, zb));
+      const kc = clearBest(l.line, za, zb);
+      let line = l.line, kb = kc;
+      let tv = kc >= 0 ? l.line.v[kc] : 0;
+      if (f.kind === 'wide') {
+        const k0 = Math.floor((za - reach - tXmin) / tStep + 1e-9) + 1;
+        const k1 = Math.ceil((zb + reach - tXmin) / tStep - 1e-9) - 1;
+        const ks = rangeBest(f.side, k0, k1);
+        if (ks >= 0 && f.side.v[ks] > tv) { tv = f.side.v[ks]; line = f.side; kb = ks; }
+      }
+      f.t = tv; f.line = line; f.k = kb;
+      f.cut = qMin * (l.U - f.U) + QMin * Math.max(0, f.tUb - tv);
+    };
+
+    // LM1 of a pair with the zone [za, zb]; detail = the lanes as arrangement
+    const Us = new Float64Array(nMax);
+    const ts = new Float64Array(nMax);
+
+    const evalPair = (pair, za, zb, detail) => {
+      const { ls, info } = pair;
+      const n = ls.length;
+      const at = detail ? new Array(n) : null;
+
+      for (let k = 0; k < n; k++) {
+        const l = ls[k], f = info[k];
+        if (f.kind === 'free') {
+          Us[k] = l.U; ts[k] = l.tFull;
+          if (detail) at[k] = { line: l.line, k: l.line.best };
+          continue;
+        }
+        touchEval(f, za, zb);
+        Us[k] = f.U;
+        ts[k] = f.t;
+        if (detail) at[k] = { line: f.line, k: f.k };
+      }
+
+      if (!detail) return numbering(Us, ts, n, false, pair.uFull);
+      const t = Array.from(ts.subarray(0, n));
+      const num = numbering(Us, ts, n, true, pair.uFull);
+
+      return {
+        value: num.value,
+        lanes: num.order.map((k, rank) => {
+          const l = ls[k], f = info[k], a = at[k];
+          const lane = {
+            number: rank + 1,
+            ya: l.ya,
+            yb: l.yb,
+            q: rank === 0 ? q1 : qi,
+            tandem: (Q[rank] || 0) > 0 && t[k] > 0 && a.k >= 0
+              ? { x: tX(a.k), Q: Q[rank], ...(a.line !== l.line ? { y: a.line.yc } : {}) } : null,
+          };
+          if (f.kind !== 'free') lane.zone = { xa: za, xb: zb, ya: f.ya, yb: f.yb, kind: f.kind };
+          return lane;
+        }),
+      };
+    };
+
+
+    // ----- Wheel lines: average ordinate under a wheel at x = k·H, side y -----
+
+    const kLo = Math.floor(-SV_PATCH / H) - 1;
+    const kHi = Math.ceil((L + SV_PATCH) / H) + 1;
+    const wheelCache = new Map();
+    const wheelLine = y => {
+      const key = y.toFixed(6);
+      let f = wheelCache.get(key);
+      if (!f) {
+        f = new Float64Array(kHi - kLo + 1);
+        for (let k = kLo; k <= kHi; k++) f[k - kLo] = patchAverage(ctx, k * H, y, SV_PATCH, SV_PATCH, false);
+        wheelCache.set(key, f);
+      }
+      return f;
+    };
+
+    const grid = u => {
+      const k = Math.round(u / H);
+      if (Math.abs(k * H - u) > 1e-6) throw new Error('Special vehicle spacing is not a multiple of 0.05 m.');
+      return k;
+    };
+
+    const gaps = svGaps(veh);
+    const coarse = Array.isArray(veh.gaps) ? gaps
+      : gaps.filter(g => Math.abs(Math.round((g - veh.gaps.min) / veh.gaps.coarse) * veh.gaps.coarse - (g - veh.gaps.min)) < 1e-6);
+
+    const ax0 = svAxles(veh, 0);
+    const nA = svGroup(veh.a).length;
+    const lenA = ax0[nA - 1].u;
+    const lenB = ax0[ax0.length - 1].u - ax0[nA].u;
+    const kLenA = grid(lenA);
+
+    // Group lines along the deck for one side y and orientation o, on the
+    // H grid: g[k] = effect of the group with its first axle at x = k·H
+    const groupLine = (axles, yv, o, uFirst) => {
+      const span = Math.round((lenA + lenB + 41) / H) + 10;
+      const k0 = kLo - span, k1 = kHi + span;
+      const g = new Float64Array(k1 - k0 + 1);
+      for (const a of axles) {
+        const P = a.P * (dafOn ? a.daf : 1) / a.wheels.length;
+        const du = o * grid(a.u - uFirst);
+        let f = null;
+        for (const w of a.wheels) {
+          const fw = wheelLine(yv + w);
+          if (!f) f = Float64Array.from(fw);
+          else for (let i = 0; i < f.length; i++) f[i] += fw[i];
+        }
+        // axle at k + du lies on the line where kLo <= k + du <= kHi
+        const from = Math.max(k0, kLo - du), to = Math.min(k1, kHi - du);
+        for (let k = from; k <= to; k++) g[k - k0] += s * P * f[k + du - kLo];
+      }
+      return { g, k0, k1 };
+    };
+    const lineAt = (ln, k) => (k < ln.k0 || k > ln.k1) ? 0 : ln.g[k - ln.k0];
+
+    const orients = sv.both !== false ? [1, -1] : [1];
+
+    let best = { value: -Infinity };
+    const lines = new Map();
+    const vMax = new Map();       // largest vehicle effect by direction, side and gap
+
+    // seed: only the position of largest vehicle effect for each side, gap
+    // and direction, to start the bound high; then every position
+    const search = (gapList, seed) => {
+      for (const o of orients) {
+        yPos.forEach((yv, j) => {
+          if (!pairs[j].length) return;
+          const key = o + '|' + j;
+          if (!lines.has(key)) {
+            lines.set(key, {
+              A: groupLine(ax0.slice(0, nA), yv, o, 0),
+              B: groupLine(ax0.slice(nA), yv, o, ax0[nA].u),
+            });
+          }
+          const { A, B } = lines.get(key);
+          const ub = ubMax[j];
+
+          for (const G of gapList) {
+            const kB = kLenA + grid(G);            // group b's first axle, from a's first
+            const len = (lenA + G + lenB);
+            const kLen = kB + grid(lenB);
+            // x0 (drawn-left axle) on the 0.1 m grid, the vehicle over the deck
+            const lo = o > 0 ? -len - SV_PATCH : -SV_PATCH;
+            const hi = o > 0 ? L + SV_PATCH : L + len + SV_PATCH;
+            let m0 = Math.ceil(lo / 0.1), m1 = Math.floor(hi / 0.1);
+
+            const vKey = key + '|' + G;
+            if (seed || !vMax.has(vKey)) {
+              let mb = m0, vb = -Infinity;
+              for (let m = m0; m <= m1; m++) {
+                const V = lineAt(A, 2 * m) + lineAt(B, 2 * m + o * kB);
+                if (V > vb) { vb = V; mb = m; }
+              }
+              vMax.set(vKey, vb);
+              if (seed) m0 = m1 = mb;
+            }
+            // no position of this side, gap and direction can win
+            if (!seed && vMax.get(vKey) + ub <= best.value + 1e-9) continue;
+
+            for (let m = m0; m <= m1; m++) {
+              const k = 2 * m;
+              const V = lineAt(A, k) + lineAt(B, k + o * kB);
+              if (V + ub <= best.value + 1e-9) continue;
+
+              const xa = k * H, xb = (k + o * kLen) * H;
+              const za = Math.min(xa, xb) - SV_CLEAR, zb = Math.max(xa, xb) + SV_CLEAR;
+              stamp++;
+              for (const f of touchList[j]) touchEval(f, za, zb);
+
+              for (const pair of pairs[j]) {
+                if (V + pair.ub <= best.value + 1e-9) break;
+                let cut = 0;
+                for (const f of pair.touch) cut += f.cut;
+                if (V + pair.ub - cut <= best.value + 1e-9) continue;
+                const F = evalPair(pair, za, zb, false);
+                if (V + F > best.value + 1e-9) best = { value: V + F, vehicle: V, o, j, G, k, pair, za, zb };
+              }
+            }
+          }
+        });
+      }
+    };
+
+    search(coarse, true);
+    search(coarse, false);
+
+    if (!Array.isArray(veh.gaps) && best.pair) {
+      const g0 = best.G;
+      search(gaps.filter(g => Math.abs(g - g0) < veh.gaps.coarse - 1e-6 && Math.abs(g - g0) > 1e-6), false);
+    }
+
+    if (!best.pair) return { value: 0, none: true, laneInfo: lanes };
+
+    // The winner, described
+    const { o, j, G, k } = best;
+    const yv = yPos[j];
+    stamp++;
+    const lm1 = evalPair(best.pair, best.za, best.zb, true);
+    const all = svAxles(veh, G);
+    const axles = all.map(a => ({
+      x: (k + o * grid(a.u)) * H,
+      basic: a.P,
+      daf: dafOn ? a.daf : 1,
+      P: a.P * (dafOn ? a.daf : 1),
+      wheels: a.wheels.map(w => yv + w),
+    }));
+    const front = veh.travel > 0 ? axles[axles.length - 1] : axles[0];
+
+    return {
+      value: best.value,
+      vehicleValue: best.vehicle,
+      lm1Value: best.value - best.vehicle,
+      laneInfo: lanes,
+      lanes: lm1.lanes,
+      remainingQ: qr,
+      sv: {
+        id: veh.id,
+        ref: veh.ref,
+        gap: G,
+        reversed: o < 0,
+        travel: veh.travel * o,           // +1: travelling towards +x
+        xFront: front.x,
+        y: yv,
+        width: SV_WIDTH,
+        daf: dafOn,
+        psiTS: psiQ,
+        psiUDL: psiq,
+        zone: [best.za, best.zb],
+        axles,
+      },
+    };
+  }
+
+
+  // Wheels of a special vehicle arrangement: [{ x, y, P }], P per wheel (kN)
+  function svWheels(sv) {
+    return sv.axles.flatMap(a => a.wheels.map(y => ({ x: a.x, y, P: a.P / a.wheels.length })));
+  }
+
+
   // All groups for one effect and sense; returns the governing arrangement
   function worstLoading(model, values, frame, sense, loads) {
     const ctx = makeContext(model, values, frame, sense);
@@ -3965,18 +4593,24 @@ const Engine = (() => {
       ? loads.crowd.q * crowdBands(model.deck).reduce((s, [a, b]) => s + bandAdverse(ctx, a, b), 0)
       : 0;
 
+    // gr5: one LM3 special vehicle with frequent LM1
+    const svOn = !!(loads.sv && loads.sv.on);
+    const sv = svOn ? worstSV(ctx, loads) : null;
+    const gr5 = sv && !sv.none ? sv.value : null;
+
     // Governing group: the largest; ties stay with the earlier group
     let group = 'gr1a';
     let best = gr1a;
     if (lm2On && gr1b > best + 1e-9)         { group = 'gr1b'; best = gr1b; }
     if (loads.footway && gr3 > best + 1e-9)  { group = 'gr3';  best = gr3; }
     if (crowdOn && gr4 > best + 1e-9)        { group = 'gr4';  best = gr4; }
+    if (gr5 !== null && gr5 > best + 1e-9)   { group = 'gr5';  best = gr5; }
 
     const arrangement = {
       sense,
       group,
-      lanes: group === 'gr1a' ? lm1.lanes : [],
-      remainingQ: group === 'gr1a' ? lm1.remaining.q : 0,
+      lanes: group === 'gr1a' ? lm1.lanes : group === 'gr5' ? sv.lanes : [],
+      remainingQ: group === 'gr1a' ? lm1.remaining.q : group === 'gr5' ? sv.remainingQ : 0,
       footwayQ: !loads.footway ? 0 : group === 'gr1a' ? loads.footGr1a : group === 'gr3' ? loads.footGr3 : 0,
       axle: group === 'gr1b' ? { x: axle.x, y: axle.y, wheels: axle.wheels, Q: Q2 } : null,
       crowdQ: group === 'gr4' ? loads.crowd.q : 0,
@@ -3989,6 +4623,17 @@ const Engine = (() => {
         gr4: crowdOn ? sense * gr4 : null,
       },
     };
+
+    if (svOn) {
+      arrangement.groups.gr5 = gr5 === null ? null : sense * gr5;
+      if (group === 'gr5') {
+        arrangement.sv = sv.sv;
+        arrangement.svParts = { vehicle: sense * sv.vehicleValue, lm1: sense * sv.lm1Value };
+      }
+      else if (sv && !sv.none) {
+        arrangement.svBest = sv.sv;     // the losing gr5 placement, for reference
+      }
+    }
 
     arrangement.value = sense * best;
 
@@ -4012,10 +4657,24 @@ const Engine = (() => {
       }
     }
 
+    // gr5: no lane UDL in the zones beside a special vehicle
+    for (const l of arr.lanes) {
+      if (!l.zone) continue;
+      const cover = rowCoverage(frame, l.zone.ya, l.zone.yb);
+      const fx = zoneCoverX(frame, l.zone.xa, l.zone.xb);
+      for (const [ix, f] of fx) {
+        for (let iy = 0; iy < ny; iy++) {
+          if (!cover[iy]) continue;
+          const k = ix * ny + iy;
+          if (arr.sense * adverseValues[k] > 0) value -= l.q * cover[iy] * f * values[k] * dx * dy;
+        }
+      }
+    }
+
     const ctx = { frame, S: summedArea(values, nx, ny) };
 
     for (const l of arr.lanes) {
-      if (l.tandem) value += l.tandem.Q * tandemValue(ctx, l.tandem.x, (l.ya + l.yb) / 2);
+      if (l.tandem) value += l.tandem.Q * tandemValue(ctx, l.tandem.x, l.tandem.y ?? (l.ya + l.yb) / 2);
     }
 
     if (arr.axle) {
@@ -4024,7 +4683,27 @@ const Engine = (() => {
       }
     }
 
+    if (arr.sv) {
+      for (const w of svWheels(arr.sv)) {
+        value += w.P * patchAverage(ctx, w.x, w.y, SV_PATCH, SV_PATCH, false);
+      }
+    }
+
     return value;
+  }
+
+
+  // Cells along x that [xa, xb] covers: [[ix, fraction], …]
+  function zoneCoverX(frame, xa, xb) {
+    const { nx, dx } = frame;
+    const out = [];
+    const i0 = Math.max(0, Math.floor(xa / dx));
+    const i1 = Math.min(nx - 1, Math.floor(xb / dx));
+    for (let ix = i0; ix <= i1; ix++) {
+      const o = Math.min((ix + 1) * dx, xb) - Math.max(ix * dx, xa);
+      if (o > 0) out.push([ix, Math.min(1, o / dx)]);
+    }
+    return out;
   }
 
 
@@ -4092,13 +4771,25 @@ const Engine = (() => {
       }
     }
 
+    // gr5: less the lane UDL in the zones beside a special vehicle
+    for (const l of arr.lanes) {
+      if (!l.zone) continue;
+      const cover = rowCoverage(frame, l.zone.ya, l.zone.yb);
+      for (const [ix, f] of zoneCoverX(frame, l.zone.xa, l.zone.xb)) {
+        for (let iy = 0; iy < ny; iy++) {
+          const k = ix * ny + iy;
+          if (cover[iy] && arr.sense * adverseValues[k] > 0) loads[k] -= l.q * cover[iy] * f * dx * dy;
+        }
+      }
+    }
+
     // Tandem wheels: Q/2 each, spread over the patch (the part off the deck is lost)
     const half = PATCH / 2;
 
     for (const l of arr.lanes) {
       if (!l.tandem) continue;
 
-      const yc = (l.ya + l.yb) / 2;
+      const yc = l.tandem.y ?? (l.ya + l.yb) / 2;
 
       for (const ax of [l.tandem.x - AXLE_SPACE / 2, l.tandem.x + AXLE_SPACE / 2]) {
         for (const wy of [yc - WHEEL_GAUGE / 2, yc + WHEEL_GAUGE / 2]) {
@@ -4118,12 +4809,17 @@ const Engine = (() => {
       }
     }
 
-    // LM2 wheels: P each, spread over the cells of the 0.35 × 0.60 m patch
-    // with the same fractional weights the search averaged with
-    if (arr.axle) {
-      for (const w of axleWheels(arr.axle)) {
-        const px = patchParts(w.x - LM2_PATCH_X / 2, w.x + LM2_PATCH_X / 2, dx, nx);
-        const py = patchParts(w.y - LM2_PATCH_Y / 2 - yStart, w.y + LM2_PATCH_Y / 2 - yStart, dy, ny);
+    // LM2 wheels (0.35 × 0.60 m) and special vehicle wheels (0.35 m square):
+    // P each, spread over the cells of the patch with the same fractional
+    // weights the search averaged with
+    const patches = [
+      ...(arr.axle ? axleWheels(arr.axle).map(w => ({ ...w, a: LM2_PATCH_X, b: LM2_PATCH_Y })) : []),
+      ...(arr.sv ? svWheels(arr.sv).map(w => ({ ...w, a: SV_PATCH, b: SV_PATCH })) : []),
+    ];
+    if (patches.length) {
+      for (const w of patches) {
+        const px = patchParts(w.x - w.a / 2, w.x + w.a / 2, dx, nx);
+        const py = patchParts(w.y - w.b / 2 - yStart, w.y + w.b / 2 - yStart, dy, ny);
         const unit = w.P / (px.size * py.size);
 
         for (const [a0, a1, wa] of px.parts) {
@@ -4452,6 +5148,13 @@ const Engine = (() => {
     activeFootways,
     axleWheels,
     crowdBands,
+    SV_VEHICLES,
+    SV_PATCH,
+    SV_WIDTH,
+    SV_CLEAR,
+    svAxles,
+    svGaps,
+    svWheels,
     run,
   };
 
@@ -4668,6 +5371,46 @@ if (typeof module !== 'undefined') module.exports = Engine;
     $('lm2Beta').value = l.lm2.betaQ;
     $('crowdOn').checked = !!l.crowd.on;
     $('crowdQ').value = l.crowd.q;
+
+    $('svOn').checked = !!l.sv.on;
+    $('svVehicle').value = l.sv.vehicle;
+    $('svPsiTS').value = l.sv.psiTS;
+    $('svPsiUDL').value = l.sv.psiUDL;
+    $('svDaf').checked = l.sv.daf !== false;
+    $('svBoth').checked = l.sv.both !== false;
+    renderVehicleData();
+  }
+
+
+  // The chosen special vehicle's axles, from the engine's table, to check
+  // against the NA figures
+  function renderVehicleData() {
+    const veh = Engine.SV_VEHICLES.find(v => v.id === state.loads.sv.vehicle);
+    if (!veh) { $('svDataBody').innerHTML = ''; return; }
+
+    const gaps = Array.isArray(veh.gaps) ? veh.gaps.map(g => fmt(g, 1)).join(' / ') : `${fmt(veh.gaps.min, 1)}–${fmt(veh.gaps.max, 0)}`;
+    const G = Array.isArray(veh.gaps) ? veh.gaps[0] : veh.gaps.min;
+    const axles = Engine.svAxles(veh, G);
+    const daf = state.loads.sv.daf !== false;
+
+    let prev = null;
+    const rows = axles.map((a, k) => {
+      const sp = prev === null ? '' : fmt(a.u - prev, 2);
+      prev = a.u;
+      return `<tr><td>${k + 1}</td><td>${sp}</td><td>${fmt(a.P, 0)}</td><td>${fmt(a.daf, 2)}</td>` +
+        `<td>${fmt(a.P * (daf ? a.daf : 1), 1)}</td><td>${a.wheels.length}</td></tr>`;
+    }).join('');
+
+    const total = axles.reduce((t, a) => t + a.P, 0);
+
+    $('svDataBody').innerHTML =
+      `<div class="note">${esc(veh.id)} · ${esc(veh.ref)}, DAF Table NA.2. As drawn, left to right; ` +
+      `travel towards the drawn ${veh.travel > 0 ? 'right' : 'left'}. Gap G (m): ${gaps}` +
+      `${Array.isArray(veh.gaps) ? '' : ', searched'}; shown with G = ${fmt(G, 1)}. ` +
+      `Width 3.0 m; wheels 0.35 m square at ${veh.id.startsWith('SOV') ? '0.175, 2.825 m (tractor) and 0.175, 0.975, 2.025, 2.825 m (trailer)' : '0.175, 2.825 m'} from the side.</div>` +
+      `<table class="svtab"><thead><tr><th>Axle</th><th>Spacing (m)</th><th>Basic (kN)</th><th>DAF</th><th>Used (kN)</th><th>Wheels</th></tr></thead>` +
+      `<tbody>${rows}</tbody></table>` +
+      `<div class="note">${axles.length} axles, ${fmt(total, 0)} kN basic.</div>`;
   }
 
 
@@ -5029,6 +5772,28 @@ if (typeof module !== 'undefined') module.exports = Engine;
     });
     bindNum('crowdQ', v => state.loads.crowd.q = v);
 
+    $('svVehicle').innerHTML = Engine.SV_VEHICLES.map(v => `<option value="${v.id}">${v.id}</option>`).join('');
+    $('svOn').addEventListener('change', e => {
+      state.loads.sv.on = e.target.checked;
+      markStale();
+    });
+    $('svVehicle').addEventListener('change', e => {
+      state.loads.sv.vehicle = e.target.value;
+      renderVehicleData();
+      markStale();
+    });
+    bindNum('svPsiTS',  v => state.loads.sv.psiTS = v);
+    bindNum('svPsiUDL', v => state.loads.sv.psiUDL = v);
+    $('svDaf').addEventListener('change', e => {
+      state.loads.sv.daf = e.target.checked;
+      renderVehicleData();
+      markStale();
+    });
+    $('svBoth').addEventListener('change', e => {
+      state.loads.sv.both = e.target.checked;
+      markStale();
+    });
+
     $('btnResetLoads').addEventListener('click', () => {
       state.loads = defaultLoads();
       fillLoads();
@@ -5194,6 +5959,7 @@ if (typeof module !== 'undefined') module.exports = Engine;
     const l = state.loads;
     if (l.lm2.on && !(l.lm2.Qak >= 0 && l.lm2.betaQ >= 0)) problems.push('LM2 needs Qak and βQ of zero or more.');
     if (l.crowd.on && !(l.crowd.q >= 0)) problems.push('LM4 needs a crowd load q of zero or more.');
+    if (l.sv.on && !(l.sv.psiTS >= 0 && l.sv.psiUDL >= 0)) problems.push('LM3 needs ψ1 for TS and UDL of zero or more.');
 
     return problems;
   }
@@ -5288,10 +6054,12 @@ if (typeof module !== 'undefined') module.exports = Engine;
 
       const tandems = arr.axle
         ? `LM2${arr.axle.wheels === 1 ? ' wheel' : ''} @ ${fmt(arr.axle.x, 1)}`
-        : arr.lanes
-          .filter(l => l.tandem)
-          .map(l => `L${l.number} @ ${fmt(l.tandem.x, 1)}`)
-          .join(', ') || '–';
+        : [
+          ...(arr.sv ? [`${arr.sv.id} @ ${fmt(arr.sv.xFront, 1)}`] : []),
+          ...arr.lanes
+            .filter(l => l.tandem)
+            .map(l => `L${l.number} @ ${fmt(l.tandem.x, 1)}`),
+        ].join(', ') || '–';
 
       const tr = document.createElement('tr');
       if (r.sense === 1) tr.classList.add('first-of-point');
@@ -5348,6 +6116,7 @@ if (typeof module !== 'undefined') module.exports = Engine;
       beam: v('--di-beam'), beamSel: v('--di-beam-sel'), support: v('--di-support'),
       point: v('--di-point'), pointFill: v('--di-point-fill'), lane: v('--di-lane'),
       tandem: v('--di-tandem'), note: v('--di-note'), labelBg: v('--di-label-bg'),
+      vehicle: v('--di-vehicle'),
       adverseLo: rgb('--di-adverse-lo'), adverseHi: rgb('--di-adverse-hi'),
       relieveLo: rgb('--di-relieve-lo'), relieveHi: rgb('--di-relieve-hi'),
     };
@@ -5685,6 +6454,34 @@ if (typeof module !== 'undefined') module.exports = Engine;
 
     ctx.save();
 
+    // gr5: the zones with no LM1 beside the special vehicle (hatched)
+    for (const l of arr.lanes) {
+      if (!l.zone) continue;
+      const xa = Math.max(0, l.zone.xa), xb = Math.min(ext.x1, l.zone.xb);
+      if (xb <= xa) continue;
+      const x0 = sx(xa), x1 = sx(xb), y0 = sy(l.zone.ya), y1 = sy(l.zone.yb);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x0, y0, x1 - x0, y1 - y0);
+      ctx.clip();
+      ctx.fillStyle = C.deck;
+      ctx.globalAlpha = 0.55;
+      ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+      ctx.globalAlpha = 0.7;
+      ctx.strokeStyle = C.vehicle;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let t = x0 - (y1 - y0); t < x1; t += 8) { ctx.moveTo(t, y1); ctx.lineTo(t + (y1 - y0), y0); }
+      ctx.stroke();
+      ctx.restore();
+      ctx.save();
+      ctx.strokeStyle = C.vehicle;
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0 - 1, y1 - y0 - 1);
+      ctx.restore();
+    }
+
     for (const l of arr.lanes) {
 
       // Lane outline
@@ -5705,7 +6502,7 @@ if (typeof module !== 'undefined') module.exports = Engine;
 
       // Tandem
       if (l.tandem) {
-        const yc = (l.ya + l.yb) / 2;
+        const yc = l.tandem.y ?? (l.ya + l.yb) / 2;
         const half = Engine.PATCH / 2;
 
         ctx.fillStyle = C.tandem;
@@ -5773,12 +6570,69 @@ if (typeof module !== 'undefined') module.exports = Engine;
       ctx.textAlign = 'left';
     }
 
+    // LM3 special vehicle: outline (3.0 m wide), axle lines, every wheel patch
+    if (arr.sv) {
+      const v = arr.sv;
+      const h = Engine.SV_PATCH / 2;
+      const xs = v.axles.map(a => a.x);
+      const xMin = Math.min(...xs) - h, xMax = Math.max(...xs) + h;
+
+      ctx.save();
+
+      // only the part over the deck (axles off it carry nothing)
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(sx(0), 0, sx(ext.x1) - sx(0), canvas.height);
+      ctx.clip();
+
+      ctx.strokeStyle = C.vehicle;
+      ctx.fillStyle = C.vehicle;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(sx(xMin), sy(v.y), sx(xMax) - sx(xMin), sy(v.y + v.width) - sy(v.y));
+
+      ctx.lineWidth = 1;
+      for (const a of v.axles) {
+        line(sx(a.x), sy(a.wheels[0]), sx(a.x), sy(a.wheels[a.wheels.length - 1]));
+        for (const wy of a.wheels) {
+          const x0 = sx(a.x - h), y0 = sy(wy - h);
+          ctx.fillRect(x0, y0, Math.max(2, sx(a.x + h) - x0), Math.max(2, sy(wy + h) - y0));
+        }
+      }
+
+      // Direction of travel: a chevron ahead of the front axle
+      const yc = sy(v.y + v.width / 2);
+      const xf = sx(v.xFront + v.travel * (h + 0.4));
+      const k = v.travel * 6;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(xf, yc - 6); ctx.lineTo(xf + k, yc); ctx.lineTo(xf, yc + 6);
+      ctx.stroke();
+      ctx.restore();
+
+      // Label below the vehicle
+      ctx.font = '600 11px ' + font;
+      ctx.textBaseline = 'top';
+      ctx.textAlign = 'center';
+      const ly = sy(v.y + v.width) + 3;
+      const off = xMin < 0 || xMax > ext.x1 ? ' · partly off the deck' : '';
+      const t = `${v.id}${v.axles.length > 1 ? ` · gap ${fmt(v.gap, 1)} m` : ''}${v.daf ? ' · with DAF' : ''}${off}`;
+      const tw = ctx.measureText(t).width;
+      const mid = sx((Math.max(0, xMin) + Math.min(ext.x1, xMax)) / 2);
+      const lx = Math.max(sx(0) + tw / 2 + 4, Math.min(sx(ext.x1) - tw / 2 - 4, mid));
+      ctx.fillStyle = C.labelBg;
+      ctx.fillRect(lx - tw / 2 - 3, ly, tw + 6, 14);
+      ctx.fillStyle = C.vehicle;
+      ctx.fillText(t, lx, ly);
+      ctx.restore();
+    }
+
     ctx.restore();
   }
 
 
   function describeSelection(result) {
     if (!result) {
+      $('svLegend').hidden = true;
       $('planTitle').textContent = 'Plan';
       $('arrLine').innerHTML = state.stale
         ? 'Inputs have changed since the last run. Press Run.'
@@ -5796,13 +6650,25 @@ if (typeof module !== 'undefined') module.exports = Engine;
 
     const parts = [`<b>${fmt(result.value * state.factor, dp)} ${e.unit}</b>`, arr.group];
 
+    if (arr.sv) {
+      const v = arr.sv;
+      const a = v.axles;
+      parts.push(`${esc(v.id)}${a.length > 1 ? `, gap ${fmt(v.gap, 1)} m` : ''}, front axle at x ${fmt(v.xFront, 2)}, ` +
+        `travelling ${v.travel > 0 ? '+x' : '−x'}, side y ${fmt(v.y, 2)}–${fmt(v.y + v.width, 2)}, ` +
+        `DAF ${v.daf ? 'on' : 'off'} (vehicle ${fmt(arr.svParts.vehicle * state.factor, dp)}, LM1 ${fmt(arr.svParts.lm1 * state.factor, dp)})`);
+    }
+
     if (arr.lanes.length) {
       const ordered = [...arr.lanes].sort((a, b) => a.ya - b.ya);
       parts.push(ordered.map(l =>
         `Lane ${l.number} y ${fmt(l.ya, 2)}–${fmt(l.yb, 2)}` +
-        (l.tandem ? ` (TS ${fmt(l.tandem.Q, 0)} kN/axle at x ${fmt(l.tandem.x, 1)})` : '')
+        (l.tandem ? ` (TS ${fmt(l.tandem.Q, 0)} kN/axle at x ${fmt(l.tandem.x, 1)}` +
+          (l.tandem.y != null ? `, y ${fmt(l.tandem.y, 2)}` : '') + ')' : '') +
+        (l.zone ? ` no LM1 ${l.zone.kind === 'wide' ? `on y ${fmt(l.zone.ya, 2)}–${fmt(l.zone.yb, 2)} ` : ''}` +
+          `for x ${fmt(l.zone.xa, 1)}–${fmt(l.zone.xb, 1)}` : '')
       ).join(' · '));
       parts.push(`remaining area ${fmt(arr.remainingQ, 2)} kN/m²`);
+      if (arr.sv) parts.push(`LM1 frequent, ψ1 TS ${fmt(arr.sv.psiTS, 2)}, UDL ${fmt(arr.sv.psiUDL, 2)}`);
     }
 
     if (arr.footwayQ) parts.push(`footways ${fmt(arr.footwayQ, 1)} kN/m²`);
@@ -5821,12 +6687,13 @@ if (typeof module !== 'undefined') module.exports = Engine;
 
     // Every group's value, quietly, so the margin over the others shows
     if (arr.groups) {
-      html += '<div class="grp-line">' + ['gr1a', 'gr1b', 'gr3', 'gr4']
+      html += '<div class="grp-line">' + ['gr1a', 'gr1b', 'gr3', 'gr4', 'gr5']
         .map(g => `${g} ${arr.groups[g] == null ? '—' : fmt(arr.groups[g] * state.factor, dp)}`)
         .join(' · ') + '</div>';
     }
 
     $('arrLine').innerHTML = html;
+    $('svLegend').hidden = !arr.sv;
   }
 
 
@@ -6251,9 +7118,15 @@ if (typeof module !== 'undefined') module.exports = Engine;
         addLine([P(0, l.ya, z), P(L, l.ya, z), P(L, l.yb, z), P(0, l.yb, z), P(0, l.ya, z)], C.lane);
         addLabel(`Lane ${l.number}`, P(0, (l.ya + l.yb) / 2, 0), 'lane');
 
+        if (l.zone) {
+          const xa = Math.max(0, l.zone.xa), xb = Math.min(L, l.zone.xb);
+          if (xb > xa) addLine([P(xa, l.zone.ya, 0.03), P(xb, l.zone.ya, 0.03), P(xb, l.zone.yb, 0.03),
+            P(xa, l.zone.yb, 0.03), P(xa, l.zone.ya, 0.03)], C.vehicle, { dashed: true, dash: 0.4 });
+        }
+
         if (!l.tandem) continue;
 
-        const yc = (l.ya + l.yb) / 2;
+        const yc = l.tandem.y ?? (l.ya + l.yb) / 2;
         const half = Engine.PATCH / 2;
         const wheel = new THREE.BoxGeometry(Engine.PATCH, s * 0.5, Engine.PATCH);
         const wheelMat = new THREE.MeshBasicMaterial({ color: C.tandem });
@@ -6297,6 +7170,33 @@ if (typeof module !== 'undefined') module.exports = Engine;
 
         addLabel(wheels.length === 2 ? `LM2 ${fmt(arr.axle.Q, 0)} kN` : `LM2 wheel ${fmt(arr.axle.Q / 2, 0)} kN`,
           P(arr.axle.x, arr.axle.y, s * 0.5 + arrowLen), '');
+      }
+
+      // LM3 special vehicle: every wheel, an arrow each (on the deck only)
+      if (arr.sv) {
+        const v = arr.sv;
+        const h = Engine.SV_PATCH / 2;
+        const wheel = new THREE.BoxGeometry(Engine.SV_PATCH, s * 0.5, Engine.SV_PATCH);
+        const wheelMat = new THREE.MeshBasicMaterial({ color: C.vehicle });
+        const arrowLen = s * 2.5;
+        const on = v.axles.filter(a => a.x > -h && a.x < L + h);
+
+        for (const a of on) {
+          for (const wy of a.wheels) {
+            const m = new THREE.Mesh(wheel, wheelMat);
+            m.position.copy(P(a.x, wy, s * 0.25));
+            scene.add(m);
+            scene.add(new THREE.ArrowHelper(new THREE.Vector3(0, -1, 0),
+              P(a.x, wy, s * 0.5 + arrowLen), arrowLen, C.vehicle, s * 1.0, s * 0.5));
+          }
+        }
+
+        const xs = v.axles.map(a => a.x);
+        const xa = Math.max(0, Math.min(...xs) - h), xb = Math.min(L, Math.max(...xs) + h);
+        if (xb > xa) {
+          addLine([P(xa, v.y, 0.04), P(xb, v.y, 0.04), P(xb, v.y + v.width, 0.04), P(xa, v.y + v.width, 0.04), P(xa, v.y, 0.04)], C.vehicle);
+          addLabel(`${v.id}${v.daf ? ' with DAF' : ''}`, P((xa + xb) / 2, v.y + v.width / 2, s * 0.5 + arrowLen), '');
+        }
       }
     }
 
@@ -6503,6 +7403,7 @@ if (typeof module !== 'undefined') module.exports = Engine;
       ...given,
       lm2: { ...base.lm2, ...obj(given.lm2) },
       crowd: { ...base.crowd, ...obj(given.crowd) },
+      sv: { ...base.sv, ...obj(given.sv) },
     };
   }
 
