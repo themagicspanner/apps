@@ -1593,7 +1593,7 @@ kbd {
     background: none;
     border: none;
     border-radius: 3px;
-    color: #afb8c1;
+    color: var(--gc-ink-5);
     cursor: pointer;
     font-size: 14px;
     line-height: 1;
@@ -1869,14 +1869,14 @@ kbd {
     padding-right: 4px;
     font-size: 13px;
     line-height: 1;
-    color: #afb8c1;
+    color: var(--gc-ink-5);
     cursor: grab;
     user-select: none;
     touch-action: none;
   }
 
   .gantt-vdrag-handle:hover {
-    color: #6e7781;
+    color: var(--gc-ink-2);
   }
 
   .task-num {
@@ -1886,7 +1886,7 @@ kbd {
     text-align: right;
     font-family: var(--sp-font-mono);
     font-size: 9px;
-    color: #8c959f;
+    color: var(--gc-ink-4);
   }
 
 
@@ -2092,8 +2092,8 @@ kbd {
 :root {
   --gc-ink-2: #57606a;
   --gc-ink-3: #6e7781;
-  --gc-ink-4: #8c959f;
-  --gc-ink-5: #afb8c1;
+  --gc-ink-4: #6e7781;
+  --gc-ink-5: #818b98;
   --gc-milestone-row: #fafaff;
   --gc-fill: #0969da;
   --gc-track: #d0d7de;
@@ -4235,7 +4235,7 @@ function _doRenderTable() {
   const INDENT = 16;      // px per level
 
   const smallBtn = disabled =>
-    `background:none;border:none;color:${disabled ? '#d0d7de' : '#8c959f'};` +
+    `background:none;border:none;color:var(--gc-ink-3);${disabled ? 'opacity:.35;' : ''}` +
     `cursor:${disabled ? 'default' : 'pointer'};font-size:9px;line-height:1;padding:0;border-radius:3px`;
 
 

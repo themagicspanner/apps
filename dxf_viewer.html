@@ -2080,8 +2080,9 @@ body {
 
 /* ==========================================================================
    DXF Viewer — GitHub dark fixes (dxf_viewer.html)
-   Paste after the GitHub skin. The viewport keeps its own light/dark switch
-   (the "Dark viewport" checkbox; JS sets its colours), so it isn't touched.
+   Paste after the GitHub skin. The viewport follows the theme (dark in
+   GitHub dark, light otherwise) unless the "Dark viewport" checkbox is set
+   against it; JS sets its colours, so it isn't touched here.
    Layer swatches show the drawing's own layer colours.
    ========================================================================== */
 
@@ -2397,7 +2398,7 @@ body {
   // 1. Constants
   // =====================================================================
 
-  const APP_VERSION = 4;
+  const APP_VERSION = 5;
 
   const ARC_STEP        = Math.PI / 32;   // max angle per segment: 64 segments on a full circle
   const MAX_BLOCK_DEPTH = 24;             // nested block limit
@@ -5237,6 +5238,7 @@ body {
     layers:      new Map(), // name -> { name, colour, visible, group, count, off, frozen }
     kinds:       { line: true, face: true, edge: true, text: true, point: true, fill: true, hatch: true, hatchdot: true },
     darkBg:      false,
+    bgOverride:  null,
     materials:   [],        // { mat, kind, colour } for theme recolouring
     units:       '',
     measuring:   false,
@@ -5247,8 +5249,28 @@ body {
   };
 
   try {
-    state.darkBg = localStorage.getItem('dxfViewer.darkBg') === '1';
+    // The viewport follows the theme. Ticking "Dark viewport" against the
+    // theme is kept as an override ('dark' or 'light') until it matches again.
+    const bg = localStorage.getItem('dxfViewer.viewportBg');
+    if (bg === 'dark' || bg === 'light') state.bgOverride = bg;
+    else if (localStorage.getItem('dxfViewer.darkBg') === '1') state.bgOverride = 'dark';   // older setting
   } catch (err) { /* storage unavailable */ }
+
+  function themeIsDark() {
+    return document.documentElement.getAttribute('data-theme') === 'github-dark';
+  }
+
+  function resolveViewportBg() {
+    if (state.bgOverride === (themeIsDark() ? 'dark' : 'light')) state.bgOverride = null;
+    state.darkBg = state.bgOverride ? state.bgOverride === 'dark' : themeIsDark();
+    try {
+      if (state.bgOverride) localStorage.setItem('dxfViewer.viewportBg', state.bgOverride);
+      else localStorage.removeItem('dxfViewer.viewportBg');
+      localStorage.removeItem('dxfViewer.darkBg');
+    } catch (err) { /* ignore */ }
+  }
+
+  resolveViewportBg();
 
 
   // =====================================================================
@@ -6772,10 +6794,16 @@ body {
   });
 
   document.getElementById('darkViewport').addEventListener('change', (ev) => {
-    state.darkBg = ev.target.checked;
-    try { localStorage.setItem('dxfViewer.darkBg', state.darkBg ? '1' : '0'); } catch (err) { /* ignore */ }
+    state.bgOverride = ev.target.checked ? 'dark' : 'light';
+    resolveViewportBg();
     applyTheme();
   });
+
+  // The theme changed: the viewport goes with it unless it is overridden
+  new MutationObserver(() => {
+    resolveViewportBg();
+    applyTheme();
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   document.getElementById('btnHelp').addEventListener('click', () => {
     const shown = !document.getElementById('helpPopover').classList.toggle('hidden');
