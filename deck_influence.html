@@ -1692,6 +1692,54 @@ table.svtab td:first-child, table.svtab th:first-child{ text-align: left; }
 .swatch.tandem  { background: var(--di-tandem); }
 .swatch.vehicle { background: var(--di-vehicle); }
 
+/* Run progress in the results heading */
+.run-progress{ display: inline-flex; align-items: center; gap: 8px; }
+.run-progress .meter{ width: 140px; margin-top: 0; }
+.run-progress .meter span{ transition: width 0.15s; }
+
+/* Results: the envelope summary over the full table */
+.table-cap{
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 4px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-muted);
+}
+.table-cap .note{ font-weight: 400; }
+.table-cap .filter{ margin-left: auto; font-weight: 400; gap: 6px; }
+.table-cap .filter select{ width: auto; min-height: 22px; font-size: var(--sp-size-tiny); }
+table.results.summary{ margin-bottom: 6px; }
+table.results.summary th{ position: static; }
+table.results th.num{ text-align: right; }
+table.results tr.env-row td:first-child{ color: var(--sp-accent-text); }
+.auto-tag{
+  display: inline-block;
+  margin-left: 3px;
+  padding: 0 3px;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 12px;
+  vertical-align: 1px;
+  color: var(--sp-text-muted);
+  border: 1px solid var(--sp-line);
+  border-radius: 3px;
+}
+
+/* Span envelope chart, under the plan, on the plan's x scale */
+.env-wrap{
+  position: relative;
+  height: 120px;
+  flex: none;
+  margin: -4px 12px 12px;
+  background: var(--di-bg);
+  border: 1px solid var(--sp-line);
+  border-radius: var(--sp-r-ctrl);
+  overflow: hidden;
+}
+#envChart{ position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
 /* The plan and the 3D view: a flat viewport, its ground drawn from --di-bg */
 .plan-wrap{
   position: relative;
@@ -2342,7 +2390,7 @@ table.results tbody tr:first-child td{ border-top: 0; }
             aria-controls="side" aria-label="Show or hide the inputs" title="Inputs">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5h5M10.5 4.5h3M2.5 8h8M2.5 11.5h1.5M7 11.5h6.5"/><circle cx="9" cy="4.5" r="1.5"/><circle cx="12" cy="8" r="1.5"/><circle cx="5.5" cy="11.5" r="1.5"/></svg>
     </button>
-    <div class="brand">Deck Influence<span class="ver">v7</span></div>
+    <div class="brand">Deck Influence<span class="ver">v8</span></div>
     <div class="inp deck-name"><input type="text" id="deckName" placeholder="Deck name" aria-label="Deck name"></div>
     <span class="deck-in" id="deckIn"></span>
     <div class="spacer"></div>
@@ -2584,7 +2632,12 @@ table.results tbody tr:first-child td{ border-top: 0; }
             <button class="btn sm" id="btnPick" type="button">Pick on plan</button>
             <select id="pickEffect" class="fld" aria-label="Effect for picked points" style="flex: 1 1 100px; width: auto; min-height: 24px; font-size: 12px"></select>
           </div>
-          <div class="note">Reaction points snap to the nearest support.</div>
+          <div class="row">
+            <button class="btn sm" id="btnAutoPoints" type="button" title="For every beam: hogging M at internal supports, V⁻/V⁺ and R at every support, and the sagging envelope of every span"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12.5h12M3.5 12.5V10M8 12.5V10M12.5 12.5V10M3.5 7.5C5 4 6.5 3.5 8 6s3 2 4.5-1.5"/></svg>Auto points</button>
+            <button class="btn sm" id="btnClearAuto" type="button" title="Remove the auto points and the span envelopes; your own points stay"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>Clear auto points</button>
+          </div>
+          <label class="check"><input type="checkbox" id="envOn"> Sagging moment envelope, every span of every beam</label>
+          <div class="note">Reaction points snap to the nearest support. Auto points are tagged <span class="auto-tag">auto</span>; pressing Auto points again replaces only them, and editing one makes it yours.</div>
         </div>
       </details>
 
@@ -2650,6 +2703,7 @@ table.results tbody tr:first-child td{ border-top: 0; }
           <div id="view3d" hidden><div class="caption3d" id="signNote"></div></div>
           <div class="hover" id="hover"></div>
         </div>
+        <div class="env-wrap" id="envWrap" hidden><canvas id="envChart" aria-label="Sagging moment envelope along the selected beam"></canvas></div>
       </section>
 
 
@@ -2657,10 +2711,27 @@ table.results tbody tr:first-child td{ border-top: 0; }
         <div class="panel-head">
           <h2>Results</h2>
           <span id="resultsNote" class="note"></span>
+          <span class="run-progress" id="runProgress" hidden>
+            <span class="meter" role="progressbar" aria-label="Run progress" aria-valuemin="0" aria-valuemax="100" id="runMeter"><span id="runBar" style="width: 0%"></span></span>
+            <span class="note" id="runText"></span>
+            <button class="btn sm" id="btnStop" type="button"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1"/></svg>Stop</button>
+          </span>
           <span class="spacer"></span>
           <span class="badge warn" id="staleBadge" hidden><span class="lamp"></span>Inputs changed. Run again.</span>
         </div>
         <div class="well results-scroll">
+          <div id="summaryBox" hidden>
+            <div class="table-cap">Envelope summary <span class="note">worst over all beams · click a row to show it</span></div>
+            <table class="table flat results summary">
+              <thead>
+                <tr><th>Location</th><th class="num">Value</th><th>Beam and position</th><th>Group</th></tr>
+              </thead>
+              <tbody id="summaryRows"></tbody>
+            </table>
+          </div>
+          <div class="table-cap" id="allCap" hidden>All results
+            <label class="check filter">Beam <select id="beamFilter" class="fld" aria-label="Show results for"></select></label>
+          </div>
           <table class="table flat results">
             <thead>
               <tr>
@@ -2704,7 +2775,7 @@ table.results tbody tr:first-child td{ border-top: 0; }
      Engine
      ====================================================================== -->
 
-<script>
+<script id="engineScript">
 // ==========================================================================
 //
 //   DECK INFLUENCE — ENGINE
@@ -3314,8 +3385,8 @@ const Engine = (() => {
     const beam = point.beam;
     const js = stationsAt(model, point.x);
 
-    if (!js.length) throw new Error(`No grid line at x = ${point.x}.`);
     if (beam < 0 || beam >= nb) throw new Error(`Beam ${beam + 1} does not exist.`);
+    if (!js.length) return interiorFunctional(model, point);
 
     const jFirst = js[0];
     const jLast  = js[js.length - 1];
@@ -3408,6 +3479,56 @@ const Engine = (() => {
     }
 
     return { g, direct, corrections };
+  }
+
+
+  // An effect between two grid lines (the span envelopes look there).
+  // Inside a member the beam's own displacement field gives M linear and
+  // V, T constant along it; a load inside the member adds its fixed-end
+  // solution at the section (ordinate). This is exact for the model, the
+  // same as the 3D diagrams, without adding a grid line (which would change
+  // the transverse members and so every other result).
+  function interiorFunctional(model, point) {
+    const lx = locateX(model, point.x);
+    const m = lx.j1 !== lx.j2 ? longMember(model, point.beam, lx.j1, lx.j2) : null;
+
+    if (!m) throw new Error(`No grid line at x = ${point.x}.`);
+
+    const xi = lx.t;
+    const s = xi * m.L;
+    const g = new Float64Array(model.nDof);
+    const corrections = [];
+
+    switch (point.effect) {
+
+      case 'M': {
+        const c1 = momentEnd(m, 1);
+        const c2 = momentEnd(m, 2);
+        addBending(g, m, c1.map((v, k) => (1 - xi) * v + xi * c2[k]));
+        corrections.push({ member: m, kind: 'Mi', s, weight: 1 });
+        break;
+      }
+
+      case 'Vl':
+      case 'Vr':
+        addBending(g, m, shearCoeffs(m));
+        corrections.push({ member: m, kind: 'Vi', s, weight: 1 });
+        break;
+
+      case 'T': {
+        const { dofs } = memberDofs(m);
+        const t = m.GJ / m.L;
+        g[dofs[4]] -= t;
+        g[dofs[5]] += t;
+        corrections.push({ member: m, kind: 'Ti', s, weight: 1 });
+        break;
+      }
+
+      default:
+        throw new Error(`No grid line at x = ${point.x}.`);
+    }
+
+    return { g, direct: new Map(), corrections };
   }
 
 
@@ -3590,6 +3711,16 @@ const Engine = (() => {
 
       case 'T':    // torsion about +x just inside each end
         return c.end === 1 ? tau * b / L : -tau * a / L;
+
+      // At a section s inside the member (interiorFunctional), as memberDiagram
+      case 'Mi':
+        return -a * b * b / L2 + b * b * (L + 2 * a) / L3 * c.s - (c.s > a ? c.s - a : 0);
+
+      case 'Vi':
+        return b * b * (L + 2 * a) / L3 - (c.s > a ? 1 : 0);
+
+      case 'Ti':
+        return c.s > a ? -tau * a / L : tau * b / L;
     }
 
     return 0;
@@ -5047,7 +5178,41 @@ const Engine = (() => {
       if (Math.abs(b.x[k] - point.x) < 1e-6 && b.tag[k] !== 'i') at.push(k);
     }
 
-    if (!at.length) return NaN;
+    if (!at.length) {
+      // On a load inside a member (a span envelope's peak sits on the load
+      // grid): M is continuous there, V and T step across the load
+      const ins = [];
+      for (let k = 0; k < b.x.length; k++) {
+        if (Math.abs(b.x[k] - point.x) < 1e-6 && b.tag[k] === 'i') ins.push(k);
+      }
+      if (ins.length) {
+        const k0 = ins[0];
+        const k1 = ins[ins.length - 1];
+        switch (point.effect) {
+          case 'M':  return (b.M[k0] + b.M[k1]) / 2;
+          case 'T':  return (b.T[k0] + b.T[k1]) / 2;
+          case 'Vl': return b.V[k0];
+          case 'Vr': return b.V[k1];
+        }
+        return NaN;
+      }
+
+      // Between samples: the loads are point loads at the samples, so M and
+      // T are linear and V constant between them
+      let k = -1;
+      for (let i = 0; i + 1 < b.x.length; i++) {
+        if (b.x[i] < point.x && point.x < b.x[i + 1] && b.tag[i] !== 'e') { k = i; break; }
+      }
+      if (k < 0) return NaN;
+      const t = (point.x - b.x[k]) / (b.x[k + 1] - b.x[k]);
+      switch (point.effect) {
+        case 'M':  return b.M[k] + t * (b.M[k + 1] - b.M[k]);
+        case 'T':  return b.T[k] + t * (b.T[k + 1] - b.T[k]);
+        case 'Vl':
+        case 'Vr': return b.V[k];
+      }
+      return NaN;
+    }
 
     const ends   = at.filter(k => b.tag[k] === 'e');
     const starts = at.filter(k => b.tag[k] === 's');
@@ -5069,55 +5234,206 @@ const Engine = (() => {
 
 
   // ========================================================================
-  //   10.  RUN — every point, both senses, with coexistent effects
+  //   10.  POINTS — both senses, with coexistent effects
   // ========================================================================
 
   const COMPANIONS = ['M', 'Vl', 'Vr', 'T'];
 
 
-  function run(deck, loads, onProgress) {
+  // Model and influence grid frame for a deck, with a cache of grids
+  function prepare(deck) {
     const model = buildModel(deck);
-    const frame = gridFrame(model);
+    return { model, frame: gridFrame(model), grids: new Map() };
+  }
 
-    const results = [];
-    const grids = new Map();
 
-    const gridFor = (p, effect) => {
-      const key = `${p.beam}|${p.x}|${effect}`;
-      if (!grids.has(key)) {
-        const h = influenceVector(model, { beam: p.beam, x: p.x, effect });
-        grids.set(key, influenceGrid(model, h, frame));
+  function gridAt(prep, beam, x, effect) {
+    const key = `${beam}|${x}|${effect}`;
+    if (!prep.grids.has(key)) {
+      const h = influenceVector(prep.model, { beam, x, effect });
+      prep.grids.set(key, influenceGrid(prep.model, h, prep.frame));
+    }
+    return prep.grids.get(key);
+  }
+
+
+  // Both senses of one point, with the coexistent effects
+  function pointResults(prep, loads, p, index) {
+    const { model, frame } = prep;
+    const main = gridAt(prep, p.beam, p.x, p.effect);
+    const out = [];
+
+    for (const sense of [1, -1]) {
+      const arr = worstLoading(model, main, frame, sense, loads);
+
+      const coexist = {};
+      for (const e of COMPANIONS) {
+        coexist[e] = e === p.effect
+          ? arr.value
+          : applyArrangement(model, frame, gridAt(prep, p.beam, p.x, e), main, arr);
       }
-      return grids.get(key);
+
+      out.push({ point: p, index, sense, value: arr.value, arrangement: arr, coexist });
+    }
+
+    return out;
+  }
+
+
+
+
+  // ========================================================================
+  //   11.  SAGGING ENVELOPE — the worst sagging M anywhere along a span
+  // ========================================================================
+  //
+  //   M(x) = worst sagging moment with the section at x (each x its own
+  //   influence analysis). Sections between grid lines use the member's
+  //   exact interior functional (interiorFunctional), so the model is the
+  //   same as for the points and nothing is rebuilt.
+  //
+  //   1. Coarse scan at every L/10, both senses (the envelope diagram);
+  //      supports are excluded from the sagging peak.
+  //   2. Golden-section search for the max on the L/10 either side of the
+  //      coarse peak, over the sections at the load grid's cell centres
+  //      (0.1 m apart: M(x) ripples between them, see below), down to the
+  //      last four, which are all evaluated. So the peak is the best cell
+  //      centre, within half a cell (0.05 m) of the smooth envelope's peak.
+  //   The peak is the best of every section evaluated.
+  //
+  // ------------------------------------------------------------------------
+
+  const ENV_DIV = 10;
+
+
+  function envelopeTasks(deck) {
+    const out = [];
+    for (let span = 0; span < deck.spans.length; span++) {
+      for (let beam = 0; beam < deck.beams.length; beam++) out.push({ beam, span });
+    }
+    return out;
+  }
+
+
+  function spanEnvelope(prep, loads, beam, span) {
+    const { model, frame } = prep;
+    const sup = supportPositions(model.deck);
+    const x0 = sup[span];
+    const x1 = sup[span + 1];
+    const L = x1 - x0;
+    const round = x => Math.round(x * 1000) / 1000;
+
+    const samples = new Map();     // x → { x, max, min, arr }
+    let best = null;
+    let evals = 0;
+
+    const evalAt = (x, both) => {
+      const known = samples.get(x);
+      if (known && (!both || known.min !== null)) return known.max;
+
+      const h = influenceVector(model, { beam, x, effect: 'M' });
+      const grid = influenceGrid(model, h, frame);
+      evals++;
+
+      const s = known || { x, max: null, min: null, arr: null };
+      if (!known) {
+        s.arr = worstLoading(model, grid, frame, 1, loads);
+        s.max = s.arr.value;
+        samples.set(x, s);
+      }
+      if (both) s.min = worstLoading(model, grid, frame, -1, loads).value;
+
+      const inside = x > x0 + 1e-6 && x < x1 - 1e-6;
+      if (inside && (!best || s.max > best.max + 1e-9)) best = s;
+
+      return s.max;
     };
+
+    // 1. Coarse scan (a pinned end carries no moment)
+    for (let k = 0; k <= ENV_DIV; k++) {
+      const atEnd = k === 0 || k === ENV_DIV;
+      if (atEnd && !model.deck.continuous) {
+        samples.set(round(x0 + L * k / ENV_DIV), { x: round(x0 + L * k / ENV_DIV), max: 0, min: 0, arr: null });
+        continue;
+      }
+      evalAt(round(x0 + L * k / ENV_DIV), true);
+    }
+
+    // 2. Golden section about the coarse peak, over the load-grid sections
+    //    (cell centres): the loads sit on the 0.1 m grid, so M(x) ripples
+    //    between them by up to ~0.1 % and peaks at a cell centre.
+    const { dx } = frame;
+    const kPeak = Math.round((best.x - x0) / (L / ENV_DIV));
+    const xa = x0 + L * Math.max(0, kPeak - 1) / ENV_DIV;
+    const xb = x0 + L * Math.min(ENV_DIV, kPeak + 1) / ENV_DIV;
+    const cell = i => Math.round((i + 0.5) * dx * 1e6) / 1e6;
+
+    let lo = Math.ceil(xa / dx - 0.5);
+    let hi = Math.floor(xb / dx - 0.5);
+    while (lo <= hi && cell(lo) <= x0 + 1e-6) lo++;
+    while (hi >= lo && cell(hi) >= x1 - 1e-6) hi--;
+
+    const f = i => evalAt(cell(i), false);
+    const r = (Math.sqrt(5) - 1) / 2;
+
+    while (hi - lo > 3) {
+      const c = Math.round(hi - r * (hi - lo));
+      const d = Math.max(c + 1, Math.round(lo + r * (hi - lo)));
+      if (f(c) >= f(d)) hi = d; else lo = c;
+    }
+    for (let i = lo; i <= hi; i++) f(i);
+
+    const a = cell(lo);
+    const b = cell(hi);
+
+    // The peak, with its coexistent effects
+    const x = best.x;
+    const arr = best.arr;
+    const main = gridAt(prep, beam, x, 'M');
+
+    const coexist = {};
+    for (const e of COMPANIONS) {
+      coexist[e] = e === 'M' ? arr.value : applyArrangement(model, frame, gridAt(prep, beam, x, e), main, arr);
+    }
+
+    return {
+      point: { beam, x, effect: 'M' },
+      index: -1,
+      sense: 1,
+      value: arr.value,
+      arrangement: arr,
+      coexist,
+      env: {
+        span,
+        x0,
+        L,
+        bracket: [round(a), round(b)],
+        evals,
+        samples: [...samples.values()].sort((p, q) => p.x - q.x).map(s => ({ x: s.x, max: s.max, min: s.min })),
+      },
+    };
+  }
+
+
+
+
+  // ========================================================================
+  //   12.  RUN — every point, both senses, with coexistent effects,
+  //        then (opts.envelope) the sagging envelope of every span and beam
+  // ========================================================================
+
+  function run(deck, loads, onProgress, opts = {}) {
+    const prep = prepare(deck);
+    const results = [];
+    const envs = opts.envelope ? envelopeTasks(deck) : [];
 
     deck.points.forEach((p, index) => {
       if (onProgress) onProgress(index, deck.points.length);
-
-      const main = gridFor(p, p.effect);
-
-      for (const sense of [1, -1]) {
-        const arr = worstLoading(model, main, frame, sense, loads);
-
-        const coexist = {};
-        for (const e of COMPANIONS) {
-          coexist[e] = e === p.effect
-            ? arr.value
-            : applyArrangement(model, frame, gridFor(p, e), main, arr);
-        }
-
-        results.push({
-          point: p,
-          index,
-          sense,
-          value: arr.value,
-          arrangement: arr,
-          coexist,
-        });
-      }
+      results.push(...pointResults(prep, loads, p, index));
     });
 
-    return { model, frame, results, grids };
+    envs.forEach(t => results.push(spanEnvelope(prep, loads, t.beam, t.span)));
+
+    return { model: prep.model, frame: prep.frame, results, grids: prep.grids };
   }
 
 
@@ -5146,6 +5462,12 @@ const Engine = (() => {
     solveCase,
     diagramValueAt,
     activeFootways,
+    prepare,
+    gridAt,
+    pointResults,
+    spanEnvelope,
+    envelopeTasks,
+    ENV_DIV,
     axleWheels,
     crowdBands,
     SV_VEHICLES,
@@ -5162,6 +5484,47 @@ const Engine = (() => {
 
 
 if (typeof module !== 'undefined') module.exports = Engine;
+
+
+// --------------------------------------------------------------------------
+//   Background runs: this script's own source is also the Web Worker the
+//   page starts (from a Blob URL). A worker builds the model once, then
+//   takes tasks: a group of points at one location, or one span envelope.
+// --------------------------------------------------------------------------
+
+if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
+  let prep = null;
+  let job = null;
+
+  self.onmessage = e => {
+    const m = e.data;
+    try {
+      if (m.type === 'init') {
+        job = { deck: m.deck, loads: m.loads };
+        prep = Engine.prepare(m.deck);
+        return;
+      }
+
+      if (m.type === 'task') {
+        const t = m.task;
+        let results;
+
+        if (t.kind === 'points') {
+          results = t.indices.flatMap(i => Engine.pointResults(prep, job.loads, job.deck.points[i], i));
+        }
+        else {
+          results = [Engine.spanEnvelope(prep, job.loads, t.beam, t.span)];
+        }
+
+        prep.grids.clear();      // a task's grids are not needed again
+        self.postMessage({ type: 'done', id: m.id, results });
+      }
+    }
+    catch (err) {
+      self.postMessage({ type: 'error', id: m.id, message: err.message || String(err) });
+    }
+  };
+}
 </script>
 
 
@@ -5246,6 +5609,7 @@ if (typeof module !== 'undefined') module.exports = Engine;
     cases: new Map(),   // solved load cases, by result index
     stale: false,
     picking: false,
+    beamFilter: -1,     // results table: -1 all beams, else a beam index
 
     view: 'plan',       // 'plan' or '3d'
     diagram: 'M',       // M, V, T, D or none
@@ -5287,6 +5651,7 @@ if (typeof module !== 'undefined') module.exports = Engine;
 
   function markStale() {
     scheduleSave();
+    if (job) job.dirty = true;
     if (state.run && !state.stale) {
       state.stale = true;
       $('staleBadge').hidden = false;
@@ -5341,6 +5706,7 @@ if (typeof module !== 'undefined') module.exports = Engine;
 
     $('mesh').value = d.mesh;
     $('torsionRestrained').checked = !!d.torsionRestrained;
+    $('envOn').checked = !!d.sagEnvelope;
 
     fillLoads();
     $('factor').value = state.factor;
@@ -5587,7 +5953,7 @@ if (typeof module !== 'undefined') module.exports = Engine;
         .join('');
 
       tr.innerHTML = `
-        <td class="idx">P${i + 1}</td>
+        <td class="idx">P${i + 1}${p.auto ? '<span class="auto-tag" title="Auto point">auto</span>' : ''}</td>
         <td style="width: 70px"><select data-k="beam">${beamOpts}</select></td>
         <td style="width: 80px"><input type="number" class="num" step="any" data-k="x" value="${p.x}"></td>
         <td><select data-k="effect">${effectOptions(p.effect)}</select></td>
@@ -5596,12 +5962,22 @@ if (typeof module !== 'undefined') module.exports = Engine;
 
       const xInput = tr.querySelector('[data-k="x"]');
 
+      // Editing an auto point makes it the user's (Auto points then keeps it)
+      const own = () => {
+        if (!p.auto) return;
+        delete p.auto;
+        tr.querySelector('.idx').textContent = `P${i + 1}`;
+        updateNotes();
+      };
+
       tr.querySelector('[data-k="beam"]').addEventListener('change', e => {
+        own();
         p.beam = Number(e.target.value);
         markStale();
       });
 
       tr.querySelector('[data-k="effect"]').addEventListener('change', e => {
+        own();
         p.effect = e.target.value;
         if (p.effect === 'R') {
           p.x = nearestSupport(p.x);
@@ -5611,6 +5987,7 @@ if (typeof module !== 'undefined') module.exports = Engine;
       });
 
       xInput.addEventListener('input', () => {
+        own();
         p.x = num(xInput.value);
         xInput.classList.toggle('bad', !(p.x >= 0 && p.x <= deckLength()));
         markStale();
@@ -5644,6 +6021,72 @@ if (typeof module !== 'undefined') module.exports = Engine;
     let best = s[0];
     for (const v of s) if (Math.abs(v - x) < Math.abs(best - x)) best = v;
     return Math.round(best * 1000) / 1000;
+  }
+
+
+  // Auto points, for every beam: hogging M at each internal support of a
+  // continuous deck; V⁺ at x = 0, V⁻ at the end, V⁻ and V⁺ at each internal
+  // support; R at every support. Plus the sagging envelope of every span.
+  // They replace the earlier auto points; the user's points are kept, and
+  // win over an auto point at the same beam, x and effect.
+  function autoPointSet(d) {
+    const sup = Engine.supportPositions(d);
+    const out = [];
+
+    d.beams.forEach((b, beam) => {
+      sup.forEach((x, j) => {
+        const first = j === 0;
+        const last = j === sup.length - 1;
+        const effects = [];
+        if (!first && !last && d.continuous) effects.push('M');
+        if (!first) effects.push('Vl');
+        if (!last) effects.push('Vr');
+        effects.push('R');
+        for (const effect of effects) out.push({ beam, x: Math.round(x * 1000) / 1000, effect, auto: true });
+      });
+    });
+
+    return out;
+  }
+
+
+  function autoPoints() {
+    const d = state.deck;
+
+    if (!d.spans.length || !d.spans.every(v => v > 0) || !d.beams.length) {
+      setStatus('Enter the spans and beams first.', true);
+      return;
+    }
+
+    const user = d.points.filter(p => !p.auto);
+    const same = (p, q) => p.beam === q.beam && Math.abs(p.x - q.x) < 1e-6 && p.effect === q.effect;
+    const auto = autoPointSet(d).filter(p => !user.some(q => same(p, q)));
+    const skipped = autoPointSet(d).length - auto.length;
+
+    d.points = [...user, ...auto];
+    d.sagEnvelope = true;
+    $('envOn').checked = true;
+
+    renderPoints();
+    markStale();
+    setStatus(`${auto.length} auto points for ${d.beams.length} beam${d.beams.length > 1 ? 's' : ''}` +
+      (skipped ? ` (${skipped} already among your points)` : '') +
+      `, and the sagging envelope of ${d.spans.length * d.beams.length} span${d.spans.length * d.beams.length > 1 ? 's' : ''} × beams.`);
+  }
+
+
+  function clearAutoPoints() {
+    const d = state.deck;
+    const n = d.points.filter(p => p.auto).length;
+    const env = !!d.sagEnvelope;
+
+    d.points = d.points.filter(p => !p.auto);
+    d.sagEnvelope = false;
+    $('envOn').checked = false;
+
+    renderPoints();
+    markStale();
+    setStatus(`Cleared ${n} auto point${n === 1 ? '' : 's'}${env ? ' and the span envelopes' : ''}.`);
   }
 
 
@@ -5819,6 +6262,11 @@ if (typeof module !== 'undefined') module.exports = Engine;
       $(id).addEventListener('keydown', e => { if (e.key === 'Enter') setBeams(); });
     }
     $('btnAddPoint').addEventListener('click', () => addPoint());
+    $('btnAutoPoints').addEventListener('click', autoPoints);
+    $('btnClearAuto').addEventListener('click', clearAutoPoints);
+    $('envOn').addEventListener('change', e => { state.deck.sagEnvelope = e.target.checked; updateNotes(); markStale(); });
+    $('btnStop').addEventListener('click', () => stopRun('Stopped.'));
+    $('beamFilter').addEventListener('change', e => { state.beamFilter = Number(e.target.value); renderResults(); });
 
     $('pickEffect').innerHTML = effectOptions('M');
 
@@ -5894,7 +6342,9 @@ if (typeof module !== 'undefined') module.exports = Engine;
 
     $('spanNote').textContent = d.spans.length ? `${d.spans.length} span${d.spans.length > 1 ? 's' : ''}, ${fmt(L, 2)} m` : 'None yet';
     $('beamNote').textContent = d.beams.length ? `${d.beams.length} beam${d.beams.length > 1 ? 's' : ''}` : 'None yet';
-    $('pointNote').textContent = `${d.points.length}`;
+    const nAuto = d.points.filter(p => p.auto).length;
+    $('pointNote').textContent = `${d.points.length}` + (nAuto ? ` (${nAuto} auto)` : '') +
+      (d.sagEnvelope ? ` + ${d.spans.length * d.beams.length} span envelope${d.spans.length * d.beams.length === 1 ? '' : 's'}` : '');
 
     const w = d.carriageway.right - d.carriageway.left;
 
@@ -5954,7 +6404,7 @@ if (typeof module !== 'undefined') module.exports = Engine;
       if (p.beam >= d.beams.length) problems.push(`Point P${i + 1} is on a beam that no longer exists.`);
     });
 
-    if (!d.points.length) problems.push('Add at least one point.');
+    if (!d.points.length && !d.sagEnvelope) problems.push('Add at least one point.');
 
     const l = state.loads;
     if (l.lm2.on && !(l.lm2.Qak >= 0 && l.lm2.betaQ >= 0)) problems.push('LM2 needs Qak and βQ of zero or more.');
@@ -5965,8 +6415,40 @@ if (typeof module !== 'undefined') module.exports = Engine;
   }
 
 
-  let runSeq = 0;     // a run still waiting to start is dropped when another deck opens
-  let runBusy = false;
+  // ------------------------------------------------------------------------
+  //   Background runs
+  // ------------------------------------------------------------------------
+  //
+  //   The engine script's own source runs as Web Workers (from a Blob URL),
+  //   so the page never freezes. The work is cut into tasks: the points at
+  //   one location (they share influence grids), and one task per span
+  //   envelope. Up to hardwareConcurrency − 1 workers (at most 4) take the
+  //   tasks in turn. Without Workers the same tasks run here, one per tick.
+  //   Each worker builds the same model from the same deck, so the results
+  //   are the same numbers as a run on this page.
+
+  let runSeq = 0;
+  let job = null;           // the run in progress
+  let workerUrl = null;
+  let workersFailed = typeof Worker === 'undefined';
+
+  const ENV_WEIGHT = 15;    // a span envelope costs about 15 points (progress bar)
+
+
+  function engineWorkerUrl() {
+    if (!workerUrl) {
+      const src = $('engineScript').textContent;
+      workerUrl = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+    }
+    return workerUrl;
+  }
+
+
+  function workerCount(nTasks) {
+    const cores = navigator.hardwareConcurrency || 2;
+    return Math.max(1, Math.min(4, cores - 1, nTasks));
+  }
+
 
   function run() {
     if (!state.docId) return;
@@ -5978,56 +6460,265 @@ if (typeof module !== 'undefined') module.exports = Engine;
       return;
     }
 
-    const token = ++runSeq;
+    // Run while running starts again with the inputs as they are now
+    if (job) stopRun(null);
 
-    runBusy = true;
-    $('btnRun').disabled = true;
+    const deck = JSON.parse(JSON.stringify(state.deck));
+    deck.footways = Engine.activeFootways(deck);
+    const loads = JSON.parse(JSON.stringify(state.loads));
+
+    // Points at one location go together; the envelopes (the long tasks)
+    // are spread through the points, so both counts move
+    const groups = [];
+    const byLoc = new Map();
+    deck.points.forEach((p, i) => {
+      const key = `${p.beam}|${p.x}`;
+      if (!byLoc.has(key)) groups.push(byLoc.set(key, []).get(key));
+      byLoc.get(key).push(i);
+    });
+
+    const envs = deck.sagEnvelope ? Engine.envelopeTasks(deck) : [];
+    const tasks = [];
+    let g = 0;
+    envs.forEach((t, k) => {
+      tasks.push({ kind: 'env', ...t });
+      const upto = Math.round(groups.length * (k + 1) / envs.length);
+      for (; g < upto; g++) tasks.push({ kind: 'points', indices: groups[g] });
+    });
+    for (; g < groups.length; g++) tasks.push({ kind: 'points', indices: groups[g] });
+
+    job = {
+      id: ++runSeq,
+      deck,
+      loads,
+      tasks,
+      next: 0,
+      nPoints: deck.points.length,
+      nEnv: tasks.filter(t => t.kind === 'env').length,
+      pointsDone: 0,
+      envDone: 0,
+      pointRes: [],
+      envRes: [],
+      workers: [],
+      prep: null,
+      dirty: false,
+      t0: performance.now(),
+    };
+
     setStatus('Running…');
+    showProgress(job);
 
-    // Let the status paint before the work starts
-    setTimeout(() => {
-      if (token !== runSeq) return;
+    if (!workersFailed) {
       try {
-        const t0 = performance.now();
-        const deck = JSON.parse(JSON.stringify(state.deck));
+        startWorkers(job);
+        return;
+      }
+      catch (err) {
+        console.warn('Background run unavailable, running on the page:', err);
+        workersFailed = true;
+      }
+    }
 
-        deck.footways = Engine.activeFootways(deck);
+    runHere(job);
+  }
 
-        state.run = Engine.run(deck, state.loads);
-        state.cases = new Map();
-        state.stale = false;
-        state.selected = state.run.results.length ? 0 : null;
 
-        $('staleBadge').hidden = true;
-        $('resultsPanel').classList.remove('stale');
+  function startWorkers(j) {
+    const n = workerCount(j.tasks.length);
 
-        const m = state.run.model;
-        const ms = Math.round(performance.now() - t0);
-        const lanes = state.run.results[0]?.arrangement.laneInfo;
-        const block = state.run.results.some(r => r.arrangement.block);
+    for (let k = 0; k < n; k++) {
+      const w = new Worker(engineWorkerUrl());
+      const slot = { w, busy: null };
 
-        $('resultsNote').textContent =
-          `${m.nNodes} nodes, ${m.members.length} members · ` +
-          (lanes ? `${lanes.n} × ${fmt(lanes.width, 2)} m lanes · ` : '') +
-          (state.factor !== 1 ? `× ${state.factor} · ` : 'characteristic · ') +
-          `${ms} ms`;
+      w.onmessage = e => onWorkerMessage(j, slot, e.data);
+      w.onerror = e => {
+        e.preventDefault();
+        if (job !== j) return;
+        // A worker that never answered: Workers do not work here, run on the page
+        if (!j.pointsDone && !j.envDone) {
+          console.warn('Background run unavailable, running on the page:', e.message);
+          workersFailed = true;
+          j.workers.forEach(s => s.w.terminate());
+          j.workers = [];
+          j.next = 0;
+          runHere(j);
+        }
+        else failRun(j, e.message || 'The background run failed.');
+      };
 
-        setStatus(block
-          ? 'Done. Too many lane layouts to try them all, so the lanes were kept side by side.'
-          : 'Done.');
+      w.postMessage({ type: 'init', deck: j.deck, loads: j.loads });
+      j.workers.push(slot);
+    }
 
-        renderResults();
-        drawPlan();
+    j.workers.forEach(slot => feed(j, slot));
+  }
+
+
+  function feed(j, slot) {
+    if (j.next >= j.tasks.length) {
+      slot.busy = null;
+      return;
+    }
+    const id = j.next++;
+    slot.busy = id;
+    slot.w.postMessage({ type: 'task', id, task: j.tasks[id] });
+  }
+
+
+  function onWorkerMessage(j, slot, m) {
+    if (job !== j) return;
+
+    if (m.type === 'error') {
+      failRun(j, m.message);
+      return;
+    }
+
+    taskDone(j, j.tasks[m.id], m.results);
+
+    if (job !== j) return;
+    feed(j, slot);
+  }
+
+
+  // No Workers: the same tasks, one per tick, so the page still paints
+  function runHere(j) {
+    const step = () => {
+      if (job !== j) return;
+      try {
+        if (!j.prep) j.prep = Engine.prepare(j.deck);
+        const t = j.tasks[j.next++];
+        const results = t.kind === 'points'
+          ? t.indices.flatMap(i => Engine.pointResults(j.prep, j.loads, j.deck.points[i], i))
+          : [Engine.spanEnvelope(j.prep, j.loads, t.beam, t.span)];
+        taskDone(j, t, results);
+        if (job === j) setTimeout(step, 0);
       }
       catch (err) {
         console.error(err);
-        setStatus(err.message || String(err), true);
+        failRun(j, err.message || String(err));
       }
-      finally {
-        runBusy = false;
-        $('btnRun').disabled = !state.docId;
+    };
+    setTimeout(step, 20);
+  }
+
+
+  function taskDone(j, t, results) {
+    if (t.kind === 'points') {
+      for (const r of results) {
+        r.point = j.deck.points[r.index];
+        (j.pointRes[r.index] = j.pointRes[r.index] || []).push(r);
       }
-    }, 20);
+      j.pointsDone += t.indices.length;
+    }
+    else {
+      j.envRes.push(...results);
+      j.envDone++;
+    }
+
+    showProgress(j);
+
+    if (j.pointsDone === j.nPoints && j.envDone === j.nEnv) finishRun(j);
+  }
+
+
+  function showProgress(j) {
+    const box = $('runProgress');
+
+    if (!j) {
+      box.hidden = true;
+      return;
+    }
+
+    const total = j.nPoints + ENV_WEIGHT * j.nEnv;
+    const done = j.pointsDone + ENV_WEIGHT * j.envDone;
+    const pct = total ? Math.round(100 * done / total) : 0;
+
+    box.hidden = false;
+    $('runBar').style.width = pct + '%';
+    $('runMeter').setAttribute('aria-valuenow', pct);
+
+    const parts = [];
+    if (j.nPoints) parts.push(`Point ${j.pointsDone} of ${j.nPoints}`);
+    if (j.nEnv) parts.push(`span envelopes ${j.envDone} of ${j.nEnv}`);
+    $('runText').textContent = parts.join(' · ');
+  }
+
+
+  function endJob(j) {
+    j.workers.forEach(s => s.w.terminate());
+    j.workers = [];
+    if (job === j) job = null;
+    showProgress(null);
+  }
+
+
+  // Stop the run in progress (Stop, a restart, another deck). The results
+  // already showing stay as they were.
+  function stopRun(message) {
+    if (!job) return;
+    endJob(job);
+    if (message) setStatus(message);
+  }
+
+
+  function failRun(j, message) {
+    endJob(j);
+    setStatus(message, true);
+  }
+
+
+  function finishRun(j) {
+    const ms = Math.round(performance.now() - j.t0);
+    const workers = j.workers.length;
+    endJob(j);
+
+    try {
+      // This page's own copy of the model (the same as the workers'), for
+      // the plan, the 3D view and the influence grids, made when needed
+      const prep = j.prep || Engine.prepare(j.deck);
+
+      const envs = j.envRes.sort((a, b) => a.env.span - b.env.span || a.point.beam - b.point.beam);
+      const results = [...j.pointRes.flat(), ...envs];
+
+      state.run = { model: prep.model, frame: prep.frame, grids: prep.grids, results, workers };
+      state.cases = new Map();
+      state.stale = false;
+      state.selected = results.length ? 0 : null;
+
+      $('staleBadge').hidden = true;
+      $('resultsPanel').classList.remove('stale');
+
+      const m = state.run.model;
+      const lanes = results[0]?.arrangement.laneInfo;
+      const block = results.some(r => r.arrangement.block);
+
+      $('resultsNote').textContent =
+        `${m.nNodes} nodes, ${m.members.length} members · ` +
+        (lanes ? `${lanes.n} × ${fmt(lanes.width, 2)} m lanes · ` : '') +
+        (state.factor !== 1 ? `× ${state.factor} · ` : 'characteristic · ') +
+        `${ms} ms`;
+      $('resultsNote').title = workers
+        ? `Run in the background on ${workers} worker${workers > 1 ? 's' : ''}`
+        : 'Run on the page (background workers unavailable)';
+
+      setStatus(block
+        ? 'Done. Too many lane layouts to try them all, so the lanes were kept side by side.'
+        : 'Done.');
+
+      // Inputs edited during the run: these results are already out of date
+      if (j.dirty) {
+        state.stale = true;
+        $('staleBadge').hidden = false;
+        $('resultsPanel').classList.add('stale');
+      }
+
+      renderResults();
+      drawPlan();
+    }
+    catch (err) {
+      console.error(err);
+      setStatus(err.message || String(err), true);
+    }
   }
 
 
@@ -6038,6 +6729,8 @@ if (typeof module !== 'undefined') module.exports = Engine;
   // ========================================================================
 
   function renderResults() {
+    renderSummary();
+
     const body = $('resultRows');
     body.innerHTML = '';
 
@@ -6045,9 +6738,12 @@ if (typeof module !== 'undefined') module.exports = Engine;
     $('resultsEmpty').hidden = results.length > 0;
 
     const f = state.factor;
+    const only = state.beamFilter;
 
     results.forEach((r, k) => {
       const p = r.point;
+      if (only >= 0 && p.beam !== only) return;
+
       const e = Engine.EFFECTS[p.effect];
       const dp = p.effect === 'D' ? 2 : 1;
       const arr = r.arrangement;
@@ -6063,6 +6759,7 @@ if (typeof module !== 'undefined') module.exports = Engine;
 
       const tr = document.createElement('tr');
       if (r.sense === 1) tr.classList.add('first-of-point');
+      if (r.env) tr.classList.add('env-row');
       if (k === state.selected) tr.classList.add('sel');
 
       const co = e => {
@@ -6070,10 +6767,16 @@ if (typeof module !== 'undefined') module.exports = Engine;
         return `<td class="num ${p.effect === e ? 'gov' : ''}">${fmt(v)}</td>`;
       };
 
-      tr.innerHTML = `
-        <td>${r.sense === 1 ? `P${r.index + 1}` : ''}</td>
+      const head = r.env
+        ? `<td>S${r.env.span + 1}</td>
+        <td>B${p.beam + 1} @ ${fmtX(p.x)} m (${fmt((p.x - r.env.x0) / r.env.L, 2)}L)</td>
+        <td>Span ${r.env.span + 1} envelope · max sagging</td>`
+        : `<td>${r.sense === 1 ? `P${r.index + 1}` : ''}</td>
         <td>${r.sense === 1 ? `B${p.beam + 1} @ ${fmtX(p.x)} m` : ''}</td>
-        <td>${r.sense === 1 ? e.label : ''}</td>
+        <td>${r.sense === 1 ? e.label : ''}</td>`;
+
+      tr.innerHTML = `
+        ${head}
         <td>${r.sense === 1 ? 'max' : 'min'}</td>
         <td class="num gov">${fmt(r.value * f, dp)} ${e.unit}</td>
         <td>${arr.group}</td>
@@ -6081,14 +6784,107 @@ if (typeof module !== 'undefined') module.exports = Engine;
         <td>${tandems}</td>
       `;
 
-      tr.addEventListener('click', () => {
-        state.selected = k;
-        renderResults();
-        drawPlan();
-      });
+      tr.addEventListener('click', () => select(k));
 
       body.appendChild(tr);
     });
+  }
+
+
+  function select(k) {
+    state.selected = k;
+    renderResults();
+    drawPlan();
+  }
+
+
+  // Envelope summary: per span (sagging) and per support (hogging, shears,
+  // reactions), the worst result over all beams. Point results count only
+  // at a support's exact x.
+  function summaryRows() {
+    const run = state.run;
+    if (!run) return [];
+
+    const res = run.results;
+    const deck = run.model.deck;
+    const sup = Engine.supportPositions(deck);
+    const rows = [];
+
+    const worst = (filter, better) => {
+      let k = -1;
+      res.forEach((r, i) => { if (filter(r) && (k < 0 || better(r.value, res[k].value))) k = i; });
+      return k;
+    };
+    const larger = (a, b) => a > b + 1e-9;
+    const smaller = (a, b) => a < b - 1e-9;
+    const bigger = (a, b) => Math.abs(a) > Math.abs(b) + 1e-9;
+    const at = (r, x, effect) => !r.env && r.point.effect === effect && Math.abs(r.point.x - x) < 1e-6;
+
+    deck.spans.forEach((L, s) => {
+      const k = worst(r => r.env && r.env.span === s, larger);
+      if (k >= 0) rows.push({ label: `Span ${s + 1} sagging`, k });
+    });
+
+    sup.forEach((x, j) => {
+      if (!deck.continuous || j === 0 || j === sup.length - 1) return;
+      const k = worst(r => at(r, x, 'M') && r.sense === -1, smaller);
+      if (k >= 0) rows.push({ label: `Support ${j + 1} hogging`, k });
+    });
+
+    sup.forEach((x, j) => {
+      for (const [effect, tag] of [['Vl', 'V⁻'], ['Vr', 'V⁺']]) {
+        const k = worst(r => at(r, x, effect), bigger);
+        if (k >= 0) rows.push({ label: `Support ${j + 1} shear ${tag}`, k });
+      }
+    });
+
+    sup.forEach((x, j) => {
+      const kMax = worst(r => at(r, x, 'R') && r.sense === 1, larger);
+      const kMin = worst(r => at(r, x, 'R') && r.sense === -1, smaller);
+      if (kMax >= 0) rows.push({ label: `Support ${j + 1} reaction max`, k: kMax });
+      if (kMin >= 0) rows.push({ label: `Support ${j + 1} reaction min`, k: kMin });
+    });
+
+    return rows;
+  }
+
+
+  function renderSummary() {
+    const rows = summaryRows();
+    const body = $('summaryRows');
+    body.innerHTML = '';
+
+    $('summaryBox').hidden = !rows.length;
+    $('allCap').hidden = !(state.run && state.run.results.length);
+
+    // Beam filter for the full table
+    const nb = state.run ? state.run.model.nb : 0;
+    if (state.beamFilter >= nb) state.beamFilter = -1;
+    $('beamFilter').innerHTML = '<option value="-1">All</option>' +
+      Array.from({ length: nb }, (_, i) => `<option value="${i}" ${i === state.beamFilter ? 'selected' : ''}>B${i + 1}</option>`).join('');
+
+    const f = state.factor;
+
+    for (const row of rows) {
+      const r = state.run.results[row.k];
+      const p = r.point;
+      const e = Engine.EFFECTS[p.effect];
+      const where = `B${p.beam + 1} at ${fmtX(p.x)} m` + (r.env ? ` (${fmt((p.x - r.env.x0) / r.env.L, 2)}L)` : '');
+
+      const tr = document.createElement('tr');
+      if (row.k === state.selected) tr.classList.add('sel');
+      tr.innerHTML = `
+        <td>${row.label}</td>
+        <td class="num gov">${fmt(r.value * f, 1)} ${e.unit}</td>
+        <td>${where}</td>
+        <td>${r.arrangement.group}</td>
+      `;
+      tr.addEventListener('click', () => {
+        if (state.beamFilter >= 0 && state.beamFilter !== p.beam) state.beamFilter = -1;
+        select(row.k);
+      });
+      body.appendChild(tr);
+    }
   }
 
 
@@ -6176,6 +6972,8 @@ if (typeof module !== 'undefined') module.exports = Engine;
 
     if (state.view === '3d') View3D.update();
     else drawPlan2D();
+
+    drawEnvChart();
   }
 
 
@@ -6313,6 +7111,15 @@ if (typeof module !== 'undefined') module.exports = Engine;
       const px = sx(p.x);
       const py = sy(b.y);
 
+      // Auto points: a small mark only (dozens share each support)
+      if (p.auto && !isSel) {
+        ctx.beginPath();
+        ctx.arc(px, py, 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = C.point;
+        ctx.fill();
+        return;
+      }
+
       ctx.beginPath();
       ctx.arc(px, py, isSel ? 6 : 4.5, 0, Math.PI * 2);
       ctx.fillStyle = isSel ? C.point : C.pointFill;
@@ -6325,6 +7132,34 @@ if (typeof module !== 'undefined') module.exports = Engine;
       ctx.fillText(`P${i + 1}`, px + 6, py - 4);
     });
     ctx.restore();
+
+
+    // ----- Span envelope: the peak's section -----
+
+    if (result && result.env) {
+      const b = d.beams[result.point.beam];
+      if (b) {
+        const px = sx(result.point.x);
+        const py = sy(b.y);
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(px, py - 7);
+        ctx.lineTo(px + 7, py);
+        ctx.lineTo(px, py + 7);
+        ctx.lineTo(px - 7, py);
+        ctx.closePath();
+        ctx.fillStyle = C.point;
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = C.labelBg || C.bg;
+        ctx.stroke();
+        ctx.font = '600 11px ' + getComputedStyle(document.body).fontFamily;
+        ctx.textBaseline = 'bottom';
+        ctx.fillStyle = C.point;
+        ctx.fillText(`S${result.env.span + 1} max`, px + 8, py - 5);
+        ctx.restore();
+      }
+    }
 
 
     // ----- Notes -----
@@ -6354,15 +7189,140 @@ if (typeof module !== 'undefined') module.exports = Engine;
   }
 
 
+  // The sampled sagging envelope (max and min M) along the selected
+  // result's beam, under the plan and on its x scale: every span envelope
+  // of that beam, the selected span stronger, its peak marked.
+  const envCanvas = $('envChart');
+
+  function drawEnvChart() {
+    const result = selectedResult();
+    const show = !!(result && result.env && state.view === 'plan' && view);
+
+    if ($('envWrap').hidden === show) {
+      $('envWrap').hidden = !show;
+      if (state.view === 'plan') drawPlan2D();      // the plan's height changed
+    }
+    if (!show) return;
+
+    const ectx = envCanvas.getContext('2d');
+    const rect = envCanvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    envCanvas.width = Math.max(1, Math.round(rect.width * dpr));
+    envCanvas.height = Math.max(1, Math.round(rect.height * dpr));
+    ectx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ectx.clearRect(0, 0, rect.width, rect.height);
+
+    const f = state.factor;
+    const beam = result.point.beam;
+    const envs = state.run.results.filter(r => r.env && r.point.beam === beam);
+
+    let lo = 0;
+    let hi = 0;
+    for (const r of envs) {
+      for (const sm of r.env.samples) {
+        hi = Math.max(hi, sm.max * f);
+        if (sm.min !== null) lo = Math.min(lo, sm.min * f);
+      }
+    }
+    if (hi - lo < 1e-9) hi = lo + 1;
+
+    const top = 26;
+    const bot = rect.height - 12;
+    const sy = v => top + (hi - v) / (hi - lo) * (bot - top);
+    const sx = view.sx;
+    const font = getComputedStyle(document.body).fontFamily;
+    const rgb = (c, a = 1) => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${a})`;
+
+    // Zero line and supports
+    ectx.strokeStyle = C.mesh;
+    ectx.lineWidth = 1;
+    ectx.beginPath();
+    ectx.moveTo(sx(0), sy(0));
+    ectx.lineTo(sx(deckLength()), sy(0));
+    ectx.stroke();
+
+    ectx.strokeStyle = C.support;
+    for (const x of supports()) {
+      ectx.beginPath();
+      ectx.moveTo(sx(x), top - 6);
+      ectx.lineTo(sx(x), bot + 4);
+      ectx.stroke();
+    }
+
+    // Curves: max (sagging) and min, per span
+    for (const r of envs) {
+      const sel = r === result;
+      const curve = (key, colour) => {
+        const pts = r.env.samples.filter(sm => sm[key] !== null);
+        ectx.beginPath();
+        pts.forEach((sm, i) => {
+          const X = sx(sm.x);
+          const Y = sy(sm[key] * f);
+          if (i) ectx.lineTo(X, Y); else ectx.moveTo(X, Y);
+        });
+        ectx.strokeStyle = rgb(colour, sel ? 1 : 0.45);
+        ectx.lineWidth = sel ? 2 : 1.25;
+        ectx.stroke();
+        if (sel) {
+          ectx.fillStyle = rgb(colour, 1);
+          for (const sm of pts) ectx.fillRect(sx(sm.x) - 1.5, sy(sm[key] * f) - 1.5, 3, 3);
+        }
+      };
+      curve('min', C.relieveHi);
+      curve('max', C.adverseHi);
+    }
+
+    // The peak
+    const px = sx(result.point.x);
+    const py = sy(result.value * f);
+    ectx.beginPath();
+    ectx.arc(px, py, 4.5, 0, Math.PI * 2);
+    ectx.fillStyle = C.point;
+    ectx.fill();
+
+    ectx.font = '600 11px ' + font;
+    ectx.fillStyle = C.point;
+    ectx.textBaseline = 'middle';
+    const label = `${fmt(result.value * f, 1)} kN·m @ ${fmtX(result.point.x)} m (${fmt((result.point.x - result.env.x0) / result.env.L, 2)}L)`;
+    const w = ectx.measureText(label).width;
+    ectx.textAlign = px + 10 + w > rect.width - 4 ? 'right' : 'left';
+    ectx.fillText(label, ectx.textAlign === 'right' ? px - 10 : px + 10, py);
+
+    // Key, and the scale at the ends of the axis
+    ectx.font = '11px ' + font;
+    ectx.textAlign = 'left';
+    ectx.textBaseline = 'top';
+    ectx.fillStyle = C.note;
+    const title = `Span envelopes, B${beam + 1} · M, kN·m, sagging up · `;
+    ectx.fillText(title, sx(0), 5);
+    let kx = sx(0) + ectx.measureText(title).width;
+    ectx.fillStyle = rgb(C.adverseHi);
+    ectx.fillText('max', kx, 5);
+    kx += ectx.measureText('max ').width;
+    ectx.fillStyle = rgb(C.relieveHi);
+    ectx.fillText('min', kx, 5);
+    ectx.textAlign = 'right';
+    ectx.textBaseline = 'middle';
+    ectx.fillStyle = C.note;
+    ectx.fillText(`${fmt(hi, 0)}`, sx(0) - 6, top);
+    ectx.fillText(`${fmt(lo, 0)}`, sx(0) - 6, bot);
+  }
+
+
+  new ResizeObserver(() => { if (!$('envWrap').hidden) drawEnvChart(); }).observe(envCanvas);
+
+
   function selectedResult() {
     if (!state.run || state.stale || state.selected === null) return null;
     return state.run.results[state.selected] || null;
   }
 
 
+  // The influence grid behind a result: made on this page when first needed
+  // (the run itself happens in the background workers)
   function gridOf(result) {
     const p = result.point;
-    return state.run.grids.get(`${p.beam}|${p.x}|${p.effect}`);
+    return Engine.gridAt(state.run, p.beam, p.x, p.effect);
   }
 
 
@@ -6645,10 +7605,15 @@ if (typeof module !== 'undefined') module.exports = Engine;
     const arr = result.arrangement;
     const dp = p.effect === 'D' ? 2 : 1;
 
-    $('planTitle').textContent =
-      `P${result.index + 1} · ${e.label} ${result.sense === 1 ? 'max' : 'min'}, B${p.beam + 1} @ ${fmtX(p.x)} m`;
+    const env = result.env;
+
+    $('planTitle').textContent = env
+      ? `Span ${env.span + 1} envelope · max sagging, B${p.beam + 1} @ ${fmtX(p.x)} m (${fmt((p.x - env.x0) / env.L, 2)}L)`
+      : `P${result.index + 1} · ${e.label} ${result.sense === 1 ? 'max' : 'min'}, B${p.beam + 1} @ ${fmtX(p.x)} m`;
 
     const parts = [`<b>${fmt(result.value * state.factor, dp)} ${e.unit}</b>`, arr.group];
+
+    if (env) parts.push(`peak of ${env.evals} sections along the span (every L/10, then the 0.1 m load grid near the peak)`);
 
     if (arr.sv) {
       const v = arr.sv;
@@ -7092,7 +8057,7 @@ if (typeof module !== 'undefined') module.exports = Engine;
         m.position.copy(P(p.x, b.y, 0));
         scene.add(m);
 
-        if (!isSel) addLabel(`P${i + 1}`, P(p.x, b.y, s), 'quiet');
+        if (!isSel && !p.auto) addLabel(`P${i + 1}`, P(p.x, b.y, s), 'quiet');
       });
 
 
@@ -7269,7 +8234,7 @@ if (typeof module !== 'undefined') module.exports = Engine;
 
       if (Number.isFinite(atPoint)) {
         const tag = dg.key === 'V' ? Engine.EFFECTS[effect].short : dg.key === 'D' ? 'δ' : dg.key;
-        addLabel(`P${result.index + 1}  ${tag} = ${fmt(atPoint * f, dp)} ${dg.unit}`,
+        addLabel(`${result.env ? `S${result.env.span + 1} max` : `P${result.index + 1}`}  ${tag} = ${fmt(atPoint * f, dp)} ${dg.unit}`,
                  P(p.x, b.y, k * atPoint), 'key', k * atPoint < 0);
       }
 
@@ -7697,8 +8662,7 @@ if (typeof module !== 'undefined') module.exports = Engine;
   // ========================================================================
 
   function cancelRun() {
-    runSeq++;
-    runBusy = false;
+    stopRun(null);
     $('btnRun').disabled = !state.docId;
   }
 
@@ -8053,7 +9017,7 @@ if (typeof module !== 'undefined') module.exports = Engine;
 
     $('editFs').disabled = !doc || !state.hasLock;
     $('btnExport').disabled = !doc;
-    $('btnRun').disabled = !doc || runBusy;
+    $('btnRun').disabled = !doc;
 
     document.title = (doc ? doc.name + ' · ' : '') + 'Deck Influence';
 
