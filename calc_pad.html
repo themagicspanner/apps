@@ -3004,6 +3004,44 @@ sup {
 }
 
 /* ---------- narrow ---------- */
+/* ---------- frames ----------
+   On a desktop the calcs list, the source and the sheet are separate frames,
+   a frame gap apart and in from the window, as in Project Outliner. Phones
+   and the live sheet keep the edge-to-edge layout. */
+@media screen and (min-width: 821px) {
+  :root:not(.live) body:not(.live) .shell {
+    padding: var(--sp-frame-gap);
+    background: var(--sp-ground);
+  }
+  :root:not(.live) body:not(.live) .side,
+  :root:not(.live) body:not(.live) .src,
+  :root:not(.live) body:not(.live) .view,
+  :root:not(.live) body:not(.live) .ref,
+  :root:not(.live) body:not(.live) .nodoc {
+    border: 1px solid var(--border);
+    border-radius: var(--sp-r-card);
+  }
+  :root:not(.live) body:not(.live) .side {
+    overflow: hidden;
+  }
+  /* the resizer is the gap between the list and the work area */
+  :root:not(.live) body:not(.live) .resizer {
+    width: var(--sp-frame-gap);
+    margin: 0;
+    border-radius: 3px;
+  }
+  :root:not(.live) body:not(.live) .work {
+    gap: var(--sp-frame-gap);
+  }
+  :root:not(.live) body:not(.live) main {
+    gap: var(--sp-frame-gap);
+  }
+  :root:not(.live) body:not(.live) .help {
+    border: 1px solid var(--border);
+    border-radius: var(--sp-r-card);
+  }
+}
+
 @media (max-width: 820px) {
   .side {
     position: absolute;
