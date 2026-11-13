@@ -71,7 +71,7 @@
 <style>
 /* ==========================================================================
 
-   SOFT PLATINUM THEME — v2  (Nov 2026)
+   SOFT PLATINUM THEME — v2.1 (Nov 2026)
 
    Shared look for the Work Tools suite. GitHub light colours and type,
    with a gently physical finish borrowed from Mac OS 9 "Platinum":
@@ -80,6 +80,7 @@
 
    v2: title bar is left-aligned with no grooves or logo; sidebar toggle
    (.side-toggle) stays held down while the sidebar is showing.
+   v2.1: frames sit 8px apart and 8px in from the window (--sp-frame-gap).
 
    --------------------------------------------------------------------------
    HOW TO USE
@@ -249,6 +250,11 @@
   --sp-pressed:    #dfe4e9;   /* a button or switch that is held down     */
 
 
+  /* ----- Spacing ----- */
+
+  --sp-frame-gap:   8px;     /* between frames, and around them          */
+
+
   /* ----- Outlines ----- */
 
   --sp-line:        #c3cad2;  /* panels, wells, bars                      */
@@ -388,10 +394,10 @@ kbd {
 .main {
   flex: 999 1 560px;
   min-width: 0;
-  padding: 16px 20px;
+  padding: var(--sp-frame-gap);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--sp-frame-gap);
 }
 
 .spacer { flex: 1; }
@@ -700,7 +706,7 @@ kbd {
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 16px;
+  gap: var(--sp-frame-gap);
   align-items: start;
 }
 
@@ -2288,7 +2294,7 @@ body.ro .vin {
   background: rgba(9, 105, 218, 0.07);
 }
 .tb-empty {
-  color: #b6bec7;
+  color: #8c959f;
 }
 .paper.printfit .tbv,
 body.ro .tbv {
@@ -2998,6 +3004,44 @@ sup {
 }
 
 /* ---------- narrow ---------- */
+/* ---------- frames ----------
+   On a desktop the calcs list, the source and the sheet are separate frames,
+   a frame gap apart and in from the window, as in Project Outliner. Phones
+   and the live sheet keep the edge-to-edge layout. */
+@media screen and (min-width: 821px) {
+  :root:not(.live) body:not(.live) .shell {
+    padding: var(--sp-frame-gap);
+    background: var(--sp-ground);
+  }
+  :root:not(.live) body:not(.live) .side,
+  :root:not(.live) body:not(.live) .src,
+  :root:not(.live) body:not(.live) .view,
+  :root:not(.live) body:not(.live) .ref,
+  :root:not(.live) body:not(.live) .nodoc {
+    border: 1px solid var(--border);
+    border-radius: var(--sp-r-card);
+  }
+  :root:not(.live) body:not(.live) .side {
+    overflow: hidden;
+  }
+  /* the resizer is the gap between the list and the work area */
+  :root:not(.live) body:not(.live) .resizer {
+    width: var(--sp-frame-gap);
+    margin: 0;
+    border-radius: 3px;
+  }
+  :root:not(.live) body:not(.live) .work {
+    gap: var(--sp-frame-gap);
+  }
+  :root:not(.live) body:not(.live) main {
+    gap: var(--sp-frame-gap);
+  }
+  :root:not(.live) body:not(.live) .help {
+    border: 1px solid var(--border);
+    border-radius: var(--sp-r-card);
+  }
+}
+
 @media (max-width: 820px) {
   .side {
     position: absolute;

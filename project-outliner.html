@@ -68,7 +68,7 @@
 <style>
 
   /* ==========================================================================
-     SOFT PLATINUM THEME — v2  (Nov 2026)
+     SOFT PLATINUM THEME — v2.1 (Nov 2026)
      Variables and finish recipes from the Work Tools theme file
      (claude/soft-platinum-theme.css). This tool keeps its own layout rules,
      so only section 1 (variables) is pasted here; the finish is applied to
@@ -83,6 +83,7 @@
 
     --sp-ground:#e4e8ec; --sp-chrome:#eceff2; --sp-panel:#f7f8fa; --sp-well:#ffffff; --sp-pressed:#dfe4e9;
 
+    --sp-frame-gap:8px;
     --sp-line:#c3cad2; --sp-line-card:#c8ced5; --sp-line-ctrl:#aab2bb; --sp-line-field:#b4bcc6;
     --sp-line-soft:#d5dbe1; --sp-line-row:#eef1f4; --sp-ring:#8f99a4;
 
@@ -184,7 +185,7 @@
   .menu button:hover{background:var(--canvas)}
   .menu-sep{height:1px;background:var(--border);margin:4px 2px}
 
-  .layout{display:flex;align-items:stretch;gap:20px;padding:20px;max-width:1400px;margin:0 auto;width:100%;box-sizing:border-box;flex:1 1 auto;min-height:0}
+  .layout{display:flex;align-items:stretch;gap:var(--sp-frame-gap);padding:var(--sp-frame-gap);max-width:1400px;margin:0 auto;width:100%;box-sizing:border-box;flex:1 1 auto;min-height:0}
   body.wide-layout .layout{max-width:none}
   .main{flex:1;min-width:0;overflow:hidden;display:flex;flex-direction:column}
 

@@ -69,7 +69,7 @@
 
 /* ==========================================================================
 
-   SOFT PLATINUM THEME — v2  (Nov 2026)
+   SOFT PLATINUM THEME — v2.1 (Nov 2026)
 
    Shared look for the Work Tools suite. GitHub light colours and type,
    with a gently physical finish borrowed from Mac OS 9 "Platinum":
@@ -78,6 +78,7 @@
 
    v2: title bar is left-aligned with no grooves or logo; sidebar toggle
    (.side-toggle) stays held down while the sidebar is showing.
+   v2.1: frames sit 8px apart and 8px in from the window (--sp-frame-gap).
 
    --------------------------------------------------------------------------
    HOW TO USE
@@ -247,6 +248,11 @@
   --sp-pressed:    #dfe4e9;   /* a button or switch that is held down     */
 
 
+  /* ----- Spacing ----- */
+
+  --sp-frame-gap:   8px;     /* between frames, and around them          */
+
+
   /* ----- Outlines ----- */
 
   --sp-line:        #c3cad2;  /* panels, wells, bars                      */
@@ -386,10 +392,10 @@ kbd {
 .main {
   flex: 999 1 560px;
   min-width: 0;
-  padding: 16px 20px;
+  padding: var(--sp-frame-gap);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--sp-frame-gap);
 }
 
 .spacer { flex: 1; }
@@ -698,7 +704,7 @@ kbd {
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 16px;
+  gap: var(--sp-frame-gap);
   align-items: start;
 }
 
@@ -1187,7 +1193,7 @@ kbd {
     min-width: 0;
     overflow-y: auto;
     overflow-x: hidden;
-    padding: 16px 20px;
+    padding: var(--sp-frame-gap);
     background: var(--sp-ground);
   }
 
@@ -1447,7 +1453,7 @@ kbd {
   /* ── Cards ─────────────────────────────────────────────────────────────── */
 
   .app-main .page .card {
-    margin-bottom: 16px;
+    margin-bottom: var(--sp-frame-gap);
     min-width: 0;
     overflow: hidden;
   }
@@ -1593,7 +1599,7 @@ kbd {
     background: none;
     border: none;
     border-radius: 3px;
-    color: #afb8c1;
+    color: var(--gc-ink-5);
     cursor: pointer;
     font-size: 14px;
     line-height: 1;
@@ -1869,14 +1875,14 @@ kbd {
     padding-right: 4px;
     font-size: 13px;
     line-height: 1;
-    color: #afb8c1;
+    color: var(--gc-ink-5);
     cursor: grab;
     user-select: none;
     touch-action: none;
   }
 
   .gantt-vdrag-handle:hover {
-    color: #6e7781;
+    color: var(--gc-ink-2);
   }
 
   .task-num {
@@ -1886,7 +1892,7 @@ kbd {
     text-align: right;
     font-family: var(--sp-font-mono);
     font-size: 9px;
-    color: #8c959f;
+    color: var(--gc-ink-4);
   }
 
 
@@ -2092,8 +2098,8 @@ kbd {
 :root {
   --gc-ink-2: #57606a;
   --gc-ink-3: #6e7781;
-  --gc-ink-4: #8c959f;
-  --gc-ink-5: #afb8c1;
+  --gc-ink-4: #6e7781;
+  --gc-ink-5: #818b98;
   --gc-milestone-row: #fafaff;
   --gc-fill: #0969da;
   --gc-track: #d0d7de;
@@ -4235,7 +4241,7 @@ function _doRenderTable() {
   const INDENT = 16;      // px per level
 
   const smallBtn = disabled =>
-    `background:none;border:none;color:${disabled ? '#d0d7de' : '#8c959f'};` +
+    `background:none;border:none;color:var(--gc-ink-3);${disabled ? 'opacity:.35;' : ''}` +
     `cursor:${disabled ? 'default' : 'pointer'};font-size:9px;line-height:1;padding:0;border-radius:3px`;
 
 

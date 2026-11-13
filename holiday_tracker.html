@@ -68,7 +68,7 @@
 <style>
 /* ==========================================================================
 
-   SOFT PLATINUM THEME — v2  (Nov 2026)
+   SOFT PLATINUM THEME — v2.1 (Nov 2026)
 
    Shared look for the Work Tools suite. GitHub light colours and type,
    with a gently physical finish borrowed from Mac OS 9 "Platinum":
@@ -77,6 +77,7 @@
 
    v2: title bar is left-aligned with no grooves or logo; sidebar toggle
    (.side-toggle) stays held down while the sidebar is showing.
+   v2.1: frames sit 8px apart and 8px in from the window (--sp-frame-gap).
 
    Everything is driven by the --sp-* variables in section 1.
    (Markup cheat sheet: see claude/soft-platinum-theme.css in the Work
@@ -109,6 +110,11 @@
   --sp-panel:      #f7f8fa;   /* cards, dialogs                           */
   --sp-well:       #ffffff;   /* sunken lists, tables, fields             */
   --sp-pressed:    #dfe4e9;   /* a button or switch that is held down     */
+
+
+  /* ----- Spacing ----- */
+
+  --sp-frame-gap:   8px;     /* between frames, and around them          */
 
 
   /* ----- Outlines ----- */
@@ -250,10 +256,10 @@ kbd {
 .main {
   flex: 999 1 560px;
   min-width: 0;
-  padding: 16px 20px;
+  padding: var(--sp-frame-gap);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--sp-frame-gap);
 }
 
 .spacer { flex: 1; }
@@ -562,7 +568,7 @@ kbd {
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 16px;
+  gap: var(--sp-frame-gap);
   align-items: start;
 }
 
