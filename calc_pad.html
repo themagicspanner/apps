@@ -3024,6 +3024,22 @@ sup {
   :root:not(.live) body:not(.live) .side {
     overflow: hidden;
   }
+  /* the list sits straight on the sidebar, with no well of its own */
+  :root:not(.live) body:not(.live) .side-list {
+    margin: 0 4px 4px;
+    padding: 0 4px;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  :root:not(.live) body:not(.live) .side-list .it {
+    border-radius: var(--sp-r-card);
+  }
+  /* in the GitHub themes the row hover colour is the sidebar's own, so use the menu hover */
+  :root[data-theme^="github"]:not(.live) body:not(.live) .side-list .it:hover:not(.active) {
+    background: var(--gh-hover);
+  }
   /* the resizer is the gap between the list and the work area */
   :root:not(.live) body:not(.live) .resizer {
     width: var(--sp-frame-gap);
