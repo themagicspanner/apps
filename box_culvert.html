@@ -71,7 +71,7 @@
 <style>
 /* ==========================================================================
 
-   SOFT PLATINUM THEME — v2  (Nov 2026)
+   SOFT PLATINUM THEME — v2.1 (Nov 2026)
 
    Shared look for the Work Tools suite. GitHub light colours and type,
    with a gently physical finish borrowed from Mac OS 9 "Platinum":
@@ -80,6 +80,7 @@
 
    v2: title bar is left-aligned with no grooves or logo; sidebar toggle
    (.side-toggle) stays held down while the sidebar is showing.
+   v2.1: frames sit 8px apart and 8px in from the window (--sp-frame-gap).
 
    --------------------------------------------------------------------------
    HOW TO USE
@@ -249,6 +250,11 @@
   --sp-pressed:    #dfe4e9;   /* a button or switch that is held down     */
 
 
+  /* ----- Spacing ----- */
+
+  --sp-frame-gap:   8px;     /* between frames, and around them          */
+
+
   /* ----- Outlines ----- */
 
   --sp-line:        #c3cad2;  /* panels, wells, bars                      */
@@ -388,10 +394,10 @@ kbd {
 .main {
   flex: 999 1 560px;
   min-width: 0;
-  padding: 16px 20px;
+  padding: var(--sp-frame-gap);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--sp-frame-gap);
 }
 
 .spacer { flex: 1; }
@@ -700,7 +706,7 @@ kbd {
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 16px;
+  gap: var(--sp-frame-gap);
   align-items: start;
 }
 
@@ -1173,7 +1179,7 @@ button,input,select{font:inherit;color:inherit}
 .btn{white-space:nowrap}
 
 /* workbench */
-.work{flex:1;display:grid;grid-template-columns:290px minmax(0,1fr);gap:12px;min-height:0;padding:12px 16px 16px}
+.work{flex:1;display:grid;grid-template-columns:290px minmax(0,1fr);gap:var(--sp-frame-gap);min-height:0;padding:var(--sp-frame-gap)}
 .rail{overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding-inline:14px;padding-block:10px 14px;display:flex;flex-direction:column;gap:14px;min-height:0}
 .grp h2{margin:0 0 6px;font:600 13px var(--f-ui);color:var(--fg);display:flex;justify-content:space-between;align-items:baseline}
 .grp h2 small{font:400 12px var(--f-ui);color:var(--muted)}

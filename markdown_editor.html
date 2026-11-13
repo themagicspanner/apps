@@ -98,7 +98,12 @@
     --sp-well:       #ffffff;
     --sp-pressed:    #dfe4e9;
 
-    /* ----- Outlines ----- */
+    /* ----- Spacing ----- */
+
+  --sp-frame-gap:   8px;     /* between frames, and around them          */
+
+
+  /* ----- Outlines ----- */
     --sp-line:        #c3cad2;
     --sp-line-card:   #c8ced5;
     --sp-line-ctrl:   #aab2bb;
@@ -389,9 +394,12 @@
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
-    margin: 12px 0 12px 8px;
+    margin: var(--sp-frame-gap) 0 var(--sp-frame-gap) var(--sp-frame-gap);
   }
-  .pane.pane-preview { margin-right: 12px; }
+  /* the 5px sidebar resizer already sits between the sidebar and the first frame */
+  .fh-resizer + .main > .pane-editor,
+  body.no-doc .fh-resizer + .main > #no-doc-placeholder { margin-left: calc(var(--sp-frame-gap) - 5px); }
+  .pane.pane-preview { margin-right: var(--sp-frame-gap); }
   .divider {
     width: 10px;
     flex-shrink: 0;
@@ -952,7 +960,7 @@
     flex: none;
     width: 100%;
     max-width: 820px;
-    margin: 12px;
+    margin: var(--sp-frame-gap);
   }
 
   body.editor-only .pane-preview,
@@ -1230,17 +1238,17 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     overflow: hidden;
-    margin: 12px 0 12px 12px;
+    margin: var(--sp-frame-gap) 0 var(--sp-frame-gap) var(--sp-frame-gap);
     transition: width .2s ease, margin .2s ease;
   }
-  .fh-sidebar.collapsed { width: 0; border: none; margin: 12px 0; }
+  .fh-sidebar.collapsed { width: 0; border: none; margin: var(--sp-frame-gap) 0; }
   .fh-sidebar-body { display: flex; flex-direction: column; flex: 1; overflow: hidden; }
   .fh-sidebar.collapsed .fh-sidebar-body { opacity: 0; pointer-events: none; }
   /* When the sidebar is collapsed, hide the resizer entirely (it can't do
      anything useful in that state) and let the editor pane reclaim its full
      left margin — otherwise a 13px dead zone lingers on the left edge. */
   body.sidebar-collapsed .fh-resizer { display: none; }
-  body.sidebar-collapsed .main > .pane-editor { margin-left: 12px; }
+  body.sidebar-collapsed .main > .pane-editor { margin-left: var(--sp-frame-gap); }
 
   /* ── nav views ── */
   .fh-nav-view { display: none; flex-direction: column; flex: 1; overflow: hidden; }
@@ -1421,7 +1429,7 @@
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
-    margin: 12px;
+    margin: var(--sp-frame-gap);
     text-align: center;
   }
   body.no-doc #no-doc-placeholder { display: flex; }

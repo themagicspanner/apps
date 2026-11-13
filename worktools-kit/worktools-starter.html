@@ -24,7 +24,7 @@ comment markers.
    has no help. This guide comment can be deleted too.
 4. Keep the three shared blocks untouched: the head `<script>` ("Work Tools
    theme"), the theme block at the top of `<style>` ("SOFT PLATINUM THEME —
-   v2") and the skin block at the end ("GITHUB SKIN — v2"). The tool's own CSS
+   v2.1") and the skin block at the end ("GITHUB SKIN — v2"). The tool's own CSS
    goes between them; dark-only fixes go after the skin.
 
 Projects with a build step can lift the three shared blocks out into their own
@@ -248,7 +248,7 @@ light tints behind warnings). For each, add a rule in the section after the skin
 
 /* ==========================================================================
 
-   SOFT PLATINUM THEME — v2  (Nov 2026)
+   SOFT PLATINUM THEME — v2.1 (Nov 2026)
 
    Shared look for the Work Tools suite. GitHub light colours and type,
    with a gently physical finish borrowed from Mac OS 9 "Platinum":
@@ -257,6 +257,7 @@ light tints behind warnings). For each, add a rule in the section after the skin
 
    v2: title bar is left-aligned with no grooves or logo; sidebar toggle
    (.side-toggle) stays held down while the sidebar is showing.
+   v2.1: frames sit 8px apart and 8px in from the window (--sp-frame-gap).
 
    --------------------------------------------------------------------------
    HOW TO USE
@@ -426,6 +427,11 @@ light tints behind warnings). For each, add a rule in the section after the skin
   --sp-pressed:    #dfe4e9;   /* a button or switch that is held down     */
 
 
+  /* ----- Spacing ----- */
+
+  --sp-frame-gap:   8px;     /* between frames, and around them          */
+
+
   /* ----- Outlines ----- */
 
   --sp-line:        #c3cad2;  /* panels, wells, bars                      */
@@ -565,10 +571,10 @@ kbd {
 .main {
   flex: 999 1 560px;
   min-width: 0;
-  padding: 16px 20px;
+  padding: var(--sp-frame-gap);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--sp-frame-gap);
 }
 
 .spacer { flex: 1; }
@@ -877,7 +883,7 @@ kbd {
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 16px;
+  gap: var(--sp-frame-gap);
   align-items: start;
 }
 

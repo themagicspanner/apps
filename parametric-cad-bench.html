@@ -69,7 +69,7 @@
 <style>
 /* ==========================================================================
 
-   SOFT PLATINUM THEME — v2  (Nov 2026)
+   SOFT PLATINUM THEME — v2.1 (Nov 2026)
 
    Shared look for the Work Tools suite. GitHub light colours and type,
    with a gently physical finish borrowed from Mac OS 9 "Platinum":
@@ -78,6 +78,7 @@
 
    v2: title bar is left-aligned with no grooves or logo; sidebar toggle
    (.side-toggle) stays held down while the sidebar is showing.
+   v2.1: frames sit 8px apart and 8px in from the window (--sp-frame-gap).
 
    --------------------------------------------------------------------------
    HOW TO USE
@@ -247,6 +248,11 @@
   --sp-pressed:    #dfe4e9;   /* a button or switch that is held down     */
 
 
+  /* ----- Spacing ----- */
+
+  --sp-frame-gap:   8px;     /* between frames, and around them          */
+
+
   /* ----- Outlines ----- */
 
   --sp-line:        #c3cad2;  /* panels, wells, bars                      */
@@ -386,10 +392,10 @@ kbd {
 .main {
   flex: 999 1 560px;
   min-width: 0;
-  padding: 16px 20px;
+  padding: var(--sp-frame-gap);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--sp-frame-gap);
 }
 
 .spacer { flex: 1; }
@@ -698,7 +704,7 @@ kbd {
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 16px;
+  gap: var(--sp-frame-gap);
   align-items: start;
 }
 
@@ -1372,12 +1378,12 @@ body.mw-showing .toast { z-index: 130; }
    until then the original flexible sizes apply (the fallback after the comma). */
 .work {
   position: relative;
-  display: grid; gap: 12px; min-height: 0;
+  display: grid; gap: var(--sp-frame-gap); min-height: 0;
   grid-template-columns: var(--treeW, minmax(210px, 250px)) var(--inspW, minmax(280px, 330px)) minmax(0, 1fr);
   grid-template-areas: "tree insp stage";
 }
 #treePanel { grid-area: tree; } #inspPanel { grid-area: insp; } .stage { grid-area: stage; }
-.work { padding: 12px max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px)); }
+.work { padding: var(--sp-frame-gap) max(var(--sp-frame-gap), env(safe-area-inset-right, 0px)) var(--sp-frame-gap) max(var(--sp-frame-gap), env(safe-area-inset-left, 0px)); }
 /* Model tree hidden with the title bar's sidebar toggle */
 .work.notree { grid-template-columns: var(--inspW, minmax(280px, 330px)) minmax(0, 1fr); grid-template-areas: "insp stage"; }
 .work.notree #treePanel, .work.notree #treeGrip { display: none; }
