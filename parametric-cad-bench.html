@@ -2202,7 +2202,7 @@ details.fold[open] > summary .fcaret { transform: rotate(90deg); }
     <button class="btn side-toggle" id="sideToggle" aria-expanded="true" aria-controls="treePanel" aria-label="Show or hide the sidebar" title="Sidebar">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
     </button>
-    <div class="brand">Parametric CAD Bench<span class="ver">v71</span></div>
+    <div class="brand">Parametric CAD Bench<span class="ver">v72</span></div>
     <span class="crumb-sep" aria-hidden="true">/</span>
     <button class="crumb" id="projCrumb" type="button" aria-haspopup="dialog" aria-controls="modelsWin" title="Open this project in the Models window"><span class="pnum" id="projCrumbNum"></span><span class="pname" id="projCrumbName">Unfiled</span><svg class="caret-dd" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg></button>
     <span class="model" id="modelName"></span>
@@ -4676,6 +4676,26 @@ function kernelFactory(post) {
       }
       if (f.from && framesNow[f.from]) f = { ...f, frame: framesNow[f.from] };
       if (f.frame) framesNow[f.id] = f.frame;
+      // Up to point: the extrude stops level with a sketch point or a corner of a body, wherever that is now.
+      if (f.end === 'point' && !f.skip && !f.error && f.frame) {
+        const E = f.endPt, F = f.frame; let p = null, err = null;
+        if (E && E.sk) {
+          const G = framesNow[E.sk.fid];
+          if (G) { const gy = kcross(G.n, G.x); p = G.o.map((v, i) => v + G.x[i] * E.sk.q[0] + gy[i] * E.sk.q[1]); }
+          else err = 'The sketch its end point belongs to isn’t above this feature. Pick the point again.';
+        } else if (E && E.v) {
+          let best = null;
+          for (const B of next) { const L = lookup(B.shape, surfaces), v = findVertex(B.shape, E.v, L); if (v) { const d = d3(v.p, E.v.p); if (!best || d < best.d) best = { v, d }; } }
+          if (best) { p = best.v.p; resolved[f.id] = { ...(resolved[f.id] || {}), pt: vertexDesc(best.v) }; }
+          else err = 'The corner it stops at no longer exists. Pick the point again.';
+        } else err = 'Pick the point to extrude up to.';
+        if (p) {
+          const t = vdot(p.map((v, i) => v - F.o[i]), F.n);
+          if (Math.abs(t) < 1e-6) err = 'That point lies in the sketch plane, so there is nothing to extrude.';
+          else f = { ...f, end: 'blind', direction: t > 0 ? 'normal' : 'reverse', distance: Math.abs(t) };
+        }
+        if (err) f = { ...f, error: err };
+      }
       if (f.type === 'revolve' && f.axis && f.axis.datum) {
         const A = axesNow[f.axis.datum], F = f.frame;
         let ax = null, err = 'The datum axis it turns about isn’t built.';
@@ -6233,12 +6253,18 @@ function featureInput(f) {
     attach: (!f.from && f.plane === 'face' && f.face && f.face.attach) || null, planeOffset: Number(f.offset) || 0,
     skip };
   if (end === 'offface') out.end = 'face';
+  if (end === 'point') {
+    const E = x.point; out.endPt = null;
+    if (E && E.sk) { const g = doc.features.find((k) => k.id === E.sk.fid); if (g && hasSketch(g) && g.sketch.points[E.sk.pid]) out.endPt = { sk: { fid: g.id, q: ptOf(g.sketch, E.sk.pid) } }; }
+    else if (E && E.v) out.endPt = { v: E.v };
+  }
   const prof = extractProfile(src.sketch);
   if (prof.openPoints.length) out.error = `The sketch has ${prof.openPoints.length} open end${prof.openPoints.length > 1 ? 's' : ''}. Close the profile to extrude it.`;
   else if (!prof.loops.length) out.error = 'The sketch has no closed profile yet.';
   else if ((end === 'blind' || end === 'mid') && !(out.distance > 0)) out.error = 'Extrude distance must be greater than 0.';
   else if ((end === 'through' || end === 'through2') && x.op !== 'cut') out.error = 'Through all only applies to cuts.';
   else if ((end === 'face' || end === 'offface') && !x.target) out.error = 'Pick the face to extrude up to.';
+  else if (end === 'point' && !out.endPt) out.error = x.point ? 'The sketch point it stops at has been deleted. Pick the point again.' : 'Pick the point to extrude up to.';
   out.loops = prof.loops.map((L) => ({ kind: L.kind, start: L.start, segs: L.segs, c: L.c, r: L.r, depth: L.depth, id: L.kind === 'circle' ? L.ids[0] : undefined }));
   return out;
 }
@@ -6261,6 +6287,12 @@ const isRolled = (f) => {
 };
 const isOff = (f) => !!f.suppressed || isRolled(f);
 const FACE_KEY = (key) => key === 'start' ? 'start face' : key === 'end' ? 'end face' : 'side face';
+/* An extrude up to a point relies on the sketch the point is in, or the features whose faces meet at the corner. */
+function endPtParents(f, add, nm) {
+  const E = f.extrude && f.extrude.end === 'point' && ftype(f) === 'extrude' ? f.extrude.point : null; if (!E) return;
+  if (E.sk) add(E.sk.fid, `extrudes up to a point in ${nm(E.sk.fid)}`);
+  else for (const n of (E.v && E.v.vf) || []) add(n.split(':')[0], `extrudes up to a corner of ${nm(n.split(':')[0])}`);
+}
 /* What a feature relies on in earlier features: parent id -> why. */
 function parentsOf(f) {
   const out = new Map(), add = (fid, why) => { if (fid && fid !== f.id && !out.has(fid)) out.set(fid, why); };
@@ -6269,6 +6301,7 @@ function parentsOf(f) {
     add(f.from, `${ftype(f) === 'revolve' ? 'revolves' : 'extrudes'} ${nm(f.from)}`);
     if (ftype(f) === 'revolve' && f.revolve && String(f.revolve.axis).startsWith('x:')) add(f.revolve.axis.slice(2), `revolves about ${nm(f.revolve.axis.slice(2))}`);
     const T = f.extrude.target; if (T && T.attach) add(T.attach.fid, T.attach.key === 'plane' ? `extrudes up to ${nm(T.attach.fid)}` : `extrudes up to ${nm(T.attach.fid)}’s ${FACE_KEY(T.attach.key)}`);
+    endPtParents(f, add, nm);
     return out;
   }
   if (!hasSketch(f)) {
@@ -6303,6 +6336,7 @@ function parentsOf(f) {
   if (f.plane === 'face' && f.face && f.face.attach) add(f.face.attach.fid, f.face.attach.key === 'plane' ? `is sketched on ${nm(f.face.attach.fid)}` : `is sketched on ${nm(f.face.attach.fid)}’s ${FACE_KEY(f.face.attach.key)}`);
   if (ftype(f) === 'revolve' && f.revolve && String(f.revolve.axis).startsWith('x:')) add(f.revolve.axis.slice(2), `revolves about ${nm(f.revolve.axis.slice(2))}`);
   const T = f.extrude.target; if (T && T.attach) add(T.attach.fid, T.attach.key === 'plane' ? `extrudes up to ${nm(T.attach.fid)}` : `extrudes up to ${nm(T.attach.fid)}’s ${FACE_KEY(T.attach.key)}`);
+  endPtParents(f, add, nm);
   for (const R of Object.values(f.sketch.refs || {})) {
     if (R.src === 'sketch') { const fid = R.key.split(':')[1]; add(fid, `uses ${nm(fid)}’s sketch geometry as references`); }
     else if (R.src === 'axis') { const fid = R.key.split(':')[1]; add(fid, `references ${nm(fid)}`); }
@@ -6446,6 +6480,7 @@ function applyResolved(resolved) {
     const f = doc.features.find((x) => x.id === fid); if (!f) continue;
     for (const k of ['edges', 'faces']) if (R[k] && f[k] && R[k].length === f[k].length) R[k].forEach((D, i) => { if (D.lost) return; const nd = fix(D); if (!same(nd, f[k][i])) { f[k][i] = nd; changed = true; } });
     if (R.ref && f.ref) { const nd = { kind: R.ref.kind, d: fix(R.ref.d) }; if (!same(nd, f.ref)) { f.ref = nd; changed = true; } }
+    if (R.pt && f.extrude && f.extrude.point && f.extrude.point.v && !same(R.pt, f.extrude.point.v)) { f.extrude.point.v = R.pt; changed = true; }
     if (R.v && f.v && R.v.length === f.v.length) R.v.forEach((D, i) => { if (!same(D, f.v[i])) { f.v[i] = D; changed = true; } });
     if (R.dir && f.dir && typeof f.dir === 'object') { const nd = fix(R.dir); if (!same(nd, f.dir)) { f.dir = nd; changed = true; } }
   }
@@ -6511,7 +6546,7 @@ async function doBuild() {
     lastPlanes = res.planes || {};
     // Faces that sketches follow may have moved (the kernel has already built on the new planes).
     const moved = applyAttachments(res.attached || {}) | applyResolved(res.resolved || {}), linked = autoAttach();
-    if (pickSess && res.pickInfo && !pickSess.ready) pickReady(res.pickInfo);
+    if (pickSess && !pickSess.ready && (res.pickInfo || pickSess.kind === 'endpt')) pickReady(res.pickInfo || {});
     // References to model edges may have moved: re-find them, re-solve, and build again if anything changed.
     const refsMoved = resolveAllRefs();
     if (moved || linked || refsMoved) { history[hIndex] = JSON.stringify(doc); saveLocal(history[hIndex]); }
@@ -6602,7 +6637,7 @@ function entSize(s, e) {
   if (e.type === 'circle') return 'Ø' + dimLen(2 * e.r);
   return 'R' + dimLen(e.r);
 }
-const END_LABEL = { blind: 'Blind', mid: 'Mid plane', through: 'Through all', through2: 'Through all, both ways', next: 'Up to next', face: 'Up to face', offface: 'Offset from face' };
+const END_LABEL = { blind: 'Blind', mid: 'Mid plane', through: 'Through all', through2: 'Through all, both ways', next: 'Up to next', face: 'Up to face', offface: 'Offset from face', point: 'Up to point' };
 function baseText(B) {
   if (!B) return 'nothing';
   if (B.std) return `${STD[B.std].short} plane`;
@@ -6645,7 +6680,7 @@ function endText(f) {
   if (e === 'blind') return lenLabel(Number(x.distance));
   if (e === 'mid') return `${lenLabel(Number(x.distance))} mid`;
   if (e === 'offface') { const o = Number(x.offset) || 0; return `${fmt(Math.abs(o), 1)} ${o >= 0 ? 'short of' : 'past'} face`; }
-  return { through: 'through all', through2: 'through all ↕', next: 'up to next', face: 'up to face' }[e];
+  return { through: 'through all', through2: 'through all ↕', next: 'up to next', face: 'up to face', point: 'up to point' }[e];
 }
 let lastBodies = [];
 
@@ -8118,12 +8153,13 @@ function inspFeature(box, f) {
   formField(form, 'Operation', op);
   if (ftype(f) === 'revolve') { inspRevolve(box, form, f); return; }
   const endSel = el('select', 'sel'); endSel.id = 'fp_end';
-  const ends = ['blind', 'mid', ...(isCut ? ['through', 'through2'] : []), 'next', 'face', 'offface'];
+  const ends = ['blind', 'mid', ...(isCut ? ['through', 'through2'] : []), 'next', 'face', 'offface', 'point'];
   for (const v of ends) { const o = el('option', null, END_LABEL[v]); o.value = v; endSel.append(o); }
   endSel.value = end;
   endSel.onchange = () => {
     x.end = endSel.value;
     if ((x.end === 'face' || x.end === 'offface') && !x.target) { commit(); startFacePick('end:' + f.id); return; }
+    if (x.end === 'point' && !x.point) { commit(); startModPick(f, 'endpt'); return; }
     commit();
   };
   formField(form, 'End condition', endSel);
@@ -8145,10 +8181,19 @@ function inspFeature(box, f) {
     if (x.target) followField(form, 'fp_tfollow', x.target, x.target, f.id, 'end:' + f.id);
     if (end === 'offface') formField(form, 'Offset', numField('fp_offs', fmt(Number(x.offset) || 0, 4), 'mm', (v) => { x.offset = v; commit(); }, false, fxOf(f, 'extrude.offset')));
   }
+  if (end === 'point') {
+    const E = x.point, sg = E && E.sk && doc.features.find((k) => k.id === E.sk.fid);
+    const lab = !E ? 'None picked' : E.sk ? (sg && hasSketch(sg) && sg.sketch.points[E.sk.pid] ? `${sg.name} · ${refName(E.sk.pid, sg.sketch)}` : 'A deleted sketch point') : 'A corner of a body';
+    const wrap = el('span', 'unitfield'), pick = el('button', 'btn sm', E ? 'Pick again' : 'Pick point'); pick.type = 'button'; pick.id = 'fp_point';
+    pick.onclick = () => startModPick(f, 'endpt');
+    wrap.append(el('span', null, lab), pick); wrap.style.justifyContent = 'space-between';
+    formField(form, 'Up to', wrap);
+  }
   box.append(form);
   const notes = { through: 'Cuts right through everything in the chosen direction.', through2: 'Cuts right through everything on both sides of the sketch plane.',
     next: x.op === 'cut' ? 'Cuts until the profile breaks out into the first gap, such as the inside of a hollow section.' : 'Fills from the sketch up to the first face it meets.',
-    face: 'Stops on the plane of the picked face.', offface: 'Stops short of the picked face by the offset; a negative offset goes past it.' };
+    face: 'Stops on the plane of the picked face.', offface: 'Stops short of the picked face by the offset; a negative offset goes past it.',
+    point: 'Stops level with the picked point: a point in an earlier sketch, or a corner of a body. It follows the point if that moves.' };
   if (notes[end]) box.append(el('p', 'note', notes[end]));
   if (g) {
     const kv = el('dl', 'kv'), badge = featureBadge(g); kv.append(el('dt', null, g.name), el('dd', null, `${planeShort(g)} · ${badge.text}`)); box.append(kv);
@@ -12034,7 +12079,7 @@ function startModPick(f, kind) {
   if (pickSess) endModPick(false, true);
   stopFacePick();
   pickSess = { fid: f.id, kind, at: doc.features.indexOf(f), ready: false, body: null, picked: new Map() };
-  setMode('3d'); $('pickHint').hidden = false; $('pickDone').hidden = kind === 'dir' || kind === 'cyl' || kind === 'verts'; cv.classList.add('picking');
+  setMode('3d'); $('pickHint').hidden = false; $('pickDone').hidden = kind === 'dir' || kind === 'cyl' || kind === 'verts' || kind === 'endpt'; cv.classList.add('picking');
   pickHintText(); renderTree(); requestBuild();
 }
 function pickHintText() {
@@ -12043,6 +12088,7 @@ function pickHintText() {
   const t = !pickSess.ready ? 'Rolling back to just before this feature…'
     : pickSess.kind === 'faces' ? `Click faces to leave open · ${n} picked`
     : pickSess.kind === 'cyl' ? 'Click a round face or a circular edge'
+    : pickSess.kind === 'endpt' ? (pickSess.hoverName ? `Click to stop at ${pickSess.hoverName}` : (pickSess.cands || []).length ? 'Click a sketch point, or an edge near a corner of a body' : 'Click an edge near the corner to stop at')
     : pickSess.kind === 'verts' ? `Click near a corner · ${(pickSess.verts || []).length} of 2`
     : pickSess.kind === 'dir' ? (f.type === 'lpattern' ? 'Click a straight edge for the direction' : f.type === 'plane' ? 'Click a straight edge to turn the plane about' : 'Click a straight or circular edge for the axis')
     : `Click edges to ${f.type === 'fillet' ? 'round' : 'chamfer'} · ${n} picked`;
@@ -12051,11 +12097,36 @@ function pickHintText() {
 function pickReady(info) {
   const f = doc.features.find((x) => x.id === pickSess.fid); if (!f) return;
   pickSess.ready = true;
+  if (pickSess.kind === 'endpt') pickSess.cands = endPtCands(pickSess, f);
   pickSess.body = info.free && (pickSess.kind === 'edges' || pickSess.kind === 'faces') ? null : info.body;   // null: the first pick chooses
   if (pickSess.kind === 'edges') info.edges.forEach((h, i) => { if (h != null) pickSess.picked.set(h, f.edges[i]); });
   if (pickSess.kind === 'faces') info.faces.forEach((h, i) => { if (h != null) pickSess.picked.set(h, f.faces[i]); });
   pickHintText(); drawPickHl();
 }
+/* Points an extrude can stop at: every point of the sketches above it (its own sketch aside), in model space. */
+function endPtCands(S, f) {
+  const out = [];
+  for (const g of doc.features.slice(0, S.at)) {
+    if (!hasSketch(g) || g.suppressed || g.id === f.from) continue;
+    const F = frameOf(g);
+    for (const pid of Object.keys(g.sketch.points)) { const q = ptOf(g.sketch, pid); out.push({ fid: g.id, pid, p: F.o.map((v, i) => v + F.x[i] * q[0] + F.y[i] * q[1]), name: `${g.name} · ${refName(pid, g.sketch)}` }); }
+  }
+  return out;
+}
+function endPtUnder(e) {
+  const r = cv.getBoundingClientRect(), v = new THREE.Vector3(); let best = null, bd = 10;
+  model.updateMatrixWorld();
+  for (const c of pickSess.cands || []) {
+    v.set(c.p[0], c.p[1], c.p[2]).applyMatrix4(model.matrixWorld).project(camera); if (v.z > 1 || v.z < -1) continue;
+    const d = Math.hypot((v.x + 1) / 2 * r.width - (e.clientX - r.left), (1 - v.y) / 2 * r.height - (e.clientY - r.top));
+    if (d < bd) { bd = d; best = c; }
+  }
+  return best;
+}
+const pickDots = (pts, color, size) => {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3));
+  const m = new THREE.Points(g, new THREE.PointsMaterial({ color, size, sizeAttenuation: false, depthTest: false })); m.renderOrder = 11; return m;
+};
 function endModPick(apply, quiet) {
   const S = pickSess; if (!S) return;
   pickSess = null; $('pickHint').hidden = true; $('pickDone').hidden = true; cv.classList.remove('picking');
@@ -12068,6 +12139,7 @@ function endModPick(apply, quiet) {
     if (S.kind === 'dir' && S.dir) f.dir = S.dir;
     if (S.kind === 'cyl' && S.ref) f.ref = S.ref;
     if (S.kind === 'verts' && S.verts && S.verts.length === 2) f.v = S.verts;
+    if (S.kind === 'endpt' && S.pt) { f.extrude.point = S.pt; f.extrude.end = 'point'; }
     treeSel = { key: 'f:' + f.id, kind: 'feature', fid: f.id };
     const before = history[hIndex];
     commit();
@@ -12108,6 +12180,7 @@ function drawPickHl() {
   clearPickHl(); if (!pickHl.parent) model.add(pickHl);
   if (!pickSess) return render3D();
   const col = css('--sk-sel');
+  if (pickSess.kind === 'endpt' && (pickSess.cands || []).length) pickHl.add(pickDots(pickSess.cands.map((c) => c.p), css('--sk-ref'), 7));
   for (const p of pickSess.vpts || []) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
     const m = new THREE.Points(g, new THREE.PointsMaterial({ color: col, size: 9, sizeAttenuation: false, depthTest: false })); m.renderOrder = 11; pickHl.add(m);
@@ -12120,13 +12193,21 @@ function drawPickHl() {
   render3D();
 }
 function setHover(obj) {
-  if (hoverHl) { model.remove(hoverHl); hoverHl.material.dispose(); if (hoverHl.isLineSegments) hoverHl.geometry.dispose(); hoverHl = null; }
+  if (hoverHl) { model.remove(hoverHl); hoverHl.material.dispose(); if (hoverHl.isLineSegments || hoverHl.isPoints) hoverHl.geometry.dispose(); hoverHl = null; }
   if (obj) { hoverHl = obj; model.add(obj); }
   render3D();
 }
 let hoverKey = null;
 cv.addEventListener('pointermove', (e) => {
   if (!pickSess || !pickSess.ready || e.buttons) return;
+  if (pickSess.kind === 'endpt') {
+    const c = endPtUnder(e), h = c ? null : edgeUnder(e), key = c ? `p${c.fid}:${c.pid}` : h ? 'e' + h.hash : null;
+    if (key === hoverKey) return; hoverKey = key;
+    cv.style.cursor = key ? 'pointer' : '';
+    pickSess.hoverName = c ? c.name : null; pickHintText();
+    setHover(c ? pickDots([c.p], css('--accent'), 11) : h ? edgeLines(h.obj, h.grp, css('--accent')) : null);
+    return;
+  }
   if (pickSess.kind === 'faces' || (pickSess.kind === 'cyl' && !edgeUnder(e))) {
     const h = faceUnder(e), key = h && (pickSess.body == null || h.body === pickSess.body) ? 'f' + h.grp[2] : null;
     if (key === hoverKey) return; hoverKey = key;
@@ -12149,6 +12230,13 @@ cv.addEventListener('pointerup', async (e) => {
     const fh = faceUnder(e);
     if (fh) { const r = await call({ type: 'pickFace', body: fh.body, ref: fh.grp[2] }); if (pickSess !== S) return; if (!r.error && r.kind === 'CYLINDRE') { S.ref = { kind: 'face', d: r.desc }; endModPick(true); return; } }
     toast('Pick a round face (a hole or boss) or a circular edge.'); return;
+  }
+  if (S.kind === 'endpt') {
+    const c = endPtUnder(e);
+    if (c) { S.pt = { sk: { fid: c.fid, pid: c.pid } }; endModPick(true); toast(`The extrude now stops level with ${c.name}.`); return; }
+    const h = edgeUnder(e); if (!h) { toast(S.cands.length ? 'Click a sketch point, or on an edge close to the corner you want.' : 'Click on an edge, close to the corner you want.'); return; }
+    const r = await call({ type: 'pickVertex', body: h.body, ref: h.hash, near: h.point }); if (r.error) { toast(r.error.message); return; } if (pickSess !== S) return;
+    S.pt = { v: r.desc }; endModPick(true); toast('The extrude now stops level with that corner.'); return;
   }
   if (S.kind === 'verts') {
     const h = edgeUnder(e); if (!h) { toast('Click on an edge, close to the corner you want.'); return; }
