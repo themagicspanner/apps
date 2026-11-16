@@ -2288,9 +2288,6 @@ button {
   font-weight: 600;
 }
 
-/* A lone toggle in a .seg (the Tags button) is rounded on both ends */
-.seg button:only-child { border-radius: var(--sp-r-ctrl); }
-
 /* Grouped view with the Tags toggle off: the headings already name the
    project and phase, so those two chips are dropped from each row */
 #grouped-view.hide-tags .todo-proj-slot,
@@ -2999,11 +2996,9 @@ button {
                 <select class="person-select" id="person-select" aria-label="Filter by person"></select>
               </span>
 
-              <span class="ctl" id="tags-toggle-wrap" style="display:none;" title="Show or hide the project and phase tags on each task">
-                <div class="seg">
-                  <button class="tags-btn on" id="tags-btn" aria-pressed="true">Tags</button>
-                </div>
-              </span>
+              <label class="check" id="tags-toggle-wrap" style="display:none;" title="Show or hide the project and phase tags on each task">
+                <input type="checkbox" id="tags-check" checked> Tags
+              </label>
 
             </span>
           </div>
@@ -4642,8 +4637,8 @@ function render() {
   setSegState(document.querySelectorAll('.view-btn'), b => b.dataset.view === view);
 
   const showFilterWrap = document.getElementById('show-filter-wrap');
-  document.getElementById('tags-toggle-wrap').style.display = view === 'grouped' ? 'flex' : 'none';
-  setSegState(document.querySelectorAll('.tags-btn'), () => groupedTags);
+  document.getElementById('tags-toggle-wrap').style.display = view === 'grouped' ? 'inline-flex' : 'none';
+  document.getElementById('tags-check').checked = groupedTags;
   groupedViewEl.classList.toggle('hide-tags', !groupedTags);
   if (view === 'calendar') {
     listEl2.style.display = 'none';
@@ -5226,8 +5221,8 @@ document.querySelectorAll('.view-btn').forEach(btn => {
   });
 });
 
-document.getElementById('tags-btn').addEventListener('click', () => {
-  groupedTags = !groupedTags;
+document.getElementById('tags-check').addEventListener('change', e => {
+  groupedTags = e.target.checked;
   try { localStorage.setItem('todo_grouped_tags', groupedTags ? 'show' : 'hide'); } catch {}
   render();
 });
