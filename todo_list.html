@@ -2288,6 +2288,32 @@ button {
   font-weight: 600;
 }
 
+/* Phases nested under a project group in the top-level grouped view */
+.phase-subgroup {
+  margin: 0 0 10px 9px;
+  padding-left: 12px;
+  border-left: 1px solid var(--sp-line-soft);
+}
+
+.phase-subgroup:last-child { margin-bottom: 0; }
+
+.phase-subgroup-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-muted);
+}
+
+.phase-subgroup-dot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
 .proj-delete-zone,
 .sub-proj-delete-zone {
   display: flex;
@@ -4009,9 +4035,31 @@ function renderGroupedView(visItems, activeProj) {
     // Top-level — group by project
     groups = [
       { id: '__inbox__', name: 'Inbox', color: '#59636e', tasks: visItems.filter(i => !i.projectId) },
-      ...projects.map(p => ({ id: p.id, name: p.name, color: p.color, tasks: visItems.filter(i => i.projectId === p.id) })),
+      ...projects.map(p => {
+        const tasks = visItems.filter(i => i.projectId === p.id);
+        // Secondary grouping by phase, for projects that use phases
+        const subs = p.phasesEnabled ? (p.subProjects || []) : [];
+        const subIds = new Set(subs.map(s => s.id));
+        const phased = tasks.some(i => subIds.has(i.subProjectId));
+        const subgroups = !phased ? null : [
+          { id: '__inbox__', name: 'No phase', tasks: tasks.filter(i => !subIds.has(i.subProjectId)) },
+          ...subs.map(s => ({ id: s.id, name: s.name, tasks: tasks.filter(i => i.subProjectId === s.id) })),
+        ].filter(sg => sg.tasks.length > 0);
+        return { id: p.id, name: p.name, color: p.color, tasks, subgroups };
+      }),
     ].filter(g => g.tasks.length > 0);
   }
+
+  const buildTaskList = tasks => {
+    const taskList = document.createElement('div');
+    taskList.className = 'todo-list';
+    tasks.forEach((item, idx) => {
+      const row = buildTaskRow(item, idx);
+      if (idx === tasks.length - 1) row.classList.add('is-last');
+      taskList.appendChild(row);
+    });
+    return taskList;
+  };
 
   groups.forEach(g => {
     const group = document.createElement('div');
@@ -4038,14 +4086,26 @@ function renderGroupedView(visItems, activeProj) {
     hdr.append(title, cnt);
     group.appendChild(hdr);
 
-    const taskList = document.createElement('div');
-    taskList.className = 'todo-list';
-    g.tasks.forEach((item, idx) => {
-      const row = buildTaskRow(item, idx);
-      if (idx === g.tasks.length - 1) row.classList.add('is-last');
-      taskList.appendChild(row);
-    });
-    group.appendChild(taskList);
+    if (g.subgroups) {
+      g.subgroups.forEach(sg => {
+        const sub = document.createElement('div');
+        sub.className = 'phase-subgroup';
+
+        const subHdr = document.createElement('div');
+        subHdr.className = 'phase-subgroup-header';
+        const dot = document.createElement('span');
+        dot.className = 'phase-subgroup-dot';
+        dot.style.background = sg.id === '__inbox__' ? 'var(--sp-text-muted)' : g.color;
+        const subTitle = document.createElement('span');
+        subTitle.textContent = sg.name;
+        subHdr.append(dot, subTitle);
+
+        sub.append(subHdr, buildTaskList(sg.tasks));
+        group.appendChild(sub);
+      });
+    } else {
+      group.appendChild(buildTaskList(g.tasks));
+    }
     el.appendChild(group);
   });
 
