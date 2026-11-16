@@ -2202,7 +2202,7 @@ details.fold[open] > summary .fcaret { transform: rotate(90deg); }
     <button class="btn side-toggle" id="sideToggle" aria-expanded="true" aria-controls="treePanel" aria-label="Show or hide the sidebar" title="Sidebar">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
     </button>
-    <div class="brand">Parametric CAD Bench<span class="ver">v72</span></div>
+    <div class="brand">Parametric CAD Bench<span class="ver">v73</span></div>
     <span class="crumb-sep" aria-hidden="true">/</span>
     <button class="crumb" id="projCrumb" type="button" aria-haspopup="dialog" aria-controls="modelsWin" title="Open this project in the Models window"><span class="pnum" id="projCrumbNum"></span><span class="pname" id="projCrumbName">Unfiled</span><svg class="caret-dd" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg></button>
     <span class="model" id="modelName"></span>
@@ -4515,7 +4515,29 @@ function kernelFactory(post) {
       const p = H.to3(atEnd ? last.to : H.start), t = H.dir3(atEnd ? segTan(prev, last, true) : segTan(H.start, H.segs[0], false));
       return { o: p, n: t.map((v) => -v * sg), keep: true };   // faces back, so the profile is drawn looking along the path
     }
+    // planes set out from sketch geometry: lines and points of the sketches above, placed on their planes as they are now
+    const sk3 = (fid, q) => { const G = framesNow[fid]; if (!G) throw new Error('A sketch it is taken from isn’t above this plane. Pick it again.'); const gy = kcross(G.n, G.x); return G.o.map((v, i) => v + G.x[i] * q[0] + gy[i] * q[1]); };
+    const sub = (a, b) => a.map((v, i) => v - b[i]), big = (v) => Math.hypot(...v) > 1e-9;
+    const line3 = () => { if (!f.ln) throw new Error('Choose the sketch line.'); const a = sk3(f.ln.fid, f.ln.a), b = sk3(f.ln.fid, f.ln.b), d = sub(b, a); if (!big(d)) throw new Error('That sketch line has no length.'); return { a, b, d: kunit(d), N: framesNow[f.ln.fid].n }; };
+    const point3 = (R) => { if (!R) throw new Error('Choose the sketch point.'); return sk3(R.fid, R.q); };
+    if (f.mode === 'skline') {
+      const L = line3(), o = f.at === 'end' ? L.b : f.at === 'mid' ? L.a.map((v, i) => (v + L.b[i]) / 2) : L.a;
+      return { o, n: L.d.map((v) => v * sg), keep: true };
+    }
+    if (f.mode === 'skangle') { const L = line3(); return { o: L.a, n: kunit(rotV(L.N, L.d, sg * f.angle)), keep: true }; }
+    if (f.mode === 'linept') {
+      const L = line3(), q = point3(f.pt), n = kcross(L.d, sub(q, L.a));
+      if (Math.hypot(...n) < 1e-7 * (1 + Math.hypot(...sub(q, L.a)))) throw new Error('That point lies on the line, so the two don’t fix a plane. Choose a point off the line.');
+      return { o: L.a, n: kunit(n).map((v) => v * sg), keep: true };
+    }
+    if (f.mode === 'pts3') {
+      if (!f.pts || f.pts.length < 3 || f.pts.some((R) => !R)) throw new Error('Choose three sketch points.');
+      const [a, b, c] = f.pts.map(point3), u = sub(b, a), w = sub(c, a), n = kcross(u, w);
+      if (Math.hypot(...n) < 1e-7 * (1 + Math.hypot(...u) * Math.hypot(...w))) throw new Error('Those three points are in a line, so they don’t fix a plane.');
+      return { o: a, n: kunit(n).map((v) => v * sg), keep: true };
+    }
     const P = base(f.base); if (!P) throw lost(f.base);
+    if (f.mode === 'ptpar') return { o: point3(f.pt), n: P.n.map((v) => v * sg), keep: true };
     if (f.mode === 'mid') {
       const Q = base(f.base2); if (!Q) throw lost(f.base2);
       if (Math.abs(Math.abs(vdot(P.n, Q.n)) - 1) > 1e-6) throw new Error('Those two planes aren’t parallel, so there is no plane midway between them.');
@@ -5559,7 +5581,7 @@ function exprRelevant(f, path) {
   if (path === 'extrude.distance') return !f.extrude || ['blind', 'mid', undefined].includes(f.extrude.end);
   if (path === 'extrude.offset') return !!f.extrude && f.extrude.end === 'offface';
   if (path === 'dist') return f.mode === 'offset';
-  if (path === 'angle' && f.type === 'plane') return f.mode === 'angle';
+  if (path === 'angle' && f.type === 'plane') return f.mode === 'angle' || f.mode === 'skangle';
   return true;
 }
 
@@ -6196,6 +6218,13 @@ function pathIn(fid) {
 }
 const pathOk = (g) => hasSketch(g) && !sketchPath(g).error;
 const profileOk = (g) => { if (!hasSketch(g)) return false; const p = extractProfile(g.sketch); return !p.openPoints.length && p.loops.length > 0; };
+/* Datum planes taken from sketch geometry: which modes use a sketch line, a sketch point, a base plane. */
+const PLANE_LN = new Set(['skline', 'skangle', 'linept']), PLANE_PT = new Set(['linept', 'ptpar']), PLANE_BASE = new Set(['offset', 'angle', 'mid', 'ptpar']);
+const skOwner = (R) => { const g = R && doc.features.find((x) => x.id === R.fid); return g && hasSketch(g) ? g : null; };
+function skLineIn(R) { const g = skOwner(R), e = g && g.sketch.entities.find((x) => x.id === R.eid && x.type === 'line'); return e ? { fid: g.id, a: ptOf(g.sketch, e.p1), b: ptOf(g.sketch, e.p2) } : null; }
+function skPointIn(R) { const g = skOwner(R); return g && g.sketch.points[R.pid] ? { fid: g.id, q: ptOf(g.sketch, R.pid) } : null; }
+const skLineName = (R) => { const g = skOwner(R); return g && g.sketch.entities.some((x) => x.id === R.eid) ? `${g.name} · ${refName(R.eid, g.sketch)}` : null; };
+const skPointName = (R) => { const g = skOwner(R); return g && g.sketch.points[R.pid] ? `${g.name} · ${refName(R.pid, g.sketch)}` : null; };
 /* Features → kernel input. */
 function featureInput(f) {
   const skip = f.suppressed ? 'suppressed' : isRolled(f) ? 'rolled back' : null;
@@ -6210,7 +6239,8 @@ function featureInput(f) {
   if (f.type === 'plane') {
     const ref = (B) => (!B ? null : B.std ? { o: [0, 0, 0], n: STD[B.std].n } : B.attach ? { attach: B.attach } : B.o ? { o: B.o, n: B.n } : null);
     return { id: f.id, type: 'plane', skip, mode: f.mode, base: ref(f.base), base2: ref(f.base2), dist: Number(f.dist) || 0, angle: Number(f.angle) || 0, dir: f.dir, flip: !!f.flip,
-      path: f.mode === 'path' && f.path ? pathIn(f.path) : null, end: f.end === 'end' ? 'end' : 'start' };
+      path: f.mode === 'path' && f.path ? pathIn(f.path) : null, end: f.end === 'end' ? 'end' : 'start',
+      ln: PLANE_LN.has(f.mode) ? skLineIn(f.ln) : null, pt: PLANE_PT.has(f.mode) ? skPointIn(f.pt) : null, pts: f.mode === 'pts3' ? [0, 1, 2].map((i) => skPointIn((f.pts || [])[i])) : null, at: f.at || 'start' };
   }
   if (f.type === 'loft') return { id: f.id, type: 'loft', skip, op: f.op, ruled: f.ruled !== false, profiles: (f.profiles || []).map((fid) => profileIn(fid, 'loft')) };
   if (f.type === 'sweep') return { id: f.id, type: 'sweep', skip, op: f.op, corners: f.corners === 'round' ? 'round' : 'right', profile: f.profile ? profileIn(f.profile, 'sweep') : null, path: f.path ? pathIn(f.path) : null };
@@ -6312,7 +6342,11 @@ function parentsOf(f) {
       const ds = f.ref ? (f.ref.kind === 'face' ? [f.ref.d.n] : f.ref.d.f || []) : [];
       for (const n of [...ds, ...(f.v || []).flatMap((V) => V.vf || [])]) if (n) add(n.split(':')[0], `is taken from ${nm(n.split(':')[0])}`);
     }
-    if (!(f.type === 'plane' && f.mode === 'path')) for (const B of [f.base, f.base2]) if (B && B.attach) add(B.attach.fid, `is based on ${B.attach.key === 'plane' ? nm(B.attach.fid) : `${nm(B.attach.fid)}’s ${FACE_KEY(B.attach.key)}`}`);
+    if (f.type === 'plane') {
+      if (PLANE_LN.has(f.mode) && f.ln) add(f.ln.fid, `is set out from a line in ${nm(f.ln.fid)}`);
+      for (const R of [PLANE_PT.has(f.mode) ? f.pt : null, ...(f.mode === 'pts3' ? f.pts || [] : [])]) if (R) add(R.fid, `passes through a point in ${nm(R.fid)}`);
+    }
+    if (!(f.type === 'plane' && !PLANE_BASE.has(f.mode))) for (const B of [f.base, f.base2]) if (B && B.attach) add(B.attach.fid, `is based on ${B.attach.key === 'plane' ? nm(B.attach.fid) : `${nm(B.attach.fid)}’s ${FACE_KEY(B.attach.key)}`}`);
     const what = { loft: 'uses', plane: 'turns about an edge of', fillet: 'rounds an edge of', chamfer: 'chamfers an edge of', shell: 'opens a face of', lpattern: 'uses an edge of', cpattern: 'uses an edge of' }[f.type] || 'uses an edge of';
     const named = (name) => name && name.split(':')[0];
     for (const D of f.edges || []) for (const nmf of D.f || []) if (named(nmf)) add(named(nmf), `${what} ${nm(named(nmf))}`);
@@ -6546,7 +6580,7 @@ async function doBuild() {
     lastPlanes = res.planes || {};
     // Faces that sketches follow may have moved (the kernel has already built on the new planes).
     const moved = applyAttachments(res.attached || {}) | applyResolved(res.resolved || {}), linked = autoAttach();
-    if (pickSess && !pickSess.ready && (res.pickInfo || pickSess.kind === 'endpt')) pickReady(res.pickInfo || {});
+    if (pickSess && !pickSess.ready && (res.pickInfo || SK_PICK.has(pickSess.kind))) pickReady(res.pickInfo || {});
     // References to model edges may have moved: re-find them, re-solve, and build again if anything changed.
     const refsMoved = resolveAllRefs();
     if (moved || linked || refsMoved) { history[hIndex] = JSON.stringify(doc); saveLocal(history[hIndex]); }
@@ -6661,6 +6695,8 @@ function modText(f) {
   if (f.type === 'loft') return `${(f.profiles || []).length} sketches${f.ruled === false ? ' · smooth' : ''}`;
   if (f.type === 'sweep') { const q = doc.features.find((g) => g.id === f.path); return `${q ? 'along ' + q.name : 'no path'}${f.corners === 'round' ? ' · round' : ''}`; }
   if (f.type === 'axis') return { cyl: 'centreline', planes: 'planes meet', edge: 'along edge', sketch: 'sketch line', points: '2 corners' }[f.mode] || '';
+  if (f.type === 'plane' && !PLANE_BASE.has(f.mode) && f.mode !== 'path') return { skline: 'square to line', skangle: `${fmt(Number(f.angle), 1)}° to sketch`, linept: 'line and point', pts3: '3 points' }[f.mode] || '';
+  if (f.type === 'plane' && f.mode === 'ptpar') return 'through point';
   if (f.type === 'plane') return f.mode === 'path' ? `path ${f.end === 'end' ? 'end' : 'start'}` : f.mode === 'mid' ? 'midway' : f.mode === 'angle' ? `${fmt(Number(f.angle), 1)}°` : lenLabel(Number(f.dist) * (f.flip ? -1 : 1));
   if (f.type === 'fillet') return `R${lenText(Number(f.size), docUnits(), { unit: false })} · ${n((f.edges || []).length, 'edge')}`;
   if (f.type === 'chamfer') return `C${lenText(Number(f.size), docUnits(), { unit: false })} · ${n((f.edges || []).length, 'edge')}`;
@@ -7332,14 +7368,56 @@ function planeBaseField(form, f, key, label, id) {
 }
 function inspDatum(box, form, f) {
   const mode = el('select', 'sel'); mode.id = 'fp_pmode';
-  for (const [v, tx] of [['offset', 'Offset from a plane'], ['angle', 'At an angle about an axis'], ['mid', 'Midway between two planes'], ['path', 'Square to a path end']]) { const o = el('option', null, tx); o.value = v; mode.append(o); }
+  const groups = [['From planes', [['offset', 'Offset from a plane'], ['angle', 'At an angle about an axis'], ['mid', 'Midway between two planes']]],
+    ['From sketch geometry', [['skangle', 'Through a sketch line, at an angle to its sketch'], ['skline', 'Square to a sketch line'], ['linept', 'Through a sketch line and a point'], ['pts3', 'Through three sketch points'], ['ptpar', 'Parallel to a plane, through a sketch point'], ['path', 'Square to a path end']]]];
+  for (const [lab, list] of groups) { const og = document.createElement('optgroup'); og.label = lab; for (const [v, tx] of list) { const o = el('option', null, tx); o.value = v; og.append(o); } mode.append(og); }
   mode.value = f.mode;
+  const pts3Done = () => (f.pts || []).filter((R) => R && skPointName(R)).length === 3;
   mode.onchange = () => {
+    const was = f.mode;
     f.mode = mode.value; if (f.mode === 'mid' && !f.base2) f.base2 = { std: f.base && f.base.std ? f.base.std : 'XY' }; if (f.mode === 'angle' && !f.dir) f.dir = 'X';
+    if (PLANE_BASE.has(f.mode) && !f.base) f.base = { std: 'XY' };
     if (f.mode === 'path' && !f.path) { const c = doc.features.slice(0, doc.features.indexOf(f)).filter(pathOk).pop(); if (c) f.path = c.id; f.end = f.end || 'start'; }
+    if (f.mode === 'skangle' && was !== 'skangle') f.angle = 90;
+    if (f.mode === 'skline') f.at = f.at || 'start';
     commit();
+    if (PLANE_LN.has(f.mode) && !(f.ln && skLineName(f.ln))) startModPick(f, 'skln', { slot: 'ln', need: 1 });
+    else if (PLANE_PT.has(f.mode) && !(f.pt && skPointName(f.pt))) startModPick(f, 'skpt', { slot: 'pt', need: 1 });
+    else if (f.mode === 'pts3' && !pts3Done()) startModPick(f, 'skpt', { slot: 'pts', need: 3 });
   };
   formField(form, 'Type', mode);
+  // a sketch line or point: chosen from a list of everything in the sketches above, or clicked in the 3D view
+  const before = doc.features.slice(0, doc.features.indexOf(f)).filter(hasSketch);
+  const skField = (label, id, kind, cur, set, pick) => {
+    const sel = el('select', 'sel'); sel.id = id;
+    const curKey = cur ? `${cur.fid}:${kind === 'skln' ? cur.eid : cur.pid}` : '', named = cur && (kind === 'skln' ? skLineName(cur) : skPointName(cur));
+    const opts = [];
+    if (!named) opts.push(['', cur ? `Deleted – choose another ${kind === 'skln' ? 'line' : 'point'}` : kind === 'skln' ? 'Choose a line…' : 'Choose a point…']);
+    for (const g of before) {
+      if (kind === 'skln') for (const e of g.sketch.entities.filter((x) => x.type === 'line')) opts.push([`${g.id}:${e.id}`, `${g.name} · ${refName(e.id, g.sketch)}${e.construction ? ' (construction)' : ''}`]);
+      else for (const pid of Object.keys(g.sketch.points)) opts.push([`${g.id}:${pid}`, `${g.name} · ${refName(pid, g.sketch)}`]);
+    }
+    opts.push(['pick', 'Pick in the 3D view…']);
+    for (const [v, tx] of opts) { const o = el('option', null, tx); o.value = v; sel.append(o); }
+    sel.value = named ? curKey : '';
+    sel.onchange = () => {
+      if (sel.value === 'pick') { sel.value = named ? curKey : ''; pick(); return; }
+      if (!sel.value) return;
+      const [fid, eid] = sel.value.split(':'); set(kind === 'skln' ? { fid, eid } : { fid, pid: eid }); commit();
+    };
+    formField(form, label, sel);
+  };
+  if (PLANE_LN.has(f.mode)) skField('Line', 'fp_pline', 'skln', f.ln, (R) => { f.ln = R; }, () => startModPick(f, 'skln', { slot: 'ln', need: 1 }));
+  if (f.mode === 'skline') {
+    const as = el('select', 'sel'); as.id = 'fp_pat';
+    for (const [v, tx] of [['start', 'Its start'], ['mid', 'Its midpoint'], ['end', 'Its end']]) { const o = el('option', null, tx); o.value = v; as.append(o); }
+    as.value = f.at || 'start'; as.onchange = () => { f.at = as.value; commit(); };
+    formField(form, 'At', as);
+  }
+  if (f.mode === 'skangle') formField(form, 'Angle', numField('fp_pangle', fmt(Number(f.angle), 4), '°', (v) => { f.angle = v; commit(); }, false, fxOf(f, 'angle')));
+  if (f.mode === 'pts3') {
+    [0, 1, 2].forEach((i) => skField(['First point', 'Second point', 'Third point'][i], 'fp_ppt' + i, 'skpt', (f.pts || [])[i], (R) => { const a = [0, 1, 2].map((k) => (f.pts || [])[k] || null); a[i] = R; f.pts = a; }, () => startModPick(f, 'skpt', { slot: 'pts', need: 3 })));
+  }
   if (f.mode === 'path') {
     const ps = el('select', 'sel'); ps.id = 'fp_ppath';
     const cands = doc.features.slice(0, doc.features.indexOf(f)).filter(hasSketch), g = f.path && doc.features.find((x) => x.id === f.path);
@@ -7351,7 +7429,8 @@ function inspDatum(box, form, f) {
     for (const [v, tx] of [['start', 'Start (where it was first drawn)'], ['end', 'End']]) { const o = el('option', null, tx); o.value = v; es.append(o); }
     es.value = f.end === 'end' ? 'end' : 'start'; es.disabled = !!(g && pathOk(g) && sketchPath(g).closed); es.onchange = () => { f.end = es.value; commit(); };
     formField(form, 'At its', es);
-  } else planeBaseField(form, f, 'base', f.mode === 'mid' ? 'First plane' : 'Base', 'fp_base');
+  } else if (PLANE_BASE.has(f.mode)) planeBaseField(form, f, 'base', f.mode === 'mid' ? 'First plane' : f.mode === 'ptpar' ? 'Parallel to' : 'Base', 'fp_base');
+  if (PLANE_PT.has(f.mode)) skField(f.mode === 'ptpar' ? 'Through' : 'Point', 'fp_ppt', 'skpt', f.pt, (R) => { f.pt = R; }, () => startModPick(f, 'skpt', { slot: 'pt', need: 1 }));
   if (f.mode === 'offset') formField(form, 'Distance', numField('fp_pdist', fmt(Number(f.dist), 4), 'mm', (v) => { f.dist = v; commit(); }, false, fxOf(f, 'dist')));
   if (f.mode === 'mid') planeBaseField(form, f, 'base2', 'Second plane', 'fp_base2');
   if (f.mode === 'angle') {
@@ -7368,13 +7447,13 @@ function inspDatum(box, form, f) {
   }
   if (f.mode !== 'mid') {
     const fl = el('label', 'chk'), cb = el('input'); cb.type = 'checkbox'; cb.id = 'fp_flip'; cb.checked = !!f.flip; cb.onchange = () => { f.flip = cb.checked; commit(); };
-    fl.append(cb, document.createTextNode(f.mode === 'angle' ? ' Turn the other way' : f.mode === 'path' ? ' Face back along the path' : ' Other side of the base')); form.append(el('span'), fl);
+    fl.append(cb, document.createTextNode(f.mode === 'angle' || f.mode === 'skangle' ? ' Turn the other way' : f.mode === 'path' ? ' Face back along the path' : f.mode === 'offset' ? ' Other side of the base' : ' Face the other way')); form.append(el('span'), fl);
   }
   box.append(form);
   const go = el('button', 'btn sm primary', 'New sketch on this plane'); go.type = 'button'; go.id = 'fp_sketchon'; go.disabled = !f.frame || isOff(f);
   go.onclick = () => sketchOnDatum(f.id);
   box.append(go);
-  box.append(el('p', 'note', 'A reference plane to sketch on or extrude up to. It follows whatever it is based on, and sketches on it follow the plane.'));
+  box.append(el('p', 'note', 'A reference plane to sketch on or extrude up to. It follows whatever it is based on, and sketches on it follow the plane.' + (!PLANE_BASE.has(f.mode) || f.mode === 'ptpar' ? ' A sketch drawn on it has its origin at the ' + (f.mode === 'path' ? 'path end.' : f.mode === 'skline' ? 'chosen place on the line.' : f.mode === 'pts3' ? 'first point.' : f.mode === 'ptpar' ? 'point.' : 'start of the line.') : '')));
   dwLabelFields(box, f, 'Drawn as a chain-dotted setting-out line where a drawing view sees it edge-on.');
 }
 function inspLoft(box, form, f) {
@@ -12074,12 +12153,13 @@ $('addCPattern').onclick = () => addModify('cpattern');
    While picking, the model is shown as it was just before the feature (a temporary rollback that isn't saved),
    so the edges it rounds are still there to click. */
 const pickHl = new THREE.Group(); let hoverHl = null;
-function startModPick(f, kind) {
+const SK_PICK = new Set(['endpt', 'skpt', 'skln']);   // picks that take sketch geometry, shown over the rolled-back model
+function startModPick(f, kind, opts) {
   if (!kernelReady) { toast('The 3D kernel is still loading.'); return; }
   if (pickSess) endModPick(false, true);
   stopFacePick();
-  pickSess = { fid: f.id, kind, at: doc.features.indexOf(f), ready: false, body: null, picked: new Map() };
-  setMode('3d'); $('pickHint').hidden = false; $('pickDone').hidden = kind === 'dir' || kind === 'cyl' || kind === 'verts' || kind === 'endpt'; cv.classList.add('picking');
+  pickSess = { fid: f.id, kind, at: doc.features.indexOf(f), ready: false, body: null, picked: new Map(), ...(opts || {}) };
+  setMode('3d'); $('pickHint').hidden = false; $('pickDone').hidden = kind === 'dir' || kind === 'cyl' || kind === 'verts' || SK_PICK.has(kind); cv.classList.add('picking');
   pickHintText(); renderTree(); requestBuild();
 }
 function pickHintText() {
@@ -12089,6 +12169,8 @@ function pickHintText() {
     : pickSess.kind === 'faces' ? `Click faces to leave open · ${n} picked`
     : pickSess.kind === 'cyl' ? 'Click a round face or a circular edge'
     : pickSess.kind === 'endpt' ? (pickSess.hoverName ? `Click to stop at ${pickSess.hoverName}` : (pickSess.cands || []).length ? 'Click a sketch point, or an edge near a corner of a body' : 'Click an edge near the corner to stop at')
+    : pickSess.kind === 'skln' ? (pickSess.hoverName ? `Click to use ${pickSess.hoverName}` : 'Click a sketch line')
+    : pickSess.kind === 'skpt' ? (pickSess.hoverName ? `Click to use ${pickSess.hoverName}` : 'Click a sketch point') + (pickSess.need > 1 ? ` · ${(pickSess.got || []).length} of ${pickSess.need}` : '')
     : pickSess.kind === 'verts' ? `Click near a corner · ${(pickSess.verts || []).length} of 2`
     : pickSess.kind === 'dir' ? (f.type === 'lpattern' ? 'Click a straight edge for the direction' : f.type === 'plane' ? 'Click a straight edge to turn the plane about' : 'Click a straight or circular edge for the axis')
     : `Click edges to ${f.type === 'fillet' ? 'round' : 'chamfer'} · ${n} picked`;
@@ -12097,7 +12179,9 @@ function pickHintText() {
 function pickReady(info) {
   const f = doc.features.find((x) => x.id === pickSess.fid); if (!f) return;
   pickSess.ready = true;
-  if (pickSess.kind === 'endpt') pickSess.cands = endPtCands(pickSess, f);
+  if (pickSess.kind === 'endpt' || pickSess.kind === 'skpt') pickSess.cands = endPtCands(pickSess, f);
+  if (pickSess.kind === 'skln') pickSess.cands = skLineCands(pickSess);
+  if (pickSess.kind !== 'endpt' && SK_PICK.has(pickSess.kind) && !pickSess.cands.length) { toast(`There is no sketch ${pickSess.kind === 'skln' ? 'line' : 'point'} above ${f.name} to pick. Draw a sketch first, and move the plane below it.`); endModPick(false); return; }
   pickSess.body = info.free && (pickSess.kind === 'edges' || pickSess.kind === 'faces') ? null : info.body;   // null: the first pick chooses
   if (pickSess.kind === 'edges') info.edges.forEach((h, i) => { if (h != null) pickSess.picked.set(h, f.edges[i]); });
   if (pickSess.kind === 'faces') info.faces.forEach((h, i) => { if (h != null) pickSess.picked.set(h, f.faces[i]); });
@@ -12113,6 +12197,31 @@ function endPtCands(S, f) {
   }
   return out;
 }
+function skLineCands(S) {
+  const out = [];
+  for (const g of doc.features.slice(0, S.at)) {
+    if (!hasSketch(g) || g.suppressed) continue;
+    const F = frameOf(g), P3 = (q) => F.o.map((v, i) => v + F.x[i] * q[0] + F.y[i] * q[1]);
+    for (const e of g.sketch.entities) if (e.type === 'line') out.push({ fid: g.id, eid: e.id, a: P3(ptOf(g.sketch, e.p1)), b: P3(ptOf(g.sketch, e.p2)), name: `${g.name} · ${refName(e.id, g.sketch)}` });
+  }
+  return out;
+}
+function skLineUnder(e) {
+  const r = cv.getBoundingClientRect(), v = new THREE.Vector3(), mx = e.clientX - r.left, my = e.clientY - r.top; let best = null, bd = 8;
+  model.updateMatrixWorld();
+  const scr = (p) => { v.set(p[0], p[1], p[2]).applyMatrix4(model.matrixWorld).project(camera); return v.z > 1 || v.z < -1 ? null : [(v.x + 1) / 2 * r.width, (1 - v.y) / 2 * r.height]; };
+  for (const c of pickSess.cands || []) {
+    const a = scr(c.a), b = scr(c.b); if (!a || !b) continue;
+    const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy, t = L2 ? Math.max(0, Math.min(1, ((mx - a[0]) * dx + (my - a[1]) * dy) / L2)) : 0;
+    const d = Math.hypot(a[0] + dx * t - mx, a[1] + dy * t - my);
+    if (d < bd) { bd = d; best = c; }
+  }
+  return best;
+}
+const pickSegs = (list, color) => {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(list.flatMap((c) => [...c.a, ...c.b]), 3));
+  const m = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color, depthTest: false })); m.renderOrder = 10; return m;
+};
 function endPtUnder(e) {
   const r = cv.getBoundingClientRect(), v = new THREE.Vector3(); let best = null, bd = 10;
   model.updateMatrixWorld();
@@ -12140,10 +12249,12 @@ function endModPick(apply, quiet) {
     if (S.kind === 'cyl' && S.ref) f.ref = S.ref;
     if (S.kind === 'verts' && S.verts && S.verts.length === 2) f.v = S.verts;
     if (S.kind === 'endpt' && S.pt) { f.extrude.point = S.pt; f.extrude.end = 'point'; }
+    if ((S.kind === 'skpt' || S.kind === 'skln') && S.got && S.got.length === S.need) { if (S.slot === 'pts') f.pts = S.got; else f[S.slot] = S.got[0]; }
     treeSel = { key: 'f:' + f.id, kind: 'feature', fid: f.id };
     const before = history[hIndex];
     commit();
     if (history[hIndex] === before) requestBuild();   // nothing changed, but the rolled-back view still has to be rebuilt
+    if (S.kind === 'skln' && f.type === 'plane' && f.mode === 'linept' && S.got && !(f.pt && skPointName(f.pt))) startModPick(f, 'skpt', { slot: 'pt', need: 1 });   // then its point
   } else if (!quiet) { renderTree(); requestBuild(); }
 }
 function worldPerPixel() {
@@ -12180,7 +12291,8 @@ function drawPickHl() {
   clearPickHl(); if (!pickHl.parent) model.add(pickHl);
   if (!pickSess) return render3D();
   const col = css('--sk-sel');
-  if (pickSess.kind === 'endpt' && (pickSess.cands || []).length) pickHl.add(pickDots(pickSess.cands.map((c) => c.p), css('--sk-ref'), 7));
+  if ((pickSess.kind === 'endpt' || pickSess.kind === 'skpt') && (pickSess.cands || []).length) pickHl.add(pickDots(pickSess.cands.map((c) => c.p), css('--sk-ref'), 7));
+  if (pickSess.kind === 'skln' && (pickSess.cands || []).length) pickHl.add(pickSegs(pickSess.cands, css('--sk-ref')));
   for (const p of pickSess.vpts || []) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
     const m = new THREE.Points(g, new THREE.PointsMaterial({ color: col, size: 9, sizeAttenuation: false, depthTest: false })); m.renderOrder = 11; pickHl.add(m);
@@ -12200,12 +12312,12 @@ function setHover(obj) {
 let hoverKey = null;
 cv.addEventListener('pointermove', (e) => {
   if (!pickSess || !pickSess.ready || e.buttons) return;
-  if (pickSess.kind === 'endpt') {
-    const c = endPtUnder(e), h = c ? null : edgeUnder(e), key = c ? `p${c.fid}:${c.pid}` : h ? 'e' + h.hash : null;
+  if (SK_PICK.has(pickSess.kind)) {
+    const c = pickSess.kind === 'skln' ? skLineUnder(e) : endPtUnder(e), h = c || pickSess.kind !== 'endpt' ? null : edgeUnder(e), key = c ? `p${c.fid}:${c.pid || c.eid}` : h ? 'e' + h.hash : null;
     if (key === hoverKey) return; hoverKey = key;
     cv.style.cursor = key ? 'pointer' : '';
     pickSess.hoverName = c ? c.name : null; pickHintText();
-    setHover(c ? pickDots([c.p], css('--accent'), 11) : h ? edgeLines(h.obj, h.grp, css('--accent')) : null);
+    setHover(c ? (c.a ? pickSegs([c], css('--accent')) : pickDots([c.p], css('--accent'), 11)) : h ? edgeLines(h.obj, h.grp, css('--accent')) : null);
     return;
   }
   if (pickSess.kind === 'faces' || (pickSess.kind === 'cyl' && !edgeUnder(e))) {
@@ -12230,6 +12342,15 @@ cv.addEventListener('pointerup', async (e) => {
     const fh = faceUnder(e);
     if (fh) { const r = await call({ type: 'pickFace', body: fh.body, ref: fh.grp[2] }); if (pickSess !== S) return; if (!r.error && r.kind === 'CYLINDRE') { S.ref = { kind: 'face', d: r.desc }; endModPick(true); return; } }
     toast('Pick a round face (a hole or boss) or a circular edge.'); return;
+  }
+  if (S.kind === 'skln' || S.kind === 'skpt') {
+    const c = S.kind === 'skln' ? skLineUnder(e) : endPtUnder(e);
+    if (!c) { toast(S.kind === 'skln' ? 'Click on one of the sketch lines shown.' : 'Click on one of the sketch points shown.'); return; }
+    const R = S.kind === 'skln' ? { fid: c.fid, eid: c.eid } : { fid: c.fid, pid: c.pid };
+    if (S.kind === 'skpt' && (S.got || []).some((G) => G.fid === R.fid && G.pid === R.pid)) { toast('That point is already picked. Choose a different one.'); return; }
+    S.got = [...(S.got || []), R]; if (c.p) S.vpts = [...(S.vpts || []), c.p];
+    if (S.got.length === S.need) { endModPick(true); return; }
+    S.hoverName = null; pickHintText(); drawPickHl(); return;
   }
   if (S.kind === 'endpt') {
     const c = endPtUnder(e);
