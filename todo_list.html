@@ -2288,6 +2288,9 @@ button {
   font-weight: 600;
 }
 
+/* A lone toggle in a .seg (the Tags button) is rounded on both ends */
+.seg button:only-child { border-radius: var(--sp-r-ctrl); }
+
 /* Grouped view with the Tags toggle off: the headings already name the
    project and phase, so those two chips are dropped from each row */
 #grouped-view.hide-tags .todo-proj-slot,
