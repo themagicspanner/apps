@@ -2288,6 +2288,11 @@ button {
   font-weight: 600;
 }
 
+/* Grouped view with the Tags toggle off: the headings already name the
+   project and phase, so those two chips are dropped from each row */
+#grouped-view.hide-tags .todo-proj-slot,
+#grouped-view.hide-tags .sub-proj-chip { display: none; }
+
 /* Phases nested under a project group in the top-level grouped view */
 .phase-subgroup {
   margin: 0 0 10px 9px;
@@ -2991,6 +2996,12 @@ button {
                 <select class="person-select" id="person-select" aria-label="Filter by person"></select>
               </span>
 
+              <span class="ctl" id="tags-toggle-wrap" style="display:none;" title="Show or hide the project and phase tags on each task">
+                <div class="seg">
+                  <button class="tags-btn on" id="tags-btn" aria-pressed="true">Tags</button>
+                </div>
+              </span>
+
             </span>
           </div>
 
@@ -3102,6 +3113,7 @@ const SWATCH_COLORS = ['#59636e','#0969da','#1f883d','#9a6700','#8250df','#cf222
 let items    = [];
 let projects = [];
 let filter   = 'open';
+let groupedTags = localStorage.getItem('todo_grouped_tags') !== 'hide'; // project/phase chips in grouped view
 let view     = 'list';    // 'list' | 'calendar'
 let projectFilter = null;
 let subProjectFilter = null;
@@ -4627,6 +4639,9 @@ function render() {
   setSegState(document.querySelectorAll('.view-btn'), b => b.dataset.view === view);
 
   const showFilterWrap = document.getElementById('show-filter-wrap');
+  document.getElementById('tags-toggle-wrap').style.display = view === 'grouped' ? 'flex' : 'none';
+  setSegState(document.querySelectorAll('.tags-btn'), () => groupedTags);
+  groupedViewEl.classList.toggle('hide-tags', !groupedTags);
   if (view === 'calendar') {
     listEl2.style.display = 'none';
     calViewEl.style.display = 'flex';
@@ -5208,6 +5223,11 @@ document.querySelectorAll('.view-btn').forEach(btn => {
   });
 });
 
+document.getElementById('tags-btn').addEventListener('click', () => {
+  groupedTags = !groupedTags;
+  try { localStorage.setItem('todo_grouped_tags', groupedTags ? 'show' : 'hide'); } catch {}
+  render();
+});
 
 document.querySelectorAll('.filter-pill').forEach(btn => {
   btn.addEventListener('click', () => {
