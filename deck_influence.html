@@ -2644,7 +2644,7 @@ table.edit.pts td.c-src .src-yours{ color: var(--sp-text); }
             aria-controls="nav" aria-label="Show or hide the sidebar" title="Sidebar">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
     </button>
-    <div class="brand">Deck Influence<span class="ver">v9</span></div>
+    <div class="brand">Deck Influence<span class="ver">v10</span></div>
     <div class="inp deck-name"><input type="text" id="deckName" placeholder="Deck name" aria-label="Deck name"></div>
     <span class="deck-in" id="deckIn"></span>
     <div class="spacer"></div>
@@ -2834,6 +2834,68 @@ table.edit.pts td.c-src .src-yours{ color: var(--sp-text); }
               <div class="form-col">
 
                 <section class="card form-card">
+                  <h3>Loading standard</h3>
+                  <div class="card-body">
+                    <div class="seg" id="stdSeg" role="group" aria-label="Loading standard">
+                      <button type="button" data-std-choice="en" aria-pressed="true">EN 1991-2 · UK NA</button>
+                      <button type="button" data-std-choice="cs454" aria-pressed="false">CS 454 · ALL model 1</button>
+                    </div>
+                    <div class="note" id="stdNote"></div>
+                  </div>
+                </section>
+
+                <section class="card form-card" data-std="cs454" hidden>
+                  <h3>ALL model 1 <span class="summary-note">CS 454 rev 0 · 5.8 to 5.16</span></h3>
+                  <div class="card-body">
+                    <div class="readout" id="csLaneNote"></div>
+                    <div class="fields">
+                      <div class="field" style="grid-column: 1 / -1"><label for="csLevel">Assessment live loading level</label><div class="inp"><select id="csLevel"></select></div></div>
+                      <div class="field"><label for="csSurface">Road surface (2.16)</label><div class="inp"><select id="csSurface"><option value="poor">Poor</option><option value="good">Good</option></select></div></div>
+                      <div class="field"><label for="csFlow">Traffic flow (Table 5.5N3)</label><div class="inp"><select id="csFlow"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></div></div>
+                    </div>
+                    <div class="readout" id="csFactorNote"></div>
+                    <label class="check"><input type="checkbox" id="csSingle"> Single vehicle in each lane (3 m lanes, with impact)</label>
+                    <label class="check"><input type="checkbox" id="csConvoy"> Convoy in each lane (2.5 m lanes, no impact)</label>
+                    <table class="edit loads">
+                      <thead>
+                        <tr><th></th><th>Lane 1</th><th>Lane 2</th><th>Lane 3</th><th>Lane 4 and up</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td class="idx">Lane factor</td>
+                          <td><input type="number" class="num" id="csLF1" step="any" aria-label="Lane 1 factor"></td>
+                          <td><input type="number" class="num" id="csLF2" step="any" aria-label="Lane 2 factor"></td>
+                          <td><input type="number" class="num" id="csLF3" step="any" aria-label="Lane 3 factor"></td>
+                          <td><input type="number" class="num" id="csLF4" step="any" aria-label="Lane 4 and up factor"></td>
+                        </tr>
+                      </tbody>
+                    </table>
+                    <div class="fields">
+                      <div class="field"><label for="csRemQ">Remaining area (kN/m²)</label><div class="inp"><input type="number" class="num" id="csRemQ" step="any"></div></div>
+                    </div>
+                    <div class="note">The two situations are run separately and the worse governs. Lanes sit where they do most harm
+                      and the factors go to whichever lanes suit (Table 5.9c); each vehicle sits anywhere across its lane.
+                      The impact factor goes on the most critical axle of each single vehicle. Convoy vehicles are at least 1.0 m apart
+                      and face the same way within a lane. The remaining area carries its UDL above 7.5 tonnes (5.16).
+                      Not modelled: fire engines (5.15), ALL model 2, accidental vehicle loading.</div>
+                  </div>
+                </section>
+
+                <section class="card form-card" data-std="cs454" hidden>
+                  <h3>Footways <span class="summary-note">pedestrian ALL model · 5.32</span></h3>
+                  <div class="card-body">
+                    <label class="check"><input type="checkbox" id="csFootOn"> Footway loading</label>
+                    <div class="fields">
+                      <div class="field"><label for="csFootWith">With traffic (kN/m²)</label><div class="inp"><input type="number" class="num" id="csFootWith" step="any"></div></div>
+                      <div class="field"><label for="csFootAlone">Alone (kN/m²)</label><div class="inp"><input type="number" class="num" id="csFootAlone" step="any"></div></div>
+                    </div>
+                    <div class="note">Defaults are 5.0 kN/m² × the pedestrian live load factor: 0.8 with carriageway loading, 1.0 alone
+                      (Tables 5.32a and 5.32b). Enter lower values yourself for the width factor (Table 5.32c, footways over 2 m)
+                      or loaded lengths over 36 m.</div>
+                  </div>
+                </section>
+
+                <section class="card form-card" data-std="en">
                   <h3>LM1 lanes (gr1a) <span class="summary-note">EN 1991-2 · UK NA</span></h3>
                   <div class="card-body">
                     <div class="readout" id="laneNoteL"></div>
@@ -2875,7 +2937,7 @@ table.edit.pts td.c-src .src-yours{ color: var(--sp-text); }
                   </div>
                 </section>
 
-                <section class="card form-card">
+                <section class="card form-card" data-std="en">
                   <h3>Footways (gr1a, gr3)</h3>
                   <div class="card-body">
                     <label class="check"><input type="checkbox" id="footOn"> Footway loading</label>
@@ -2896,7 +2958,7 @@ table.edit.pts td.c-src .src-yours{ color: var(--sp-text); }
                     <div class="note">Results are characteristic unless a factor is applied. The factor
                       only scales what is shown, so it needs no new run.</div>
                     <div class="row">
-                      <button class="btn sm" id="btnResetLoads" type="button" title="Every load on this tab back to the UK NA values">Reset to UK NA</button>
+                      <button class="btn sm" id="btnResetLoads" type="button" title="Every load of this standard back to its default values">Reset to UK NA</button>
                     </div>
                   </div>
                 </section>
@@ -2905,7 +2967,16 @@ table.edit.pts td.c-src .src-yours{ color: var(--sp-text); }
 
               <div class="form-col">
 
-                <section class="card form-card">
+                <section class="card form-card" data-std="cs454" hidden>
+                  <h3>Vehicles <span class="summary-note" id="csVehNote">Table B.1</span></h3>
+                  <div class="card-body">
+                    <div id="csVehBody"></div>
+                    <div class="note">As drawn in Figure B.1: W1 leads. Each axle is two wheels 1.8 m apart, each on a 0.3 m square.
+                      Axle weights in kN, spacings and overhangs (O1, O2) in m. Check these against your copy of the standard.</div>
+                  </div>
+                </section>
+
+                <section class="card form-card" data-std="en">
                   <h3>LM2 single axle (gr1b)</h3>
                   <div class="card-body">
                     <label class="check"><input type="checkbox" id="lm2On"> Include gr1b</label>
@@ -2917,7 +2988,7 @@ table.edit.pts td.c-src .src-yours{ color: var(--sp-text); }
                   </div>
                 </section>
 
-                <section class="card form-card">
+                <section class="card form-card" data-std="en">
                   <h3>LM4 crowd (gr4)</h3>
                   <div class="card-body">
                     <label class="check"><input type="checkbox" id="crowdOn"> Include gr4</label>
@@ -2928,7 +2999,7 @@ table.edit.pts td.c-src .src-yours{ color: var(--sp-text); }
                   </div>
                 </section>
 
-                <section class="card form-card">
+                <section class="card form-card" data-std="en">
                   <h3>LM3 special vehicle (gr5)</h3>
                   <div class="card-body">
                     <label class="check"><input type="checkbox" id="svOn"> Include gr5</label>
@@ -3045,6 +3116,7 @@ table.edit.pts td.c-src .src-yours{ color: var(--sp-text); }
             <span><span class="swatch relieve"></span>Relieving</span>
             <span><span class="swatch tandem"></span>Wheels</span>
             <span id="svLegend" hidden><span class="swatch vehicle"></span>Special vehicle, no-LM1 zone</span>
+            <span id="all1Legend" hidden><span class="swatch vehicle"></span>Vehicle, critical axle (impact)</span>
           </div>
           <div class="legend" id="modeLegend" hidden></div>
         </div>
@@ -3143,7 +3215,7 @@ table.edit.pts td.c-src .src-yours{ color: var(--sp-text); }
 
   <footer class="status">
     <span class="status-left"><span class="status-spin" id="statusSpin" hidden><svg class="spinner" viewBox="0 0 16 16" fill="none" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor" opacity="0.25"/><path d="M8 2a6 6 0 0 1 6 6" stroke="currentColor"/></svg></span><span id="status">Ready</span></span>
-    <span title="EN 1991-2 LM1–LM4 with UK NA · grillage with influence surfaces. Keep a copy with Back up… in the settings menu"><span class="basis">EN 1991-2 LM1–LM4 with UK NA · grillage with influence surfaces · </span>Saved in this browser</span>
+    <span id="basisWrap" title="EN 1991-2 LM1–LM4 with UK NA · grillage with influence surfaces. Keep a copy with Back up… in the settings menu"><span class="basis" id="basisText">EN 1991-2 LM1–LM4 with UK NA · grillage with influence surfaces · </span>Saved in this browser</span>
   </footer>
 
 </div>
@@ -3163,9 +3235,12 @@ table.edit.pts td.c-src .src-yours{ color: var(--sp-text); }
 //   DECK INFLUENCE — ENGINE
 //
 //   Grillage model of a multi-span, multi-beam deck, influence surfaces
-//   by reciprocity, and the search for the worst EN 1991-2 loading at a
-//   point: gr1a (LM1 + footway), gr1b (LM2), gr3 (footway), gr4 (LM4),
-//   gr5 (LM3 special vehicle, UK NA, with frequent LM1).
+//   by reciprocity, and the search for the worst loading at a point, to
+//   one of two standards:
+//     EN 1991-2 with the UK NA: gr1a (LM1 + footway), gr1b (LM2), gr3
+//     (footway), gr4 (LM4), gr5 (LM3 special vehicle with frequent LM1);
+//     CS 454 assessment live loading: ALL model 1 (single vehicle and
+//     convoy, each with footway loading) and footways alone.
 //
 //   Units: m, kN, kN·m. E and G are entered in GPa.
 //
@@ -3227,6 +3302,12 @@ const Engine = (() => {
     crowd: { on: false, q: 5.0 },                // LM4 crowd (gr4), kN/m²
     // LM3 special vehicle (gr5) with frequent LM1; ψ1 from the UK NA to BS EN 1990, Table NA.A2.1
     sv:    { on: false, vehicle: 'SV100', psiTS: 0.75, psiUDL: 0.75, daf: true, both: true },
+
+    // Which loading the deck is run for: 'en' (EN 1991-2 with the UK NA,
+    // everything above) or 'cs454' (CS 454 ALL model 1, the cs454 values;
+    // their defaults are CS454.DEFAULTS, section 8b)
+    standard: 'en',
+    cs454: null,
   };
 
 
@@ -5121,9 +5202,574 @@ const Engine = (() => {
   }
 
 
+  // ========================================================================
+  //   8b.  CS 454 — ALL MODEL 1  (Revision 0: 5.8 to 5.16, Appendix B)
+  // ========================================================================
+  //
+  //   Real vehicles of Table B.1, in two situations taken separately (5.8):
+  //
+  //     single   one vehicle in each notional lane, 3 m lanes, the impact
+  //              factor of Table 5.9a on its most critical axle;
+  //     convoy   a convoy in each lane, 2.5 m lanes, impact 1.0, at least
+  //              1.0 m between vehicles (5.14), all facing the same way.
+  //
+  //   Every vehicle load takes the traffic flow factor (Table 5.9b) and its
+  //   lane's factor (Table 5.9c, interchangeable between lanes). The lanes
+  //   sit where they do most harm (5.11), the vehicle anywhere across its
+  //   lane with both wheel patches inside it (5.13). Table 5.9a's spacing
+  //   between the wheel centres of adjacent vehicles (1.2 m, 0.7 m) is the
+  //   lane width less the 1.8 m track, so it is a pitch of one lane width
+  //   between neighbouring vehicles. The area outside the lanes carries the
+  //   remaining-area UDL on its adverse parts (5.16).
+  //
+  //   A vehicle is whole: a relieving axle still counts, an axle off the
+  //   deck carries nothing. A lane, or a place in a convoy, is left empty
+  //   where a vehicle would relieve (5.3).
+  //
+  //   Exact over: lane layout (grid step), lane factors, vehicle side
+  //   position (grid step), vehicle type and direction; vehicles move along
+  //   the deck in steps of the grid (0.1 m), so the gap in a convoy is 1.0 m
+  //   rounded up to that step.
+  //
+  //   Not modelled: fire engines (5.15, Table B.2), buried structures
+  //   (Table 5.9a note 1), single axle loading (5.22, part of ALL model 2).
+
+  const ALL1_TRACK = 1.8;     // between wheel centres across the vehicle, m
+  const ALL1_PATCH = 0.3;     // square wheel contact area, m
+  const ALL1_GAP   = 1.0;     // between vehicles of a convoy, m (5.14)
+
+  // Table B.1 rows: [level, ref, gross weight (t), O1, [W1, A1, W2, …], O2]
+  // as drawn in Figure B.1: W1 leads, travelling towards the drawn left.
+  const ALL1_TABLE = [
+    ['normal', 'A', 32,  1.00, [64, 1.20, 64, 3.90, 113, 1.30, 74], 1.00],
+    ['normal', 'B', 38,  1.00, [64, 3.00, 113, 5.10, 98, 1.80, 98], 1.00],
+    ['normal', 'C', 40,  1.00, [59, 3.00, 113, 4.20, 74, 1.35, 74, 1.35, 74], 1.00],
+    ['normal', 'D', 40,  1.00, [59, 2.80, 113, 1.30, 64, 5.28, 78, 1.02, 78], 1.00],
+    ['normal', 'D', 40,  1.00, [59, 2.80, 64, 1.30, 113, 5.28, 78, 1.02, 78], 1.00],
+    ['normal', 'E', 40,  1.00, [49, 2.80, 103, 1.30, 44, 4.80, 98, 1.80, 98], 1.00],
+    ['normal', 'E', 40,  1.00, [49, 2.80, 44, 1.30, 103, 4.80, 98, 1.80, 98], 1.00],
+    ['normal', 'F', 41,  1.00, [49, 2.80, 103, 1.30, 49, 4.18, 67, 1.35, 67, 1.35, 67], 1.00],
+    ['normal', 'F', 41,  1.00, [49, 2.80, 49, 1.30, 103, 4.18, 67, 1.35, 67, 1.35, 67], 1.00],
+    ['normal', 'G', 44,  1.00, [59, 2.80, 103, 1.30, 49, 4.70, 74, 1.35, 74, 1.35, 74], 1.00],
+    ['normal', 'G', 44,  1.00, [59, 2.80, 49, 1.30, 103, 4.70, 74, 1.35, 74, 1.35, 74], 1.00],
+    ['normal', 'H', 44,  1.00, [69, 2.80, 113, 1.30, 74, 7.60, 88, 1.35, 88], 1.00],
+    ['normal', 'H', 44,  1.00, [69, 2.80, 74, 1.30, 113, 7.60, 88, 1.35, 88], 1.00],
+    ['26t',    'I', 26,  1.00, [42, 2.67, 78, 1.02, 78], 1.00],
+    ['26t',    'J', 26,  1.00, [69, 3.42, 93, 1.30, 93], 1.00],
+    ['26t',    'K', 26,  1.00, [69, 3.42, 113, 1.30, 74], 1.00],
+    ['26t',    'K', 26,  1.00, [69, 3.42, 74, 1.30, 113], 1.00],
+    ['26t',    'L', 26,  1.00, [64, 3.00, 113, 5.30, 78], 1.00],
+    ['26t',    'L', 26,  1.00, [64, 3.00, 78, 5.30, 113], 1.00],
+    ['18t',    'M', 18,  1.00, [64, 3.00, 113], 1.00],
+    ['7.5t',   'N', 7.5, 1.00, [59, 2.00, 15], 1.00],
+    ['3t',     'O', 3,   0.75, [21, 2.00, 9], 1.00],
+  ];
+
+  const CS454 = {
+    TRACK: ALL1_TRACK,
+    PATCH: ALL1_PATCH,
+    GAP: ALL1_GAP,
+
+    // Table 5.9a: notional lane width and the spacing between adjacent vehicles
+    SITUATIONS: {
+      single: { group: 'ALL1 single', label: 'Single vehicle in each lane', width: 3.0, spacing: 1.2 },
+      convoy: { group: 'ALL1 convoy', label: 'Convoy of vehicles in each lane', width: 2.5, spacing: 0.7 },
+    },
+    GROUPS: ['ALL1 single', 'ALL1 convoy', 'Footway'],
+
+    IMPACT: { good: 1.62, poor: 1.8 },                 // Table 5.9a, single vehicle
+    FLOW: { high: 1.0, medium: 0.95, low: 0.9 },       // Table 5.9b
+    LANE_FACTORS: [1.0, 1.0, 0.5, 0.4],                // Table 5.9c: lanes 1, 2, 3, 4 and up
+
+    // 5.7 levels with a vehicle in Table B.1; remaining: the 5.16 UDL, kN/m²
+    LEVELS: [
+      { id: 'normal', label: 'Normal traffic', remaining: 5 },
+      { id: '26t',    label: '26 tonnes',      remaining: 5 },
+      { id: '18t',    label: '18 tonnes',      remaining: 5 },
+      { id: '7.5t',   label: '7.5 tonnes',     remaining: 0 },
+      { id: '3t',     label: '3 tonnes',       remaining: 0 },
+    ],
+
+    VEHICLES: ALL1_TABLE.map(([level, ref, gvw, o1, list, o2]) => {
+      const axles = [];
+      let u = o1;
+      list.forEach((v, k) => {
+        if (k % 2 === 0) axles.push({ u, P: v });
+        else u += v;
+      });
+      return { level, ref, gvw, o1, o2, axles, length: u + o2 };
+    }),
+
+    DEFAULTS: {
+      level: 'normal',
+      surface: 'poor',          // 2.16.1: poor unless good can be justified
+      flow: 'high',
+      single: true,
+      convoy: true,
+      laneFactors: [1.0, 1.0, 0.5, 0.4],
+      remQ: 5.0,                // 5.16, kN/m²
+      footway: true,
+      footWith: 4.0,            // 5.32: 5.0 × 0.8 with carriageway loading, kN/m²
+      footAlone: 5.0,           // 5.32: 5.0 × 1.0 on its own, kN/m²
+    },
+  };
+
+
+  // Notional lanes for one situation (5.10). A carriageway narrower than one
+  // lane is taken as a single lane of its own width.
+  function all1Lanes(w, situation) {
+    const width = CS454.SITUATIONS[situation].width;
+    const n = Math.floor(w / width + TOL);
+    if (n < 1) return { n: 1, width: w, remaining: 0 };
+    return { n, width, remaining: Math.max(0, w - n * width) };
+  }
+
+
+  // The vehicles of a level, each facing both ways: u from the left end of
+  // the body (its overhang included), travel +1 towards +x
+  function all1Variants(level) {
+    const out = [];
+    CS454.VEHICLES.forEach((v, row) => {
+      if (v.level !== level) return;
+      out.push({ row, ref: v.ref, gvw: v.gvw, length: v.length, travel: -1,
+        u: v.axles.map(a => a.u), P: v.axles.map(a => a.P) });
+      out.push({ row, ref: v.ref, gvw: v.gvw, length: v.length, travel: 1,
+        u: v.axles.map(a => v.length - a.u).reverse(), P: v.axles.map(a => a.P).reverse() });
+    });
+    return out;
+  }
+
+
+  // Axle lines: for each side position of a vehicle (left wheel centre at
+  // yFirst + j·dy), the effect of a unit axle along the deck, in the sense
+  // s, sampled every half grid step — where the 0.3 m patch average has
+  // its kinks, so reading between samples is exact. Zero-padded at both
+  // ends so a vehicle can hang off the deck.
+  function all1Lines(ctx) {
+    if (ctx.all1) return ctx.all1;
+
+    const cw = ctx.model.deck.carriageway;
+    const { nx, ny, dx, dy, yStart } = ctx.frame;
+    const s = ctx.sense;
+    const half = ALL1_PATCH / 2;
+    const h = dx / 2;
+
+    const maxLen = Math.max(...CS454.VEHICLES.map(v => v.length)) + ALL1_GAP;
+    const pad = 2 * Math.ceil(maxLen / dx) + 6;
+    const nS = 2 * nx + 1;
+    const N = nS + 2 * pad;
+
+    const yFirst = cw.left + half;
+    const nWheel = Math.floor((cw.right - half - yFirst) / dy + TOL) + 1;
+    const gauge = Math.round(ALL1_TRACK / dy);
+    const nPos = Math.max(0, nWheel - gauge);
+
+    const lines = [];
+
+    if (nPos > 0) {
+      const kEdge = Math.ceil(half / h);
+      const pxs = [];
+      for (let k = -kEdge; k <= nS - 1 + kEdge; k++) {
+        pxs.push(patchParts(k * h - half, k * h + half, dx, nx));
+      }
+
+      const wheel = [];
+      for (let j = 0; j < nWheel; j++) {
+        const y = yFirst + j * dy;
+        const py = patchParts(y - half - yStart, y + half - yStart, dy, ny);
+        const v = new Float64Array(N);
+        for (let i = 0; i < pxs.length; i++) {
+          v[pad - kEdge + i] = s * partsAverage(ctx.S, ny, pxs[i], py);
+        }
+        wheel.push(v);
+      }
+
+      for (let j = 0; j < nPos; j++) {
+        const a = wheel[j], b = wheel[j + gauge];
+        const v = new Float64Array(N);
+        for (let i = 0; i < N; i++) v[i] = 0.5 * (a[i] + b[i]);
+        lines.push(v);
+      }
+    }
+
+    ctx.all1 = { h, pad, nPos, yFirst, lines, variants: new Map(), best: new Map() };
+    return ctx.all1;
+  }
+
+
+  // A level's variants with each axle's place in samples: whole part m and
+  // fraction f; n: the body plus the convoy gap, in position steps
+  function all1Prepared(ctx, level) {
+    const A = all1Lines(ctx);
+    if (!A.variants.has(level)) {
+      const dx = ctx.frame.dx;
+      A.variants.set(level, all1Variants(level).map(v => {
+        const m = new Int32Array(v.u.length);
+        const f = new Float64Array(v.u.length);
+        v.u.forEach((u, i) => {
+          const t = u / A.h;
+          m[i] = Math.floor(t + 1e-9);
+          f[i] = Math.max(0, t - m[i]);
+        });
+        return { ...v, m, f, P: Float64Array.from(v.P),
+          nLen: Math.ceil(v.length / dx - 1e-9),
+          n: Math.ceil((v.length + ALL1_GAP) / dx - 1e-9) };
+      }));
+    }
+    return A.variants.get(level);
+  }
+
+
+  // One vehicle on an axle line with the left end of its body at position
+  // p (x = p·dx). extra: the impact factor less one, on the most critical
+  // axle. Returns the value; with out, also the critical axle's index.
+  function all1VehicleValue(A, line, v, p, extra, out) {
+    const b = A.pad + 2 * p;
+    let sum = 0, mx = 0, mi = -1;
+    for (let i = 0; i < v.m.length; i++) {
+      const k = b + v.m[i];
+      const c = v.P[i] * (line[k] + v.f[i] * (line[k + 1] - line[k]));
+      sum += c;
+      if (c > mx) { mx = c; mi = i; }
+    }
+    if (out) out.critical = extra > 0 ? mi : -1;
+    return sum + extra * mx;
+  }
+
+
+  // Single vehicle: the best vehicle, direction and position on one line
+  function all1Single(ctx, level, j, extra) {
+    const A = all1Lines(ctx);
+    const line = A.lines[j];
+    const nx = ctx.frame.nx;
+
+    let best = { value: 0, vehicles: [] };
+    let bv = null, bp = 0;
+
+    for (const v of all1Prepared(ctx, level)) {
+      for (let p = -v.nLen; p <= nx; p++) {
+        const val = all1VehicleValue(A, line, v, p, extra, null);
+        if (val > best.value + 1e-12) { best.value = val; bv = v; bp = p; }
+      }
+    }
+
+    if (bv) best.vehicles = [{ v: bv, p: bp }];
+    return best;
+  }
+
+
+  // Convoy: the best train of vehicles on one line, all facing one way,
+  // bodies at least the gap apart. B[q]: the best with every body, and the
+  // gap behind it, at or before position q.
+  function all1Convoy(ctx, level, j) {
+    const A = all1Lines(ctx);
+    const line = A.lines[j];
+    const nx = ctx.frame.nx;
+    const all = all1Prepared(ctx, level);
+
+    let best = { value: 0, vehicles: [] };
+
+    for (const travel of [-1, 1]) {
+      const vs = all.filter(v => v.travel === travel);
+      if (!vs.length) continue;
+
+      const maxN = Math.max(...vs.map(v => v.n));
+      const pMin = -maxN;
+      const Q = nx + maxN - pMin + 1;
+      const B = new Float64Array(Q);
+      const pick = new Int16Array(Q).fill(-1);
+
+      for (let q = 1; q < Q; q++) {
+        B[q] = B[q - 1];
+        for (let k = 0; k < vs.length; k++) {
+          const start = q - vs[k].n;
+          if (start < 0) continue;
+          const p = pMin + start;
+          if (p > nx) continue;
+          const val = B[start] + all1VehicleValue(A, line, vs[k], p, 0, null);
+          if (val > B[q] + 1e-12) { B[q] = val; pick[q] = k; }
+        }
+      }
+
+      if (B[Q - 1] > best.value + 1e-12) {
+        const vehicles = [];
+        let q = Q - 1;
+        while (q > 0) {
+          if (pick[q] < 0) { q--; continue; }
+          const v = vs[pick[q]];
+          q -= v.n;
+          vehicles.push({ v, p: pMin + q });
+        }
+        best = { value: B[Q - 1], vehicles: vehicles.reverse() };
+      }
+    }
+
+    return best;
+  }
+
+
+  // The distinct orders of a list of lane factors
+  function distinctOrders(list) {
+    const out = [];
+    const seen = new Set();
+    const used = new Array(list.length).fill(false);
+    const cur = [];
+
+    const go = () => {
+      if (cur.length === list.length) {
+        const key = cur.join('|');
+        if (!seen.has(key)) { seen.add(key); out.push(cur.slice()); }
+        return;
+      }
+      const tried = new Set();
+      for (let i = 0; i < list.length; i++) {
+        if (used[i] || tried.has(list[i])) continue;
+        tried.add(list[i]);
+        used[i] = true; cur.push(list[i]);
+        go();
+        cur.pop(); used[i] = false;
+      }
+    };
+
+    go();
+    return out;
+  }
+
+
+  // One situation of ALL model 1 for one effect and sense
+  function worstALL1(ctx, cs, situation) {
+    const cw = ctx.model.deck.carriageway;
+    const { dy } = ctx.frame;
+    const A = all1Lines(ctx);
+
+    const level = CS454.LEVELS.some(l => l.id === cs.level) ? cs.level : 'normal';
+    const flow = CS454.FLOW[cs.flow] ?? 1;
+    const impact = situation === 'single' ? (CS454.IMPACT[cs.surface] ?? CS454.IMPACT.poor) : 1;
+    const remQ = Math.max(0, Number(cs.remQ) || 0);
+
+    const lanes = all1Lanes(cw.right - cw.left, situation);
+    const n = lanes.n;
+    const given = Array.isArray(cs.laneFactors) && cs.laneFactors.length ? cs.laneFactors : CS454.LANE_FACTORS;
+    const factors = Array.from({ length: n }, (_, k) => Math.max(0, Number(given[Math.min(k, given.length - 1)]) || 0));
+    const orders = distinctOrders(factors);
+
+    // Side positions of a vehicle in its lane, and the lane pitch, in steps
+    const m = Math.max(0, Math.floor((lanes.width - ALL1_PATCH - ALL1_TRACK) / dy + TOL) + 1);
+    const wSteps = Math.round(lanes.width / dy);
+
+    // Best along the deck for each side position (found when first needed)
+    const key = situation + '|' + level + '|' + impact;
+    if (!A.best.has(key)) A.best.set(key, new Array(A.nPos).fill(null));
+    const cache = A.best.get(key);
+    const along = j => {
+      if (j < 0 || j >= A.nPos) return null;
+      if (!cache[j]) {
+        cache[j] = situation === 'single' ? all1Single(ctx, level, j, impact - 1) : all1Convoy(ctx, level, j);
+      }
+      return cache[j];
+    };
+    const T = j => { const r = along(j); return r ? flow * r.value : 0; };
+
+    let { placements, block } = lanePlacements(lanes, dy);
+    if (!block && placements.length * orders.length > 4e6) {
+      const R = Math.floor(lanes.remaining / dy + TOL);
+      placements = Array.from({ length: R + 1 }, (_, g) => Array.from({ length: n }, (_, k) => g * dy + k * lanes.width));
+      block = true;
+    }
+
+    const uCarriage = bandAdverse(ctx, cw.left, cw.right);
+
+    // Per lane position g (left edge at g steps): U, the values at its side
+    // positions, and the best of them
+    const laneCache = new Map();
+    const laneAt = g => {
+      let l = laneCache.get(g);
+      if (!l) {
+        const ya = cw.left + g * dy;
+        const t = new Float64Array(m);
+        let top = 0;
+        for (let o = 0; o < m; o++) { t[o] = T(g + o); if (t[o] > top) top = t[o]; }
+        l = { g, ya, yb: ya + lanes.width, U: bandAdverse(ctx, ya, ya + lanes.width), t, top };
+        laneCache.set(g, l);
+      }
+      return l;
+    };
+
+    const sortedF = factors.slice().sort((a, b) => b - a);
+    const tops = new Float64Array(n);
+    let f0 = new Float64Array(Math.max(1, m));
+    let f1 = new Float64Array(Math.max(1, m));
+
+    // Vehicles across the lanes for one order of factors: side positions
+    // o_k with (g_k + o_k) − (g_{k−1} + o_{k−1}) ≥ one lane width
+    const across = (ls, order, detail) => {
+      if (!m) return detail ? { value: 0, o: ls.map(() => -1) } : 0;
+
+      const back = detail ? [] : null;
+      for (let o = 0; o < m; o++) f0[o] = order[0] * ls[0].t[o];
+
+      for (let k = 1; k < ls.length; k++) {
+        const gap = ls[k].g - ls[k - 1].g - wSteps;
+        const from = detail ? new Int32Array(m) : null;
+        let bestV = -Infinity, bestO = -1, upto = -1;
+        for (let o = 0; o < m; o++) {
+          const lim = Math.min(m - 1, o + gap);
+          while (upto < lim) { upto++; if (f0[upto] > bestV) { bestV = f0[upto]; bestO = upto; } }
+          f1[o] = bestV + order[k] * ls[k].t[o];
+          if (from) from[o] = bestO;
+        }
+        if (back) back.push(from);
+        const swap = f0; f0 = f1; f1 = swap;
+      }
+
+      let value = -Infinity, last = -1;
+      for (let o = 0; o < m; o++) if (f0[o] > value) { value = f0[o]; last = o; }
+      if (!detail) return value;
+
+      const o = new Array(ls.length);
+      o[ls.length - 1] = last;
+      for (let k = ls.length - 1; k > 0; k--) o[k - 1] = back[k - 1][o[k]];
+      return { value, o };
+    };
+
+    let best = null;
+
+    for (const offsets of placements) {
+      const ls = offsets.map(off => laneAt(Math.round(off / dy)));
+      const rem = remQ * Math.max(0, uCarriage - ls.reduce((t, l) => t + l.U, 0));
+
+      // Bound: every lane at its best side position, best factors first
+      for (let k = 0; k < n; k++) tops[k] = ls[k].top;
+      tops.sort();
+      let bound = rem;
+      for (let k = 0; k < n; k++) bound += sortedF[k] * tops[n - 1 - k];
+      if (best && bound <= best.value + 1e-9) continue;
+
+      for (const order of orders) {
+        const value = rem + across(ls, order, false);
+        if (!best || value > best.value + 1e-9) best = { value, ls, order };
+      }
+    }
+
+    if (!best) return { value: 0, lanes: [], vehicles: [], laneInfo: lanes, block, remQ, impact, flow, level };
+
+    const { o } = across(best.ls, best.order, true);
+
+    // Lane numbers follow Table 5.9c: the largest factors first
+    const rank = best.ls.map((l, k) => k)
+      .sort((a, b) => best.order[b] - best.order[a] || best.ls[b].t[Math.max(0, o[b])] - best.ls[a].t[Math.max(0, o[a])]);
+    const number = new Array(n);
+    rank.forEach((k, r) => { number[k] = r + 1; });
+
+    const vehicles = [];
+    best.ls.forEach((l, k) => {
+      const factor = best.order[k];
+      if (o[k] < 0 || !(factor > 0)) return;
+      const j = l.g + o[k];
+      const r = along(j);
+      if (!r || !(r.value > 0)) return;
+
+      const y = A.yFirst + j * dy;
+      for (const { v, p } of r.vehicles) {
+        const info = {};
+        all1VehicleValue(A, A.lines[j], v, p, impact - 1, info);
+        const x0 = p * ctx.frame.dx;
+        vehicles.push({
+          ref: v.ref,
+          gvw: v.gvw,
+          lane: number[k],
+          factor,
+          travel: v.travel,
+          y,                               // left wheel centre
+          x0,
+          length: v.length,
+          axles: Array.from(v.P, (P, i) => {
+            const imp = i === info.critical ? impact : 1;
+            return { x: x0 + v.u[i], basic: P, impact: imp, P: P * imp * flow * factor };
+          }),
+        });
+      }
+    });
+
+    return {
+      value: best.value,
+      lanes: best.ls.map((l, k) => ({ number: number[k], ya: l.ya, yb: l.yb, q: 0, factor: best.order[k], tandem: null })),
+      vehicles,
+      laneInfo: lanes,
+      block,
+      remQ,
+      impact,
+      flow,
+      level,
+    };
+  }
+
+
+  // Wheels of ALL model 1 vehicles: [{ x, y, P, a, b }], P per wheel (kN)
+  function all1Wheels(vehicles) {
+    return vehicles.flatMap(v => v.axles.flatMap(a => [v.y, v.y + ALL1_TRACK]
+      .map(y => ({ x: a.x, y, P: a.P / 2, a: ALL1_PATCH, b: ALL1_PATCH }))));
+  }
+
+
+  // CS 454: the governing of ALL model 1 single vehicle, ALL model 1 convoy
+  // (each with the footway load that goes with traffic) and footways alone
+  function worstLoadingCS(ctx, loads) {
+    const cs = { ...CS454.DEFAULTS, ...(loads.cs454 || {}) };
+    const sense = ctx.sense;
+
+    const footOn = !!cs.footway;
+    const foot = footOn ? footwayAdverse(ctx) : 0;
+    const footWith = footOn ? Math.max(0, Number(cs.footWith) || 0) : 0;
+    const footAlone = footOn ? Math.max(0, Number(cs.footAlone) || 0) : 0;
+
+    const runs = {};
+    for (const sit of ['single', 'convoy']) {
+      if (cs[sit]) runs[sit] = worstALL1(ctx, cs, sit);
+    }
+
+    const groups = {};
+    let group = null, best = -Infinity, won = null;
+
+    for (const sit of ['single', 'convoy']) {
+      const name = CS454.SITUATIONS[sit].group;
+      if (!runs[sit]) { groups[name] = null; continue; }
+      const v = runs[sit].value + footWith * foot;
+      groups[name] = sense * v;
+      if (v > best + 1e-9) { best = v; group = name; won = sit; }
+    }
+
+    groups.Footway = footOn ? sense * footAlone * foot : null;
+    if (footOn && footAlone * foot > best + 1e-9) { best = footAlone * foot; group = 'Footway'; won = null; }
+    if (group === null) { group = 'Footway'; best = 0; }
+
+    const run = won ? runs[won] : null;
+    const any = runs.single || runs.convoy;
+
+    return {
+      sense,
+      standard: 'cs454',
+      group,
+      lanes: run ? run.lanes : [],
+      remainingQ: run ? run.remQ : 0,
+      footwayQ: run ? footWith : group === 'Footway' ? footAlone : 0,
+      axle: null,
+      crowdQ: 0,
+      laneInfo: run ? run.laneInfo : any ? any.laneInfo : null,
+      block: run ? run.block : false,
+      all1: run ? { situation: won, level: run.level, impact: run.impact, flow: run.flow, vehicles: run.vehicles } : null,
+      wheels: run ? all1Wheels(run.vehicles) : [],
+      groups,
+      value: sense * best,
+    };
+  }
+
+
   // All groups for one effect and sense; returns the governing arrangement
   function worstLoading(model, values, frame, sense, loads) {
     const ctx = makeContext(model, values, frame, sense);
+
+    if (loads.standard === 'cs454') return worstLoadingCS(ctx, loads);
 
     const lm1 = worstLM1(ctx, loads);
     const foot = loads.footway ? footwayAdverse(ctx) : 0;
@@ -5237,6 +5883,11 @@ const Engine = (() => {
       for (const w of svWheels(arr.sv)) {
         value += w.P * patchAverage(ctx, w.x, w.y, SV_PATCH, SV_PATCH, false);
       }
+    }
+
+    // CS 454 ALL model 1 vehicles
+    for (const w of arr.wheels || []) {
+      value += w.P * patchAverage(ctx, w.x, w.y, w.a, w.b, false);
     }
 
     return value;
@@ -5359,12 +6010,14 @@ const Engine = (() => {
       }
     }
 
-    // LM2 wheels (0.35 × 0.60 m) and special vehicle wheels (0.35 m square):
+    // LM2 wheels (0.35 × 0.60 m), special vehicle wheels (0.35 m square) and
+    // CS 454 vehicle wheels (0.3 m square):
     // P each, spread over the cells of the patch with the same fractional
     // weights the search averaged with
     const patches = [
       ...(arr.axle ? axleWheels(arr.axle).map(w => ({ ...w, a: LM2_PATCH_X, b: LM2_PATCH_Y })) : []),
       ...(arr.sv ? svWheels(arr.sv).map(w => ({ ...w, a: SV_PATCH, b: SV_PATCH })) : []),
+      ...(arr.wheels || []),
     ];
     if (patches.length) {
       for (const w of patches) {
@@ -5876,6 +6529,8 @@ const Engine = (() => {
     gridFrame,
     influenceGrid,
     notionalLanes,
+    CS454,
+    all1Lanes,
     worstLoading,
     applyArrangement,
     solveCase,
@@ -6014,8 +6669,17 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
 
 
   function defaultLoads() {
-    return JSON.parse(JSON.stringify(Engine.UK_NA_LOADS));
+    const loads = JSON.parse(JSON.stringify(Engine.UK_NA_LOADS));
+    loads.cs454 = defaultCS();
+    return loads;
   }
+
+  // CS 454 ALL model 1 values (used when loads.standard is 'cs454')
+  function defaultCS() {
+    return JSON.parse(JSON.stringify(Engine.CS454.DEFAULTS));
+  }
+
+  const isCS = () => state.loads.standard === 'cs454';
 
 
   const state = {
@@ -6173,6 +6837,76 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     $('svDaf').checked = l.sv.daf !== false;
     $('svBoth').checked = l.sv.both !== false;
     renderVehicleData();
+
+    const c = l.cs454;
+    $('csLevel').value = c.level;
+    $('csSurface').value = c.surface;
+    $('csFlow').value = c.flow;
+    $('csSingle').checked = !!c.single;
+    $('csConvoy').checked = !!c.convoy;
+    [1, 2, 3, 4].forEach(k => { $('csLF' + k).value = c.laneFactors[k - 1]; });
+    $('csRemQ').value = c.remQ;
+    $('csFootOn').checked = !!c.footway;
+    $('csFootWith').value = c.footWith;
+    $('csFootAlone').value = c.footAlone;
+    renderCSVehicles();
+    applyStandard();
+  }
+
+
+  // The Loading tab shows the cards of the chosen standard only
+  function applyStandard() {
+    const std = isCS() ? 'cs454' : 'en';
+
+    document.querySelectorAll('[data-std]').forEach(el => { el.hidden = el.dataset.std !== std; });
+    document.querySelectorAll('#stdSeg button').forEach(b => {
+      const on = b.dataset.stdChoice === std;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+
+    $('stdNote').textContent = std === 'cs454'
+      ? 'Assessment live loading to CS 454 (revision 0): ALL model 1, real vehicles of Table B.1. Results are nominal (characteristic) loads; apply γfL yourself or with the factor below.'
+      : 'Design loading to BS EN 1991-2 with the UK National Annex: LM1 to LM4 and the SV/SOV vehicles.';
+    $('btnResetLoads').textContent = std === 'cs454' ? 'Reset to CS 454' : 'Reset to UK NA';
+
+    const basis = std === 'cs454'
+      ? 'CS 454 ALL model 1 · grillage with influence surfaces'
+      : 'EN 1991-2 LM1–LM4 with UK NA · grillage with influence surfaces';
+    $('basisText').textContent = basis + ' · ';
+    $('basisWrap').title = basis + '. Keep a copy with Back up… in the settings menu';
+  }
+
+
+  // The chosen level's vehicles, from the engine's table, to check against
+  // Table B.1, and the factors that go with the chosen surface and flow
+  function renderCSVehicles() {
+    const C = Engine.CS454;
+    const c = state.loads.cs454;
+    const level = C.LEVELS.find(l => l.id === c.level) || C.LEVELS[0];
+    const list = C.VEHICLES.filter(v => v.level === level.id);
+    const nAx = Math.max(...list.map(v => v.axles.length));
+
+    let head = '<th>Ref</th><th>t</th><th>O1</th>';
+    for (let k = 1; k <= nAx; k++) head += `<th>W${k}</th>` + (k < nAx ? `<th>A${k}</th>` : '');
+    head += '<th>O2</th><th>Length</th>';
+
+    const rows = list.map(v => {
+      let tds = `<td>${esc(v.ref)}</td><td>${fmt(v.gvw, v.gvw % 1 ? 1 : 0)}</td><td>${fmt(v.o1, 2)}</td>`;
+      for (let k = 0; k < nAx; k++) {
+        const a = v.axles[k];
+        tds += `<td>${a ? fmt(a.P, 0) : ''}</td>`;
+        if (k < nAx - 1) tds += `<td>${a && v.axles[k + 1] ? fmt(v.axles[k + 1].u - a.u, 2) : ''}</td>`;
+      }
+      return `<tr>${tds}<td>${fmt(v.o2, 2)}</td><td>${fmt(v.length, 2)}</td></tr>`;
+    }).join('');
+
+    $('csVehBody').innerHTML = `<table class="svtab"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`;
+    $('csVehNote').textContent = `${level.label} · Table B.1`;
+
+    $('csFactorNote').textContent =
+      `Impact factor ${fmt(C.IMPACT[c.surface] ?? C.IMPACT.poor, 2)} on the critical axle (single vehicle; convoy 1.0, Table 5.9a) · ` +
+      `traffic flow factor ${fmt(C.FLOW[c.flow] ?? 1, 2)} (Table 5.9b)`;
   }
 
 
@@ -7123,8 +7857,47 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
       markStale();
     });
 
+    // CS 454 ALL model 1
+    $('stdSeg').addEventListener('click', e => {
+      const b = e.target.closest('button[data-std-choice]');
+      if (!b || b.dataset.stdChoice === (isCS() ? 'cs454' : 'en')) return;
+      state.loads.standard = b.dataset.stdChoice;
+      applyStandard();
+      markStale();
+    });
+
+    $('csLevel').innerHTML = Engine.CS454.LEVELS.map(l => `<option value="${l.id}">${l.label}</option>`).join('');
+    $('csLevel').addEventListener('change', e => {
+      const c = state.loads.cs454;
+      c.level = e.target.value;
+      // 5.16: the remaining area is loaded above 7.5 tonnes
+      c.remQ = (Engine.CS454.LEVELS.find(l => l.id === c.level) || {}).remaining ?? c.remQ;
+      $('csRemQ').value = c.remQ;
+      renderCSVehicles();
+      markStale();
+    });
+    for (const [id, key] of [['csSurface', 'surface'], ['csFlow', 'flow']]) {
+      $(id).addEventListener('change', e => {
+        state.loads.cs454[key] = e.target.value;
+        renderCSVehicles();
+        markStale();
+      });
+    }
+    for (const [id, key] of [['csSingle', 'single'], ['csConvoy', 'convoy'], ['csFootOn', 'footway']]) {
+      $(id).addEventListener('change', e => {
+        state.loads.cs454[key] = e.target.checked;
+        markStale();
+      });
+    }
+    [1, 2, 3, 4].forEach(k => bindNum('csLF' + k, v => state.loads.cs454.laneFactors[k - 1] = v));
+    bindNum('csRemQ',      v => state.loads.cs454.remQ = v);
+    bindNum('csFootWith',  v => state.loads.cs454.footWith = v);
+    bindNum('csFootAlone', v => state.loads.cs454.footAlone = v);
+
+    // Reset: the values of the standard on show; the other standard's stay
     $('btnResetLoads').addEventListener('click', () => {
-      state.loads = defaultLoads();
+      if (isCS()) state.loads.cs454 = defaultCS();
+      else state.loads = { ...defaultLoads(), cs454: state.loads.cs454, standard: 'en' };
       fillLoads();
       markStale();
     });
@@ -7254,6 +8027,21 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
         : 'Enter the carriageway edges.';
     }
     $('laneNoteL').textContent = 'Carriageway ' + $('laneNote').textContent;
+
+    // CS 454: the lanes of each ALL model 1 situation (5.10, Table 5.9a)
+    if (Number.isFinite(w) && w > 0) {
+      const part = sit => {
+        const lanes = Engine.all1Lanes(w, sit);
+        return `${sit === 'single' ? 'single vehicle' : 'convoy'}: ${lanes.n} lane${lanes.n > 1 ? 's' : ''} of ${fmt(lanes.width, 2)} m` +
+          (lanes.remaining > 1e-6 ? `, remaining area ${fmt(lanes.remaining, 2)} m` : '');
+      };
+      const text = `w = ${fmt(w, 2)} m → ${part('single')} · ${part('convoy')}`;
+      $('csLaneNote').textContent = 'Carriageway ' + text;
+      if (isCS()) $('laneNote').textContent = text;
+    }
+    else {
+      $('csLaneNote').textContent = 'Carriageway ' + $('laneNote').textContent;
+    }
   }
 
 
@@ -7305,6 +8093,20 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     if (!d.points.length && !d.sagEnvelope) problems.push('Add at least one point.');
 
     const l = state.loads;
+
+    if (isCS()) {
+      const c = l.cs454;
+      if (!c.single && !c.convoy && !c.footway) problems.push('CS 454: switch on a load situation (single vehicle or convoy) or the footway loading.');
+      if (!c.laneFactors.every(f => f >= 0)) problems.push('CS 454: lane factors must be zero or more.');
+      if (!(c.remQ >= 0)) problems.push('CS 454: the remaining area load must be zero or more.');
+      if (c.footway && !(c.footWith >= 0 && c.footAlone >= 0)) problems.push('CS 454: footway loads must be zero or more.');
+      const cwW = d.carriageway.right - d.carriageway.left;
+      if ((c.single || c.convoy) && cwW > 0 && cwW < Engine.CS454.TRACK + Engine.CS454.PATCH - 1e-9) {
+        problems.push(`CS 454: the carriageway is narrower than a vehicle (${fmt(Engine.CS454.TRACK + Engine.CS454.PATCH, 1)} m over the wheels).`);
+      }
+      return problems;
+    }
+
     if (l.lm2.on && !(l.lm2.Qak >= 0 && l.lm2.betaQ >= 0)) problems.push('LM2 needs Qak and βQ of zero or more.');
     if (l.crowd.on && !(l.crowd.q >= 0)) problems.push('LM4 needs a crowd load q of zero or more.');
     if (l.sv.on && !(l.sv.psiTS >= 0 && l.sv.psiUDL >= 0)) problems.push('LM3 needs ψ1 for TS and UDL of zero or more.');
@@ -7651,7 +8453,9 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
       const dp = p.effect === 'D' ? 2 : 1;
       const arr = r.arrangement;
 
-      const tandems = arr.axle
+      const tandems = arr.all1
+        ? all1Summary(arr.all1)
+        : arr.axle
         ? `LM2${arr.axle.wheels === 1 ? ' wheel' : ''} @ ${fmt(arr.axle.x, 1)}`
         : [
           ...(arr.sv ? [`${arr.sv.id} @ ${fmt(arr.sv.xFront, 1)}`] : []),
@@ -8039,7 +8843,10 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
       const a = d.carriageway.left;
       const w = d.carriageway.right - a;
       if (Number.isFinite(w) && w > 0) {
-        const lanes = Engine.notionalLanes(w);
+        // CS 454: the lanes of the single vehicle situation (3 m), or the
+        // convoy's (2.5 m) when only the convoy is run
+        const lanes = !isCS() ? Engine.notionalLanes(w)
+          : Engine.all1Lanes(w, state.loads.cs454.single || !state.loads.cs454.convoy ? 'single' : 'convoy');
         ctx.strokeStyle = C.lane;
         ctx.setLineDash([3, 4]);
         for (let k = 1; k < lanes.n || (k === lanes.n && lanes.remaining > 1e-6); k++) {
@@ -8485,7 +9292,9 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
 
       // Label at the left end
       ctx.fillStyle = C.labelBg;
-      const label = `Lane ${l.number} · ${fmt(l.q, 2)} kN/m²`;
+      const label = l.factor != null
+        ? `Lane ${l.number} · factor ${fmt(l.factor, 2)}`
+        : `Lane ${l.number} · ${fmt(l.q, 2)} kN/m²`;
       ctx.font = '600 11px ' + font;
       const w = ctx.measureText(label).width;
       const ly = (sy(l.ya) + sy(l.yb)) / 2;
@@ -8564,6 +9373,64 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
       ctx.textAlign = 'left';
     }
 
+    // CS 454 ALL model 1 vehicles: body outline, axle lines, wheel patches;
+    // the axle with the impact factor is drawn in the vehicle colour
+    if (arr.all1) {
+      const h = Engine.CS454.PATCH / 2;
+      const track = Engine.CS454.TRACK;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(sx(0), 0, sx(ext.x1) - sx(0), canvas.height);
+      ctx.clip();
+
+      for (const v of arr.all1.vehicles) {
+        ctx.strokeStyle = C.tandem;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 2]);
+        ctx.strokeRect(sx(v.x0), sy(v.y - h), sx(v.x0 + v.length) - sx(v.x0), sy(v.y + track + h) - sy(v.y - h));
+        ctx.setLineDash([]);
+
+        for (const a of v.axles) {
+          const col = a.impact > 1 ? C.vehicle : C.tandem;
+          ctx.strokeStyle = col;
+          ctx.fillStyle = col;
+          line(sx(a.x), sy(v.y), sx(a.x), sy(v.y + track));
+          for (const wy of [v.y, v.y + track]) {
+            const x0 = sx(a.x - h), y0 = sy(wy - h);
+            ctx.fillRect(x0, y0, Math.max(3, sx(a.x + h) - x0), Math.max(3, sy(wy + h) - y0));
+          }
+        }
+
+        // Direction of travel: a chevron inside the leading end of the body
+        const xf = sx(v.travel > 0 ? v.x0 + v.length - 0.35 : v.x0 + 0.35);
+        const yc = sy(v.y + track / 2);
+        const k = v.travel * 5;
+        ctx.strokeStyle = C.tandem;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(xf - k, yc - 5); ctx.lineTo(xf, yc); ctx.lineTo(xf - k, yc + 5);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Vehicle references, where the body is long enough on screen
+      ctx.font = '600 11px ' + font;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+      for (const v of arr.all1.vehicles) {
+        const xa = Math.max(0, v.x0), xb = Math.min(ext.x1, v.x0 + v.length);
+        const tw = ctx.measureText(v.ref).width;
+        if (xb <= xa || sx(xb) - sx(xa) < tw + 14) continue;
+        const tx = (sx(xa) + sx(xb)) / 2, ty = sy(v.y + track / 2);
+        ctx.fillStyle = C.labelBg;
+        ctx.fillRect(tx - tw / 2 - 3, ty - 7, tw + 6, 14);
+        ctx.fillStyle = C.tandem;
+        ctx.fillText(v.ref, tx, ty);
+      }
+      ctx.textAlign = 'left';
+    }
+
     // LM3 special vehicle: outline (3.0 m wide), axle lines, every wheel patch
     if (arr.sv) {
       const v = arr.sv;
@@ -8624,9 +9491,28 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
   }
 
 
+  // ALL model 1 vehicles in a few words: per lane, the single vehicle and
+  // its front axle, or how many vehicles the convoy has
+  function all1Summary(all1) {
+    const byLane = new Map();
+    for (const v of all1.vehicles) {
+      if (!byLane.has(v.lane)) byLane.set(v.lane, []);
+      byLane.get(v.lane).push(v);
+    }
+    const front = v => v.travel > 0 ? v.axles[v.axles.length - 1].x : v.axles[0].x;
+    return [...byLane.keys()].sort((a, b) => a - b).map(n => {
+      const vs = byLane.get(n);
+      return vs.length === 1
+        ? `L${n} ${esc(vs[0].ref)} @ ${fmt(front(vs[0]), 1)}`
+        : `L${n} ${vs.length} veh (${esc(vs.map(v => v.ref).join(''))})`;
+    }).join(', ') || '–';
+  }
+
+
   function describeSelection(result) {
     if (!result) {
       $('svLegend').hidden = true;
+      $('all1Legend').hidden = true;
       $('planTitle').textContent = 'Plan';
       $('arrLine').innerHTML = state.stale
         ? 'Inputs have changed since the last run. Press Run.'
@@ -8657,7 +9543,25 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
         `DAF ${v.daf ? 'on' : 'off'} (vehicle ${fmt(arr.svParts.vehicle * state.factor, dp)}, LM1 ${fmt(arr.svParts.lm1 * state.factor, dp)})`);
     }
 
-    if (arr.lanes.length) {
+    if (arr.all1) {
+      const a1 = arr.all1;
+      const C = Engine.CS454;
+      const level = (C.LEVELS.find(l => l.id === a1.level) || {}).label || a1.level;
+      parts.push(`${esc(level)}, ${a1.situation === 'single' ? `impact ${fmt(a1.impact, 2)} on the critical axle` : 'no impact'}, traffic flow factor ${fmt(a1.flow, 2)}`);
+
+      const ordered = [...arr.lanes].sort((a, b) => a.ya - b.ya);
+      parts.push(ordered.map(l => {
+        const vs = a1.vehicles.filter(v => v.lane === l.number);
+        const veh = vs.map(v => {
+          const front = v.travel > 0 ? v.axles[v.axles.length - 1].x : v.axles[0].x;
+          return `${esc(v.ref)} ${fmt(v.gvw, v.gvw % 1 ? 1 : 0)} t front axle at x ${fmt(front, 1)} ${v.travel > 0 ? '→' : '←'}`;
+        }).join(', ');
+        return `Lane ${l.number} y ${fmt(l.ya, 2)}–${fmt(l.yb, 2)}, factor ${fmt(l.factor, 2)}` +
+          (vs.length ? ` (wheels at y ${fmt(vs[0].y, 2)} and ${fmt(vs[0].y + C.TRACK, 2)}: ${veh})` : ' (empty)');
+      }).join(' · '));
+      parts.push(`remaining area ${fmt(arr.remainingQ, 2)} kN/m²`);
+    }
+    else if (arr.lanes.length) {
       const ordered = [...arr.lanes].sort((a, b) => a.ya - b.ya);
       parts.push(ordered.map(l =>
         `Lane ${l.number} y ${fmt(l.ya, 2)}–${fmt(l.yb, 2)}` +
@@ -8680,19 +9584,20 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
 
     if (arr.crowdQ) parts.push(`crowd ${fmt(arr.crowdQ, 1)} kN/m² on carriageway and footways`);
 
-    if (!arr.axle) parts.push('UDL on adverse areas only');
+    if (!arr.axle && (arr.remainingQ || arr.footwayQ || arr.crowdQ || arr.lanes.some(l => l.q))) parts.push('UDL on adverse areas only');
 
     let html = parts.join(' · ');
 
     // Every group's value, quietly, so the margin over the others shows
     if (arr.groups) {
-      html += '<div class="grp-line">' + ['gr1a', 'gr1b', 'gr3', 'gr4', 'gr5']
+      html += '<div class="grp-line">' + (arr.standard === 'cs454' ? Engine.CS454.GROUPS : ['gr1a', 'gr1b', 'gr3', 'gr4', 'gr5'])
         .map(g => `${g} ${arr.groups[g] == null ? '—' : fmt(arr.groups[g] * state.factor, dp)}`)
         .join(' · ') + '</div>';
     }
 
     $('arrLine').innerHTML = html;
     $('svLegend').hidden = !arr.sv;
+    $('all1Legend').hidden = !arr.all1;
   }
 
 
@@ -9210,7 +10115,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
       for (const l of arr.lanes) {
         const z = 0.02;
         addLine([P(0, l.ya, z), P(L, l.ya, z), P(L, l.yb, z), P(0, l.yb, z), P(0, l.ya, z)], C.lane);
-        addLabel(`Lane ${l.number}`, P(0, (l.ya + l.yb) / 2, 0), 'lane');
+        addLabel(l.factor != null ? `Lane ${l.number} · ${fmt(l.factor, 2)}` : `Lane ${l.number}`, P(0, (l.ya + l.yb) / 2, 0), 'lane');
 
         if (l.zone) {
           const xa = Math.max(0, l.zone.xa), xb = Math.min(L, l.zone.xb);
@@ -9264,6 +10169,35 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
 
         addLabel(wheels.length === 2 ? `LM2 ${fmt(arr.axle.Q, 0)} kN` : `LM2 wheel ${fmt(arr.axle.Q / 2, 0)} kN`,
           P(arr.axle.x, arr.axle.y, s * 0.5 + arrowLen), '');
+      }
+
+      // CS 454 ALL model 1 vehicles: every wheel on the deck, an arrow each
+      if (arr.all1) {
+        const pt = Engine.CS454.PATCH, track = Engine.CS454.TRACK, h = pt / 2;
+        const wheel = new THREE.BoxGeometry(pt, s * 0.5, pt);
+        const mats = [new THREE.MeshBasicMaterial({ color: C.tandem }), new THREE.MeshBasicMaterial({ color: C.vehicle })];
+        const arrowLen = s * 2.5;
+
+        for (const v of arr.all1.vehicles) {
+          for (const a of v.axles) {
+            if (!(a.x > -h && a.x < L + h)) continue;
+            const hot = a.impact > 1;
+            for (const wy of [v.y, v.y + track]) {
+              const m = new THREE.Mesh(wheel, mats[hot ? 1 : 0]);
+              m.position.copy(P(a.x, wy, s * 0.25));
+              scene.add(m);
+              scene.add(new THREE.ArrowHelper(new THREE.Vector3(0, -1, 0),
+                P(a.x, wy, s * 0.5 + arrowLen), arrowLen, hot ? C.vehicle : C.tandem, s * 1.0, s * 0.5));
+            }
+          }
+
+          const xa = Math.max(0, v.x0), xb = Math.min(L, v.x0 + v.length);
+          if (xb > xa) {
+            addLine([P(xa, v.y - h, 0.04), P(xb, v.y - h, 0.04), P(xb, v.y + track + h, 0.04),
+              P(xa, v.y + track + h, 0.04), P(xa, v.y - h, 0.04)], C.tandem);
+            addLabel(v.ref, P((xa + xb) / 2, v.y + track / 2, s * 0.5 + arrowLen), '');
+          }
+        }
       }
 
       // LM3 special vehicle: every wheel, an arrow each (on the deck only)
@@ -9487,17 +10421,28 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
 
 
   // Loading from a file: anything missing takes the UK NA default, so a file
-  // from before LM2 and LM4 opens with LM2 on and the crowd off
+  // from before LM2 and LM4 opens with LM2 on and the crowd off, and one from
+  // before CS 454 opens on EN 1991-2 with the CS 454 defaults behind it
   function normaliseLoads(loads) {
     const base = defaultLoads();
     const given = loads || {};
     const obj = v => (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
+    const cs = { ...base.cs454, ...obj(given.cs454) };
+    const C = Engine.CS454;
+    if (!C.LEVELS.some(l => l.id === cs.level)) cs.level = base.cs454.level;
+    if (!(cs.surface in C.IMPACT)) cs.surface = base.cs454.surface;
+    if (!(cs.flow in C.FLOW)) cs.flow = base.cs454.flow;
+    const lf = Array.isArray(cs.laneFactors) ? cs.laneFactors : [];
+    cs.laneFactors = base.cs454.laneFactors.map((f, k) => Number.isFinite(Number(lf[k])) && lf[k] !== null ? Number(lf[k]) : f);
+
     return {
       ...base,
       ...given,
       lm2: { ...base.lm2, ...obj(given.lm2) },
       crowd: { ...base.crowd, ...obj(given.crowd) },
       sv: { ...base.sv, ...obj(given.sv) },
+      standard: given.standard === 'cs454' ? 'cs454' : 'en',
+      cs454: cs,
     };
   }
 
