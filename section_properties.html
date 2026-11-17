@@ -2838,7 +2838,7 @@ select.cell {
    ========================================================================== */
 
 
-const APP_VERSION = 9;
+const APP_VERSION = 10;
 
 const KEY = 'secprops';
 
@@ -5280,6 +5280,89 @@ function readNumber(text) {
 }
 
 
+/* ----- Lengths typed and shown in inches ----- */
+//
+// Everything is stored in mm. With the Parts panel switched to inches,
+// the length boxes show inches and take them back, as fractions or
+// decimals: "7 1/2", "7-1/2", "3/8", "7.5", with or without a trailing
+// " or in. Returns inches, or NaN.
+
+const MM_PER_IN = 25.4;
+
+function parseInches(text) {
+
+  const s = String(text).trim().replace(/\s*(''|"|”|″|in\.?|inch(es)?)$/i, '').trim();
+
+  if (s === '') return NaN;
+
+  const m = s.match(/^([+-])?\s*(?:(\d+(?:\.\d+)?)(?:\s+|\s*-\s*))?(\d+)\s*\/\s*(\d+)$/);
+
+  if (m) {
+    const under = Number(m[4]);
+    if (!(under > 0)) return NaN;
+    const value = (m[2] ? Number(m[2]) : 0) + Number(m[3]) / under;
+    return m[1] === '-' ? -value : value;
+  }
+
+  return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(s) ? Number(s) : NaN;
+}
+
+
+// A length in mm as inches: a fraction when it sits on the 1/32 grid
+// ("7 1/2", "3/8"), otherwise decimals, so that a size which is not a
+// thirty-second is never shown as if it were.
+function inchText(mm) {
+
+  const v = Number(mm) / MM_PER_IN;
+
+  if (!Number.isFinite(v)) return '';
+
+  const sign = v < 0 ? '-' : '';
+  const a = Math.abs(v);
+  const n32 = Math.round(a * 32);
+
+  if (Math.abs(a * 32 - n32) > 1e-6) return String(Math.round(v * 1e4) / 1e4);
+
+  const whole = Math.floor(n32 / 32);
+  let top = n32 % 32;
+  let under = 32;
+
+  if (top === 0) return sign + whole;
+
+  while (top % 2 === 0) { top /= 2; under /= 2; }
+
+  return sign + (whole > 0 ? whole + ' ' : '') + top + '/' + under;
+}
+
+
+function inInches() {
+
+  return prefs.lengthUnit === 'in';
+}
+
+
+// The unit label, the text shown in a length box, and the mm read back.
+function lengthUnit() {
+
+  return inInches() ? 'in' : 'mm';
+}
+
+
+function lengthText(mm) {
+
+  return inInches() ? inchText(mm) : mm;
+}
+
+
+function readLength(text) {
+
+  if (!inInches()) return readNumber(text);
+
+  // 6 decimals of a mm keeps 0.55 in = 13.97 mm clear of rounding noise
+  return Math.round(parseInches(text) * MM_PER_IN * 1e6) / 1e6;
+}
+
+
 // Four significant figures, with thousands separators for big values.
 function fmtSig(v, sig = 4) {
 
@@ -5459,6 +5542,7 @@ let prefs = {
   sideW: 250,
   sideCollapsed: false,
   units: 'auto',
+  lengthUnit: 'mm',       // what the length boxes are typed in: 'mm' or 'in'
   showAxes: true,
   showDims: true,
   showMesh: false,
@@ -6141,7 +6225,13 @@ function renderMain() {
 
         '<section class="card">' +
           '<h3>Parts' +
-            '<span class="tools"><button class="btn sm primary" id="addPartBtn" aria-haspopup="menu">Add part' + ICON.caret + '</button></span>' +
+            '<span class="tools">' +
+              '<div class="seg sm" id="lengthSeg" role="group" aria-label="Type lengths in" title="Type lengths in mm or in inches (fractions such as 7 1/2 or 3/8 are fine). Results stay metric.">' +
+                '<button data-length="mm">mm</button>' +
+                '<button data-length="in">in</button>' +
+              '</div>' +
+              '<button class="btn sm primary" id="addPartBtn" aria-haspopup="menu">Add part' + ICON.caret + '</button>' +
+            '</span>' +
           '</h3>' +
           '<div class="card-body">' +
             '<div class="well parts-list" id="partsList"></div>' +
@@ -6193,6 +6283,7 @@ function renderMain() {
   renderMaterials();
   renderPointsEditor();
   renderUnitsSeg();
+  renderLengthSeg();
 
   recalc();
 
@@ -6239,6 +6330,16 @@ function renderBanner() {
     '</div>';
 
   $('#editHereBtn').addEventListener('click', editHereInstead);
+}
+
+
+function renderLengthSeg() {
+
+  for (const button of $$('#lengthSeg button')) {
+    const on = button.dataset.length === lengthUnit();
+    button.classList.toggle('on', on);
+    button.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
 }
 
 
@@ -6358,12 +6459,21 @@ function onPartsListClick(event) {
 }
 
 
+// A unit of 'mm' marks a length: it follows the mm / in switch.
 function partFieldHtml(key, label, value, unit, extra = '') {
+
+  const isLength = unit === 'mm';
+
+  if (isLength) {
+    unit = lengthUnit();
+    value = lengthText(value);
+  }
 
   return (
     '<div class="field' + (extra ? ' ' + extra : '') + '">' +
       '<label>' + esc(label) + '</label>' +
-      '<div class="inp"><input data-k="' + key + '" value="' + esc(value) + '" inputmode="decimal">' +
+      '<div class="inp"><input data-k="' + key + '" value="' + esc(value) + '"' + (isLength ? ' data-len' : '') +
+        ' inputmode="' + (isLength && inInches() ? 'text' : 'decimal') + '">' +
         (unit ? '<span class="unit">' + unit + '</span>' : '') +
       '</div>' +
     '</div>'
@@ -6435,7 +6545,7 @@ function renderPartEditor() {
     html +=
       '<div class="sub">Coordinates</div>' +
       '<div class="inp"><textarea class="mono" data-k="text" spellcheck="false">' + esc(part.params.text || '') + '</textarea></div>' +
-      '<div class="help">One <code>x, y</code> per line in mm (pasting two columns from a spreadsheet works). ' +
+      '<div class="help">One <code>x, y</code> per line in mm' + (inInches() ? ' (coordinates are always mm, whatever the mm / in switch says)' : '') + ' (pasting two columns from a spreadsheet works). ' +
         'A line saying <code>hole</code> starts a hole. Lines starting with <code>#</code> are ignored.</div>';
 
   } else {
@@ -6514,9 +6624,9 @@ function onPartEditorInput(event) {
     return;   // handled on "change"
   }
 
-  // Numbers: the dimensions (p.<key>), x, y and rot.
+  // Numbers: the dimensions (p.<key>), x, y and rot. Lengths may be in inches.
 
-  const value = readNumber(input.value);
+  const value = input.hasAttribute('data-len') ? readLength(input.value) : readNumber(input.value);
   const box = input.closest('.inp');
   const ok = Number.isFinite(value);
 
@@ -6781,13 +6891,13 @@ function renderPointsEditor() {
   box.innerHTML =
     '<div class="well">' +
       '<table class="table flat dense">' +
-        '<thead><tr><th>Name</th><th class="num">x mm</th><th class="num">y mm</th><th></th></tr></thead>' +
+        '<thead><tr><th>Name</th><th class="num">x ' + lengthUnit() + '</th><th class="num">y ' + lengthUnit() + '</th><th></th></tr></thead>' +
         '<tbody>' +
           points.map(p =>
             '<tr data-point="' + p.id + '">' +
               '<td><input class="cell" data-k="name" value="' + esc(p.name) + '"></td>' +
-              '<td><input class="cell num" data-k="x" value="' + esc(p.x) + '" inputmode="decimal"></td>' +
-              '<td><input class="cell num" data-k="y" value="' + esc(p.y) + '" inputmode="decimal"></td>' +
+              '<td><input class="cell num" data-k="x" value="' + esc(lengthText(p.x)) + '" inputmode="' + (inInches() ? 'text' : 'decimal') + '"></td>' +
+              '<td><input class="cell num" data-k="y" value="' + esc(lengthText(p.y)) + '" inputmode="' + (inInches() ? 'text' : 'decimal') + '"></td>' +
               '<td><button class="mini-btn danger" data-act="delete" title="Delete" aria-label="Delete">' + ICON.del + '</button></td>' +
             '</tr>'
           ).join('') +
@@ -6823,7 +6933,7 @@ function onPointsInput(event) {
     return;
   }
 
-  const value = readNumber(input.value);
+  const value = readLength(input.value);
   const ok = Number.isFinite(value);
 
   input.classList.toggle('bad', !ok);
@@ -7787,6 +7897,16 @@ function wireMain() {
     state.data.meshDensity = event.target.value;
     scheduleSave();
     scheduleMesh(0);
+  });
+
+  $('#lengthSeg').addEventListener('click', event => {
+    const button = event.target.closest('[data-length]');
+    if (!button) return;
+    prefs.lengthUnit = button.dataset.length;
+    savePrefs();
+    renderLengthSeg();
+    renderPartEditor();
+    renderPointsEditor();
   });
 
   $('#unitsSeg').addEventListener('click', event => {
