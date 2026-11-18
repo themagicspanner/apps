@@ -5480,15 +5480,6 @@ function parseInches(text) {
 }
 
 
-// Is the text in an inches box a sum, not just a size ("7 1/2", "3/8")?
-function isInchSum(text) {
-
-  const s = String(text).trim();
-
-  return isSum(s) && !/^[+-]?\s*(?:\d+(?:\.\d+)?(?:\s+|\s*-\s*))?\d+\s*\/\s*\d+\s*(''|"|”|″|in\.?|inch(es)?)?$/i.test(s);
-}
-
-
 // A length in mm as inches: a fraction when it sits on the 1/32 grid
 // ("7 1/2", "3/8"), otherwise decimals, so that a size which is not a
 // thirty-second is never shown as if it were.
@@ -5528,7 +5519,9 @@ function settleSum(input) {
   const inches = isLength && inInches();
   const text = input.value;
 
-  if (!(inches ? isInchSum(text) : isSum(text))) return;
+  // In inches every finished entry is tidied to the way sizes are shown
+  // ("10/8" and "1.25" both become "1 1/4"); in mm only a sum is replaced.
+  if (!inches && !isSum(text)) return;
 
   const value = isLength ? readLength(text) : readNumber(text);
 
