@@ -3272,7 +3272,7 @@ button {
             <div class="cv-bar">
               <span class="cv-hint">Scroll to zoom &middot; drag to pan &middot; drag a title to move &middot; drag a task by its handle to another card &middot; &#8943; for more</span>
               <button class="btn sm" id="cv-new">New project</button>
-              <button class="btn sm" id="cv-arrange" title="Line every project and phase up again">Arrange</button>
+              <button class="btn sm" id="cv-arrange" title="Lay every project and phase out again, to fill the window">Arrange</button>
               <button class="btn sm" id="cv-fit" title="Fit everything in view (F)">Fit all</button>
               <button class="btn sm" id="cv-zoom-out" title="Zoom out (-)" aria-label="Zoom out">&minus;</button>
               <button class="btn sm" id="cv-zoom-pct" title="Zoom to 100% (1)">100%</button>
@@ -4346,6 +4346,42 @@ const CanvasView = (() => {
     g.titleEl.style.left = (x0 - FP) + 'px';
     g.titleEl.style.top  = (y0 - FP) + 'px';
   }
+  // Lay frames out in rows: each frame, in order, joins the first row it fits
+  // on, so small projects fill the space beside large ones. The row width is
+  // the one that lets the whole canvas be shown largest in the window, so a
+  // wide window gets a wide layout. Returns an origin for each group.
+  function flowFrames(gs) {
+    const sz = gs.map(g => ({ w: g.b.x1 - g.b.x0 + 2 * FP, h: g.b.y1 - g.b.y0 + 2 * FP }));
+    const vw = Math.max(viewport.clientWidth - 2 * PAD, 200), vh = Math.max(viewport.clientHeight - 2 * PAD, 200);
+    const flow = wrap => {
+      const rows = [], at = [];
+      sz.forEach((s, i) => {
+        let row = rows.find(r => r.x + s.w <= wrap);
+        if (!row) { row = { x: 0, h: 0 }; rows.push(row); }
+        at[i] = { x: row.x, row };
+        row.x += s.w + FGAP; row.h = Math.max(row.h, s.h);
+      });
+      let y = 0, W = 0;
+      rows.forEach(r => { r.y = y; y += r.h + FGAP; W = Math.max(W, r.x - FGAP); });
+      return { at: at.map(a => ({ x: a.x, y: a.row.y })), W, H: y - FGAP + 34 };
+    };
+    // every width a run of neighbouring frames can add up to is a candidate
+    let best = null;
+    for (let i = 0; i < sz.length; i++) {
+      let w = -FGAP;
+      for (let j = i; j < sz.length; j++) {
+        w += sz[j].w + FGAP;
+        const f = flow(w);
+        const scale = Math.min(vw / f.W, vh / f.H);
+        if (!best || scale > best.scale + 1e-9) best = { scale, at: f.at };
+      }
+    }
+    return gs.map((g, i) => ({
+      x: Math.round(best.at[i].x - (g.b.x0 - FP)),
+      y: Math.round(best.at[i].y - (g.b.y0 - FP)),
+    }));
+  }
+
   function persist(store) { if (store === 'projects') save(); else saveState(); }
 
   function buildCard(g, c) {
@@ -4493,8 +4529,14 @@ const CanvasView = (() => {
       layoutBox(g);
     });
 
-    // Frames: a project on its own sits at the origin; on the all-projects
-    // canvas, frames never placed stack below the ones that have been.
+    // Frames: a project on its own sits at the origin. On the all-projects
+    // canvas, when nothing has been placed (first use, or Arrange) the frames
+    // flow into rows shaped to fill the window; otherwise frames never placed
+    // stack below the ones that have been.
+    if (all && !groups.some(g => okXY(g.origin))) {
+      flowFrames(groups).forEach((at, i) => { groups[i].origin = at; });
+      dirty.add('projects'); dirty.add('state');
+    }
     let nextY = null, left = 0;
     if (all) groups.forEach(g => {
       if (!okXY(g.origin)) return;
