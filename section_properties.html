@@ -1236,6 +1236,17 @@ body {
   .workspace > .col > * {
     flex: none;
   }
+
+  /* Inputs on the left (next to the sidebar), drawing and results on the
+     right. Only the two columns swap: stacked on a narrow screen, the
+     drawing stays on top. */
+  .main > .workspace {
+    grid-template-columns: minmax(340px, 1fr) minmax(0, 1.35fr);
+  }
+
+  .workspace > #editFs {
+    order: -1;
+  }
 }
 
 @media (max-width: 1150px) {
