@@ -4886,9 +4886,69 @@ function buildMesh(entries, density) {
     }
   });
 
-  // Split segments at any corner of another part lying on them.
+  // Where two outlines cross part way along (a void cutting through a
+  // plate, one part overlapping another), the crossing becomes a point of
+  // its own. Without it the two segments cannot both be edges of the
+  // mesh, the fence between the regions has a gap, and a whole part can
+  // be taken for void or for outside the section.
 
   const tolerance = 1e-9;
+
+  {
+    const boxes = segments.map(s => {
+      const [ax, ay] = points[s.a];
+      const [bx, by] = points[s.b];
+      return [Math.min(ax, bx), Math.max(ax, bx), Math.min(ay, by), Math.max(ay, by)];
+    });
+
+    const order = segments.map((s, i) => i).sort((i, j) => boxes[i][0] - boxes[j][0]);
+    const crossings = [];
+
+    for (let m = 0; m < order.length; m++) {
+
+      const i = order[m];
+      const s = segments[i];
+      const bi = boxes[i];
+      const [ax, ay] = points[s.a];
+      const rx = points[s.b][0] - ax;
+      const ry = points[s.b][1] - ay;
+
+      for (let k = m + 1; k < order.length; k++) {
+
+        const j = order[k];
+        const bj = boxes[j];
+
+        if (bj[0] > bi[1]) break;                       // sorted by xmin: no later one reaches back
+        if (bj[2] > bi[3] || bj[3] < bi[2]) continue;
+
+        const q = segments[j];
+
+        if (q.a === s.a || q.a === s.b || q.b === s.a || q.b === s.b) continue;
+
+        const [cx, cy] = points[q.a];
+        const qx = points[q.b][0] - cx;
+        const qy = points[q.b][1] - cy;
+        const cross = rx * qy - ry * qx;
+
+        // Parallel (or as good as): overlapping edges are dealt with below
+        if (Math.abs(cross) < 1e-12 * Math.hypot(rx, ry) * Math.hypot(qx, qy)) continue;
+
+        const t = ((cx - ax) * qy - (cy - ay) * qx) / cross;
+        const u = ((cx - ax) * ry - (cy - ay) * rx) / cross;
+
+        // Strictly inside both. A corner resting on the other edge is
+        // not a crossing: the next step splits the edge there.
+        if (t <= 1e-9 || t >= 1 - 1e-9 || u <= 1e-9 || u >= 1 - 1e-9) continue;
+
+        crossings.push([ax + t * rx, ay + t * ry]);
+      }
+    }
+
+    for (const [x, y] of crossings) pointId(x, y);
+  }
+
+  // Split segments at any corner of another part, or crossing, lying on them.
+
   const pieces = [];
 
   for (const s of segments) {
