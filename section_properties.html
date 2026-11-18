@@ -2873,7 +2873,7 @@ select.cell {
    ========================================================================== */
 
 
-const APP_VERSION = 11;
+const APP_VERSION = 12;
 
 const KEY = 'secprops';
 
@@ -5366,13 +5366,83 @@ function esc(text) {
 
 
 // A typed number, or NaN for an empty or bad entry.
+/* ----- Sums typed into number boxes ----- */
+//
+// Any number box takes simple arithmetic: + - * / and brackets, with ×
+// and ÷ as well ("533.1/2", "(300 - 2*15) / 2"). Works out the answer,
+// or NaN if the text is not a finished sum. No eval: a small parser.
+
+function evalSum(text) {
+
+  const src = String(text).replace(/[×✕]/g, '*').replace(/[÷]/g, '/').replace(/[−–]/g, '-').replace(/\s+/g, '');
+  let at = 0;
+
+  const number = () => {
+    const m = /^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?/i.exec(src.slice(at));
+    if (!m) return NaN;
+    at += m[0].length;
+    return Number(m[0]);
+  };
+
+  // factor: a number, a bracket, or either with a sign in front
+  const factor = () => {
+    if (src[at] === '-') { at++; return -factor(); }
+    if (src[at] === '+') { at++; return factor(); }
+    if (src[at] === '(') {
+      at++;
+      const v = sum();
+      if (src[at] !== ')') return NaN;
+      at++;
+      return v;
+    }
+    return number();
+  };
+
+  const term = () => {
+    let v = factor();
+    while (src[at] === '*' || src[at] === '/') {
+      const op = src[at++];
+      const w = factor();
+      v = op === '*' ? v * w : v / w;
+    }
+    return v;
+  };
+
+  function sum() {
+    let v = term();
+    while (src[at] === '+' || src[at] === '-') {
+      const op = src[at++];
+      const w = term();
+      v = op === '+' ? v + w : v - w;
+    }
+    return v;
+  }
+
+  // "3 4" is two numbers with nothing between them, not 34
+  if (src === '' || /[\d.]\s+[\d.]/.test(String(text))) return NaN;
+
+  const value = sum();
+
+  return at === src.length && Number.isFinite(value) ? value : NaN;
+}
+
+
+// Is this more than a plain number: something to work out and replace?
+function isSum(text) {
+
+  return /[-+*/×÷−–()]/.test(String(text).trim().replace(/^[-+−–]/, '').replace(/e[+-]?\d/gi, ''));
+}
+
+
 function readNumber(text) {
 
   const s = String(text).trim();
 
   if (s === '') return NaN;
 
-  return Number(s);
+  const plain = Number(s);
+
+  return Number.isFinite(plain) ? plain : evalSum(s);
 }
 
 
@@ -5400,7 +5470,22 @@ function parseInches(text) {
     return m[1] === '-' ? -value : value;
   }
 
-  return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(s) ? Number(s) : NaN;
+  if (/^[+-]?(\d+\.?\d*|\.\d+)$/.test(s)) return Number(s);
+
+  // A sum. A whole number, a space, then a fraction is still a mixed
+  // number ("7 1/2 + 3/8"); units may follow any of the numbers.
+  return evalSum(s
+    .replace(/(''|"|”|″|in\.?|inch(es)?)/gi, ' ')
+    .replace(/(\d+(?:\.\d+)?)\s+(\d+)\s*\/\s*(\d+)/g, '($1+$2/$3)'));
+}
+
+
+// Is the text in an inches box a sum, not just a size ("7 1/2", "3/8")?
+function isInchSum(text) {
+
+  const s = String(text).trim();
+
+  return isSum(s) && !/^[+-]?\s*(?:\d+(?:\.\d+)?(?:\s+|\s*-\s*))?\d+\s*\/\s*\d+\s*(''|"|”|″|in\.?|inch(es)?)?$/i.test(s);
 }
 
 
@@ -5428,6 +5513,44 @@ function inchText(mm) {
   while (top % 2 === 0) { top /= 2; under /= 2; }
 
   return sign + (whole > 0 ? whole + ' ' : '') + top + '/' + under;
+}
+
+
+// A sum left in a number box (on Enter, or on leaving the box) is
+// replaced by its answer, and the answer is what is kept: lengths to
+// 0.0001 mm (in inches: a fraction on the 1/32 grid, else 4 decimals),
+// other numbers to 6 decimals. Every number box has an inputmode.
+function settleSum(input) {
+
+  if (!input || input.tagName !== 'INPUT' || !input.hasAttribute('inputmode')) return;
+
+  const isLength = input.hasAttribute('data-len');
+  const inches = isLength && inInches();
+  const text = input.value;
+
+  if (!(inches ? isInchSum(text) : isSum(text))) return;
+
+  const value = isLength ? readLength(text) : readNumber(text);
+
+  if (!Number.isFinite(value)) return;        // unfinished: left as typed, marked red
+
+  const answer = inches ? inchText(value)
+               : String(Math.round(value * (isLength ? 1e4 : 1e6)) / (isLength ? 1e4 : 1e6));
+
+  if (answer === text) return;
+
+  input.value = answer;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+
+function initSums() {
+
+  document.addEventListener('change', event => settleSum(event.target));
+
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Enter') settleSum(event.target);
+  });
 }
 
 
@@ -6341,7 +6464,7 @@ function renderMain() {
         '<section class="card">' +
           '<h3>Parts' +
             '<span class="tools">' +
-              '<div class="seg sm" id="lengthSeg" role="group" aria-label="Type lengths in" title="Type lengths in mm or in inches (fractions such as 7 1/2 or 3/8 are fine). Results stay metric.">' +
+              '<div class="seg sm" id="lengthSeg" role="group" aria-label="Type lengths in" title="Type lengths in mm or in inches (fractions such as 7 1/2 or 3/8 are fine). Any number box also takes a sum, such as 533.1/2 or (300-2*15)/2. Results stay metric.">' +
                 '<button data-length="mm">mm</button>' +
                 '<button data-length="in">in</button>' +
               '</div>' +
@@ -7011,8 +7134,8 @@ function renderPointsEditor() {
           points.map(p =>
             '<tr data-point="' + p.id + '">' +
               '<td><input class="cell" data-k="name" value="' + esc(p.name) + '"></td>' +
-              '<td><input class="cell num" data-k="x" value="' + esc(lengthText(p.x)) + '" inputmode="' + (inInches() ? 'text' : 'decimal') + '"></td>' +
-              '<td><input class="cell num" data-k="y" value="' + esc(lengthText(p.y)) + '" inputmode="' + (inInches() ? 'text' : 'decimal') + '"></td>' +
+              '<td><input class="cell num" data-k="x" data-len value="' + esc(lengthText(p.x)) + '" inputmode="' + (inInches() ? 'text' : 'decimal') + '"></td>' +
+              '<td><input class="cell num" data-k="y" data-len value="' + esc(lengthText(p.y)) + '" inputmode="' + (inInches() ? 'text' : 'decimal') + '"></td>' +
               '<td><button class="mini-btn danger" data-act="delete" title="Delete" aria-label="Delete">' + ICON.del + '</button></td>' +
             '</tr>'
           ).join('') +
@@ -9631,6 +9754,7 @@ function wireShell() {
   });
 
   initFileDrop();
+  initSums();
 
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape') {
