@@ -1287,6 +1287,33 @@ fieldset.bare {
   gap: 6px;
 }
 
+/* A file dragged over the window (Open…) */
+.drop-hint {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(20, 30, 45, 0.35);
+  pointer-events: none;
+}
+
+.drop-hint[hidden] {
+  display: none;
+}
+
+.drop-hint div {
+  padding: 14px 20px;
+  border: 2px dashed var(--sp-accent);
+  border-radius: 8px;
+  background: var(--sp-chrome);
+  color: var(--sp-text);
+  font-weight: 600;
+  text-align: center;
+}
+
 .list-row {
   display: flex;
   align-items: center;
@@ -2629,7 +2656,9 @@ select.cell {
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.2C6.8 3.2 4.9 2.8 2 2.9v9.6c2.9-.1 4.8.3 6 1.3 1.2-1 3.1-1.4 6-1.3V2.9c-2.9-.1-4.8.3-6 1.3zM8 4.2v9.6"/></svg><span class="tb-label">Section tables</span>
     </button>
 
-    <!-- Settings: theme, and backup / restore of every project and section -->
+    <!-- Settings: theme, and backup / restore of every project and section.
+         (One section or one project is saved from its row in the sidebar,
+         and opened with Open… there.) -->
     <div class="settings" id="settings">
       <button class="icon-btn settings-btn" id="settings-btn" aria-haspopup="menu" aria-expanded="false"
               aria-controls="settingsMenu" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
@@ -2683,6 +2712,12 @@ select.cell {
 
 <!-- For Restore… in the settings menu -->
 <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+
+<!-- For Open… in the sidebar: section and project files -->
+<input type="file" id="openFile" accept=".json,application/json" multiple hidden>
+
+<!-- Shown while a file is dragged over the window -->
+<div class="drop-hint" id="dropHint" hidden><div>Drop to open: section and project files are added as copies</div></div>
 
 
 <div class="toasts" id="toasts"></div>
@@ -2838,7 +2873,7 @@ select.cell {
    ========================================================================== */
 
 
-const APP_VERSION = 10;
+const APP_VERSION = 11;
 
 const KEY = 'secprops';
 
@@ -5242,6 +5277,7 @@ const ICON = {
   edit:      svgIcon('<path d="M11.2 2.6l2.2 2.2L6 12.2l-3 .8.8-3z"/>'),
   duplicate: svgIcon('<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M3.5 10.5V4a1.5 1.5 0 0 1 1.5-1.5h5.5"/>'),
   del:       svgIcon('<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/>'),
+  save:      svgIcon('<path d="M8 2.5v7.5M5 7.2L8 10l3-2.8M3 13h10"/>'),
   up:        svgIcon('<path d="M4 10l4-4 4 4"/>'),
   down:      svgIcon('<path d="M4 6l4 4 4-4"/>'),
   search:    svgIcon('<circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4L14 14"/>'),
@@ -5956,6 +5992,7 @@ function renderSidebar() {
     head.innerHTML =
       '<button class="mini-btn" data-act="back" title="All projects" aria-label="All projects">' + ICON.back + '</button>' +
       '<span class="title" title="' + esc(project.name) + '">' + esc(project.name) + '</span>' +
+      '<button class="btn sm" data-act="open-file" title="Open a section or project file. It is added as a copy: nothing here is replaced.">Open…</button>' +
       '<button class="btn sm" data-act="new-doc">New</button>';
 
     const docs = [...state.docs.values()]
@@ -5975,6 +6012,7 @@ function renderSidebar() {
 
   head.innerHTML =
     '<span class="title">Projects</span>' +
+    '<button class="btn sm" data-act="open-file" title="Open a section or project file. It is added as a copy: nothing here is replaced.">Open…</button>' +
     '<button class="btn sm" data-act="new-project">New</button>';
 
   const projects = [...state.projects.values()]
@@ -5994,6 +6032,7 @@ function renderSidebar() {
         '<span class="name">' + esc(project.name) + '</span>' +
         '<span class="meta">' + count + '</span>' +
         '<span class="row-actions">' +
+          '<button class="mini-btn" data-act="save-project" title="Save this project and its sections to a file" aria-label="Save to a file">' + ICON.save + '</button>' +
           '<button class="mini-btn" data-act="rename-project" title="Rename" aria-label="Rename">' + ICON.edit + '</button>' +
           '<button class="mini-btn danger" data-act="delete-project" title="Delete" aria-label="Delete">' + ICON.del + '</button>' +
         '</span>' +
@@ -6014,6 +6053,7 @@ function docRowHtml(doc) {
       (elsewhere ? '<span class="lock-mark" title="Open for editing in another window"><span class="lock-dot"></span>other window</span>' : '') +
       (active && !state.hasLock ? '<span class="lock-mark">read only</span>' : '') +
       '<span class="row-actions">' +
+        '<button class="mini-btn" data-act="save-doc" title="Save this section to a file" aria-label="Save to a file">' + ICON.save + '</button>' +
         '<button class="mini-btn" data-act="rename-doc" title="Rename" aria-label="Rename">' + ICON.edit + '</button>' +
         '<button class="mini-btn" data-act="duplicate-doc" title="Duplicate" aria-label="Duplicate">' + ICON.duplicate + '</button>' +
         '<button class="mini-btn danger" data-act="delete-doc" title="Delete" aria-label="Delete">' + ICON.del + '</button>' +
@@ -6035,6 +6075,11 @@ async function onSidebarClick(event) {
     state.sideView = 'projects';
     saveWinState();
     renderSidebar();
+    return;
+  }
+
+  if (act === 'open-file') {
+    $('#openFile').click();
     return;
   }
 
@@ -6068,6 +6113,11 @@ async function onSidebarClick(event) {
 
     const id = projectRow.dataset.project;
     const project = state.projects.get(id);
+
+    if (act === 'save-project') {
+      saveProjectFile(id);
+      return;
+    }
 
     if (act === 'rename-project') {
       const name = await promptDialog('Rename project', 'Project name', project.name);
@@ -6108,6 +6158,11 @@ async function onSidebarClick(event) {
 
     const id = docRow.dataset.doc;
     const doc = state.docs.get(id);
+
+    if (act === 'save-doc') {
+      saveSectionFile(id);
+      return;
+    }
 
     if (act === 'rename-doc') {
       const name = await promptDialog('Rename section', 'Section name', doc.name);
@@ -8844,6 +8899,351 @@ function setStatus(text) {
 
 
 /* ==========================================================================
+   SECTION and PROJECT FILES — save one section or one project, open them
+
+   A section file:  { app, kind: 'section', version, exported,
+                      section: { name, created, updated, data } }
+   A project file:  { app, kind: 'project', version, exported,
+                      project: { name, created, updated },
+                      sections: [{ name, created, updated, data }] }
+
+   Files carry no identities. Opening one always ADDS: the section or
+   project gets a new id (and "Name (2)" if the name is taken), so nothing
+   in the browser is ever replaced. Putting a whole machine back as it
+   was is the job of Back up… / Restore… below, which does replace.
+
+   Results are not in the file; they are worked out again on opening.
+   ========================================================================== */
+
+const FILE_APP = 'Section Properties';
+
+
+function downloadJson(payload, fileName) {
+
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const link = document.createElement('a');
+
+  link.href = URL.createObjectURL(blob);
+  link.download = fileName;
+  link.click();
+
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+
+// A name that is safe as a file name everywhere: plain ASCII (some
+// browsers drop the whole name otherwise), so "×" becomes "x" and
+// accents are taken off, and nothing Windows, macOS or Linux objects to.
+function fileNameFor(name, kind) {
+
+  const base = String(name)
+    .replace(/×/g, 'x')
+    .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\x20-\x7e]+|[\\/:*?"<>|]+/g, '-')
+    .replace(/\s+/g, ' ').trim().replace(/^\.+|\.+$/g, '');
+
+  return (base || kind) + '.' + kind + '.json';
+}
+
+
+// The section as it is in storage, without its identity.
+function sectionForFile(doc) {
+
+  return { name: doc.name, created: doc.created, updated: doc.updated, data: clone(doc.data) };
+}
+
+
+function saveSectionFile(id) {
+
+  if (id === state.docId) flushSave();
+
+  const doc = Store.read(Store.docKey(id)) || state.docs.get(id);
+
+  if (!doc) return;
+
+  downloadJson({
+    app: FILE_APP,
+    kind: 'section',
+    version: APP_VERSION,
+    exported: new Date().toISOString(),
+    section: sectionForFile(doc),
+  }, fileNameFor(doc.name, 'section'));
+
+  toast('Saved "' + doc.name + '" to a file.');
+}
+
+
+function saveProjectFile(id) {
+
+  flushSave();
+  reloadAllFromStorage();
+
+  const project = state.projects.get(id);
+
+  if (!project) return;
+
+  const docs = [...state.docs.values()]
+    .filter(d => d.projectId === id)
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+
+  downloadJson({
+    app: FILE_APP,
+    kind: 'project',
+    version: APP_VERSION,
+    exported: new Date().toISOString(),
+    project: { name: project.name, created: project.created, updated: project.updated },
+    sections: docs.map(sectionForFile),
+  }, fileNameFor(project.name, 'project'));
+
+  toast('Saved "' + project.name + '" and its ' + docs.length + ' section' + (docs.length === 1 ? '' : 's') + ' to a file.');
+}
+
+
+// "Name", or "Name (2)", "Name (3)" … if that is taken.
+function freeName(name, taken) {
+
+  const base = String(name || '').trim() || 'Untitled';
+  const used = new Set(taken);
+
+  if (!used.has(base)) return base;
+
+  for (let n = 2; ; n++) {
+    if (!used.has(base + ' (' + n + ')')) return base + ' (' + n + ')';
+  }
+}
+
+
+function isSectionEntry(entry) {
+
+  return !!entry && typeof entry === 'object' &&
+    !!entry.data && typeof entry.data === 'object' && Array.isArray(entry.data.parts);
+}
+
+
+// Works out what a file holds:
+//   { projects: [{ name, created, sections: [entry] }], loose: [entry], newer }
+// loose sections belong to no project in the file. Returns { error } if
+// the file is not one of ours.
+function readFilePayload(payload) {
+
+  if (!payload || typeof payload !== 'object') return { error: 'is not a Section Properties file' };
+
+  const newer = Number(payload.version) > APP_VERSION ? Number(payload.version) : 0;
+
+  if (payload.kind === 'section') {
+    if (!isSectionEntry(payload.section)) return { error: 'has no section in it' };
+    return { projects: [], loose: [payload.section], newer };
+  }
+
+  if (payload.kind === 'project') {
+    if (!payload.project || !Array.isArray(payload.sections)) return { error: 'has no project in it' };
+    return {
+      projects: [{ name: payload.project.name, created: payload.project.created, sections: payload.sections.filter(isSectionEntry) }],
+      loose: [],
+      newer,
+    };
+  }
+
+  // A full backup: every project, with the sections that belong to it
+  if (Array.isArray(payload.projects) && Array.isArray(payload.docs)) {
+    const docs = payload.docs.filter(isSectionEntry);
+    const ids = new Set(payload.projects.filter(Boolean).map(p => p.id));
+    return {
+      backup: true,
+      projects: payload.projects.filter(Boolean).map(p => ({
+        name: p.name, created: p.created, sections: docs.filter(d => d.projectId === p.id),
+      })),
+      loose: docs.filter(d => !ids.has(d.projectId)),
+      newer,
+    };
+  }
+
+  return { error: 'is not a Section Properties file' };
+}
+
+
+function addProject(name, created) {
+
+  const now = new Date().toISOString();
+  const project = {
+    id: uid(),
+    name: freeName(name, [...state.projects.values()].map(p => p.name)),
+    created: created || now,
+    updated: now,
+  };
+
+  Store.write(Store.projectKey(project.id), project);
+  state.projects.set(project.id, project);
+
+  return project;
+}
+
+
+// Adds one section from a file to a project, as a new section.
+// Parts whose shape this version does not know are kept (they show an
+// error in the parts list) and their names are added to `unknown`.
+function addSectionCopy(entry, projectId, unknown) {
+
+  const now = new Date().toISOString();
+  const data = normaliseData(entry.data);
+
+  for (const part of data.parts) {
+    if (!SHAPES[part.shape]) unknown.push(part.name || part.shape || 'unnamed part');
+  }
+
+  const doc = {
+    id: uid(),
+    projectId,
+    name: freeName(entry.name, [...state.docs.values()].filter(d => d.projectId === projectId).map(d => d.name)),
+    created: entry.created || now,
+    updated: now,
+    data,
+  };
+
+  Store.write(Store.docKey(doc.id), doc);
+  state.docs.set(doc.id, doc);
+
+  return doc;
+}
+
+
+// Where a section with no project of its own goes: the project showing
+// in the sidebar, else the open section's, else one called "Imported".
+function projectForLooseSections() {
+
+  if (state.sideView === 'project' && state.projects.has(state.projectId)) return state.projects.get(state.projectId);
+
+  const open = state.docId && state.docs.get(state.docId);
+
+  if (open && state.projects.has(open.projectId)) return state.projects.get(open.projectId);
+
+  return [...state.projects.values()].find(p => p.name === 'Imported') || addProject('Imported');
+}
+
+
+async function openFiles(files) {
+
+  const problems = [];
+  const unknown = [];
+  let newer = 0;
+  let lastDoc = null;
+  let lastProject = null;
+  let sectionCount = 0;       // sections that came inside a project
+  let looseCount = 0;         // sections that came on their own
+  let projectCount = 0;
+
+  flushSave();
+  reloadAllFromStorage();
+
+  for (const file of files) {
+
+    let found;
+
+    try {
+      found = readFilePayload(JSON.parse(await file.text()));
+    } catch (err) {
+      found = { error: 'is not valid JSON' };
+    }
+
+    if (found.error) {
+      problems.push('"' + file.name + '" ' + found.error);
+      continue;
+    }
+
+    if (found.backup) {
+      const ok = await confirmDialog(
+        'Open a backup',
+        '"' + file.name + '" is a full backup. Add its ' + found.projects.length + ' project(s) here as copies? ' +
+        'To put everything back as it was instead, use Restore… in the settings menu.',
+        'Add as copies'
+      );
+      if (!ok) continue;
+    }
+
+    newer = Math.max(newer, found.newer);
+
+    for (const p of found.projects) {
+      lastProject = addProject(p.name, p.created);
+      projectCount++;
+      for (const entry of p.sections) { addSectionCopy(entry, lastProject.id, unknown); sectionCount++; }
+    }
+
+    if (found.loose.length) {
+      const target = projectForLooseSections();
+      for (const entry of found.loose) { lastDoc = addSectionCopy(entry, target.id, unknown); looseCount++; }
+    }
+  }
+
+  // Show what arrived: a lone section is opened, a project is listed
+  if (lastDoc && !projectCount) {
+    openDoc(lastDoc.id);
+  } else if (lastProject) {
+    state.projectId = lastProject.id;
+    state.sideView = 'project';
+    saveWinState();
+  }
+
+  renderSidebar();
+
+  const count = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+
+  if (projectCount || looseCount) {
+    toast('Added ' + [
+      projectCount ? count(projectCount, 'project') + ' with ' + count(sectionCount, 'section') : '',
+      looseCount ? count(looseCount, 'section') + (looseCount === 1 ? ': "' + lastDoc.name + '"' : '') : '',
+    ].filter(Boolean).join(', and ') + '.');
+  }
+
+  if (newer) {
+    toast('That file was saved by a newer version of this tool (v' + newer + '). Some of it may not be understood.', 'warn');
+  }
+
+  if (unknown.length) {
+    toast('Shape not known to this version, so not included in the results: ' + unknown.slice(0, 6).join(', ') +
+      (unknown.length > 6 ? ' and ' + (unknown.length - 6) + ' more' : '') + '.', 'warn');
+  }
+
+  for (const problem of problems) toast(problem + '.', 'fail');
+}
+
+
+// Dragging files over the window shows the hint; dropping opens them.
+function initFileDrop() {
+
+  const hint = $('#dropHint');
+  const hasFiles = event => !!event.dataTransfer && [...event.dataTransfer.types].includes('Files');
+  let depth = 0;
+
+  window.addEventListener('dragenter', event => {
+    if (!hasFiles(event)) return;
+    depth++;
+    hint.hidden = false;
+  });
+
+  window.addEventListener('dragleave', event => {
+    if (!hasFiles(event)) return;
+    depth = Math.max(0, depth - 1);
+    if (!depth) hint.hidden = true;
+  });
+
+  window.addEventListener('dragover', event => {
+    if (hasFiles(event)) event.preventDefault();
+  });
+
+  window.addEventListener('drop', event => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    depth = 0;
+    hint.hidden = true;
+    const files = [...event.dataTransfer.files];
+    if (files.length) openFiles(files);
+  });
+}
+
+
+
+
+/* ==========================================================================
    BACK UP and RESTORE
    ========================================================================== */
 
@@ -8881,6 +9281,11 @@ async function restore(file) {
     payload = JSON.parse(await file.text());
   } catch (err) {
     toast('That file is not valid JSON.', 'fail');
+    return;
+  }
+
+  if (payload && (payload.kind === 'section' || payload.kind === 'project')) {
+    toast('That is a ' + payload.kind + ' file, not a backup. Use Open… in the sidebar to add it.', 'fail');
     return;
   }
 
@@ -9158,6 +9563,14 @@ function wireShell() {
     event.target.value = '';
     if (file) restore(file);
   });
+
+  $('#openFile').addEventListener('change', event => {
+    const files = [...event.target.files];
+    event.target.value = '';
+    if (files.length) openFiles(files);
+  });
+
+  initFileDrop();
 
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape') {
