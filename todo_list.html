@@ -2374,6 +2374,13 @@ button {
   color: var(--sp-text);
   cursor: move;
 }
+/* A title is never wider than its frame: a long name is cut short with "…"
+   rather than running over the next project. Zoomed right out, the buttons
+   and count step aside so the name has the whole width. */
+.cv-world.cv-all .cv-frame-title { box-sizing: border-box; }
+.cv-frame-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cv-world.cv-far .cv-frame-title .cv-btn,
+.cv-world.cv-far .cv-frame-count { display: none; }
 .cv-frame-dot {
   flex: none;
   width: calc(10px * var(--cv-ts));
@@ -4305,7 +4312,10 @@ const CanvasView = (() => {
   function applyCam() {
     world.style.transform = 'translate(' + cam.x + 'px,' + cam.y + 'px) scale(' + cam.z + ')';
     world.style.setProperty('--cv-ts', clamp(0.8 / cam.z, 1, 4));
-    viewport.style.backgroundSize = (24 * cam.z) + 'px ' + (24 * cam.z) + 'px';
+    world.classList.toggle('cv-far', cam.z < 0.55);
+    let grid = 24 * cam.z;               // keep the dots from crowding when zoomed out
+    while (grid < 14) grid *= 2;
+    viewport.style.backgroundSize = grid + 'px ' + grid + 'px';
     viewport.style.backgroundPosition = cam.x + 'px ' + cam.y + 'px';
     pctBtn.textContent = Math.round(cam.z * 100) + '%';
   }
@@ -4345,6 +4355,7 @@ const CanvasView = (() => {
     });
     g.b = { x0, y0, x1, y1 };
     g.boxEl.style.cssText = 'left:' + (x0 - FP) + 'px;top:' + (y0 - FP) + 'px;width:' + (x1 - x0 + 2 * FP) + 'px;height:' + (y1 - y0 + 2 * FP) + 'px;';
+    g.titleEl.style.width = (x1 - x0 + 2 * FP) + 'px';
     g.titleEl.style.left = (x0 - FP) + 'px';
     g.titleEl.style.top  = (y0 - FP) + 'px';
   }
@@ -4480,14 +4491,16 @@ const CanvasView = (() => {
       const dot = document.createElement('span');
       dot.className = 'cv-frame-dot';
       const nm = document.createElement('span');
+      nm.className = 'cv-frame-name';
       nm.textContent = g.name;
+      nm.title = g.name;
       const cnt = document.createElement('span');
       cnt.className = 'cv-frame-count';
       cnt.textContent = g.count || '';
       g.titleEl.append(dot, nm, cnt);
       if (g.proj) {
         const p = g.proj;
-        nm.title = 'Double-click to edit';
+        nm.title = g.name + ' — double-click to edit';
         nm.addEventListener('dblclick', () => editProject(p.id));
         const addPhase = document.createElement('button');
         addPhase.className = 'cv-btn';
