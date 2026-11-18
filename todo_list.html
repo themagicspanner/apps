@@ -2449,6 +2449,29 @@ button {
 .cv-card .todo-item.dated .task-drag-handle { visibility: visible; cursor: grab; }
 .cv-card .todo-item-row:hover .task-drag-handle { color: var(--sp-line-ctrl); }
 
+/* Small quiet buttons in frame titles and card headers ("+ Phase", "⋯") */
+.cv-btn {
+  flex: none;
+  padding: 0 6px;
+  font: inherit;
+  font-size: 0.85em;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--sp-text-muted);
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.cv-btn:hover,
+.cv-btn:focus-visible { color: var(--sp-text); background: color-mix(in srgb, var(--sp-text) 10%, transparent); }
+.cv-card-hdr .cv-btn { margin: -2px -6px -2px 0; font-size: 1em; }
+
+.cv-menu { position: fixed; z-index: 600; }
+.cv-menu button.danger { color: var(--sp-red-text); }
+.cv-menu button.danger:hover,
+.cv-menu button.danger:focus-visible { color: #ffffff; background: var(--sp-red-text); }
+
 .cv-add {
   width: 100%;
   padding: 7px 12px;
@@ -3247,7 +3270,8 @@ button {
           <div id="cal-view" style="display:none;"></div>
           <div id="canvas-view" style="display:none;">
             <div class="cv-bar">
-              <span class="cv-hint">Scroll to zoom &middot; drag to pan &middot; drag a title to move &middot; drag a task by its handle to another card</span>
+              <span class="cv-hint">Scroll to zoom &middot; drag to pan &middot; drag a title to move &middot; drag a task by its handle to another card &middot; &#8943; for more</span>
+              <button class="btn sm" id="cv-new">New project</button>
               <button class="btn sm" id="cv-arrange" title="Line every project and phase up again">Arrange</button>
               <button class="btn sm" id="cv-fit" title="Fit everything in view (F)">Fit all</button>
               <button class="btn sm" id="cv-zoom-out" title="Zoom out (-)" aria-label="Zoom out">&minus;</button>
@@ -4243,6 +4267,8 @@ const CanvasView = (() => {
   let groups = [];        // what is on the canvas now
   let wantFit = false;
   let focusAddKey = null; // card whose "Add task" box takes the focus after a render
+  let shownKeys = null;   // frames on the canvas last time, to spot a new project
+  let menuEl = null;
 
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const okXY  = p => !!p && isFinite(p.x) && isFinite(p.y);
@@ -4261,7 +4287,7 @@ const CanvasView = (() => {
       const cards = [rest, ...subs.map(s => ({ key: p.id + '|' + s.id, name: s.name,
         projectId: p.id, subId: s.id, tasks: tasks.filter(i => i.subProjectId === s.id),
         get pos() { return s.canvas; }, set pos(v) { s.canvas = v; }, store: 'projects' }))];
-      return { key: p.id, name: p.name, color: p.color, count: tasks.length, cards,
+      return { key: p.id, name: p.name, color: p.color, count: tasks.length, cards, proj: p,
         get origin() { return p.canvas; }, set origin(v) { p.canvas = v; }, store: 'projects' };
     };
     if (activeProj) return [projGroup(activeProj)];
@@ -4336,6 +4362,16 @@ const CanvasView = (() => {
     cnt.className = 'cv-card-count';
     cnt.textContent = c.tasks.length || '';
     hdr.append(name, cnt);
+    if (c.subId) {
+      name.title = 'Double-click to rename';
+      name.addEventListener('dblclick', () => renamePhase(c.projectId, c.subId));
+      hdr.appendChild(menuButton('Phase actions', () => [
+        { text: 'Rename phase…', run: () => renamePhase(c.projectId, c.subId) },
+        'sep',
+        { text: 'Delete phase', danger: true, confirm: 'Confirm: tasks move to “No phase”',
+          run: () => deleteSubProject(c.projectId, c.subId) },
+      ]));
+    }
     el.appendChild(hdr);
 
     if (c.tasks.length) {
@@ -4408,6 +4444,26 @@ const CanvasView = (() => {
       cnt.className = 'cv-frame-count';
       cnt.textContent = g.count || '';
       g.titleEl.append(dot, nm, cnt);
+      if (g.proj) {
+        const p = g.proj;
+        nm.title = 'Double-click to edit';
+        nm.addEventListener('dblclick', () => editProject(p.id));
+        const addPhase = document.createElement('button');
+        addPhase.className = 'cv-btn';
+        addPhase.textContent = '+ Phase';
+        addPhase.title = 'Add a phase to this project';
+        addPhase.addEventListener('click', e => { e.stopPropagation(); newPhase(p.id); });
+        g.titleEl.append(addPhase, menuButton('Project actions', () => [
+          { text: 'Edit project…', run: () => editProject(p.id) },
+          { text: 'New phase', run: () => newPhase(p.id) },
+          { text: 'Open on its own canvas', run: () => setProjectFilter(p.id) },
+          ...((p.subProjects || []).length ? [{ text: p.phasesEnabled ? 'Disable phases' : 'Enable phases',
+            run: () => { p.phasesEnabled = !p.phasesEnabled; save(); window.render(); } }] : []),
+          'sep',
+          { text: 'Delete project', danger: true, confirm: 'Confirm: tasks move to Inbox',
+            run: () => deleteProject(p.id) },
+        ]));
+      }
       frame.append(g.boxEl, g.titleEl);
 
       // Cards that have never been placed join the end of the frame's top row
@@ -4463,13 +4519,114 @@ const CanvasView = (() => {
     if (dirty.has('projects')) { try { localStorage.setItem(STORE_PROJECTS, JSON.stringify(projects)); } catch {} }
     if (dirty.has('state')) saveState();
 
+    document.getElementById('cv-new').textContent = all ? 'New project' : 'New phase';
+
     if (wantFit) { wantFit = false; fit(); } else applyCam();
+
+    // A project that has just been added is brought into view
+    const keys = groups.map(g => g.key);
+    if (all && shownKeys && shownKeys.scope === key) {
+      const fresh = groups.find(g => !shownKeys.keys.includes(g.key));
+      if (fresh) reveal(fresh.boxEl);
+    }
+    shownKeys = { scope: key, keys };
 
     if (focusAddKey) {
       const card = groups.flatMap(g => g.cards).find(c => c.key === focusAddKey);
       focusAddKey = null;
       if (card) card.el.querySelector('.cv-add').focus({ preventScroll: true });
     }
+  }
+
+  // Pan just far enough that `el` is inside the viewport
+  function reveal(el) {
+    const v = viewport.getBoundingClientRect(), r = el.getBoundingClientRect(), m = 24;
+    let dx = 0, dy = 0;
+    if (r.right > v.right - m) dx = v.right - m - r.right;
+    if (r.left + dx < v.left + m) dx = v.left + m - r.left;
+    if (r.bottom > v.bottom - m) dy = v.bottom - m - r.bottom;
+    if (r.top + dy < v.top + m + 30) dy = v.top + m + 30 - r.top;
+    if (!dx && !dy) return;
+    cam.x += dx; cam.y += dy;
+    applyCam(); saveCam();
+  }
+
+  // ── Menus and the project / phase actions behind them ──
+  function closeMenu() {
+    if (!menuEl) return;
+    menuEl.remove(); menuEl = null;
+    document.removeEventListener('pointerdown', menuOutside, true);
+    document.removeEventListener('keydown', menuKey, true);
+  }
+  function menuOutside(e) { if (menuEl && !menuEl.contains(e.target)) closeMenu(); }
+  function menuKey(e) { if (e.key === 'Escape') { e.stopPropagation(); closeMenu(); } }
+  function openMenu(anchor, entries) {
+    closeMenu();
+    menuEl = document.createElement('div');
+    menuEl.className = 'menu cv-menu';
+    menuEl.setAttribute('role', 'menu');
+    entries.forEach(en => {
+      if (en === 'sep') {
+        const sep = document.createElement('div');
+        sep.className = 'menu-sep';
+        menuEl.appendChild(sep);
+        return;
+      }
+      const b = document.createElement('button');
+      b.setAttribute('role', 'menuitem');
+      b.textContent = en.text;
+      if (en.danger) b.className = 'danger';
+      b.addEventListener('click', e => {
+        e.stopPropagation();          // the app's click-outside handlers must not see this
+        if (en.confirm && !b.dataset.armed) { b.dataset.armed = '1'; b.textContent = en.confirm; return; }
+        closeMenu();
+        en.run();
+      });
+      menuEl.appendChild(b);
+    });
+    document.body.appendChild(menuEl);
+    const r = anchor.getBoundingClientRect();
+    menuEl.style.left = clamp(r.left, 8, window.innerWidth - menuEl.offsetWidth - 8) + 'px';
+    menuEl.style.top  = clamp(r.bottom + 4, 8, window.innerHeight - menuEl.offsetHeight - 8) + 'px';
+    document.addEventListener('pointerdown', menuOutside, true);
+    document.addEventListener('keydown', menuKey, true);
+    menuEl.querySelector('button').focus();
+  }
+  function menuButton(label, entries) {
+    const b = document.createElement('button');
+    b.className = 'cv-btn';
+    b.textContent = '⋯';
+    b.title = label;
+    b.setAttribute('aria-label', label);
+    b.setAttribute('aria-haspopup', 'menu');
+    b.addEventListener('click', e => { e.stopPropagation(); openMenu(b, entries()); });
+    return b;
+  }
+
+  const cardHdr = (projId, subId) =>
+    world.querySelector('.cv-card[data-key="' + CSS.escape(projId + '|' + subId) + '"] .cv-card-hdr');
+  function renamePhase(projId, subId) {
+    const hdr = cardHdr(projId, subId);
+    if (hdr) openSubProjEditPopover(projId, subId, hdr);
+  }
+  function editProject(projId) {
+    const g = groups.find(x => x.key === projId);
+    openProjPopover(projId, g && camKey === ALL_KEY ? g.titleEl : document.getElementById('cv-new'));
+  }
+  // A new phase gets its card straight away, with the name ready to type over
+  function newPhase(projId) {
+    const p = projects.find(x => x.id === projId);
+    if (!p) return;
+    if (!p.subProjects) p.subProjects = [];
+    p.phasesEnabled = true;
+    const sub = { id: uid(), name: 'New phase' };
+    p.subProjects.push(sub);
+    save();
+    window.render();
+    const hdr = cardHdr(projId, sub.id);
+    if (!hdr) return;
+    reveal(hdr.parentElement);
+    openSubProjEditPopover(projId, sub.id, hdr);
   }
 
   function arrange() {
@@ -4489,6 +4646,11 @@ const CanvasView = (() => {
     world    = document.getElementById('cv-world');
     pctBtn   = document.getElementById('cv-zoom-pct');
 
+    document.getElementById('cv-new').addEventListener('click', e => {
+      e.stopPropagation();
+      if (camKey === ALL_KEY) openProjPopover(null, e.currentTarget);
+      else newPhase(camKey);
+    });
     document.getElementById('cv-arrange').addEventListener('click', arrange);
     document.getElementById('cv-fit').addEventListener('click', fit);
     document.getElementById('cv-zoom-out').addEventListener('click', () => zoomBy(1 / 1.25));
@@ -4515,6 +4677,7 @@ const CanvasView = (() => {
     viewport.addEventListener('pointerdown', e => {
       if (e.button !== 0) return;
       const t = e.target;
+      if (t.closest('.cv-btn')) return;     // "+ Phase" and menu buttons
       const handle  = t.closest('.task-drag-handle');
       const cardEl  = t.closest('.cv-card');
       const frameEl = t.closest('.cv-frame');
