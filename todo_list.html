@@ -2475,6 +2475,11 @@ button {
 .cv-card-hdr .cv-btn { margin: -2px -6px -2px 0; font-size: 1em; }
 
 .cv-menu { position: fixed; z-index: 600; }
+/* A filter is on: the Filter button says so */
+#cv-filter.cv-on { color: var(--sp-accent-text, var(--sp-accent)); border-color: var(--sp-accent); }
+/* "Due this week only": cards with nothing due step back */
+.cv-card.cv-dim { opacity: 0.55; }
+.cv-card.cv-dim:hover, .cv-card.cv-dim:focus-within, .cv-card.cv-dim.cv-drop { opacity: 1; }
 .cv-menu button.danger { color: var(--sp-red-text); }
 .cv-menu button.danger:hover,
 .cv-menu button.danger:focus-visible { color: #ffffff; background: var(--sp-red-text); }
@@ -3278,6 +3283,8 @@ button {
           <div id="canvas-view" style="display:none;">
             <div class="cv-bar">
               <span class="cv-hint">Scroll to zoom &middot; drag to pan &middot; drag a title to move &middot; drag a task by its handle to another card &middot; &#8943; for more</span>
+              <button class="btn sm" id="cv-back" title="Back to the canvas of every project" style="display:none;">&larr; All projects</button>
+              <button class="btn sm" id="cv-filter" title="Choose what the canvas shows" aria-haspopup="menu">Filter &#9662;</button>
               <button class="btn sm" id="cv-new">New project</button>
               <button class="btn sm" id="cv-arrange" title="Lay everything out again" aria-haspopup="menu">Arrange &#9662;</button>
               <button class="btn sm" id="cv-fit" title="Fit everything in view (F)">Fit all</button>
@@ -4266,6 +4273,8 @@ const CanvasView = (() => {
   let st = {};
   try { st = JSON.parse(localStorage.getItem(STATE_KEY) || '{}') || {}; } catch { st = {}; }
   if (!st.cams || typeof st.cams !== 'object') st.cams = {};
+  // Canvas filters (the sidebar's "Due this week" and "active / all", on the canvas)
+  if (!st.filter || typeof st.filter !== 'object') st.filter = {};
   const saveState = () => { try { localStorage.setItem(STATE_KEY, JSON.stringify(st)); } catch {} };
 
   let viewport = null, world = null, pctBtn = null;
@@ -4286,11 +4295,17 @@ const CanvasView = (() => {
 
   // ── What goes on the canvas ──
   function buildGroups(vis, activeProj) {
+    const weekOnly = !!st.filter.week, activeOnly = !!st.filter.active;
+    if (weekOnly) vis = vis.filter(i => isThisWeek(i.deadline));
+    const open = items.filter(i => !i.done);
     const projGroup = p => {
       const tasks = vis.filter(i => i.projectId === p.id);
-      const subs = p.phasesEnabled ? (p.subProjects || []) : [];
-      const subIds = new Set(subs.map(s => s.id));
-      const rest = { key: p.id + '|', name: subs.length ? 'No phase' : 'Tasks', muted: subs.length > 0,
+      const allSubs = p.phasesEnabled ? (p.subProjects || []) : [];
+      const subIds = new Set(allSubs.map(s => s.id));
+      // "active only" leaves out phases with no open tasks, as the sidebar does
+      const openSubs = new Set(open.filter(i => i.projectId === p.id).map(i => i.subProjectId));
+      const subs = activeOnly ? allSubs.filter(s => openSubs.has(s.id)) : allSubs;
+      const rest = { key: p.id + '|', name: allSubs.length ? 'No phase' : 'Tasks', muted: allSubs.length > 0,
         projectId: p.id, subId: null, tasks: tasks.filter(i => !subIds.has(i.subProjectId)),
         get pos() { return p.canvasNone; }, set pos(v) { p.canvasNone = v; }, store: 'projects' };
       const cards = [rest, ...subs.map(s => ({ key: p.id + '|' + s.id, name: s.name,
@@ -4299,13 +4314,16 @@ const CanvasView = (() => {
       return { key: p.id, name: p.name, color: p.color, count: tasks.length, cards, proj: p,
         get origin() { return p.canvas; }, set origin(v) { p.canvas = v; }, store: 'projects' };
     };
-    if (activeProj) return [projGroup(activeProj)];
+    const dim = g => { if (weekOnly) g.cards.forEach(c => { c.dim = !c.tasks.length; }); return g; };
+    if (activeProj) return [dim(projGroup(activeProj))];
     const inboxTasks = vis.filter(i => !i.projectId || !projects.some(p => p.id === i.projectId));
     const inbox = { key: 'inbox', name: 'Inbox', color: '#59636e', count: inboxTasks.length,
       cards: [{ key: 'inbox|', name: 'Tasks', projectId: null, subId: null, tasks: inboxTasks,
         get pos() { return st.inboxCard; }, set pos(v) { st.inboxCard = v; }, store: 'state' }],
       get origin() { return st.inbox; }, set origin(v) { st.inbox = v; }, store: 'state' };
-    return [inbox, ...projects.map(projGroup)];
+    const openProjs = new Set(open.map(i => i.projectId));
+    const shown = activeOnly ? projects.filter(p => openProjs.has(p.id)) : projects;
+    return [inbox, ...shown.map(projGroup)].map(dim);
   }
 
   // ── Camera ──
@@ -4400,7 +4418,7 @@ const CanvasView = (() => {
 
   function buildCard(g, c) {
     const el = document.createElement('div');
-    el.className = 'cv-card';
+    el.className = 'cv-card' + (c.dim ? ' cv-dim' : '');
     el.dataset.key = c.key;
 
     const hdr = document.createElement('div');
@@ -4417,6 +4435,8 @@ const CanvasView = (() => {
       name.addEventListener('dblclick', () => renamePhase(c.projectId, c.subId));
       hdr.appendChild(menuButton('Phase actions', () => [
         { text: 'Rename phase…', run: () => renamePhase(c.projectId, c.subId) },
+        { text: 'Move earlier in lists', run: () => movePhase(c.projectId, c.subId, -1) },
+        { text: 'Move later in lists', run: () => movePhase(c.projectId, c.subId, 1) },
         'sep',
         { text: 'Delete phase', danger: true, confirm: 'Confirm: tasks move to “No phase”',
           run: () => deleteSubProject(c.projectId, c.subId) },
@@ -4513,6 +4533,8 @@ const CanvasView = (() => {
           { text: 'Open on its own canvas', run: () => setProjectFilter(p.id) },
           ...((p.subProjects || []).length ? [{ text: p.phasesEnabled ? 'Disable phases' : 'Enable phases',
             run: () => { p.phasesEnabled = !p.phasesEnabled; save(); window.render(); } }] : []),
+          { text: 'Move up in lists', run: () => moveInOrder(projects, p.id, -1) },
+          { text: 'Move down in lists', run: () => moveInOrder(projects, p.id, 1) },
           'sep',
           { text: 'Delete project', danger: true, confirm: 'Confirm: tasks move to Inbox',
             run: () => deleteProject(p.id) },
@@ -4618,6 +4640,8 @@ const CanvasView = (() => {
     if (dirty.has('state')) saveState();
 
     document.getElementById('cv-new').textContent = all ? 'New project' : 'New phase';
+    document.getElementById('cv-back').style.display = all ? 'none' : '';
+    document.getElementById('cv-filter').classList.toggle('cv-on', !!(st.filter.week || st.filter.active));
 
     if (wantFit) { wantFit = false; fit(); } else applyCam();
 
@@ -4701,6 +4725,26 @@ const CanvasView = (() => {
     return b;
   }
 
+  // The order of projects and phases in the sidebar, the lists and the pickers
+  // (not their places on the canvas, which Arrange takes from this order)
+  function moveInOrder(list, id, step) {
+    const i = list.findIndex(x => x.id === id), j = i + step;
+    if (i < 0 || j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]];
+    save();
+    window.render();
+  }
+  function movePhase(projId, subId, step) {
+    const p = projects.find(x => x.id === projId);
+    if (p && p.subProjects) moveInOrder(p.subProjects, subId, step);
+  }
+  function toggleFilter(name) {
+    st.filter[name] = !st.filter[name];
+    saveState();
+    shownKeys = null;               // frames coming back are not "new projects"
+    window.render();
+  }
+
   const cardHdr = (projId, subId) =>
     world.querySelector('.cv-card[data-key="' + CSS.escape(projId + '|' + subId) + '"] .cv-card-hdr');
   function renamePhase(projId, subId) {
@@ -4746,6 +4790,15 @@ const CanvasView = (() => {
     world    = document.getElementById('cv-world');
     pctBtn   = document.getElementById('cv-zoom-pct');
 
+    document.getElementById('cv-back').addEventListener('click', () => setProjectFilter(null));
+    document.getElementById('cv-filter').addEventListener('click', e => {
+      e.stopPropagation();
+      const tick = on => (on ? '✓ ' : '\u2003 ');
+      openMenu(e.currentTarget, [
+        { text: tick(st.filter.week) + 'Due this week only', run: () => toggleFilter('week') },
+        { text: tick(st.filter.active) + 'Hide projects and phases with no open tasks', run: () => toggleFilter('active') },
+      ]);
+    });
     document.getElementById('cv-new').addEventListener('click', e => {
       e.stopPropagation();
       if (camKey === ALL_KEY) openProjPopover(null, e.currentTarget);
