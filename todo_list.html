@@ -3272,7 +3272,7 @@ button {
             <div class="cv-bar">
               <span class="cv-hint">Scroll to zoom &middot; drag to pan &middot; drag a title to move &middot; drag a task by its handle to another card &middot; &#8943; for more</span>
               <button class="btn sm" id="cv-new">New project</button>
-              <button class="btn sm" id="cv-arrange" title="Lay every project and phase out again, to fill the window">Arrange</button>
+              <button class="btn sm" id="cv-arrange" title="Lay everything out again" aria-haspopup="menu">Arrange &#9662;</button>
               <button class="btn sm" id="cv-fit" title="Fit everything in view (F)">Fit all</button>
               <button class="btn sm" id="cv-zoom-out" title="Zoom out (-)" aria-label="Zoom out">&minus;</button>
               <button class="btn sm" id="cv-zoom-pct" title="Zoom to 100% (1)">100%</button>
@@ -4269,6 +4269,8 @@ const CanvasView = (() => {
   let focusAddKey = null; // card whose "Add task" box takes the focus after a render
   let shownKeys = null;   // frames on the canvas last time, to spot a new project
   let menuEl = null;
+  let arrangeMode = 'tiled';  // how frames are laid out when none has a place
+  let pendingCards = null;    // Arrange on a single project: lay its cards out this way
 
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const okXY  = p => !!p && isFinite(p.x) && isFinite(p.y);
@@ -4346,40 +4348,41 @@ const CanvasView = (() => {
     g.titleEl.style.left = (x0 - FP) + 'px';
     g.titleEl.style.top  = (y0 - FP) + 'px';
   }
-  // Lay frames out in rows: each frame, in order, joins the first row it fits
-  // on, so small projects fill the space beside large ones. The row width is
-  // the one that lets the whole canvas be shown largest in the window, so a
-  // wide window gets a wide layout. Returns an origin for each group.
-  function flowFrames(gs) {
-    const sz = gs.map(g => ({ w: g.b.x1 - g.b.x0 + 2 * FP, h: g.b.y1 - g.b.y0 + 2 * FP }));
-    const vw = Math.max(viewport.clientWidth - 2 * PAD, 200), vh = Math.max(viewport.clientHeight - 2 * PAD, 200);
+  // Lay rectangles (frames, or one project's cards) out in rows; returns a
+  // place for each. Each one, in order, joins the first row it fits on.
+  //   tall  — one column        wide — one row
+  //   tiled — the row width that lets everything be shown largest in the
+  //           window, so small ones fill the space beside large ones
+  // `gap` goes between neighbours; `head` is the extra height above each row
+  // that a title needs.
+  function flowRects(sz, mode, gap, head) {
     const flow = wrap => {
       const rows = [], at = [];
       sz.forEach((s, i) => {
         let row = rows.find(r => r.x + s.w <= wrap);
         if (!row) { row = { x: 0, h: 0 }; rows.push(row); }
         at[i] = { x: row.x, row };
-        row.x += s.w + FGAP; row.h = Math.max(row.h, s.h);
+        row.x += s.w + gap; row.h = Math.max(row.h, s.h);
       });
       let y = 0, W = 0;
-      rows.forEach(r => { r.y = y; y += r.h + FGAP; W = Math.max(W, r.x - FGAP); });
-      return { at: at.map(a => ({ x: a.x, y: a.row.y })), W, H: y - FGAP + 34 };
+      rows.forEach(r => { r.y = y; y += r.h + gap + head; W = Math.max(W, r.x - gap); });
+      return { at: at.map(a => ({ x: a.x, y: a.row.y })), W, H: y - gap };
     };
-    // every width a run of neighbouring frames can add up to is a candidate
+    if (mode === 'tall') return flow(0).at;
+    if (mode === 'wide') return flow(Infinity).at;
+    const vw = Math.max(viewport.clientWidth - 2 * PAD, 200), vh = Math.max(viewport.clientHeight - 2 * PAD, 200);
+    // every width a run of neighbours can add up to is a candidate
     let best = null;
     for (let i = 0; i < sz.length; i++) {
-      let w = -FGAP;
+      let w = -gap;
       for (let j = i; j < sz.length; j++) {
-        w += sz[j].w + FGAP;
+        w += sz[j].w + gap;
         const f = flow(w);
         const scale = Math.min(vw / f.W, vh / f.H);
         if (!best || scale > best.scale + 1e-9) best = { scale, at: f.at };
       }
     }
-    return gs.map((g, i) => ({
-      x: Math.round(best.at[i].x - (g.b.x0 - FP)),
-      y: Math.round(best.at[i].y - (g.b.y0 - FP)),
-    }));
+    return best ? best.at : [];
   }
 
   function persist(store) { if (store === 'projects') save(); else saveState(); }
@@ -4454,6 +4457,8 @@ const CanvasView = (() => {
       else wantFit = true;
     }
     const all = !activeProj;
+    const arrangeCards = pendingCards;
+    pendingCards = null;
     groups = buildGroups(vis, activeProj);
     const dirty = new Set();
 
@@ -4526,15 +4531,30 @@ const CanvasView = (() => {
       });
       g.el = frame;
       world.appendChild(frame);
+      if (!all && arrangeCards) {
+        const sz = g.cards.map(c => ({ w: c.at.w, h: c.el.offsetHeight }));
+        flowRects(sz, arrangeCards, GAP, 0).forEach((at, i) => {
+          const c = g.cards[i];
+          c.at = { x: Math.round(at.x), y: Math.round(at.y), w: c.at.w };
+          c.pos = { ...c.at };
+          c.el.style.left = c.at.x + 'px';
+          c.el.style.top = c.at.y + 'px';
+        });
+        dirty.add('projects');
+      }
       layoutBox(g);
     });
 
     // Frames: a project on its own sits at the origin. On the all-projects
     // canvas, when nothing has been placed (first use, or Arrange) the frames
-    // flow into rows shaped to fill the window; otherwise frames never placed
-    // stack below the ones that have been.
+    // are laid out afresh; otherwise frames never placed stack below the ones
+    // that have been.
     if (all && !groups.some(g => okXY(g.origin))) {
-      flowFrames(groups).forEach((at, i) => { groups[i].origin = at; });
+      const sz = groups.map(g => ({ w: g.b.x1 - g.b.x0 + 2 * FP, h: g.b.y1 - g.b.y0 + 2 * FP }));
+      flowRects(sz, arrangeMode, FGAP - 34, 34).forEach((at, i) => {
+        const g = groups[i];
+        g.origin = { x: Math.round(at.x - (g.b.x0 - FP)), y: Math.round(at.y - (g.b.y0 - FP)) };
+      });
       dirty.add('projects'); dirty.add('state');
     }
     let nextY = null, left = 0;
@@ -4554,6 +4574,29 @@ const CanvasView = (() => {
         g.origin = { ...g.at };
         dirty.add(g.store);
       }
+    });
+
+    // A frame that has grown (more tasks, or its cards re-arranged) may now
+    // sit on top of a neighbour: move the lower one down until it is clear.
+    if (all) {
+      const rect = g => ({ x0: g.at.x + g.b.x0 - FP, x1: g.at.x + g.b.x1 + FP,
+                           y0: g.at.y + g.b.y0 - FP - 34, y1: g.at.y + g.b.y1 + FP });
+      const done = [];
+      [...groups].sort((a, b) => rect(a).y0 - rect(b).y0 || rect(a).x0 - rect(b).x0).forEach(g => {
+        for (let hit = true; hit;) {
+          const r = rect(g);
+          const o = done.find(d => r.x0 < d.x1 && d.x0 < r.x1 && r.y0 < d.y1 && d.y0 < r.y1);
+          hit = !!o;
+          if (o) {
+            g.at.y += Math.round(o.y1 - r.y0 + FGAP - 34);
+            g.origin = { ...g.at };
+            dirty.add(g.store);
+          }
+        }
+        done.push(rect(g));
+      });
+    }
+    groups.forEach(g => {
       g.el.style.left = g.at.x + 'px';
       g.el.style.top = g.at.y + 'px';
     });
@@ -4671,7 +4714,9 @@ const CanvasView = (() => {
     openSubProjEditPopover(projId, sub.id, hdr);
   }
 
-  function arrange() {
+  function arrange(mode) {
+    arrangeMode = mode;
+    if (camKey !== ALL_KEY) pendingCards = mode;
     groups.forEach(g => {
       g.cards.forEach(c => { c.pos = null; });
       if (camKey === ALL_KEY) g.origin = null;
@@ -4693,7 +4738,14 @@ const CanvasView = (() => {
       if (camKey === ALL_KEY) openProjPopover(null, e.currentTarget);
       else newPhase(camKey);
     });
-    document.getElementById('cv-arrange').addEventListener('click', arrange);
+    document.getElementById('cv-arrange').addEventListener('click', e => {
+      e.stopPropagation();
+      openMenu(e.currentTarget, [
+        { text: 'Tall — one column', run: () => arrange('tall') },
+        { text: 'Wide — one row', run: () => arrange('wide') },
+        { text: 'Tiled — fill the window', run: () => arrange('tiled') },
+      ]);
+    });
     document.getElementById('cv-fit').addEventListener('click', fit);
     document.getElementById('cv-zoom-out').addEventListener('click', () => zoomBy(1 / 1.25));
     document.getElementById('cv-zoom-in').addEventListener('click', () => zoomBy(1.25));
