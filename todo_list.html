@@ -4520,8 +4520,8 @@ const CanvasView = (() => {
       g.titleEl.append(dot, nm, cnt);
       if (g.proj) {
         const p = g.proj;
-        nm.title = g.name + ' — double-click to edit';
-        nm.addEventListener('dblclick', () => editProject(p.id));
+        nm.title = g.name + ' — double-click to open on its own canvas';
+        nm.addEventListener('dblclick', () => setProjectFilter(p.id));
         const addPhase = document.createElement('button');
         addPhase.className = 'cv-btn';
         addPhase.textContent = '+ Phase';
