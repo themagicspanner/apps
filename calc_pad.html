@@ -2958,6 +2958,35 @@ sup {
 .toast.show {
   opacity: 1;
 }
+/* The whole-window target shown while a file is dragged over Calc pad. It takes no pointer
+   events, so the drag is still tracked by the window underneath. */
+.dropzone {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--panel) 78%, transparent);
+  pointer-events: none;
+}
+.dropzone[hidden] {
+  display: none;
+}
+.dropzone-box {
+  padding: 22px 34px;
+  border: 2px dashed var(--text);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+}
+@media print {
+  .dropzone {
+    display: none;
+  }
+}
 /* A toast with an action button (Undo) must be clickable */
 .toast.act {
   pointer-events: auto;
@@ -3774,6 +3803,8 @@ sup {
 </div>
 <!-- Status bar: the calc showing and how many are open; where the calcs are kept -->
 <footer class="status" id="statusBar"><span id="statusLeft">No calc open</span><span id="statusRight">Saved in this browser</span></footer>
+<!-- Shown while a file is dragged over the window -->
+<div class="dropzone" id="dropZone" hidden><div class="dropzone-box">Drop to open as a new calc</div></div>
 <!-- Confirm dialog (delete, restore) and toast messages -->
 <!-- The ring marks the button Enter presses: Create when naming, Cancel when confirming a delete -->
 <dialog id="nameDlg" class="dialog" aria-labelledby="nameTitle">
@@ -9197,18 +9228,86 @@ async function downloadFile(content, name, type) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
-// An opened file becomes a new calc in the current project.
-function openText(raw, name) {
+// An opened file becomes a new calc in the current project. With quiet set, nothing is said
+// here: the problem, if any, is returned for the caller to report (several files at once).
+function openText(raw, name, quiet) {
   try {
     const text = readCalcFile(raw).replace(/\r\n?/g, '\n');
     FHSidebar.createDoc(text, {
       autoName: true,
       fallbackName: name.replace(/\.calc\.(html|txt)$|\.(html?|txt|calc)$/i, '')
     });
-    toast('Opened ' + name + ' as a new calc');
+    if (!quiet) toast('Opened ' + name + ' as a new calc');
+    return null;
   } catch (e) {
-    toast(e.message);
+    if (!quiet) toast(e.message);
+    return e.message;
   }
+}
+
+/* ---- Drag and drop: files dropped anywhere on the window open as new calcs ----
+   Only a drag that carries files counts, so dragging text in the editor works as before.
+   Each file goes through the same door as the Open button and nothing is overwritten. */
+{
+  const zone = $('#dropZone');
+  const OPENABLE = /\.(html?|txt|calc)$/i;
+  const hasFiles = e => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+  // dragenter and dragleave fire for every element the pointer crosses, so they are counted.
+  let depth = 0;
+  const show = on => {
+    if (!on) depth = 0;
+    zone.hidden = !on;
+  };
+  window.addEventListener('dragenter', e => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    depth++;
+    if (!LIVE) show(true);
+  });
+  window.addEventListener('dragover', e => {
+    if (!hasFiles(e)) return;
+    // Without this the browser would leave Calc pad and show the dropped file instead.
+    e.preventDefault();
+    e.dataTransfer.dropEffect = LIVE ? 'none' : 'copy';
+  });
+  window.addEventListener('dragleave', e => {
+    if (!hasFiles(e)) return;
+    if (--depth <= 0) show(false);
+  });
+  window.addEventListener('drop', async e => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    show(false);
+    if (LIVE) return;
+    const files = [...e.dataTransfer.files];
+    if (!files.length) return;
+    let opened = 0,
+      lastName = '';
+    const problems = [];
+    for (const f of files) {
+      if (!OPENABLE.test(f.name)) {
+        problems.push(`Calc pad can\u2019t open ${f.name}. It opens its own .html files and plain text (.txt, .calc)`);
+        continue;
+      }
+      let raw;
+      try {
+        raw = await f.text();
+      } catch {
+        problems.push(`Couldn\u2019t read ${f.name}`);
+        continue;
+      }
+      const err = openText(raw, f.name, true);
+      if (err) problems.push(files.length > 1 ? `${f.name}: ${err}` : err);
+      else {
+        opened++;
+        lastName = f.name;
+      }
+    }
+    if (opened) fileHandle = null;
+    const done = opened === 1 ? `Opened ${lastName} as a new calc` : opened ? `Opened ${opened} files as new calcs` : '';
+    const bad = problems.length > 1 ? `${problems.length} files couldn\u2019t be opened` : problems[0] || '';
+    toast([done, bad].filter(Boolean).join('. '));
+  });
 }
 $('#fileIn').addEventListener('change', async e => {
   const f = e.target.files[0];
@@ -10758,7 +10857,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 43;
+const APP_VERSION = 44;
 $('#appVersion').textContent = 'v' + APP_VERSION;
 $('#appVersion').title = 'Calc pad version ' + APP_VERSION;
 
@@ -10869,7 +10968,7 @@ const REF_SECTIONS = [
         ['Control', 'Behaviour'],
         [
           ['Working selector', 'Working with units (default), Working as numbers, or Hide working. Controls how much of each calculation is shown on the sheet. Remembered in this browser.'],
-          ['Open', 'Opens an HTML calc sheet or a text file as a new calc in the current project (Ctrl+O).'],
+          ['Open', 'Opens an HTML calc sheet or a text file as a new calc in the current project (Ctrl+O). Dropping files onto the window does the same.'],
           ['Save', 'Saves the calc as an HTML sheet (Ctrl+S). The arrow beside it offers the file types: the calc sheet (.calc.html), the source only (.calc.txt, also Ctrl+Shift+S) and a live sheet (.live.html). Disabled when no calc is open.'],
           ['Print', 'Prints the sheet on A4 with the title block repeated on each page. Disabled when no calc is open.'],
           ['Syntax', 'Opens or closes the short syntax summary.'],
@@ -11780,7 +11879,8 @@ const REF_SECTIONS = [
         'An HTML file must be one saved by Calc pad. Any other HTML gives “That HTML file wasn’t saved from Calc pad”.',
         'Plain text is used as the source as it stands. Line endings are normalised.',
         'The calc is named from its ~@calc~ and ~@title~, else from the file name.',
-        'Opening never overwrites an existing calc.'
+        'Opening never overwrites an existing calc.',
+        'Files can also be dragged from a folder and dropped anywhere on the Calc pad window. Each one opens as a new calc in the current project, just as with Open, and several can be dropped at once. A file of another kind is refused: “Calc pad can’t open X. It opens its own .html files and plain text (.txt, .calc)”.'
       ]),
       H('Backup and restore'),
       UL([
