@@ -2311,6 +2311,67 @@ button {
 .canvas-only #proj-popover { visibility: visible; }
 .canvas-only .panel-main-resizer { display: none; }
 
+/* One toolbar: the list header's filters, the canvas tools and "New task"
+   are moved up into the title bar at startup (see setUpCanvasOnly), so the
+   two bars they came from are not needed. The tips go to the status bar. */
+.canvas-only .panel-right-top,
+.canvas-only .cv-bar,
+.canvas-only #cv-back,
+.canvas-only #show-filter-wrap > .ctl-label { display: none !important; }
+
+.cv-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.cv-tools .filter-sort-group { margin-right: 8px; }
+.cv-tools .new-task-trigger { margin-left: 8px; }
+.cv-tools .seg button,
+.cv-tools .btn {
+  min-height: 26px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+.status .cv-hint { flex: 1; padding: 0 16px; text-align: center; }
+
+/* Breadcrumb: "All projects › A9 Footbridge". The first part is the way back. */
+.cv-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-left: 14px;
+  border-left: 1px solid var(--sp-line);
+  font-size: var(--sp-size);
+  white-space: nowrap;
+}
+.cv-crumbs[hidden] { display: none; }
+.cv-crumb-here {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cv-crumb-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.cv-crumb-sep { color: var(--sp-text-muted); }
+.cv-crumbs button {
+  padding: 2px 6px;
+  margin: 0 -6px;
+  font: inherit;
+  color: var(--sp-accent-text, var(--sp-accent));
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.cv-crumbs button:hover,
+.cv-crumbs button:focus-visible { text-decoration: underline; background: color-mix(in srgb, var(--sp-text) 8%, transparent); }
+
 /* ==========================================================================
    CANVAS VIEW
    Projects as frames, phases as cards, on a zoomable, pannable canvas.
@@ -3151,6 +3212,7 @@ button {
     </button>
 
     <div class="brand"><a href="index.html">Todo</a><span class="ver" id="app-version"></span></div>
+    <nav class="cv-crumbs" id="cv-crumbs" aria-label="Where you are" hidden></nav>
     <div class="spacer"></div>
 
     <div class="settings" id="settings">
@@ -4673,6 +4735,7 @@ const CanvasView = (() => {
 
     document.getElementById('cv-new').textContent = all ? 'New project' : 'New phase';
     document.getElementById('cv-back').style.display = all ? 'none' : '';
+    if (CANVAS_ONLY) renderCrumbs(activeProj);
     document.getElementById('cv-filter').classList.toggle('cv-on', !!(st.filter.week || st.filter.active));
 
     if (wantFit) { wantFit = false; fit(); } else applyCam();
@@ -4690,6 +4753,34 @@ const CanvasView = (() => {
       focusAddKey = null;
       if (card) card.el.querySelector('.cv-add').focus({ preventScroll: true });
     }
+  }
+
+  // Canvas-only window: where you are, in the title bar
+  function renderCrumbs(activeProj) {
+    const nav = document.getElementById('cv-crumbs');
+    nav.innerHTML = '';
+    const here = document.createElement('span');
+    here.className = 'cv-crumb-here';
+    here.setAttribute('aria-current', 'page');
+    if (!activeProj) {
+      here.textContent = 'All projects';
+      nav.appendChild(here);
+      return;
+    }
+    const back = document.createElement('button');
+    back.textContent = 'All projects';
+    back.title = 'Back to the canvas of every project';
+    back.addEventListener('click', () => setProjectFilter(null));
+    const sep = document.createElement('span');
+    sep.className = 'cv-crumb-sep';
+    sep.textContent = '›';
+    sep.setAttribute('aria-hidden', 'true');
+    const dot = document.createElement('span');
+    dot.className = 'cv-crumb-dot';
+    dot.style.background = activeProj.color;
+    here.append(dot, document.createTextNode(activeProj.name));
+    here.title = activeProj.name;
+    nav.append(back, sep, here);
   }
 
   // Pan just far enough that `el` is inside the viewport
@@ -6579,6 +6670,23 @@ function markSaved() {
 }
 
 showVersion();
+
+// ── Canvas-only window: one toolbar ──────────────────────────────────────────
+// The filters, the canvas tools and "New task" move up into the title bar, so
+// the canvas gets the height the two bars below it used to take.
+function setUpCanvasOnly() {
+  const tools = document.createElement('div');
+  tools.className = 'cv-tools';
+  tools.append(
+    document.getElementById('filter-sort-group'),
+    ...document.querySelectorAll('.cv-bar > button'),
+    document.getElementById('task-trigger-wrap'),
+  );
+  document.getElementById('settings').before(tools);
+  document.getElementById('cv-crumbs').hidden = false;
+  document.getElementById('status-counts').after(document.querySelector('.cv-hint'));
+}
+if (CANVAS_ONLY) setUpCanvasOnly();
 
 load();
 initCal();
