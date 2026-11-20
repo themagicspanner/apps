@@ -2192,6 +2192,22 @@ kbd {
 /* Paper thumbnails: a dark-mode drop shadow instead of the faint light one */
 :root[data-theme="github-dark"] .page-thumb { box-shadow: 0 1px 3px rgba(1, 4, 9, 0.6); }
 
+
+/* ── Split panel ─────────────────────────────────────────────────────── */
+
+.split-rule {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+}
+
+.split-rule .inp { width: 150px; }
+.split-rule .inp input { text-align: right; font-family: var(--sp-font-mono); }
+
+.part-item { user-select: auto; }
+.part-item .file-name { color: var(--sp-text); }
+.part-item.over .file-meta { color: var(--sp-red-text); }
 </style>
 </head>
 <body>
@@ -2199,7 +2215,7 @@ kbd {
 <div class="app">
 
   <header class="titlebar">
-    <div class="brand">PDF Combiner<span class="ver">v5</span></div>
+    <div class="brand">PDF Combiner<span class="ver">v6</span></div>
     <div class="spacer"></div>
     <div class="settings" id="settings">
       <button class="icon-btn settings-btn" id="settings-btn" aria-haspopup="menu" aria-expanded="false"
@@ -2219,6 +2235,7 @@ kbd {
         <div class="tabs" role="tablist">
           <button class="tab on" role="tab" aria-selected="true"  data-panel="combine">Combine</button>
           <button class="tab"    role="tab" aria-selected="false" data-panel="edit">Edit document</button>
+          <button class="tab"    role="tab" aria-selected="false" data-panel="split">Split</button>
         </div>
 
         <div class="tab-panel">
@@ -2381,6 +2398,96 @@ kbd {
           </section>
 
 
+          <!-- ══════════════════════ SPLIT PANEL ══════════════════════ -->
+          <section class="panel" id="panel-split">
+
+            <div class="dropzone" id="splitDropzone">
+              <input type="file" id="splitInput" accept=".pdf">
+              <div class="dropzone-icon">
+                <svg width="24" height="24" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1" aria-hidden="true">
+                  <path d="M3 2h4v12H3zM9 2h4v12H9z"/>
+                </svg>
+              </div>
+              <div class="dropzone-label">Drop the PDF to split here</div>
+              <div class="dropzone-hint">break one large document into parts that fit a size or page limit</div>
+            </div>
+
+            <div class="stack" id="splitLoaded" style="display:none">
+
+              <section class="card">
+                <h3>
+                  <span class="file-icon">
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4" aria-hidden="true"><path d="M4 2h5l3 3v9H4z"/><path d="M9 2v3h3"/></svg>
+                  </span>
+                  <span class="h3-name" id="splitName">—</span>
+                  <span class="count" id="splitTotal">0 pages</span>
+                  <span class="spacer"></span>
+                  <button class="btn sm" id="splitChangeBtn">Change</button>
+                </h3>
+
+                <div class="card-body stack">
+
+                  <div class="split-rule">
+                    <div class="field">
+                      <label id="splitModeLabel">Each part must have</label>
+                      <div class="seg" id="splitMode" role="group" aria-labelledby="splitModeLabel">
+                        <button data-mode="size"  class="on" aria-pressed="true">A size limit</button>
+                        <button data-mode="pages" aria-pressed="false">A page limit</button>
+                        <button data-mode="parts" aria-pressed="false">Equal parts</button>
+                      </div>
+                    </div>
+
+                    <div class="field">
+                      <label for="splitValue" id="splitValueLabel">Largest size per part</label>
+                      <div class="inp">
+                        <input id="splitValue" type="text" inputmode="decimal" value="10" spellcheck="false" autocomplete="off">
+                        <span class="unit" id="splitUnit">MB</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <p class="hint" id="splitHint"></p>
+                </div>
+              </section>
+
+              <div class="field">
+                <label for="splitOutputName">Output filename</label>
+                <div class="inp">
+                  <input id="splitOutputName" type="text" value="split" spellcheck="false">
+                  <span class="unit">-part1.pdf</span>
+                </div>
+              </div>
+
+              <div class="actions">
+                <span class="ring"><button class="btn primary" id="splitBtn">Split PDF</button></span>
+              </div>
+
+              <div class="badge flash" id="splitStatus" role="status">
+                <span class="lamp"></span>
+                <span class="spinner" id="splitSpinner"></span>
+                <span id="splitStatusText"></span>
+              </div>
+
+              <section class="card" id="splitResults" style="display:none">
+                <h3>
+                  Parts
+                  <span class="count" id="splitPartCount">0</span>
+                  <span class="spacer"></span>
+                  <button class="btn sm" id="splitDownloadAll">Download all</button>
+                </h3>
+
+                <div class="card-body stack">
+                  <div class="well">
+                    <ul class="file-list" id="splitList"></ul>
+                  </div>
+                  <p class="hint">Parts follow the original page order — nothing is recompressed or dropped.</p>
+                </div>
+              </section>
+
+            </div>
+          </section>
+
+
         </div>
       </div>
     </main>
@@ -2494,7 +2601,12 @@ function updateStatusBar() {
   const el = document.getElementById('statusLeft');
   if (!el) return;
 
-  if (document.getElementById('panel-edit').classList.contains('active')) {
+  if (document.getElementById('panel-split').classList.contains('active')) {
+    if (!splitFile) { el.textContent = 'Split · no document open'; return; }
+    const parts = [splitFile.name, plural(splitPageCount, 'page'), fmtSize(splitFile.size)];
+    if (splitParts.length) parts.push(plural(splitParts.length, 'part'));
+    el.textContent = 'Splitting ' + parts.join(' · ');
+  } else if (document.getElementById('panel-edit').classList.contains('active')) {
     if (baseSrcId === null) { el.textContent = 'Edit document · no document open'; return; }
     const parts = [baseNameEl.textContent, plural(pages.length, 'page')];
     if (sources.size > 1) parts.push(plural(sources.size - 1, 'inserted file'));
@@ -3828,6 +3940,472 @@ function extractSelected() {
 
   buildPdf(chosen, name, 'extract', extractBtn);
 }
+
+
+// ═══════════════════════════════════════════════════════════════════════
+//  SPLIT MODE
+// ═══════════════════════════════════════════════════════════════════════
+//
+//  One document in, several smaller ones out, pages kept in order.
+//  Three rules for where the cuts go:
+//
+//      size   every part at most N MB
+//      pages  every part at most N pages
+//      parts  N parts with as near as possible the same page count
+//
+//  Each finished part is held in `splitParts`:
+//
+//      { name, from, to, bytes, over }
+//
+//  from / to are 1-based page numbers of the original. `over` marks a
+//  part that is a single page already bigger than the size limit.
+// ═══════════════════════════════════════════════════════════════════════
+
+const MB = 1024 * 1024;
+
+const SPLIT_MODES = {
+  size:  { label: 'Largest size per part',  unit: 'MB',    value: '10' },
+  pages: { label: 'Most pages per part',    unit: 'pages', value: '50' },
+  parts: { label: 'Number of parts',        unit: 'parts', value: '2'  }
+};
+
+let splitFile      = null;
+let splitDoc       = null;    // the document, opened with pdf-lib
+let splitPageCount = 0;
+let splitMode      = 'size';
+let splitParts     = [];
+let splitBusy      = false;
+
+const splitDropzone  = document.getElementById('splitDropzone');
+const splitInput     = document.getElementById('splitInput');
+const splitLoaded    = document.getElementById('splitLoaded');
+const splitNameEl    = document.getElementById('splitName');
+const splitTotalEl   = document.getElementById('splitTotal');
+const splitChangeBtn = document.getElementById('splitChangeBtn');
+const splitModeEl    = document.getElementById('splitMode');
+const splitValue     = document.getElementById('splitValue');
+const splitValueLbl  = document.getElementById('splitValueLabel');
+const splitUnit      = document.getElementById('splitUnit');
+const splitHint      = document.getElementById('splitHint');
+const splitOutput    = document.getElementById('splitOutputName');
+const splitBtn       = document.getElementById('splitBtn');
+const splitStatus    = document.getElementById('splitStatus');
+const splitSpinner   = document.getElementById('splitSpinner');
+const splitStatusTx  = document.getElementById('splitStatusText');
+const splitResults   = document.getElementById('splitResults');
+const splitPartCount = document.getElementById('splitPartCount');
+const splitList      = document.getElementById('splitList');
+const splitDlAll     = document.getElementById('splitDownloadAll');
+
+
+function splitFlash(msg, type) {
+  setFlash(splitStatus, splitSpinner, splitStatusTx, msg, type);
+}
+
+
+/** The number typed for the current rule, or null if it is not usable. */
+function splitNumber() {
+
+  const n = parseFloat(splitValue.value.replace(',', '.'));
+  if (!isFinite(n) || n <= 0) return null;
+
+  if (splitMode === 'size') return n;
+
+  return Number.isInteger(n) ? n : null;
+}
+
+
+/** Say, before any work is done, roughly what the rule will produce. */
+function renderSplitHint() {
+
+  const n = splitNumber();
+
+  if (n === null) {
+    splitHint.textContent = splitMode === 'size'
+      ? 'Enter a size in MB, for example 10.'
+      : 'Enter a whole number greater than zero.';
+    return;
+  }
+
+  if (splitMode === 'size') {
+
+    if (splitFile.size <= n * MB) {
+      splitHint.textContent = 'This document is already under ' + n + ' MB — it would come out as one part.';
+      return;
+    }
+
+    const guess = Math.ceil(splitFile.size / (n * MB));
+    splitHint.textContent =
+      'About ' + plural(guess, 'part') + '. Each part takes as many pages as fit under the limit; ' +
+      'a single page that is bigger than the limit gets a part to itself.';
+
+  } else if (splitMode === 'pages') {
+
+    const count = Math.ceil(splitPageCount / n);
+    const last  = splitPageCount - (count - 1) * n;
+
+    splitHint.textContent = count === 1
+      ? 'This document has no more than ' + plural(n, 'page') + ' — it would come out as one part.'
+      : plural(count, 'part') + ' — ' + plural(n, 'page') + ' each' +
+        (last !== n ? ', with ' + last + ' in the last one.' : '.');
+
+  } else {
+
+    if (n > splitPageCount) {
+      splitHint.textContent = 'There are only ' + plural(splitPageCount, 'page') + ' — choose ' + splitPageCount + ' parts or fewer.';
+      return;
+    }
+
+    const small = Math.floor(splitPageCount / n);
+    const extra = splitPageCount % n;
+
+    splitHint.textContent = plural(n, 'part') + ' of ' +
+      (extra ? small + '–' + (small + 1) : small) + ' pages each.';
+  }
+}
+
+
+function clearSplitResults() {
+  splitParts = [];
+  splitResults.style.display = 'none';
+  splitList.innerHTML = '';
+  clearFlash(splitStatus);
+  updateStatusBar();
+}
+
+
+function setSplitMode(mode) {
+
+  // Keep what was typed for each rule, so switching back restores it
+  SPLIT_MODES[splitMode].value = splitValue.value;
+  splitMode = mode;
+
+  splitModeEl.querySelectorAll('button').forEach(b => {
+    const on = b.dataset.mode === mode;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+
+  splitValueLbl.textContent = SPLIT_MODES[mode].label;
+  splitUnit.textContent     = SPLIT_MODES[mode].unit;
+  splitValue.value          = SPLIT_MODES[mode].value;
+
+  clearSplitResults();
+  renderSplitHint();
+}
+
+
+splitModeEl.addEventListener('click', e => {
+  const b = e.target.closest('button[data-mode]');
+  if (b && !splitBusy && b.dataset.mode !== splitMode) setSplitMode(b.dataset.mode);
+});
+
+splitValue.addEventListener('input', () => {
+  if (splitBusy) return;
+  clearSplitResults();
+  renderSplitHint();
+});
+
+
+/* ── Loading the document to split ───────────────────────────────────── */
+
+async function loadSplit(file) {
+
+  if (!isPdf(file) || splitBusy) return;
+
+  splitDropzone.style.display = 'none';
+  splitLoaded.style.display   = '';
+  splitNameEl.textContent     = file.name;
+  splitTotalEl.textContent    = '';
+  splitBtn.disabled           = true;
+
+  splitFlash('Reading document…', 'working');
+
+  try {
+    const doc = await PDFLib.PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: true });
+
+    splitFile      = file;
+    splitDoc       = doc;
+    splitPageCount = doc.getPageCount();
+
+    splitTotalEl.textContent = plural(splitPageCount, 'page') + ' · ' + fmtSize(file.size);
+    splitOutput.value        = stripExt(file.name);
+    splitBtn.disabled        = false;
+
+    clearSplitResults();
+    renderSplitHint();
+
+  } catch (err) {
+    closeSplit();
+    splitDropzone.style.display = 'block';
+    splitLoaded.style.display   = '';
+    splitLoaded.querySelectorAll(':scope > :not(#splitStatus)').forEach(el => el.hidden = true);
+    splitFlash('Could not read that PDF: ' + err.message, 'error');
+    console.error(err);
+  }
+}
+
+
+function closeSplit() {
+
+  splitFile      = null;
+  splitDoc       = null;
+  splitPageCount = 0;
+
+  clearSplitResults();
+
+  splitLoaded.querySelectorAll(':scope > [hidden]').forEach(el => el.hidden = false);
+  splitLoaded.style.display   = 'none';
+  splitDropzone.style.display = 'block';
+}
+
+
+splitDropzone.addEventListener('dragover', e => {
+  e.preventDefault();
+  splitDropzone.classList.add('drag-over');
+});
+
+splitDropzone.addEventListener('dragleave', () => splitDropzone.classList.remove('drag-over'));
+
+splitDropzone.addEventListener('drop', e => {
+  e.preventDefault();
+  splitDropzone.classList.remove('drag-over');
+
+  const f = [...e.dataTransfer.files].find(isPdf);
+  if (f) { closeSplit(); loadSplit(f); }
+
+  splitInput.value = '';
+});
+
+splitInput.addEventListener('change', () => {
+  const f = splitInput.files[0];
+  if (f) { closeSplit(); loadSplit(f); }
+  splitInput.value = '';
+});
+
+splitChangeBtn.addEventListener('click', () => {
+  if (!splitBusy) closeSplit();
+});
+
+
+/* ── Cutting ─────────────────────────────────────────────────────────── */
+
+/** Write `count` pages, starting at 0-based page `start`, as their own PDF. */
+async function makePart(start, count) {
+
+  const out    = await PDFLib.PDFDocument.create();
+  const copied = await out.copyPages(splitDoc, Array.from({ length: count }, (_, i) => start + i));
+
+  copied.forEach(p => out.addPage(p));
+  return out.save();
+}
+
+
+/** Cut into runs of the given page counts. */
+async function splitByCounts(counts) {
+
+  const parts = [];
+  let start = 0;
+
+  for (let i = 0; i < counts.length; i++) {
+
+    splitFlash(`Writing part ${i + 1} of ${counts.length}…`, 'working');
+
+    const bytes = await makePart(start, counts[i]);
+
+    parts.push({ from: start + 1, to: start + counts[i], bytes: bytes, over: false });
+    start += counts[i];
+  }
+
+  return parts;
+}
+
+
+/**
+ * Cut so that every part is at most `limit` bytes.
+ *
+ * A part's size cannot be added up from its pages — fonts and images
+ * shared between pages are stored once — so each part is found by trial:
+ * write a candidate run of pages, measure it, and move the cut. The next
+ * trial is scaled from the last measurement, which usually lands within
+ * a try or two; after a few misses it falls back to plain halving.
+ */
+async function splitBySize(limit) {
+
+  const parts = [];
+  const total = splitPageCount;
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+  let start = 0;
+  let perPage = splitFile.size / total;   // running guess at bytes per page
+
+  while (start < total) {
+
+    const left = total - start;
+
+    let lo = 1, hi = left;
+    let best  = null;    // biggest run found that fits
+    let alone = null;    // the first page on its own, if it was tried and is too big
+    let tries = 0;
+    let probe = clamp(Math.floor(limit / perPage), 1, left);
+
+    while (lo <= hi) {
+
+      splitFlash(`Part ${parts.length + 1}: trying pages ${start + 1}–${start + probe} of ${total}…`, 'working');
+
+      const bytes = await makePart(start, probe);
+      tries++;
+
+      if (bytes.length <= limit) {
+        best = { count: probe, bytes: bytes };
+        lo   = probe + 1;
+      } else {
+        if (probe === 1) alone = bytes;
+        hi = probe - 1;
+      }
+
+      if (lo > hi) break;
+
+      const scaled = Math.floor(probe * limit / bytes.length * 0.97);
+
+      probe = tries < 5 ? clamp(scaled, lo, hi) : Math.floor((lo + hi) / 2);
+    }
+
+    // Not even one page fits: it has to go out on its own, over the limit
+    if (!best) best = { count: 1, bytes: alone || await makePart(start, 1), over: true };
+
+    parts.push({ from: start + 1, to: start + best.count, bytes: best.bytes, over: !!best.over });
+
+    perPage = Math.max(1, best.bytes.length / best.count);
+    start  += best.count;
+  }
+
+  return parts;
+}
+
+
+splitBtn.addEventListener('click', async () => {
+
+  if (!splitDoc || splitBusy) return;
+
+  const n = splitNumber();
+
+  if (n === null || (splitMode === 'parts' && n > splitPageCount)) {
+    renderSplitHint();
+    splitFlash(splitHint.textContent, 'error');
+    return;
+  }
+
+  splitBusy         = true;
+  splitBtn.disabled = true;
+  clearSplitResults();
+
+  try {
+    let parts;
+
+    if (splitMode === 'size') {
+
+      parts = await splitBySize(Math.floor(n * MB));
+
+    } else if (splitMode === 'pages') {
+
+      const counts = [];
+      for (let left = splitPageCount; left > 0; left -= n) counts.push(Math.min(n, left));
+      parts = await splitByCounts(counts);
+
+    } else {
+
+      const small = Math.floor(splitPageCount / n);
+      const extra = splitPageCount % n;
+      parts = await splitByCounts(Array.from({ length: n }, (_, i) => small + (i < extra ? 1 : 0)));
+    }
+
+    // Number the files so they sort in order: part01 … part12
+    const base  = stripExt(splitOutput.value.trim()) || 'split';
+    const width = String(parts.length).length;
+
+    parts.forEach((p, i) => {
+      p.name = base + '-part' + String(i + 1).padStart(width, '0') + '.pdf';
+    });
+
+    splitParts = parts;
+    renderSplitParts();
+
+    const over = parts.filter(p => p.over).length;
+
+    if (over) {
+      splitFlash(plural(parts.length, 'part') + ' — ' + plural(over, 'single page') +
+                 ' could not be brought under the limit', 'error');
+    } else {
+      splitFlash('Split into ' + plural(parts.length, 'part') + ' — largest is ' +
+                 fmtSize(Math.max(...parts.map(p => p.bytes.length))), 'success');
+    }
+
+  } catch (err) {
+
+    splitFlash('Error: ' + err.message, 'error');
+    console.error(err);
+
+  } finally {
+    splitBusy         = false;
+    splitBtn.disabled = false;
+    updateStatusBar();
+  }
+});
+
+
+/* ── The finished parts ──────────────────────────────────────────────── */
+
+function renderSplitParts() {
+
+  splitList.innerHTML = '';
+  splitPartCount.textContent = splitParts.length;
+  splitResults.style.display = splitParts.length ? '' : 'none';
+
+  splitParts.forEach((part, i) => {
+
+    const li    = document.createElement('li');
+    const safe  = escapeHtml(part.name);
+    const count = part.to - part.from + 1;
+    const range = count === 1 ? 'Page ' + part.from : 'Pages ' + part.from + '–' + part.to;
+
+    li.className = 'file-item part-item' + (part.over ? ' over' : '');
+
+    li.innerHTML = `
+      <span class="file-index">${i + 1}</span>
+      <span class="file-icon">${ICON_FILE}</span>
+      <div class="file-info">
+        <div class="file-name" title="${safe}">${safe}</div>
+        <div class="file-meta">${range} · ${plural(count, 'page')} · ${fmtSize(part.bytes.length)}${part.over ? ' · over the limit' : ''}</div>
+      </div>
+      <button class="btn sm" data-part="${i}">Download</button>
+    `;
+
+    splitList.appendChild(li);
+  });
+}
+
+
+splitList.addEventListener('click', e => {
+  const b = e.target.closest('button[data-part]');
+  if (!b) return;
+  const part = splitParts[+b.dataset.part];
+  downloadPdf(part.bytes, part.name, 'part');
+});
+
+
+splitDlAll.addEventListener('click', async () => {
+
+  splitDlAll.disabled = true;
+
+  // Spaced out a little — browsers drop downloads fired all at once
+  for (const part of splitParts) {
+    downloadPdf(part.bytes, part.name, 'part');
+    await new Promise(r => setTimeout(r, 350));
+  }
+
+  splitDlAll.disabled = false;
+});
 
 
 // ── Settings menu (gear at the right end of the title bar) ────────────────
