@@ -2753,6 +2753,31 @@ body.canvas-mode #click-sync-pill { display: none; }
 }
 
 #qs-backdrop { align-items: flex-start; padding-top: 12vh; }
+
+/* Files dragged in from the desktop: says where they will land */
+#drop-hint {
+  position: fixed;
+  left: 50%;
+  bottom: 44px;
+  transform: translate(-50%, 6px);
+  max-width: min(520px, calc(100vw - 32px));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 8px 16px;
+  font-family: var(--ui);
+  font-size: 13px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--sp-accent, var(--border));
+  border-radius: var(--radius-lg);
+  box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+  opacity: 0;
+  transition: opacity .12s, transform .12s;
+  pointer-events: none;
+  z-index: 600;
+}
+#drop-hint.show { opacity: 1; transform: translate(-50%, 0); }
 .qs-box {
   width: 520px;
   max-width: calc(100vw - 32px);
@@ -3014,7 +3039,7 @@ body.canvas-mode #click-sync-pill { display: none; }
         <span class="pane-header-label" id="cv-title">Canvas</span>
         <button type="button" id="cv-proj-color" title="Project colour" aria-label="Project colour" hidden></button>
         <button type="button" id="cv-proj-menu" title="Project actions" aria-label="Project actions" hidden>&#8943;</button>
-        <span class="cv-hint">Scroll to zoom &middot; drag to pan &middot; drag a title to move &middot; double-click a document to edit, or empty space to add</span>
+        <span class="cv-hint">Scroll to zoom &middot; drag to pan &middot; drag a title to move &middot; double-click a document to edit, or empty space to add &middot; drop in .md files</span>
         <div class="pane-toolbar">
           <div class="seg" id="cv-scope" role="group" aria-label="What the canvas shows">
             <button type="button" data-scope="project" title="Only the documents of the current project">This project</button>
@@ -3172,6 +3197,7 @@ body.canvas-mode #click-sync-pill { display: none; }
 </div>
 
 <div id="toast"></div>
+<div id="drop-hint" aria-hidden="true"></div>
 
 <script>
 const editor = document.getElementById('editor');
@@ -5388,6 +5414,12 @@ var FHSidebar = (function() {
   // Accepts both single-project ('md-editor-project') and full-backup
   // ('md-editor-backup') envelopes. For a backup, imports every contained
   // project and returns {backup: true, imported: n}.
+  // An id no other record in the list has (several can be made in one millisecond)
+  function _freshId(list) {
+    var n = Date.now();
+    while (list.some(function(x){ return x.id === String(n); })) n++;
+    return String(n);
+  }
   function _importProject(envelope) {
     if (!envelope || typeof envelope !== 'object') throw new Error('Not a JSON object');
     if (envelope.format === 'md-editor-backup') return _importBackup(envelope);
@@ -5994,19 +6026,27 @@ var FHSidebar = (function() {
       });
     },
     createProject: function(name, canvas) {
-      var p = {id:Date.now().toString(), name:name};
+      var p = {id:_freshId(projects), name:name};
       if (canvas) p.canvas = { x: Math.round(canvas.x), y: Math.round(canvas.y) };
       projects.push(p);
       _saveProjectRecord(p);
       renderProjectList();
       return p;
     },
-    createDoc: function(projectId, name, canvas) {
+    // content (optional): the document's Markdown, for one made from a file.
+    // Such a document is only kept if it could be stored: null means storage is full.
+    createDoc: function(projectId, name, canvas, content) {
       if (!projects.some(function(p){ return p.id === projectId; })) return null;
-      var doc = {id:Date.now().toString(), name:name, projectId:projectId, createdAt:new Date().toISOString(), data:{}};
+      var doc = {id:_freshId(docs), name:name, projectId:projectId, createdAt:new Date().toISOString(), data:{}};
       if (canvas) doc.canvas = { x: Math.round(canvas.x), y: Math.round(canvas.y), w: Math.round(canvas.w) };
-      docs.push(doc);
-      _saveDocRecord(doc);
+      if (typeof content === 'string') {
+        doc.data.content = content;
+        try { localStorage.setItem(_kDoc(doc.id), JSON.stringify(doc)); } catch(e) { return null; }
+        docs.push(doc);
+      } else {
+        docs.push(doc);
+        _saveDocRecord(doc);
+      }
       renderProjectList();
       if (activeProjectId) renderDocList();
       return doc;
@@ -7041,6 +7081,125 @@ var CanvasView = (function () {
   });
 
   window.addEventListener('pagehide', saveCam);
+
+  // ── Files dragged in from the desktop ─────────────────────────────────────
+  // A .md or .txt file becomes a new document (never replaces one): in the
+  // project it is dropped on, or in a new project when dropped on empty canvas.
+  // A project or backup .json goes through the usual import.
+  var dropHint = document.getElementById('drop-hint');
+  var TEXT_FILE = /\.(md|markdown|mdown|mkd|txt)$/i, JSON_FILE = /\.json$/i;
+  function hasFiles(e) {
+    var t = e.dataTransfer && e.dataTransfer.types;
+    return !!t && Array.prototype.indexOf.call(t, 'Files') !== -1;
+  }
+  function projectById(pid) { return FHSidebar.projects.find(function (p) { return p.id === pid; }) || null; }
+  function overCanvas(e) { return isOn() && viewport.contains(e.target); }
+  // The project a file dropped here joins; null means a new project
+  function fileTarget(e) {
+    var pid;
+    if (!isOn()) pid = FHSidebar.getActiveProjectId();
+    else if (!isAll()) pid = shownKey;
+    else {
+      var t = e.target.nodeType === 1 ? e.target : e.target.parentNode;
+      var fr = overCanvas(e) && t && t.closest ? t.closest('.cv-frame') : null;
+      pid = fr ? fr.dataset.pid : null;
+    }
+    return pid && projectById(pid) ? pid : null;
+  }
+  function endFileDrag() {
+    dropHint.classList.remove('show');
+    markDrop(null);
+  }
+  function fileTitle(file) { return file.name.replace(/\.[^.]+$/, '').trim() || 'Untitled'; }
+  function freeName(pid, name) {
+    var taken = {};
+    FHSidebar.docs.forEach(function (d) { if (d.projectId === pid) taken[d.name.toLowerCase()] = true; });
+    var out = name, n = 2;
+    while (taken[out.toLowerCase()]) out = name + ' ' + (n++);
+    return out;
+  }
+  function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
+
+  document.addEventListener('dragover', function (e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    var pid = fileTarget(e), proj = pid ? projectById(pid) : null;
+    markDrop(isOn() && isAll() ? pid : null);
+    dropHint.textContent = proj ? 'Drop to add to ' + proj.name : 'Drop to add as a new project';
+    dropHint.classList.add('show');
+  });
+  document.addEventListener('dragleave', function (e) { if (!e.relatedTarget) endFileDrag(); });
+  document.addEventListener('dragend', endFileDrag);
+  document.addEventListener('drop', function (e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();       // never let the browser open the file in place of the editor
+    endFileDrag();
+    var pid = fileTarget(e), at = null;
+    var el = e.target.nodeType === 1 ? e.target : e.target.parentNode;
+    // Dropped on a card: no place of its own, so it joins the end of the project's row
+    // (beside the documents already there, never on top of one)
+    if (overCanvas(e) && !(el && el.closest && el.closest('.cv-card'))) {
+      var r = viewport.getBoundingClientRect();
+      at = { x: (e.clientX - r.left - cam.x) / cam.z, y: (e.clientY - r.top - cam.y) / cam.z };
+    }
+    var wanted = [], skipped = 0;
+    Array.prototype.forEach.call(e.dataTransfer.files || [], function (f) {
+      if (TEXT_FILE.test(f.name) || JSON_FILE.test(f.name)) wanted.push(f); else skipped++;
+    });
+    Promise.all(wanted.map(function (f) {
+      return f.text().then(function (t) { return { file: f, text: t }; }, function () { return null; });
+    })).then(function (read) { addFiles(read, pid, at, skipped); });
+  });
+
+  function addFiles(read, pid, at, skipped) {
+    var texts = [], made = [], imported = 0, bad = 0, full = false, proj = null;
+    read.forEach(function (it) {
+      if (!it) { bad++; return; }
+      if (!JSON_FILE.test(it.file.name)) { texts.push(it); return; }
+      try { FHSidebar.importProject(JSON.parse(it.text)); imported++; } catch (err) { bad++; }
+    });
+    if (texts.length) {
+      var pos = null;
+      proj = pid ? projectById(pid) : null;
+      if (!proj) {
+        proj = FHSidebar.createProject(texts.length === 1 ? fileTitle(texts[0].file) : 'Dropped files',
+          at && isAll() ? { x: at.x + FP, y: at.y + FP } : null);
+        if (!isOn() || !isAll()) FHSidebar.showProject(proj.id);
+        if (isOn()) pos = { x: 0, y: 0 };
+      } else if (at && frames[proj.id]) {
+        // A project's first document fills the empty frame exactly, so the frame does not jump
+        var o = frames[proj.id].origin;
+        pos = FHSidebar.docs.some(function (d) { return d.projectId === proj.id; })
+          ? { x: at.x - o.x - 20, y: at.y - o.y - 14 } : { x: 0, y: 0 };
+      }
+      texts.forEach(function (it, i) {
+        var text = it.text.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+        var d = FHSidebar.createDoc(proj.id, freeName(proj.id, fileTitle(it.file)),
+          pos ? { x: pos.x + i * (CARD_W + GAP), y: pos.y, w: CARD_W } : null, text);
+        if (d) made.push(d); else full = true;
+      });
+      if (made.length) {
+        if (isOn()) {
+          var firstId = made[0].id;
+          selectedId = firstId;
+          refresh();
+          requestAnimationFrame(function () { requestAnimationFrame(function () { if (isOn()) reveal(firstId); }); });
+        }
+        else FHSidebar.openDoc(made[0].id);      // in an edit view: straight into the new document
+      }
+    }
+    var parts = [];
+    if (made.length) parts.push('Added ' + (made.length === 1 ? '"' + made[0].name + '"' : plural(made.length, 'document')) + ' to ' + proj.name);
+    if (imported) parts.push((parts.length ? 'imported ' : 'Imported ') + plural(imported, 'project file'));
+    var ok = parts.length > 0;
+    if (full) parts.push('storage is full, so ' + plural(texts.length - made.length, 'file') + ' did not fit');
+    if (bad) parts.push(plural(bad, 'file') + ' could not be read');
+    if (skipped) parts.push('skipped ' + plural(skipped, 'file') + ' (not .md, .txt or .json)');
+    if (!parts.length) return;
+    var msg = parts.join(' · ');
+    showToast((ok ? '✓ ' : '✗ ') + msg.charAt(0).toUpperCase() + msg.slice(1));
+  }
 
   // Open a document for editing from anywhere (the quick switcher uses this)
   function openForEdit(id) {
