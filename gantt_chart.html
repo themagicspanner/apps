@@ -2753,28 +2753,55 @@ kbd {
 </div><!-- .app-shell -->
 
 <script>
+// ── Constants ──────────────────────────────────────────────────────────────
+
+const APP_VERSION    = 3;     // shown in the header
+const SCHEMA_VERSION = 2;     // saved-file format
+
+const STORAGE_KEY = 'gantt_projects';         // every saved project, by name
+const ACTIVE_KEY  = 'gantt_active_project';   // name of the project to reopen
+const DRAFT_KEY   = '__draft__';              // unnamed work-in-progress
+
+const UNDO_LIMIT = 50;
+
+const COLOURS = [
+  '#cc1111','#1565c0','#27ae60','#e67e22','#8e44ad',
+  '#0891b2','#f1c40f','#6d4c41','#2c3e50','#7f8c8d'
+];
+const GROUP_COLOURS    = ['#2c3e50','#1a5276','#145a32','#6e2f1a','#4a235a','#1b4f72'];
+const MILESTONE_COLOUR = '#1f2328';
+
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MONO   = 'font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+
+
 // ── State ──────────────────────────────────────────────────────────────────
-function toggleTasksCard() {
-  const body = document.getElementById('tasks-body');
-  const btn  = document.getElementById('tasks-collapse-btn');
-  if (!body) return;
-  const collapsed = body.style.display === 'none';
-  body.style.display = collapsed ? '' : 'none';
-  if (btn) btn.setAttribute('aria-expanded', String(collapsed));
-  try { localStorage.setItem('gantt_tasks_collapsed', collapsed ? '0' : '1'); } catch(e) {}
+
+let tasks  = [];
+let groups = [];
+let nextId      = 1;
+let nextGroupId = 1;
+let currentProjectName = null;      // null while the project is an unsaved draft
+
+let viewMode        = 'day';        // 'day' | 'week' | 'month'
+let showDeps        = true;
+let compactMode     = getPref('gantt_compact') === '1';
+let collapsedGroups = new Set();    // group ids that are collapsed
+
+let undoStack = [];
+let redoStack = [];
+
+
+// ── Preferences (per browser, not per project) ─────────────────────────────
+
+function getPref(key) {
+  try { return localStorage.getItem(key); } catch (e) { return null; }
 }
 
-// Restore tasks card collapse state on load
-function restoreTasksCard() {
-  try {
-    if (localStorage.getItem('gantt_tasks_collapsed') === '1') {
-      const body = document.getElementById('tasks-body');
-      const btn  = document.getElementById('tasks-collapse-btn');
-      if (body) body.style.display = 'none';
-      if (btn)  btn.setAttribute('aria-expanded', 'false');
-    }
-  } catch(e) {}
+function setPref(key, value) {
+  try { localStorage.setItem(key, value); } catch (e) {}
 }
+
 
 // ── Small inline SVG icons for buttons (16px box, stroked) ────────────────
 const _svg = d =>
@@ -2791,27 +2818,72 @@ const ICON = {
   caret:    '<svg class="ic caret" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg>',
 };
 
+
+// ── View toggles ───────────────────────────────────────────────────────────
+
+function renderAll() {
+  renderTable(true);
+  renderGantt(true);
+}
+
+function setTasksCardCollapsed(collapsed) {
+  document.getElementById('tasks-body').style.display = collapsed ? 'none' : '';
+  document.getElementById('tasks-collapse-btn').setAttribute('aria-expanded', String(!collapsed));
+}
+
+function toggleTasksCard() {
+  const collapsed = document.getElementById('tasks-body').style.display !== 'none';
+  setTasksCardCollapsed(collapsed);
+  setPref('gantt_tasks_collapsed', collapsed ? '1' : '0');
+}
+
+function toggleCompact() {
+  compactMode = !compactMode;
+  setPref('gantt_compact', compactMode ? '1' : '0');
+  syncToggleButtons();
+  renderGantt(true);
+}
+
+function toggleDeps() {
+  showDeps = !showDeps;
+  syncToggleButtons();
+  renderGantt();
+}
+
+function setView(mode) {
+  viewMode = mode;
+  syncToggleButtons();
+  renderGantt(true);
+  autoSave();
+}
+
+// Show each chart toggle held down when its setting is on
+function syncToggleButtons() {
+  document.getElementById('dep-toggle').classList.toggle('on', showDeps);
+  document.getElementById('compact-toggle').classList.toggle('on', compactMode);
+  ['week', 'day', 'month'].forEach(mode => {
+    document.getElementById('view-' + mode).classList.toggle('on', viewMode === mode);
+  });
+}
+
+
 // ── Project sidebar ────────────────────────────────────────────────────────
-let _sidebarCollapsed = localStorage.getItem('gantt_sidebar_collapsed') === '1';
+let _sidebarCollapsed = getPref('gantt_sidebar_collapsed') === '1';
 
 function toggleSidebar() {
   _sidebarCollapsed = !_sidebarCollapsed;
-  try { localStorage.setItem('gantt_sidebar_collapsed', _sidebarCollapsed ? '1' : '0'); } catch(e) {}
+  setPref('gantt_sidebar_collapsed', _sidebarCollapsed ? '1' : '0');
   applySidebarState();
 }
 
 function applySidebarState() {
-  const sb  = document.getElementById('proj-sidebar');
-  const btn = document.getElementById('sidebar-toggle');
-  if (sb)  sb.classList.toggle('collapsed', _sidebarCollapsed);
-  if (btn) btn.setAttribute('aria-expanded', String(!_sidebarCollapsed));
+  document.getElementById('proj-sidebar').classList.toggle('collapsed', _sidebarCollapsed);
+  document.getElementById('sidebar-toggle').setAttribute('aria-expanded', String(!_sidebarCollapsed));
 }
 
 function refreshProjectList() {
-  const list = document.getElementById('psb-list');
-  if (!list) return;
-  const all   = getAllProjects();
-  const names = Object.keys(all).filter(n => n !== DRAFT_KEY).sort();
+  const list  = document.getElementById('psb-list');
+  const names = Object.keys(getAllProjects()).filter(n => n !== DRAFT_KEY).sort();
   list.innerHTML = '';
 
   // Unsaved draft indicator
@@ -2820,33 +2892,31 @@ function refreshProjectList() {
     draftEl.className = 'doc psb-item active';
     draftEl.innerHTML = '<span class="psb-item-name" style="font-style:italic;color:var(--sp-text-muted)">Unsaved draft</span>';
     list.appendChild(draftEl);
-  }
 
-  if (!names.length) {
-    if (!currentProjectName) {
+    if (!names.length) {
       const empty = document.createElement('div');
       empty.className = 'psb-empty';
       empty.textContent = 'No saved projects';
       list.appendChild(empty);
     }
-    return;
   }
+
+  const actionBtn = (label, icon, onClick) => {
+    const btn = document.createElement('button');
+    btn.title = label;
+    btn.innerHTML = icon;
+    btn.setAttribute('aria-label', label);
+    btn.addEventListener('click', e => { e.stopPropagation(); onClick(); });
+    return btn;
+  };
 
   names.forEach(name => {
     const item = document.createElement('div');
     item.className = 'doc psb-item' + (name === currentProjectName ? ' active' : '');
 
     // Clicking anywhere on the row (except action buttons) switches project
-    item.addEventListener('click', (e) => {
-      if (e.target.closest('.psb-item-actions')) return;
-      if (name === currentProjectName) return;
-      // Save current work first (only if named, to avoid saveProjectAs prompt)
-      if (currentProjectName) {
-        const all2 = getAllProjects();
-        all2[currentProjectName] = { tasks, groups, nextId, nextGroupId, viewMode };
-        setAllProjects(all2);
-      }
-      loadProject(name);
+    item.addEventListener('click', e => {
+      if (!e.target.closest('.psb-item-actions')) switchProject(name);
     });
 
     const nameEl = document.createElement('span');
@@ -2854,27 +2924,29 @@ function refreshProjectList() {
     nameEl.textContent = name;
     nameEl.title = name;
 
-    const renameBtn = document.createElement('button');
-    renameBtn.title = 'Rename';
-    renameBtn.innerHTML = ICON.pencil;
-    renameBtn.setAttribute('aria-label', 'Rename');
-    renameBtn.addEventListener('click', (e) => { e.stopPropagation(); renameProject(name); });
-
-    const deleteBtn = document.createElement('button');
-    deleteBtn.title = 'Delete';
-    deleteBtn.innerHTML = ICON.bin;
-    deleteBtn.setAttribute('aria-label', 'Delete');
-    deleteBtn.addEventListener('click', (e) => { e.stopPropagation(); deleteNamedProject(name); });
-
     const actions = document.createElement('div');
     actions.className = 'psb-item-actions';
-    actions.appendChild(renameBtn);
-    actions.appendChild(deleteBtn);
+    actions.appendChild(actionBtn('Rename', ICON.pencil, () => renameProject(name)));
+    actions.appendChild(actionBtn('Delete', ICON.bin,    () => deleteNamedProject(name)));
 
     item.appendChild(nameEl);
     item.appendChild(actions);
     list.appendChild(item);
   });
+}
+
+function switchProject(name) {
+  if (name === currentProjectName) return;
+
+  // Don't lose edits still waiting on the autosave timer. (A draft is left
+  // to autosave alone, so switching never asks for a name.)
+  if (currentProjectName) {
+    const all = getAllProjects();
+    all[currentProjectName] = serialiseModel();
+    setAllProjects(all);
+  }
+
+  loadProject(name);
 }
 
 function renameProject(oldName) {
@@ -2884,7 +2956,6 @@ function renameProject(oldName) {
     const all = getAllProjects();
     if (all[trimmed]) { fxAlert(`A project named "${trimmed}" already exists.`); return; }
     if (!all[oldName]) return;
-    // Move the entry to the new key, preserving insertion order isn't critical (list is sorted)
     all[trimmed] = all[oldName];
     delete all[oldName];
     setAllProjects(all);
@@ -2904,65 +2975,53 @@ function deleteNamedProject(name) {
     setAllProjects(all);
     if (currentProjectName === name) {
       currentProjectName = null;
-      tasks = []; groups = [];
-      nextId = 1; nextGroupId = 1;
+      clearModel();
       collapsedGroups.clear(); clearUndo();
       updateProjectUI();
-      renderTable(true);
-      renderGantt(true);
+      renderAll();
     }
     refreshProjectList();
   }, { okLabel: 'Delete', danger: true });
 }
 
-function refreshProjectSelect() { refreshProjectList(); } // alias for legacy calls
 
 // ── Undo / Redo ────────────────────────────────────────────────────────────
-const UNDO_LIMIT = 50;
-let undoStack = [];
-let redoStack = [];
 
 function snapshot() {
   return {
-    tasks:         JSON.parse(JSON.stringify(tasks)),
-    groups:        JSON.parse(JSON.stringify(groups)),
+    tasks:  JSON.parse(JSON.stringify(tasks)),
+    groups: JSON.parse(JSON.stringify(groups)),
     nextId, nextGroupId
   };
 }
 
-function pushUndo() {
-  undoStack.push(snapshot());
+function applySnap(snap) {
+  tasks       = snap.tasks;
+  groups      = snap.groups;
+  nextId      = snap.nextId;
+  nextGroupId = snap.nextGroupId;
+}
+
+// Add an undo step that returns to the given snapshot
+function recordUndo(snap) {
+  undoStack.push(snap);
   if (undoStack.length > UNDO_LIMIT) undoStack.shift();
   redoStack = [];
   updateUndoUI();
 }
 
-function applySnap(snap) {
-  tasks          = snap.tasks;
-  groups         = snap.groups;
-  nextId         = snap.nextId;
-  nextGroupId    = snap.nextGroupId;
-}
-
-function undo() {
-  if (!undoStack.length) return;
-  redoStack.push(snapshot());
-  applySnap(undoStack.pop());
+// Step from one stack to the other: undo(), or redo() with the stacks swapped
+function stepHistory(from, to) {
+  if (!from.length) return;
+  to.push(snapshot());
+  applySnap(from.pop());
   updateUndoUI();
-  renderTable(true);
-  renderGantt(true);
+  renderAll();
   autoSave();
 }
 
-function redo() {
-  if (!redoStack.length) return;
-  undoStack.push(snapshot());
-  applySnap(redoStack.pop());
-  updateUndoUI();
-  renderTable(true);
-  renderGantt(true);
-  autoSave();
-}
+function undo() { stepHistory(undoStack, redoStack); }
+function redo() { stepHistory(redoStack, undoStack); }
 
 function clearUndo() {
   undoStack = []; redoStack = [];
@@ -2970,10 +3029,13 @@ function clearUndo() {
 }
 
 function updateUndoUI() {
-  const u = document.getElementById('btn-undo');
-  const r = document.getElementById('btn-redo');
-  if (u) { u.querySelector('.n').textContent = undoStack.length; u.disabled = !undoStack.length; }
-  if (r) { r.querySelector('.n').textContent = redoStack.length; r.disabled = !redoStack.length; }
+  const show = (id, stack) => {
+    const btn = document.getElementById(id);
+    btn.querySelector('.n').textContent = stack.length;
+    btn.disabled = !stack.length;
+  };
+  show('btn-undo', undoStack);
+  show('btn-redo', redoStack);
 }
 
 // Keyboard shortcuts
@@ -2983,38 +3045,6 @@ document.addEventListener('keydown', e => {
   if (mod && e.key === 'z') { e.shiftKey ? redo() : undo(); e.preventDefault(); }
   if (mod && e.key === 'y') { redo(); e.preventDefault(); }
 });
-
-let tasks = [];
-let groups = [];
-let viewMode = 'day';
-let compactMode = localStorage.getItem('gantt_compact') === '1';
-
-function toggleCompact() {
-  compactMode = !compactMode;
-  try { localStorage.setItem('gantt_compact', compactMode ? '1' : '0'); } catch(e) {}
-  const btn = document.getElementById('compact-toggle');
-  if (btn) btn.classList.toggle('on', compactMode);
-  renderGantt(true);
-}
-let nextId = 1;
-let nextGroupId = 1;
-let currentProjectName = null;
-let collapsedGroups = new Set();
-let showDeps = true;
-
-function toggleDeps() {
-  showDeps = !showDeps;
-  const btn = document.getElementById('dep-toggle');
-  if (btn) btn.classList.toggle('on', showDeps);
-  renderGantt();
-} // group ids that are collapsed in the Gantt
-
-const STORAGE_KEY = 'gantt_projects';
-const COLOURS = [
-  '#cc1111','#1565c0','#27ae60','#e67e22','#8e44ad',
-  '#0891b2','#f1c40f','#6d4c41','#2c3e50','#7f8c8d'
-];
-const GROUP_COLOURS = ['#2c3e50','#1a5276','#145a32','#6e2f1a','#4a235a','#1b4f72'];
 
 // ════════════════════════════════════════════════════════════════════════
 //  MODEL — structure, dependencies and scheduling
@@ -3031,10 +3061,6 @@ const GROUP_COLOURS = ['#2c3e50','#1a5276','#145a32','#6e2f1a','#4a235a','#1b4f7
 //  renumber them. Task numbers (1, 2 …) and group numbers (G1, G2 …) are
 //  display-only: normaliseOrder() keeps both arrays in on-screen order, so
 //  a task's number is simply its index + 1.
-
-const APP_VERSION    = 3;     // shown in the header
-const SCHEMA_VERSION = 2;     // saved-file format
-
 
 // ── Lookups ────────────────────────────────────────────────────────────────
 
@@ -3587,8 +3613,6 @@ function schedule(mode = 'push') {
   return true;
 }
 
-function propagateDeps() { schedule('push'); }
-
 
 // ── Commit — the single path for every structural change ───────────────────
 //
@@ -3609,25 +3633,20 @@ function commit(mutate) {
   const cycle = findCycle();
   if (cycle) {
     applySnap(before);
-    renderTable(true);
-    renderGantt(true);
-    refreshPopovers();
+    renderAll();
+    rebuildEditPop();
     fxAlert('That change would create a dependency loop:\n\n'
           + describeCycle(cycle)
           + '\n\nNothing has been changed.');
     return false;
   }
 
-  undoStack.push(before);
-  if (undoStack.length > UNDO_LIMIT) undoStack.shift();
-  redoStack = [];
-  updateUndoUI();
+  recordUndo(before);
 
   normaliseOrder();
   schedule('push');
 
-  renderTable(true);
-  renderGantt(true);
+  renderAll();
   autoSave();
   return true;
 }
@@ -3641,18 +3660,10 @@ function beginEdit() {
 
 function endEdit() {
   if (_editSnap) {
-    undoStack.push(_editSnap);
-    if (undoStack.length > UNDO_LIMIT) undoStack.shift();
-    redoStack = [];
-    updateUndoUI();
+    recordUndo(_editSnap);
     _editSnap = null;
   }
   autoSave();
-}
-
-function refreshPopovers() {
-  if (typeof window.rebuildTep === 'function') window.rebuildTep();
-  if (typeof window.rebuildGep === 'function') window.rebuildGep();
 }
 
 
@@ -3670,7 +3681,7 @@ function setDeps(ownerKind, ownerId, text) {
   if (problems.length) {
     fxAlert(problems.join('\n'));
     renderTable(true);          // put the field back to its saved value
-    refreshPopovers();
+    rebuildEditPop();
     return false;
   }
 
@@ -3807,8 +3818,7 @@ function setGroupParent(id, parentValue) {
 function toggleGroupCollapse(groupId) {
   if (collapsedGroups.has(groupId)) collapsedGroups.delete(groupId);
   else collapsedGroups.add(groupId);
-  renderTable(true);
-  renderGantt(true);
+  renderAll();
 }
 
 
@@ -3854,7 +3864,7 @@ function addMilestone(name, date, deps, groupId) {
       end:      mDate,
       duration: 0,
       progress: 0,
-      color:    '#1f2328',
+      color:    MILESTONE_COLOUR,
       deps:     deps || [],
       groupId:  groupId ?? null,
     });
@@ -4044,6 +4054,11 @@ function serialiseModel() {
 }
 
 
+// ── Saved projects ─────────────────────────────────────────────────────────
+//
+//  localStorage[STORAGE_KEY] holds every project by name, plus the unnamed
+//  draft under DRAFT_KEY. Every change is autosaved a moment later.
+
 function getAllProjects() {
   try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch { return {}; }
 }
@@ -4051,47 +4066,41 @@ function setAllProjects(data) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
 }
 
-const ACTIVE_KEY  = 'gantt_active_project';
-const DRAFT_KEY   = '__draft__';  // storage key for unnamed work-in-progress
 let _autoSaveTimer = null;
-let _bulkLoading   = false;
 
 function autoSave() {
-  if (_bulkLoading) return;
   clearTimeout(_autoSaveTimer);
   _autoSaveTimer = setTimeout(() => {
-    const key = currentProjectName || DRAFT_KEY;
     const all = getAllProjects();
-    all[key] = { ...serialiseModel(), isDraft: !currentProjectName };
+    all[currentProjectName || DRAFT_KEY] = { ...serialiseModel(), isDraft: !currentProjectName };
     setAllProjects(all);
-    // Only update ACTIVE_KEY for named projects — never let draft work overwrite it.
-    // This ensures reloading always returns to the last named project.
-    if (currentProjectName) {
-      localStorage.setItem(ACTIVE_KEY, currentProjectName);
-    }
+    // Only a named project becomes the one to reopen — draft work never
+    // replaces it, so reloading always returns to the last named project.
+    if (currentProjectName) localStorage.setItem(ACTIVE_KEY, currentProjectName);
     flashSaved();
   }, 600);
-}
-
-function saveProject() {
-  if (!currentProjectName) { saveProjectAs(); return; }
-  clearTimeout(_autoSaveTimer);
-  const all = getAllProjects();
-  all[currentProjectName] = serialiseModel();
-  delete all[DRAFT_KEY]; // promote from draft to named
-  setAllProjects(all);
-  localStorage.setItem(ACTIVE_KEY, currentProjectName);
-  flashSaved();
-  refreshProjectSelect();
 }
 
 function saveProjectAs() {
   fxPrompt('Project name:', currentProjectName || '', val => {
     if (!val || !val.trim()) return;
     currentProjectName = val.trim();
-    saveProject();
+    clearTimeout(_autoSaveTimer);
+
+    const all = getAllProjects();
+    all[currentProjectName] = serialiseModel();
+    delete all[DRAFT_KEY];                // the draft has become this project
+    setAllProjects(all);
+    localStorage.setItem(ACTIVE_KEY, currentProjectName);
+
+    flashSaved();
     updateProjectUI();
   });
+}
+
+function clearModel() {
+  tasks = []; groups = [];
+  nextId = 1; nextGroupId = 1;
 }
 
 function newProject() {
@@ -4099,49 +4108,34 @@ function newProject() {
     const all = getAllProjects();
     delete all[DRAFT_KEY];
     setAllProjects(all);
-    tasks = []; groups = []; nextId = 1; nextGroupId = 1; viewMode = 'day';
+    clearModel();
     currentProjectName = null;
     localStorage.removeItem(ACTIVE_KEY);
     setView('day');
     updateProjectUI();
-    renderTable(true);
-    renderGantt(true);
+    renderAll();
   });
 }
 
-function loadProject(name) {
-  const all = getAllProjects();
-  const p = all[name];
-  if (!p) return;
-  _bulkLoading = true;
+// Replace the open project with saved data p (any older format is converted)
+function openModel(p, name, defaultView) {
   collapsedGroups.clear();
-  loadModel(p);                         // converts any older save format
-  viewMode = p.viewMode || 'week';
-  currentProjectName = (name === DRAFT_KEY) ? null : name;
-  if (name !== DRAFT_KEY) localStorage.setItem(ACTIVE_KEY, name);
-  _bulkLoading = false;
+  loadModel(p);
+  viewMode = p.viewMode || defaultView;
+  currentProjectName = name;
   clearUndo();
-  // Update toggle buttons safely
-  const wBtn = document.getElementById('view-week');
-  const dBtn = document.getElementById('view-day');
-  const mBtn = document.getElementById('view-month');
-  if (wBtn) wBtn.classList.toggle('on', viewMode === 'week');
-  if (dBtn) dBtn.classList.toggle('on', viewMode === 'day');
-  if (mBtn) mBtn.classList.toggle('on', viewMode === 'month');
-  updateProjectUI();
-  renderTable(true);
-  renderGantt(true);
 }
 
-function onProjectSelect(name) {
-  if (!name) return;
-  // Flush current state immediately before switching
-  if (currentProjectName) {
-    const all = getAllProjects();
-    all[currentProjectName] = serialiseModel();
-    setAllProjects(all);
-  }
-  loadProject(name);
+function loadProject(name) {
+  const p = getAllProjects()[name];
+  if (!p) return;
+
+  openModel(p, name === DRAFT_KEY ? null : name, 'week');
+  if (name !== DRAFT_KEY) localStorage.setItem(ACTIVE_KEY, name);
+
+  syncToggleButtons();
+  updateProjectUI();
+  renderAll();
 }
 
 function exportProject() {
@@ -4169,20 +4163,16 @@ function importProject(event) {
       const importedName = p.name || file.name.replace(/\.json$/i, '');
       fxPrompt('Import as project name:', importedName, targetName => {
         if (!targetName || !targetName.trim()) return;
-        _bulkLoading = true;
-        collapsedGroups.clear();
-        loadModel(p);                   // converts any older save format
-        viewMode = p.viewMode || 'day';
-        currentProjectName = targetName.trim();
-        _bulkLoading = false;
-        clearUndo();
+
+        openModel(p, targetName.trim(), 'day');
+
         const all = getAllProjects();
         all[currentProjectName] = serialiseModel();
         setAllProjects(all);
         localStorage.setItem(ACTIVE_KEY, currentProjectName);
+
         updateProjectUI();
-        renderTable(true);
-        renderGantt(true);
+        renderAll();
         flashSaved();
       });
     } catch(err) {
@@ -4193,22 +4183,8 @@ function importProject(event) {
   reader.readAsText(file);
 }
 
-function deleteProject() {
-  if (!currentProjectName) return;
-  fxConfirm(`Delete "${currentProjectName}"?`, () => {
-    const all = getAllProjects();
-    delete all[currentProjectName];
-    setAllProjects(all);
-    currentProjectName = null;
-    updateProjectUI();
-    refreshProjectList();
-  }, { okLabel: 'Delete', danger: true });
-}
-
-
 function updateProjectUI() {
-  const nameEl = document.getElementById('proj-name-display');
-  if (nameEl) nameEl.innerHTML = currentProjectName
+  document.getElementById('proj-name-display').innerHTML = currentProjectName
     ? escHtml(currentProjectName)
     : 'Untitled <span style="font-size:10px;color:var(--gc-ink-4);font-weight:400">— unsaved</span>';
   refreshProjectList();
@@ -4217,7 +4193,6 @@ function updateProjectUI() {
 
 function flashSaved() {
   const b = document.getElementById('saved-badge');
-  if (!b) return;
   // Keep the lamp; only the label changes
   b.innerHTML = '<span class="lamp"></span>' + (currentProjectName ? 'Auto-saved' : 'Saved');
   b.classList.add('show');
@@ -4237,7 +4212,6 @@ function _doRenderTable() {
   const tbody = document.getElementById('task-body');
   tbody.innerHTML = '';
 
-  const MONO   = 'font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
   const INDENT = 16;      // px per level
 
   const smallBtn = disabled =>
@@ -4449,15 +4423,117 @@ function updateStats() {
   ].join(' · ');
 }
 
-// ── Gantt rendering ────────────────────────────────────────────────────────
-function setView(mode) {
-  viewMode = mode;
-  document.getElementById('view-week').classList.toggle('on', mode==='week');
-  document.getElementById('view-day').classList.toggle('on', mode==='day');
-  document.getElementById('view-month').classList.toggle('on', mode==='month');
-  renderGantt(true);
-  autoSave();
+// ── Gantt chart — layout ───────────────────────────────────────────────────
+
+// Geometry of the chart as last drawn. The drag handlers work from this.
+const chart = {
+  cols:   [],     // { date, end, label, isToday, isWeekend } — end is exclusive
+  colW:   0,
+  labelW: parseInt(getPref('gantt_label_w') || '220', 10),
+  barPos: {},     // task id → { x1, x2, y, barH, isMilestone? }
+  rows:   [],     // { type, id, y, rowH, depth } in display order
+  svg:    null,
+};
+
+const LABEL_PAD    = 10;    // px left of a row label
+const LABEL_INDENT = 14;    // px per level in the label column
+const BAR_HALF_H   = 9;     // half the height of a task bar, and of a milestone diamond
+
+//  range     chart extent for the first task start and last task end
+//  nextCol   start of the column after the one starting at d
+//  colWidth  column width for n columns
+const VIEWS = {
+  day: {
+    range:    (first, last) => [first, addDays(last, 3)],
+    nextCol:  d => addDays(d, 1),
+    label:    fmtDay,
+    colWidth: n => Math.max(24, Math.min(40, Math.floor(900 / n))),
+  },
+  week: {
+    range:    (first, last) => [startOfWeek(first), addDays(endOfWeek(last), 7)],
+    nextCol:  d => addDays(d, 7),
+    label:    fmtWeek,
+    colWidth: n => Math.max(28, Math.min(50, Math.floor(800 / n))),
+  },
+  month: {
+    range:    (first, last) => [startOfMonth(first), endOfMonth(addDays(last, 30))],
+    nextCol:  endOfMonth,
+    label:    fmtMonth,
+    colWidth: n => Math.max(50, Math.min(120, Math.floor(800 / n))),
+  },
+};
+
+function buildCols(view, start, end) {
+  const today = startOfToday();
+  const cols  = [];
+
+  for (let d = new Date(start); d < end; ) {
+    const next = view.nextCol(d);
+    cols.push({
+      date:      new Date(d),
+      end:       next,
+      label:     view.label(d),
+      isToday:   today >= d && today < next,
+      isWeekend: view === VIEWS.day && isWeekend(d),
+    });
+    d = next;
+  }
+
+  return cols;
 }
+
+function colOverlaps(col, start, end) {
+  if (!start || !end) return false;
+  return start < col.end && end > col.date;
+}
+
+// x position of the start of a date, in a layout with { cols, colW, labelW }
+function dateToX(d, layout = chart) {
+  const { cols, colW, labelW } = layout;
+  if (!d || !cols.length) return labelW;
+
+  for (let i = 0; i < cols.length; i++) {
+    const c = cols[i];
+    if (d >= c.date && d < c.end) return labelW + i * colW + (d - c.date) / (c.end - c.date) * colW;
+  }
+
+  return d < cols[0].date ? labelW : labelW + cols.length * colW;
+}
+
+// Everything the drawing code needs, or null if no task has a valid start
+function ganttLayout() {
+  const starts = tasks.map(t => parseDate(t.start)).filter(Boolean);
+  const ends   = tasks.map(t => parseDate(t.end)).filter(Boolean);
+  if (!starts.length) return null;
+
+  const view = VIEWS[viewMode] || VIEWS.month;
+  const [chartStart, chartEnd] = view.range(new Date(Math.min(...starts)), new Date(Math.max(...ends)));
+  const cols = buildCols(view, chartStart, chartEnd);
+
+  const taskH     = compactMode ? 22 : 36;
+  const groupH    = compactMode ? 20 : 32;
+  const monthBarH = viewMode === 'day' ? 22 : 0;
+  const hdrH      = taskH + monthBarH;
+
+  let y = hdrH;
+  const rows = displayRows().map(r => {
+    const row = { ...r, y, rowH: r.type === 'group' ? groupH : taskH };
+    y += row.rowH;
+    return row;
+  });
+
+  return {
+    cols, rows, taskH, monthBarH,
+    colW:     view.colWidth(cols.length),
+    labelW:   chart.labelW,
+    totalH:   y,
+    barPos:   {},     // filled in as bars and milestones are drawn
+    groupPos: {},     // group id → { x1, x2, y, barH, color } of its summary bar
+  };
+}
+
+
+// ── Gantt chart — drawing ──────────────────────────────────────────────────
 
 let _ganttTimer = null;
 function renderGantt(immediate) {
@@ -4466,347 +4542,312 @@ function renderGantt(immediate) {
   clearTimeout(_ganttTimer);
   _ganttTimer = setTimeout(_doRenderGantt, 80);
 }
+
 function _doRenderGantt() {
-  try {
-    _renderGantt();
-  } catch(e) {
-    console.error('renderGantt failed:', e);
-    const wrap = document.getElementById('gantt-wrap');
-    if (wrap) wrap.innerHTML = '';
-    const emptyEl = document.getElementById('gantt-empty');
-    if (emptyEl) {
-      emptyEl.textContent = 'Chart error — check console (F12)';
-      emptyEl.style.display = 'block';
-    }
-  }
-}
-function _renderGantt() {
-  const wrap = document.getElementById('gantt-wrap');
+  const wrap    = document.getElementById('gantt-wrap');
   const emptyEl = document.getElementById('gantt-empty');
 
-  if (tasks.length === 0) {
+  try {
+    if (tasks.length === 0) {
+      wrap.innerHTML = '';
+      emptyEl.style.display = 'block';
+      return;
+    }
+    emptyEl.style.display = 'none';
+
+    const L = ganttLayout();
+    if (!L) return;
+
+    const grid = document.createElement('div');
+    grid.className = 'gantt-grid';
+    grid.style.gridTemplateColumns = `${L.labelW}px repeat(${L.cols.length}, ${L.colW}px)`;
+
+    drawGanttHeader(grid, L);
+    L.rows.forEach(row => (row.type === 'group' ? drawGroupRow : drawTaskRow)(grid, row, L));
+
+    const svg = drawGanttOverlay(L);
+
+    const container = document.createElement('div');
+    container.className = 'gantt-container';
+    container.appendChild(grid);
+    container.appendChild(svg);
     wrap.innerHTML = '';
+    wrap.appendChild(container);
+
+    Object.assign(chart, {
+      cols: L.cols, colW: L.colW, labelW: L.labelW, barPos: L.barPos, svg,
+      rows: L.rows.map(r => ({ type: r.type, id: r.data.id, y: r.y, rowH: r.rowH, depth: r.depth })),
+    });
+
+    initGanttDrag();
+
+  } catch(e) {
+    console.error('renderGantt failed:', e);
+    wrap.innerHTML = '';
+    emptyEl.textContent = 'Chart error — check console (F12)';
     emptyEl.style.display = 'block';
-    return;
   }
-  emptyEl.style.display = 'none';
+}
 
-  const starts = tasks.map(t => parseDate(t.start)).filter(Boolean);
-  const ends   = tasks.map(t => parseDate(t.end)).filter(Boolean);
-  if (!starts.length) return;
+function drawGanttHeader(grid, L) {
+  const { cols, taskH, monthBarH } = L;
+  const isDayView = viewMode === 'day';
 
-  let chartStart = new Date(Math.min(...starts));
-  let chartEnd   = new Date(Math.max(...ends));
-  const today    = new Date(); today.setHours(0,0,0,0);
+  // Month bar above the day numbers (day view only)
+  if (isDayView) {
+    const corner = document.createElement('div');
+    corner.className = 'gantt-month-bar-label';
+    corner.style.height = monthBarH + 'px';
+    grid.appendChild(corner);
 
-  if (viewMode === 'week') {
-    chartStart = startOfWeek(chartStart);
-    chartEnd   = addDays(endOfWeek(chartEnd), 7);
-  } else if (viewMode === 'day') {
-    chartEnd   = addDays(chartEnd, 3);
-  } else {
-    chartStart = startOfMonth(chartStart);
-    chartEnd   = endOfMonth(addDays(chartEnd, 30));
-  }
-
-  const cols  = viewMode === 'week' ? buildWeekCols(chartStart, chartEnd)
-              : viewMode === 'day'  ? buildDayCols(chartStart, chartEnd)
-              :                       buildMonthCols(chartStart, chartEnd);
-  const colW  = viewMode === 'week'  ? Math.max(28, Math.min(50,  Math.floor(800/cols.length)))
-              : viewMode === 'day'   ? Math.max(24, Math.min(40,  Math.floor(900/cols.length)))
-              :                        Math.max(50, Math.min(120, Math.floor(800/cols.length)));
-  const labelW = _ganttLabelW;
-  const taskH   = compactMode ? 22 : 36;
-  const groupH  = compactMode ? 20 : 32;
-  const monthBarH = viewMode === 'day' ? 22 : 0;
-  const hdrH    = taskH + monthBarH; // SVG row-zero height
-
-  // ── Build ordered rows (depth-first tree order) ──────────────────────────
-  const rows = displayRows().map(r => ({ ...r, rowH: r.type === 'group' ? groupH : taskH }));
-  const INDENT = 14;   // px per level in the label column
-
-  // x position of the start of a date (column-aware, any view)
-  const xAt = d => {
-    for (let i = 0; i < cols.length; i++) {
-      const c = cols[i];
-      if (d >= c.date && d < c.end) return labelW + i * colW + (d - c.date) / (c.end - c.date) * colW;
-    }
-    return d < cols[0].date ? labelW : labelW + cols.length * colW;
-  };
-
-  // ── Build grid ────────────────────────────────────────────────────────────
-  const grid = document.createElement('div');
-  grid.className = 'gantt-grid';
-  grid.style.gridTemplateColumns = `${labelW}px repeat(${cols.length}, ${colW}px)`;
-
-  // ── Month bar row (day view only) ─────────────────────────────────────────
-  if (viewMode === 'day') {
-    const mLabel = document.createElement('div');
-    mLabel.className = 'gantt-month-bar-label';
-    mLabel.style.height = monthBarH + 'px';
-    grid.appendChild(mLabel);
-
-    // Group consecutive cols by month
-    let ci = 0;
-    let colNum = 2; // 1-based grid column (col 1 = label)
-    while (ci < cols.length) {
-      const m = cols[ci].date.getMonth(), y = cols[ci].date.getFullYear();
+    // One cell spanning each run of days in the same month
+    for (let ci = 0; ci < cols.length; ) {
+      const first = cols[ci].date;
       let span = 0;
-      while (ci + span < cols.length && cols[ci + span].date.getMonth() === m) span++;
-      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-      const mCell = document.createElement('div');
-      mCell.className = 'gantt-month-bar-cell';
-      mCell.style.height = monthBarH + 'px';
-      mCell.style.gridColumn = `${colNum} / span ${span}`;
-      mCell.textContent = months[m] + ' ' + y;
-      grid.appendChild(mCell);
-      colNum += span; ci += span;
+      while (ci + span < cols.length && cols[ci + span].date.getMonth() === first.getMonth()) span++;
+
+      const cell = document.createElement('div');
+      cell.className = 'gantt-month-bar-cell';
+      cell.style.height = monthBarH + 'px';
+      cell.style.gridColumn = `${ci + 2} / span ${span}`;     // grid column 1 is the labels
+      cell.textContent = fmtMonth(first);
+      grid.appendChild(cell);
+
+      ci += span;
     }
   }
 
-  // ── Day / week / month header row ─────────────────────────────────────────
-  const hdrLabel = document.createElement('div');
-  hdrLabel.className = 'gantt-header-cell task-col';
-  hdrLabel.style.height = taskH + 'px';
-  hdrLabel.textContent = '';
-  grid.appendChild(hdrLabel);
-  cols.forEach((col) => {
+  const corner = document.createElement('div');
+  corner.className = 'gantt-header-cell task-col';
+  corner.style.height = taskH + 'px';
+  grid.appendChild(corner);
+
+  cols.forEach(col => {
     const cell = document.createElement('div');
     cell.className = 'gantt-month-header' + (col.isToday ? ' today-month' : '');
     cell.style.height = taskH + 'px';
     cell.style.overflow = 'hidden';
-    if (viewMode === 'day') {
+
+    if (isDayView) {
       const [dayLetter, dateNum] = col.label.split('\n');
-      const isToday = col.isToday;
       cell.style.display = 'flex';
       cell.style.flexDirection = 'column';
       cell.style.alignItems = 'center';
       cell.style.justifyContent = 'center';
       cell.style.gap = compactMode ? '0' : '1px';
       cell.innerHTML =
-        `<span style="font-size:9px;font-weight:400;color:${isToday?'var(--sp-accent-text)':'var(--sp-text-muted)'};line-height:1">${dayLetter}</span>` +
-        `<span style="font-size:10px;font-weight:${isToday?'700':'500'};color:${isToday?'var(--sp-accent-text)':'var(--sp-text-label)'};line-height:1;font-family:var(--sp-font-mono)">${dateNum}</span>`;
+        `<span style="font-size:9px;font-weight:400;color:${col.isToday?'var(--sp-accent-text)':'var(--sp-text-muted)'};line-height:1">${dayLetter}</span>` +
+        `<span style="font-size:10px;font-weight:${col.isToday?'700':'500'};color:${col.isToday?'var(--sp-accent-text)':'var(--sp-text-label)'};line-height:1;font-family:var(--sp-font-mono)">${dateNum}</span>`;
     } else {
       cell.textContent = col.label;
     }
+
+    grid.appendChild(cell);
+  });
+}
+
+function drawGroupRow(grid, row, L) {
+  const g           = row.data;
+  const hasChildren = groupHasChildren(g.id);
+
+  const label = document.createElement('div');
+  label.className         = 'gantt-group-label';
+  label.style.height      = row.rowH + 'px';
+  label.style.paddingLeft = (LABEL_PAD + row.depth * LABEL_INDENT) + 'px';
+  label.style.userSelect  = 'none';
+  label.style.cursor      = 'pointer';
+
+  const arrow = hasChildren ? (row.collapsed ? ICON.right : ICON.down) : '';
+  label.innerHTML =
+    `<span class="gantt-collapse" style="color:var(--gc-ink-3);margin-right:5px;flex-shrink:0;width:16px;display:inline-flex;cursor:pointer">${arrow}</span>` +
+    `<span class="task-num" style="min-width:22px">G${groupNumber(g)}</span>` +
+    `<span style="width:8px;height:8px;border-radius:2px;background:${g.color};margin-right:7px;flex-shrink:0;display:inline-block"></span>` +
+    `<span style="overflow:hidden;text-overflow:ellipsis">${escHtml(g.name)}</span>`;
+  label.title = `G${groupNumber(g)} ${g.name} — click to edit`;
+
+  label.addEventListener('click', e => {
+    e.stopPropagation();
+    if (e.target.closest('.gantt-collapse')) {
+      if (hasChildren) toggleGroupCollapse(g.id);
+      return;
+    }
+    openGroupEditPop(g.id, label);
+  });
+
+  grid.appendChild(label);
+
+  L.cols.forEach(col => {
+    const cell = document.createElement('div');
+    cell.className = 'gantt-group-cell' + (col.isToday ? ' today-col' : '');
+    cell.style.height = row.rowH + 'px';
     grid.appendChild(cell);
   });
 
-  // Track bar positions for dependency arrows: taskId → { x1, x2, y }
-  const barPos = {};
-  // Track group summary extents: groupId → { minX1, maxX2, y }
-  const groupPos = {};
+  // Summary bar (drawn in the overlay), from the group's real span
+  const span = groupSpan(g.id);
+  if (span) {
+    L.groupPos[g.id] = {
+      x1:    dateToX(span.start, L),
+      x2:    dateToX(addDays(span.end, 1), L),     // end of the last day
+      y:     row.y + row.rowH / 2,
+      barH:  5,
+      color: g.color,
+    };
+  }
+}
 
-  // Pre-compute cumulative Y offsets for each row
-  let cumY = hdrH;
-  const rowYs = rows.map(r => { const y = cumY; cumY += r.rowH; return y; });
+function drawTaskRow(grid, row, L) {
+  const { cols, colW, labelW } = L;
+  const task        = row.data;
+  const isMilestone = task.type === 'milestone';
+  const taskNum     = taskNumber(task);
 
-  rows.forEach((row, ri) => {
-    const rowY  = rowYs[ri];
-    const rH    = row.rowH;
-    const barCY = rowY + rH / 2;
+  const label = document.createElement('div');
+  label.className = 'gantt-task-label' + (task.groupId != null ? ' indented' : '');
+  label.style.height = row.rowH + 'px';
+  label.style.paddingLeft = (LABEL_PAD + row.depth * LABEL_INDENT) + 'px';
+  label.style.cursor = 'pointer';
+  label.style.fontSize = compactMode ? '10px' : '11px';
+  label.innerHTML =
+    `<span class="gantt-vdrag-handle">⠿</span><span class="task-num">${taskNum}</span>` +
+    (isMilestone
+      ? `<span style="font-size:11px;color:var(--sp-text);margin-right:4px;flex-shrink:0">◆</span>`
+      : `<span class="task-dot" style="background:${task.color}"></span>`) +
+    `<span>${escHtml(task.name)}</span>`;
+  label.title = `#${taskNum} ${task.name} — click to edit`;
+  label.addEventListener('click', e => { e.stopPropagation(); openTaskEditPop(task.id, label); });
+  grid.appendChild(label);
 
-    if (row.type === 'group') {
-      const g           = row.data;
-      const depth       = row.depth || 0;
-      const collapsed   = row.collapsed;
-      const hasChildren = groupHasChildren(g.id);
+  // The bar lives in the first column it touches and overflows to the right.
+  // (Milestones are drawn in the overlay instead.)
+  const tStart   = parseDate(task.start);
+  const tEnd     = parseDate(task.end);
+  const tEndExcl = addDays(tEnd, 1);                // the bar covers its whole last day
+  const touches  = c => colOverlaps(c, tStart, tEndExcl);
+  const startCI  = isMilestone || !tStart || !tEnd ? -1 : cols.findIndex(touches);
 
-      const label = document.createElement('div');
-      label.className        = 'gantt-group-label';
-      label.style.height     = rH + 'px';
-      label.style.paddingLeft = (10 + depth * INDENT) + 'px';
-      label.style.userSelect = 'none';
-      label.style.cursor     = 'pointer';
+  cols.forEach((col, ci) => {
+    const cell = document.createElement('div');
+    cell.className = 'gantt-cell' + (col.isToday ? ' today-col' : '') + (col.isWeekend ? ' weekend' : '');
+    cell.style.height = row.rowH + 'px';
+    cell.style.gridColumn = ci + 2;
 
-      const arrow = hasChildren ? (collapsed ? ICON.right : ICON.down) : '';
-      label.innerHTML =
-        `<span class="gantt-collapse" style="color:var(--gc-ink-3);margin-right:5px;flex-shrink:0;width:16px;display:inline-flex;cursor:pointer">${arrow}</span>` +
-        `<span class="task-num" style="min-width:22px">G${groupNumber(g)}</span>` +
-        `<span style="width:8px;height:8px;border-radius:2px;background:${g.color};margin-right:7px;flex-shrink:0;display:inline-block"></span>` +
-        `<span style="overflow:hidden;text-overflow:ellipsis">${escHtml(g.name)}</span>`;
-      label.title = `G${groupNumber(g)} ${g.name} — click to edit`;
+    if (ci === startCI) {
+      const endCI   = cols.reduce((last, c, i) => touches(c) ? i : last, -1);
+      const endCol  = cols[endCI];
+      const startPx = Math.max(0, (tStart - col.date) / (col.end - col.date)) * colW;
+      const totalPx = (endCI - ci) * colW + colW * Math.min(1, (tEndExcl - endCol.date) / (endCol.end - endCol.date));
+      const width   = Math.max(4, totalPx - startPx);
 
-      label.addEventListener('click', e => {
-        e.stopPropagation();
-        if (e.target.closest('.gantt-collapse')) {
-          if (hasChildren) toggleGroupCollapse(g.id);
-          return;
-        }
-        openGroupEditPop(g.id, label);
-      });
+      const x1 = labelW + ci * colW + startPx;
+      L.barPos[task.id] = { x1, x2: x1 + width, y: row.y + row.rowH / 2, barH: BAR_HALF_H };
 
-      grid.appendChild(label);
-      // Group cells
-      cols.forEach((col, ci) => {
-        const cell = document.createElement('div');
-        cell.className = 'gantt-group-cell' + (col.isToday ? ' today-col' : '');
-        cell.style.height = rH + 'px';
-        grid.appendChild(cell);
-      });
-      // Summary bar position, from the group's real span
-      const span = groupSpan(g.id);
-      if (span) {
-        groupPos[g.id] = {
-          x1: xAt(span.start),
-          x2: xAt(addDays(span.end, 1)),     // end of the last day
-          y:  barCY,
-          barH: 5,
-          color: g.color,
-        };
+      const bar = document.createElement('div');
+      bar.className = 'gantt-bar';
+      bar.style.left       = startPx + 'px';
+      bar.style.width      = width + 'px';
+      bar.style.background = task.color;
+      if (task.progress > 0 && task.progress <= 100) {
+        const prog = document.createElement('div');
+        prog.style.cssText = `position:absolute;top:0;left:0;height:100%;width:${task.progress}%;background:rgba(255,255,255,0.25);border-radius:2px 0 0 2px;`;
+        bar.appendChild(prog);
       }
-
-    } else {
-      const task  = row.data;
-      const depth = row.depth || 0;
-      const tStart = parseDate(task.start);
-      const tEnd   = parseDate(task.end);
-      const inGroup = task.groupId != null;
-      const isMilestone = task.type === 'milestone';
-
-      const label = document.createElement('div');
-      label.className = 'gantt-task-label' + (inGroup ? ' indented' : '');
-      label.style.height = rH + 'px';
-      label.style.paddingLeft = (10 + depth * INDENT) + 'px';
-      label.style.cursor = 'pointer';
-      label.style.fontSize = compactMode ? '10px' : '11px';
-      const taskNum = taskNumber(task);
-      if (isMilestone) {
-        label.innerHTML = `<span class="gantt-vdrag-handle">⠿</span><span class="task-num">${taskNum}</span><span style="font-size:11px;color:var(--sp-text);margin-right:4px;flex-shrink:0">◆</span><span>${escHtml(task.name)}</span>`;
-      } else {
-        label.innerHTML = `<span class="gantt-vdrag-handle">⠿</span><span class="task-num">${taskNum}</span><span class="task-dot" style="background:${task.color}"></span><span>${escHtml(task.name)}</span>`;
-      }
-      label.title = `#${taskNum} ${task.name} — click to edit`;
-      label.addEventListener('click', (e) => { e.stopPropagation(); openTaskEditPop(task.id, label); });
-      grid.appendChild(label);
-
-      cols.forEach((col, ci) => {
-        const cell = document.createElement('div');
-        cell.className = 'gantt-cell' + (col.isToday ? ' today-col' : '') + (col.isWeekend ? ' weekend' : '');
-        cell.style.height = rH + 'px';
-        cell.style.gridColumn = ci + 2;
-
-        if (!isMilestone && (ci === 0 || !colOverlaps(cols[ci-1], tStart, tEnd))) {
-          // Use exclusive end (day after last working day) for pixel calculations
-          // so the last day column is fully included in the bar
-          const tEndExcl = addDays(tEnd, 1);
-          const startCI = cols.findIndex(c => colOverlaps(c, tStart, tEndExcl));
-          if (startCI === ci && tStart && tEnd) {
-            const barStart = Math.max(0, (tStart - col.date) / (col.end - col.date));
-            const endCI    = cols.reduce((last, c, i) => colOverlaps(c, tStart, tEndExcl) ? i : last, -1);
-            const endCol   = cols[endCI];
-            const totalPx  = (endCI - ci) * colW + colW * Math.min(1, (tEndExcl - endCol.date) / (endCol.end - endCol.date));
-            const startPx  = barStart * colW;
-            const width    = Math.max(4, totalPx - startPx);
-
-            const absX1 = labelW + ci * colW + startPx;
-            const absX2 = absX1 + width;
-            barPos[task.id] = { x1: absX1, x2: absX2, y: barCY, barH: 9 }; // barH = half of 18px bar
-
-
-            const bar = document.createElement('div');
-            bar.className = 'gantt-bar';
-            bar.style.left       = startPx + 'px';
-            bar.style.width      = width + 'px';
-            bar.style.background = task.color;
-            if (task.progress > 0 && task.progress <= 100) {
-              const prog = document.createElement('div');
-              prog.style.cssText = `position:absolute;top:0;left:0;height:100%;width:${task.progress}%;background:rgba(255,255,255,0.25);border-radius:2px 0 0 2px;`;
-              bar.appendChild(prog);
-            }
-            bar.title = `${task.name} | ${task.start} → ${task.end} | ${task.progress}% complete`;
-            cell.appendChild(bar);
-          }
-        }
-        grid.appendChild(cell);
-      });
+      bar.title = `${task.name} | ${task.start} → ${task.end} | ${task.progress}% complete`;
+      cell.appendChild(bar);
     }
-  });
 
-  // ── SVG overlay ───────────────────────────────────────────────────────────
-  const totalH = hdrH + rows.reduce((s, r) => s + r.rowH, 0);
-  const svgW   = labelW + cols.length * colW;
-  const ns     = 'http://www.w3.org/2000/svg';
-  const svg    = document.createElementNS(ns, 'svg');
-  svg.setAttribute('width', svgW);
-  svg.setAttribute('height', totalH);
+    grid.appendChild(cell);
+  });
+}
+
+
+// ── Gantt chart — SVG overlay ──────────────────────────────────────────────
+//
+//  Sits on top of the grid: group summary bars, milestone diamonds,
+//  dependency arrows and the today line.
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function svgEl(tag, attrs = {}, parent = null) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
+  if (parent) parent.appendChild(el);
+  return el;
+}
+
+function diamondPoints(cx, cy) {
+  const d = BAR_HALF_H;
+  return `${cx},${cy-d} ${cx+d},${cy} ${cx},${cy+d} ${cx-d},${cy}`;
+}
+
+function drawGanttOverlay(L) {
+  const { cols, colW, labelW, totalH, barPos, groupPos } = L;
+
+  const svg = svgEl('svg', { width: labelW + cols.length * colW, height: totalH });
   svg.classList.add('dep-svg');
 
-  // Arrowhead marker
-  const STEP = 8; const AH = 6;
-  const defs   = document.createElementNS(ns, 'defs');
+  const defs = svgEl('defs', {}, svg);
 
-  // Grey arrowhead for task deps
-  const marker = document.createElementNS(ns, 'marker');
-  marker.setAttribute('id', 'arrowhead');
-  marker.setAttribute('markerWidth', AH); marker.setAttribute('markerHeight', AH);
-  marker.setAttribute('refX', AH - 1); marker.setAttribute('refY', AH / 2);
-  marker.setAttribute('orient', 'auto');
-  const poly = document.createElementNS(ns, 'polygon');
-  poly.setAttribute('points', `0 0, ${AH} ${AH/2}, 0 ${AH}`);
-  poly.setAttribute('fill', '#57606a');
-  marker.appendChild(poly); defs.appendChild(marker);
-
-  svg.appendChild(defs);
-
-  // Draw group summary bars
   Object.values(groupPos).forEach(gp => {
-    const rect = document.createElementNS(ns, 'rect');
-    rect.setAttribute('x', gp.x1);
-    rect.setAttribute('y', gp.y - gp.barH);
-    rect.setAttribute('width', Math.max(2, gp.x2 - gp.x1));
-    rect.setAttribute('height', gp.barH * 2);
-    rect.setAttribute('fill', gp.color);
-    rect.setAttribute('rx', 1);
-    svg.appendChild(rect);
+    svgEl('rect', {
+      x: gp.x1, y: gp.y - gp.barH,
+      width: Math.max(2, gp.x2 - gp.x1), height: gp.barH * 2,
+      fill: gp.color, rx: 1,
+    }, svg);
   });
 
-  // Draw milestone diamonds in SVG overlay
-  rows.forEach((row, ri) => {
-    if (row.type !== 'task' || row.data.type !== 'milestone') return;
-    const task   = row.data;
-    const rowY   = rowYs[ri];
-    const barCY  = rowY + row.rowH / 2;
-    const mDate  = parseDate(task.date || task.start);
-    if (!mDate) return;
+  L.rows.forEach(row => {
+    const task = row.data;
+    if (row.type !== 'task' || task.type !== 'milestone') return;
 
-    // Find pixel x position of the milestone date
-    const mColIdx = cols.findIndex(c => mDate >= c.date && mDate < c.end);
+    const mDate   = parseDate(task.date || task.start);
+    const mColIdx = mDate ? cols.findIndex(c => mDate >= c.date && mDate < c.end) : -1;
     if (mColIdx === -1) return;
-    const mCol  = cols[mColIdx];
-    const cx    = labelW + (mColIdx + 1) * colW; // right edge = end of day
-    const cy    = barCY;
-    const d     = 9; // half-size of diamond
 
-    // Store in barPos for arrow attachment
-    // x1 = center (entry from top), x2 = right tip (exit to right)
-    barPos[task.id] = { x1: cx, x2: cx + d, y: cy, barH: d, isMilestone: true };
+    const cx = labelW + (mColIdx + 1) * colW;       // right edge = end of the day
+    const cy = row.y + row.rowH / 2;
 
+    // Arrows enter at the centre (x1) and leave from the right tip (x2)
+    barPos[task.id] = { x1: cx, x2: cx + BAR_HALF_H, y: cy, barH: BAR_HALF_H, isMilestone: true };
 
-    // Diamond polygon
-    const diamond = document.createElementNS(ns, 'polygon');
-    diamond.setAttribute('points', `${cx},${cy-d} ${cx+d},${cy} ${cx},${cy+d} ${cx-d},${cy}`);
-    diamond.setAttribute('fill', '#1f2328');
-    diamond.setAttribute('stroke', '#fff');
-    diamond.setAttribute('stroke-width', '1.5');
-    const tt = document.createElementNS(ns, 'title');
-    tt.textContent = task.name + ' — ' + fmtDisplay(task.date || task.start);
-    diamond.appendChild(tt);
-    svg.appendChild(diamond);
+    const diamond = svgEl('polygon', {
+      points: diamondPoints(cx, cy),
+      fill: MILESTONE_COLOUR, stroke: '#fff', 'stroke-width': '1.5',
+    }, svg);
+    svgEl('title', {}, diamond).textContent = task.name + ' — ' + fmtDisplay(task.date || task.start);
   });
 
-  // Draw dependency arrows (task-to-task)
-  // SS arrowhead marker (blue, solid)
-  if (showDeps) {
-  const markerSS = document.createElementNS(ns, 'marker');
-  markerSS.setAttribute('id', 'arrowhead-ss');
-  markerSS.setAttribute('markerWidth', AH); markerSS.setAttribute('markerHeight', AH);
-  markerSS.setAttribute('refX', AH - 1); markerSS.setAttribute('refY', AH / 2);
-  markerSS.setAttribute('orient', 'auto');
-  const polySS = document.createElementNS(ns, 'polygon');
-  polySS.setAttribute('points', `0 0, ${AH} ${AH/2}, 0 ${AH}`);
-  polySS.setAttribute('fill', '#1565c0');
-  markerSS.appendChild(polySS); defs.appendChild(markerSS);
+  if (showDeps) drawDependencyArrows(svg, defs, L);
+
+  const todayCol = cols.find(c => c.isToday);
+  if (todayCol) {
+    const x = dateToX(startOfToday(), L);
+    svgEl('line', {
+      x1: x, x2: x, y1: 0, y2: totalH,
+      stroke: '#0969da', 'stroke-width': '1.5', 'stroke-dasharray': '4 3',
+    }, svg);
+  }
+
+  return svg;
+}
+
+function drawDependencyArrows(svg, defs, L) {
+  const { barPos, groupPos } = L;
+
+  const STEP = 8;       // px an arrow runs sideways before turning
+  const AH   = 6;       // arrowhead size
+  const STYLE = {
+    FS: { marker: 'arrowhead',    head: '#57606a', stroke: '#6e7781', width: '1.5', dash: '4 3' },
+    SS: { marker: 'arrowhead-ss', head: '#1565c0', stroke: '#1565c0', width: '2' },
+  };
+
+  Object.values(STYLE).forEach(s => {
+    const marker = svgEl('marker', {
+      id: s.marker, markerWidth: AH, markerHeight: AH,
+      refX: AH - 1, refY: AH / 2, orient: 'auto',
+    }, defs);
+    svgEl('polygon', { points: `0 0, ${AH} ${AH/2}, 0 ${AH}`, fill: s.head }, marker);
+  });
 
   // Where an arrow attaches. A hidden task (inside a collapsed group)
   // attaches to the nearest visible group bar above it.
@@ -4829,34 +4870,25 @@ function _renderGantt() {
     return nearestVisibleGroup(id);
   };
 
-  const drawn = new Set();
-
+  // FS leaves the predecessor's right end, SS its left end; both drop into
+  // the top of the successor at its start.
   const drawArrow = (from, to, type) => {
     const isFS   = type !== 'SS';
-    const entryY = to.y - (to.barH || 9);       // top surface of the successor
-    let d;
+    const style  = isFS ? STYLE.FS : STYLE.SS;
+    const entryY = to.y - (to.barH || BAR_HALF_H);
+    const x1     = isFS ? from.x2 : from.x1;
+    const x2     = to.x1;
+    const exitX  = isFS ? Math.max(x1, x2) + STEP : Math.min(x1, x2) - STEP;
 
-    if (isFS) {
-      // FS: out of the predecessor's right end → down into the successor's start
-      const x1 = from.x2, y1 = from.y, x2 = to.x1;
-      const exitX = Math.max(x1 + STEP, x2 + STEP);
-      d = `M ${x1} ${y1} H ${exitX} V ${entryY - 4} H ${x2} V ${entryY}`;
-    } else {
-      // SS: out of the predecessor's left end → down into the successor's start
-      const x1 = from.x1, y1 = from.y, x2 = to.x1;
-      const exitX = Math.min(x1 - STEP, x2 - STEP);
-      d = `M ${x1} ${y1} H ${exitX} V ${entryY - 4} H ${x2} V ${entryY}`;
-    }
-
-    const path = document.createElementNS(ns, 'path');
-    path.setAttribute('d', d);
-    path.setAttribute('fill', 'none');
-    path.setAttribute('stroke', isFS ? '#6e7781' : '#1565c0');
-    path.setAttribute('stroke-width', isFS ? '1.5' : '2');
-    if (isFS) path.setAttribute('stroke-dasharray', '4 3');
-    path.setAttribute('marker-end', isFS ? 'url(#arrowhead)' : 'url(#arrowhead-ss)');
-    svg.appendChild(path);
+    const path = svgEl('path', {
+      d: `M ${x1} ${from.y} H ${exitX} V ${entryY - 4} H ${x2} V ${entryY}`,
+      fill: 'none', stroke: style.stroke, 'stroke-width': style.width,
+    }, svg);
+    if (style.dash) path.setAttribute('stroke-dasharray', style.dash);
+    path.setAttribute('marker-end', `url(#${style.marker})`);
   };
+
+  const drawn = new Set();
 
   const drawDepsOf = (owner, ownerKind) => {
     (owner.deps || []).forEach(dep => {
@@ -4874,443 +4906,317 @@ function _renderGantt() {
 
   tasks.forEach(t  => drawDepsOf(t, 'task'));
   groups.forEach(g => drawDepsOf(g, 'group'));
-  } // end if (showDeps)
+}
 
-  // Draw today line
-  const todayCol = cols.find(c => today >= c.date && today < c.end);
-  if (todayCol) {
-    const ci = cols.indexOf(todayCol);
-    const frac = (today - todayCol.date) / (todayCol.end - todayCol.date);
-    const todayX = labelW + ci * colW + frac * colW;
-    const line = document.createElementNS(ns, 'line');
-    line.setAttribute('x1', todayX); line.setAttribute('x2', todayX);
-    line.setAttribute('y1', 0);      line.setAttribute('y2', totalH);
-    line.setAttribute('stroke', '#0969da');
-    line.setAttribute('stroke-width', '1.5');
-    line.setAttribute('stroke-dasharray', '4 3');
-    svg.appendChild(line);
+
+// ── Gantt chart — dragging ─────────────────────────────────────────────────
+//
+//  Three gestures, told apart by where the press lands:
+//    the right edge of the label column  → resize that column
+//    a task's ⠿ handle                   → reorder (drag up / down)
+//    a bar or milestone                  → move it, or resize a bar by its right end
+
+// A bar drag in progress. While set, the table and chart are not redrawn.
+let _dragState = null;    // { taskId, mode, isMilestone, origStart, origEnd, origDur, startX, ghost }
+
+// Where a bar drag of dx pixels leaves the task
+function dragOutcome(drag, dx) {
+  const colMs = (chart.cols[0]?.end - chart.cols[0]?.date) || 86400000;
+  const shift = dx * (colMs / chart.colW);
+  const start = parseDate(drag.origStart);
+
+  if (drag.mode === 'resize') {
+    const rawEnd = new Date(parseDate(drag.origEnd).getTime() + shift);
+    return { start, duration: countWorkingDays(start, snapToWorkingDay(rawEnd)) };
   }
-  const container = document.createElement('div');
-  container.className = 'gantt-container';
-  container.appendChild(grid);
-  container.appendChild(svg);
-  wrap.innerHTML = '';
-  wrap.appendChild(container);
 
-  // Expose vars for drag system
-  _ganttCols   = cols;
-  _ganttColW   = colW;
-  _ganttLabelW = labelW;
-  _ganttHdrH   = hdrH;
-  _ganttBarPos = barPos;
-  _ganttSvg    = svg;
-
-  // Store ordered row list for vertical reorder drag
-  _ganttRowOrder = [];
-  let _cumY = hdrH;
-  rows.forEach(row => {
-    _ganttRowOrder.push({ type: row.type, id: row.data.id, y: _cumY, rowH: row.rowH, depth: row.depth || 0 });
-    _cumY += row.rowH;
-  });
-
-  initGanttDrag();
+  return { start: snapToWorkingDay(new Date(start.getTime() + shift)), duration: drag.origDur };
 }
 
-// ── Gantt drag state ───────────────────────────────────────────────────────
-let _dragState   = null;
-let _ganttRowOrder = []; // ordered rows for vertical reorder drag
-let _ganttCols   = [];
-let _ganttColW   = 0;
-let _ganttLabelW = parseInt(localStorage.getItem('gantt_label_w') || '220', 10);
-let _ganttHdrH   = 36;
-let _ganttBarPos = {};
-let _ganttSvg    = null;
-let _ghostEl     = null;
-
-// Convert SVG x coordinate to the nearest working-day date
-function svgXToDate(x) {
-  const chartX = x - _ganttLabelW;
-  if (chartX < 0 || !_ganttCols.length) return null;
-  const ci    = Math.min(Math.floor(chartX / _ganttColW), _ganttCols.length - 1);
-  const frac  = (chartX - ci * _ganttColW) / _ganttColW;
-  const col   = _ganttCols[ci];
-  const ms    = col.date.getTime() + frac * (col.end.getTime() - col.date.getTime());
-  return snapToWorkingDay(new Date(ms));
-}
-
-// Convert a date to SVG x (right edge of that day)
-function dateToSvgX(d) {
-  if (!d || !_ganttCols.length) return _ganttLabelW;
-  for (let i = 0; i < _ganttCols.length; i++) {
-    const col = _ganttCols[i];
-    if (d >= col.date && d < col.end) {
-      const frac = (d - col.date) / (col.end - col.date);
-      return _ganttLabelW + i * _ganttColW + frac * _ganttColW;
-    }
-  }
-  // Beyond range
-  if (d < _ganttCols[0].date) return _ganttLabelW;
-  return _ganttLabelW + _ganttCols.length * _ganttColW;
-}
-
-function _getChartX(e, wrap) {
-  const rect = wrap.getBoundingClientRect();
-  return e.clientX - rect.left + wrap.scrollLeft;
-}
-
-// Attach drag listeners once to gantt-wrap after first render
+// Attached once: gantt-wrap survives re-renders
 function initGanttDrag() {
-  // Attach once to gantt-wrap (stable element that persists across renders)
   const wrap = document.getElementById('gantt-wrap');
-  if (!wrap || wrap._dragInit) return;
+  if (wrap._dragInit) return;
   wrap._dragInit = true;
 
-  const RESIZE_EDGE = 6; // px either side of label right edge triggers resize
-  let _colResizing = false;
-  let _resizeStartX = 0;
-  let _resizeStartW = 0;
-  let _previewEl = null;
+  const RESIZE_EDGE  = 6;     // px either side of the label column's right edge
+  const RESIZE_ZONE  = 10;    // px at the right end of a bar that resize it
+  const MIN_LABEL_W  = 80;
+  const V_THRESHOLD  = 6;     // px of travel before a press on a handle becomes a drag
 
-  function getWrapX(e) {
-    return e.clientX - wrap.getBoundingClientRect().left;
-  }
+  let _colResize = null;      // { startX, startW, preview }
+  let _vPending  = null;      // a press on a handle that hasn't moved far yet
+  let _vDrag     = null;      // { taskId, ghost, dropLine, target }
 
-  function nearLabelEdge(wrapX) {
-    return Math.abs(wrapX - _ganttLabelW) <= RESIZE_EDGE;
-  }
+  // Pointer position: wrapX within the visible box, x / y within the chart
+  const pointerAt = e => {
+    const rect = wrap.getBoundingClientRect();
+    return {
+      wrapX: e.clientX - rect.left,
+      x:     e.clientX - rect.left + wrap.scrollLeft,
+      y:     e.clientY - rect.top  + (wrap.scrollTop || 0),
+    };
+  };
 
-  // Column resize: pointerdown on label right edge
-  wrap.addEventListener('pointerdown', e => {
-    if (e.button !== 0) return;
-    const wrapX = getWrapX(e);
-    if (!nearLabelEdge(wrapX)) return; // handled by bar drag listener
-    e.preventDefault();
-    e.stopPropagation();
-    wrap.setPointerCapture(e.pointerId);
-    wrap.classList.add('col-resizing');
-    _colResizing = true;
-    _resizeStartX = e.clientX;
-    _resizeStartW = _ganttLabelW;
-
-    // Preview line
-    _previewEl = document.createElement('div');
-    _previewEl.id = 'gantt-resize-preview';
-    _previewEl.style.left = _ganttLabelW + 'px';
-    _previewEl.style.height = (wrap.scrollHeight || 400) + 'px';
-    wrap.appendChild(_previewEl);
-  }, true); // capture so it runs before bar drag
-
-  wrap.addEventListener('pointermove', e => {
-    if (_colResizing) {
-      const newW = Math.max(80, _resizeStartW + (e.clientX - _resizeStartX));
-      if (_previewEl) _previewEl.style.left = newW + 'px';
-      return;
+  const barAt = p => {
+    for (const [id, bp] of Object.entries(chart.barPos)) {
+      if (p.x >= bp.x1 - 2 && p.x <= bp.x2 + 2 && Math.abs(p.y - bp.y) <= (bp.barH || BAR_HALF_H)) {
+        const mode = !bp.isMilestone && p.x >= bp.x2 - RESIZE_ZONE ? 'resize' : 'move';
+        return { taskId: parseInt(id), mode };
+      }
     }
-    // Cursor hint for label edge
-    if (!_dragState) {
-      wrap.style.cursor = nearLabelEdge(getWrapX(e)) ? 'col-resize' : '';
-    }
-  });
+    return null;
+  };
 
-  // Vertical reorder — drag a task by its ⠿ handle:
+  const labelWidthFor = e => Math.max(MIN_LABEL_W, _colResize.startW + (e.clientX - _colResize.startX));
+
+
+  // ── Reorder: where a drop at chart y would put the task ──────────────────
   //   onto the top / bottom half of a task  → before / after it, joining its group
   //   onto a group row                      → first task inside that group
-  let _vDrag    = null;
-  let _vPending = null;
-  const V_THRESHOLD = 6;
-  const V_INDENT    = 14;
 
-  wrap.addEventListener('pointerdown', e => {
-    if (e.button !== 0 || _colResizing || _dragState) return;
-    if (getWrapX(e) > _ganttLabelW - 4) return;
-    if (!e.target.closest('.gantt-vdrag-handle')) return;
-
-    const rect   = wrap.getBoundingClientRect();
-    const chartY = e.clientY - rect.top + (wrap.scrollTop || 0);
-    const row    = _ganttRowOrder.find(r => r.type === 'task' && chartY >= r.y && chartY < r.y + r.rowH);
-    if (!row) return;
-
-    _vPending = { taskId: row.id, startX: e.clientX, startY: e.clientY, pointerId: e.pointerId };
-  }, true);
-
-  // Work out where a drop at chartY would put the task
-  const vTargetAt = chartY => {
-    const rows = _ganttRowOrder;
+  const dropTargetAt = y => {
+    const rows = chart.rows;
     if (!rows.length) return null;
 
-    let row = rows.find(r => chartY >= r.y && chartY < r.y + r.rowH);
+    let row = rows.find(r => y >= r.y && y < r.y + r.rowH);
 
-    if (!row) {
-      const last = rows[rows.length - 1];
-      if (chartY < last.y + last.rowH) return null;
-      row = last;
-      if (row.type === 'task') return { target: { refTaskId: row.id, after: true }, lineY: row.y + row.rowH, depth: row.depth };
-      return { target: { intoGroupId: row.id }, lineY: row.y + row.rowH, depth: row.depth + 1 };
+    if (!row) {                                     // below the last row counts as after it
+      row = rows[rows.length - 1];
+      if (y < row.y + row.rowH) return null;
     }
 
     if (row.type === 'group') {
       return { target: { intoGroupId: row.id }, lineY: row.y + row.rowH, depth: row.depth + 1 };
     }
 
-    const after = chartY >= row.y + row.rowH / 2;
+    const after = y >= row.y + row.rowH / 2;
     return { target: { refTaskId: row.id, after }, lineY: after ? row.y + row.rowH : row.y, depth: row.depth };
   };
 
-  wrap.addEventListener('pointermove', e => {
-    // Promote a pending press to a drag once it has moved far enough vertically
-    if (_vPending && !_vDrag) {
-      const dy = Math.abs(e.clientY - _vPending.startY);
-      const dx = Math.abs(e.clientX - _vPending.startX);
+  const startReorder = () => {
+    wrap.setPointerCapture(_vPending.pointerId);
+    const t = findTask(_vPending.taskId);
 
-      if (dy > V_THRESHOLD && dy > dx) {
-        wrap.setPointerCapture(_vPending.pointerId);
-        const t = findTask(_vPending.taskId);
+    const ghost = document.createElement('div');
+    ghost.style.cssText = `position:fixed;pointer-events:none;z-index:9000;background:var(--sp-well);border:1px solid var(--sp-accent);border-radius:3px;padding:4px 10px;font-size:12px;color:var(--sp-text);box-shadow:0 2px 8px rgba(0,0,0,.18);white-space:nowrap;opacity:0.92`;
+    ghost.textContent = t ? `${taskNumber(t)}  ${t.name}` : '';
+    document.body.appendChild(ghost);
 
-        const ghost = document.createElement('div');
-        ghost.style.cssText = `position:fixed;pointer-events:none;z-index:9000;background:var(--sp-well);border:1px solid var(--sp-accent);border-radius:3px;padding:4px 10px;font-size:12px;color:var(--sp-text);box-shadow:0 2px 8px rgba(0,0,0,.18);white-space:nowrap;opacity:0.92`;
-        ghost.textContent = t ? `${taskNumber(t)}  ${t.name}` : '';
-        document.body.appendChild(ghost);
+    const dropLine = document.createElement('div');
+    dropLine.style.cssText = `position:fixed;height:2px;background:var(--sp-accent);pointer-events:none;z-index:8999;display:none`;
+    document.body.appendChild(dropLine);
 
-        const dropLine = document.createElement('div');
-        dropLine.style.cssText = `position:fixed;height:2px;background:var(--sp-accent);pointer-events:none;z-index:8999;display:none`;
-        document.body.appendChild(dropLine);
+    _vDrag    = { taskId: _vPending.taskId, ghost, dropLine, target: null };
+    _vPending = null;
+  };
 
-        _vDrag    = { taskId: _vPending.taskId, ghost, dropLine, target: null };
-        _vPending = null;
-      } else if (dx > V_THRESHOLD) {
-        _vPending = null;
-      }
-      return;
-    }
-
-    if (!_vDrag) return;
-
+  const moveReorder = e => {
     const { ghost, dropLine } = _vDrag;
     ghost.style.left = (e.clientX + 12) + 'px';
     ghost.style.top  = (e.clientY - 10) + 'px';
 
-    const wrapRect = wrap.getBoundingClientRect();
-    const chartY   = e.clientY - wrapRect.top + (wrap.scrollTop || 0);
-    const hit      = vTargetAt(chartY);
-
+    const hit = dropTargetAt(pointerAt(e).y);
     _vDrag.target = hit ? hit.target : null;
 
     if (!hit) { dropLine.style.display = 'none'; return; }
 
-    const offset = 10 + hit.depth * V_INDENT;
+    const wrapRect = wrap.getBoundingClientRect();
+    const offset   = LABEL_PAD + hit.depth * LABEL_INDENT;
     dropLine.style.top     = (wrapRect.top + hit.lineY - (wrap.scrollTop || 0) - 1) + 'px';
     dropLine.style.left    = (wrapRect.left + offset) + 'px';
-    dropLine.style.width   = Math.max(20, _ganttLabelW - offset) + 'px';
+    dropLine.style.width   = Math.max(20, chart.labelW - offset) + 'px';
     dropLine.style.display = '';
-  });
+  };
 
-  wrap.addEventListener('pointerup', () => {
-    _vPending = null;
-    if (!_vDrag) return;
-
+  const endReorder = () => {
     const { taskId, ghost, dropLine, target } = _vDrag;
     ghost.remove();
     dropLine.remove();
     _vDrag = null;
+    return { taskId, target };
+  };
 
-    if (target && target.refTaskId !== taskId) moveTaskTo(taskId, target);
-  });
 
-  // Bar drag: pointerdown on a Gantt bar
-  wrap.addEventListener('pointerdown', e => {
-    if (e.button !== 0 || _colResizing) return;
-    const chartX = _getChartX(e, wrap);
-    const rect   = wrap.getBoundingClientRect();
-    const chartY = e.clientY - rect.top + (wrap.scrollTop || 0);
+  // ── Bar drag: a ghost outline follows the pointer until release ──────────
 
-    // Hit-test against barPos
-    const RESIZE_ZONE = 10;
-    let hit = null, mode = 'move';
-    for (const [idStr, bp] of Object.entries(_ganttBarPos)) {
-      const id = parseInt(idStr);
-      if (chartX >= bp.x1 - 2 && chartX <= bp.x2 + 2 &&
-          Math.abs(chartY - bp.y) <= (bp.barH || 9)) {
-        hit = id;
-        mode = (!bp.isMilestone && chartX >= bp.x2 - RESIZE_ZONE) ? 'resize' : 'move';
-        break;
-      }
-    }
-    if (!hit) return;
+  const startBarDrag = (hit, p) => {
+    const t = findTask(hit.taskId);
+    if (!t) return false;
 
-    const t = tasks.find(x => x.id === hit);
-    if (!t) return;
-
-    e.preventDefault();
-    wrap.setPointerCapture(e.pointerId);
-    wrap.classList.add('dragging');
+    const isMilestone = t.type === 'milestone';
+    const ghost = isMilestone
+      ? svgEl('polygon', { fill: 'rgba(0,0,0,0.3)', stroke: MILESTONE_COLOUR, 'stroke-width': '1.5' })
+      : svgEl('rect', {
+          height: '18', rx: '2', fill: 'rgba(100,100,100,0.3)',
+          stroke: '#57606a', 'stroke-width': '1.5', 'stroke-dasharray': '5 3',
+        });
+    ghost.classList.add('ghost-bar');
+    chart.svg.appendChild(ghost);
 
     _dragState = {
-      taskId:     hit,
-      mode,
-      origStart:  t.start,
-      origEnd:    t.end,
-      origDate:   t.date,
-      origDur:    t.duration,
-      startX:     chartX,
-      isMilestone: t.type === 'milestone'
+      taskId: t.id,
+      mode:   hit.mode,
+      isMilestone,
+      origStart: isMilestone ? (t.date || t.start) : t.start,
+      origEnd:   t.end,
+      origDur:   t.duration,
+      startX:    p.x,
+      ghost,
     };
+    return true;
+  };
 
-    // Create ghost element
-    const ns = 'http://www.w3.org/2000/svg';
-    _ghostEl = null;
-    if (_ganttSvg) {
-      if (_dragState.isMilestone) {
-        const bp = _ganttBarPos[hit];
-        if (bp) {
-          _ghostEl = document.createElementNS(ns, 'polygon');
-          _ghostEl.setAttribute('fill', 'rgba(0,0,0,0.3)');
-          _ghostEl.setAttribute('stroke', '#1f2328');
-          _ghostEl.setAttribute('stroke-width', '1.5');
-          _ghostEl.classList.add('ghost-bar');
-          _ganttSvg.appendChild(_ghostEl);
-        }
-      } else {
-        _ghostEl = document.createElementNS(ns, 'rect');
-        _ghostEl.setAttribute('height', '18');
-        _ghostEl.setAttribute('rx', '2');
-        _ghostEl.setAttribute('fill', 'rgba(100,100,100,0.3)');
-        _ghostEl.setAttribute('stroke', '#57606a');
-        _ghostEl.setAttribute('stroke-width', '1.5');
-        _ghostEl.setAttribute('stroke-dasharray', '5 3');
-        _ghostEl.classList.add('ghost-bar');
-        _ganttSvg.appendChild(_ghostEl);
-      }
-    }
-  });
-
-  wrap.addEventListener('pointerup', e => {
-    if (_colResizing) {
-      const newW = Math.max(80, _resizeStartW + (e.clientX - _resizeStartX));
-      if (_previewEl) { _previewEl.remove(); _previewEl = null; }
-      wrap.classList.remove('col-resizing');
-      _colResizing = false;
-      _ganttLabelW = newW;
-      try { localStorage.setItem('gantt_label_w', newW); } catch(e2) {}
-      renderGantt(true);
-      return;
-    }
-  });
-
-  wrap.addEventListener('pointermove', e => {
-    if (!_dragState) return;
-    const chartX = _getChartX(e, wrap);
-    const dx     = chartX - _dragState.startX;
-
-    if (_dragState.isMilestone) {
-      // Milestone: move only
-      const origDate = parseDate(_dragState.origDate || _dragState.origStart);
-      const newDate  = snapToWorkingDay(new Date(origDate.getTime() + dx / _ganttColW * (_ganttCols[0]?.end - _ganttCols[0]?.date || 86400000)));
-      const cx = dateToSvgX(newDate) + _ganttColW; // end-of-day position
-      const d  = 9;
-      const bp = _ganttBarPos[_dragState.taskId];
-      if (_ghostEl && bp) {
-        const cy = bp.y;
-        _ghostEl.setAttribute('points', `${cx},${cy-d} ${cx+d},${cy} ${cx},${cy+d} ${cx-d},${cy}`);
-      }
-    } else {
-      const origStart  = parseDate(_dragState.origStart);
-      const origEnd    = parseDate(_dragState.origEnd);
-      const dayMs      = _ganttCols[0] ? (_ganttCols[0].end - _dragState.origStart < 0 ? 86400000 : _ganttColW > 0 ? (_ganttCols[0].end - _ganttCols[0].date) : 86400000) : 86400000;
-      const pxPerMs    = _ganttColW / ((_ganttCols[0]?.end?.getTime?.() - _ganttCols[0]?.date?.getTime?.()) || 86400000);
-
-      let newStartDate, newEndDate;
-      if (_dragState.mode === 'move') {
-        newStartDate = snapToWorkingDay(new Date(origStart.getTime() + dx / pxPerMs));
-        newEndDate   = addWorkingDays(newStartDate, _dragState.origDur);
-      } else {
-        newStartDate = origStart;
-        const rawEnd = new Date(origEnd.getTime() + dx / pxPerMs);
-        const newDur = Math.max(1, Math.round(countWorkingDays(newStartDate, snapToWorkingDay(rawEnd))));
-        newEndDate   = addWorkingDays(newStartDate, newDur);
-      }
-
-      const x1 = dateToSvgX(newStartDate);
-      const x2 = dateToSvgX(newEndDate) + _ganttColW;
-      const bp = _ganttBarPos[_dragState.taskId];
-      if (_ghostEl && bp) {
-        _ghostEl.setAttribute('x', x1);
-        _ghostEl.setAttribute('y', bp.y - 9);
-        _ghostEl.setAttribute('width', Math.max(4, x2 - x1));
-        _ghostEl.setAttribute('height', '18');
-      }
-    }
-  });
-
-  wrap.addEventListener('pointerup', e => {
-    if (!_dragState) return;
-    const chartX = _getChartX(e, wrap);
-    const dx     = chartX - _dragState.startX;
-
-    if (_ghostEl) { _ghostEl.remove(); _ghostEl = null; }
-    wrap.classList.remove('dragging');
-
-    const t    = findTask(_dragState.taskId);
+  const moveBarDrag = p => {
     const drag = _dragState;
-    _dragState = null;                     // allow re-rendering again
+    const { start, duration } = dragOutcome(drag, p.x - drag.startX);
+    const y = chart.barPos[drag.taskId].y;
 
-    if (!t || Math.abs(dx) <= 3) {
+    if (drag.isMilestone) {
+      drag.ghost.setAttribute('points', diamondPoints(dateToX(start) + chart.colW, y));   // end of the day
+    } else {
+      const x1 = dateToX(start);
+      const x2 = dateToX(addWorkingDays(start, duration)) + chart.colW;
+      drag.ghost.setAttribute('x', x1);
+      drag.ghost.setAttribute('y', y - BAR_HALF_H);
+      drag.ghost.setAttribute('width', Math.max(4, x2 - x1));
+      drag.ghost.setAttribute('height', '18');
+    }
+  };
+
+  const endBarDrag = p => {
+    const drag = _dragState;
+    const dx   = p.x - drag.startX;
+    const t    = findTask(drag.taskId);
+
+    drag.ghost.remove();
+    wrap.classList.remove('dragging');
+    _dragState = null;                              // allow re-rendering again
+
+    if (!t || Math.abs(dx) <= 3) {                  // a click, not a drag
       renderGantt(true);
       return;
     }
 
-    const msPerPx = ((_ganttCols[0]?.end - _ganttCols[0]?.date) || 86400000) / _ganttColW;
-    const shift   = dx * msPerPx;
+    const { start, duration } = dragOutcome(drag, dx);
 
     commit(() => {
+      t.start = formatDate(start);
+
       if (drag.isMilestone) {
-        const origDate = parseDate(drag.origDate || drag.origStart);
-        const newDate  = snapToWorkingDay(new Date(origDate.getTime() + shift));
-        t.date = t.start = t.end = formatDate(newDate);
-
-      } else if (drag.mode === 'move') {
-        const origStart = parseDate(drag.origStart);
-        const newStart  = snapToWorkingDay(new Date(origStart.getTime() + shift));
-        t.start = formatDate(newStart);
-        t.end   = computeEnd(t.start, t.duration);
-
-      } else {                             // resize
-        const origEnd = parseDate(drag.origEnd);
-        const rawEnd  = new Date(origEnd.getTime() + shift);
-        t.duration = Math.max(1, countWorkingDays(parseDate(t.start), snapToWorkingDay(rawEnd)));
-        t.end      = computeEnd(t.start, t.duration);
+        t.date = t.end = t.start;
+      } else {
+        t.duration = duration;
+        t.end      = computeEnd(t.start, duration);
       }
     });
+  };
+
+
+  // ── Pointer events ───────────────────────────────────────────────────────
+
+  // Capture phase, so a press on the column edge never reaches the labels
+  wrap.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    const p = pointerAt(e);
+
+    if (Math.abs(p.wrapX - chart.labelW) <= RESIZE_EDGE) {
+      e.preventDefault();
+      e.stopPropagation();
+      wrap.setPointerCapture(e.pointerId);
+      wrap.classList.add('col-resizing');
+
+      const preview = document.createElement('div');
+      preview.id = 'gantt-resize-preview';
+      preview.style.left   = chart.labelW + 'px';
+      preview.style.height = (wrap.scrollHeight || 400) + 'px';
+      wrap.appendChild(preview);
+
+      _colResize = { startX: e.clientX, startW: chart.labelW, preview };
+      return;
+    }
+
+    if (p.wrapX <= chart.labelW - 4 && e.target.closest('.gantt-vdrag-handle')) {
+      const row = chart.rows.find(r => r.type === 'task' && p.y >= r.y && p.y < r.y + r.rowH);
+      if (row) _vPending = { taskId: row.id, startX: e.clientX, startY: e.clientY, pointerId: e.pointerId };
+    }
+
+    const hit = barAt(p);
+    if (hit && startBarDrag(hit, p)) {
+      e.preventDefault();
+      wrap.setPointerCapture(e.pointerId);
+      wrap.classList.add('dragging');
+    }
+  }, true);
+
+  wrap.addEventListener('pointermove', e => {
+    const p = pointerAt(e);
+
+    if (_colResize) {
+      _colResize.preview.style.left = labelWidthFor(e) + 'px';
+
+    } else if (_vPending) {
+      // Becomes a drag once it has moved far enough, mostly vertically
+      const dy = Math.abs(e.clientY - _vPending.startY);
+      const dx = Math.abs(e.clientX - _vPending.startX);
+      if (dy > V_THRESHOLD && dy > dx) startReorder();
+      else if (dx > V_THRESHOLD)       _vPending = null;
+
+    } else if (_vDrag) {
+      moveReorder(e);
+
+    } else if (_dragState) {
+      moveBarDrag(p);
+    }
+
+    // Cursor hint: move or resize when over a bar
+    if (!_dragState) {
+      const hit = barAt(p);
+      wrap.style.cursor = hit ? (hit.mode === 'resize' ? 'ew-resize' : 'grab') : '';
+    }
+  });
+
+  wrap.addEventListener('pointerup', e => {
+    _vPending = null;
+
+    if (_vDrag) {
+      const { taskId, target } = endReorder();
+      if (target && target.refTaskId !== taskId) moveTaskTo(taskId, target);
+    }
+
+    if (_colResize) {
+      chart.labelW = labelWidthFor(e);
+      _colResize.preview.remove();
+      _colResize = null;
+      wrap.classList.remove('col-resizing');
+      setPref('gantt_label_w', chart.labelW);
+      renderGantt(true);
+    }
+
+    if (_dragState) endBarDrag(pointerAt(e));
   });
 
   wrap.addEventListener('pointercancel', () => {
-    if (_ghostEl) { _ghostEl.remove(); _ghostEl = null; }
-    const wrap2 = document.getElementById('gantt-wrap');
-    if (wrap2) wrap2.classList.remove('dragging');
-    _dragState = null;
     _vPending = null;
-    if (_vDrag) { _vDrag.ghost?.remove(); _vDrag.dropLine?.remove(); _vDrag = null; }
-    renderGantt(true);
-  });
+    if (_vDrag) endReorder();
 
-  // Cursor hints (move vs resize zone)
-  wrap.addEventListener('pointermove', e => {
-    if (_dragState) return;
-    const chartX = _getChartX(e, wrap);
-    const rect   = wrap.getBoundingClientRect();
-    const chartY = e.clientY - rect.top + (wrap.scrollTop || 0);
-    const RESIZE_ZONE = 10;
-    for (const [idStr, bp] of Object.entries(_ganttBarPos)) {
-      if (chartX >= bp.x1 - 2 && chartX <= bp.x2 + 2 &&
-          Math.abs(chartY - bp.y) <= (bp.barH || 9)) {
-        wrap.style.cursor = (!bp.isMilestone && chartX >= bp.x2 - RESIZE_ZONE) ? 'ew-resize' : 'grab';
-        return;
-      }
+    if (_colResize) {
+      _colResize.preview.remove();
+      _colResize = null;
+      wrap.classList.remove('col-resizing');
     }
-    wrap.style.cursor = '';
+
+    if (_dragState) {
+      _dragState.ghost.remove();
+      _dragState = null;
+    }
+    wrap.classList.remove('dragging');
+
+    renderGantt(true);
   });
 }
 
-// Helper: count working days between two dates (inclusive start, exclusive end)
+// Working days from start up to (not including) end — never less than 1
 function countWorkingDays(start, end) {
   if (!start || !end || end <= start) return 1;
   let count = 0, d = new Date(start);
@@ -5320,71 +5226,6 @@ function countWorkingDays(start, end) {
   }
   return Math.max(1, count);
 }
-
-// ── Column builders ────────────────────────────────────────────────────────
-function buildWeekCols(start, end) {
-  const cols = [];
-  const today = new Date(); today.setHours(0,0,0,0);
-  let d = new Date(start);
-  while (d < end) {
-    const wEnd = addDays(d, 7);
-    const isToday = today >= d && today < wEnd;
-    cols.push({
-      date: new Date(d),
-      end: new Date(wEnd),
-      label: fmtWeek(d),
-      isToday,
-      isWeekend: false
-    });
-    d = wEnd;
-  }
-  return cols;
-}
-
-function buildMonthCols(start, end) {
-  const cols = [];
-  const today = new Date(); today.setHours(0,0,0,0);
-  let d = new Date(start.getFullYear(), start.getMonth(), 1);
-  while (d < end) {
-    const mEnd = new Date(d.getFullYear(), d.getMonth()+1, 1);
-    const isToday = today >= d && today < mEnd;
-    cols.push({
-      date: new Date(d),
-      end: new Date(mEnd),
-      label: fmtMonth(d),
-      isToday,
-      isWeekend: false
-    });
-    d = mEnd;
-  }
-  return cols;
-}
-
-function buildDayCols(start, end) {
-  const cols = [];
-  const today = new Date(); today.setHours(0,0,0,0);
-  let d = new Date(start);
-  while (d < end) {
-    const dEnd = addDays(d, 1);
-    const weekend = isWeekend(d);
-    cols.push({
-      date: new Date(d),
-      end:  new Date(dEnd),
-      label: fmtDay(d),
-      isToday: d.getTime() === today.getTime(),
-      isWeekend: weekend
-    });
-    d = dEnd;
-  }
-  return cols;
-}
-
-
-function colOverlaps(col, start, end) {
-  if (!start || !end) return false;
-  return start < col.end && end > col.date;
-}
-function colContains(col, start, end) { return colOverlaps(col, start, end); }
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 function parseDate(s) {
@@ -5400,6 +5241,9 @@ function formatDate(d) {
 }
 function addDays(d, n) {
   const r = new Date(d); r.setDate(r.getDate()+n); return r;
+}
+function startOfToday() {
+  const d = new Date(); d.setHours(0,0,0,0); return d;
 }
 function isWeekend(d) { return d.getDay() === 0 || d.getDay() === 6; }
 function nextWorkingDay(d) {
@@ -5449,14 +5293,8 @@ function fmtDay(d) {
   const days = ['S','M','T','W','T','F','S'];
   return days[d.getDay()] + '\n' + d.getDate();
 }
-function fmtWeek(d) {
-  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  return `${d.getDate()} ${months[d.getMonth()]}`;
-}
-function fmtMonth(d) {
-  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  return `${months[d.getMonth()]} ${d.getFullYear()}`;
-}
+function fmtWeek(d)  { return `${d.getDate()} ${MONTHS[d.getMonth()]}`; }
+function fmtMonth(d) { return `${MONTHS[d.getMonth()]} ${d.getFullYear()}`; }
 function escHtml(s) {
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
@@ -5468,11 +5306,11 @@ function setSliderFill(el) {
 }
 
 function confirmRemoveTask(id) {
-  const t = tasks.find(x => x.id === id);
+  const t = findTask(id);
   fxConfirm(`Delete '${t ? t.name : 'task'}'?`, () => removeTask(id), { okLabel: 'Delete', danger: true });
 }
 function confirmRemoveGroup(id) {
-  const g = groups.find(x => x.id === id);
+  const g = findGroup(id);
   fxConfirm(`Delete group '${g ? g.name : 'group'}'?\n\nIts tasks and subgroups will move up a level. Dependencies on this group are removed.`, () => removeGroup(id), { okLabel: 'Delete', danger: true });
 }
 
@@ -5489,9 +5327,8 @@ function openColourPicker(e, id, type) {
   closeColourPicker();
   const btn = e.currentTarget;
   const rect = btn.getBoundingClientRect();
-  const current = type === 'task'
-    ? (tasks.find(t => t.id === id) || {}).color || '#0969da'
-    : (groups.find(g => g.id === id) || {}).color || '#0969da';
+  const item    = type === 'task' ? findTask(id) : findGroup(id);
+  const current = (item && item.color) || '#0969da';
 
   const pop = document.createElement('div');
   pop.className = 'col-popover';
@@ -5524,17 +5361,65 @@ function closeColourPicker() { if (_colPopover) { _colPopover.remove(); _colPopo
 function applyColour(id, type, hex) {
   if (type === 'task') updateTask(id, 'color', hex);
   else                 updateGroup(id, 'color', hex);
-  refreshPopovers();
+  rebuildEditPop();
 }
 
-// ── Edit popovers (tasks and groups) ───────────────────────────────────────
+// ── Edit popover (tasks and groups) ────────────────────────────────────────
 //
-//  Each field change is committed as it happens (so the chart updates live).
+//  One popover at a time, opened by clicking a label in the chart. Each
+//  field change is committed as it happens (so the chart updates live).
 //  Cancel restores the whole project to how it was when the popover opened
 //  and removes the undo steps made while it was open.
 
-let _tepEl = null, _tepSnap = null, _tepUndoLen = 0;
-let _gepEl = null, _gepSnap = null, _gepUndoLen = 0;
+let _editPop = null;      // { el, snap, undoLen, rebuild }
+
+// bodyHtml() returns the popover's contents, or null once its item is gone
+function openEditPop(anchorEl, focusSelector, bodyHtml) {
+  closeEditPop();
+
+  const el = document.createElement('div');
+  el.className = 'task-edit-pop';
+
+  const rebuild = () => {
+    const html = bodyHtml();
+    if (html == null) closeEditPop();
+    else el.innerHTML = html;
+  };
+
+  _editPop = { el, snap: snapshot(), undoLen: undoStack.length, rebuild };
+  rebuild();
+  if (!_editPop) return;                // nothing to edit
+
+  el.style.visibility = 'hidden';
+  document.body.appendChild(el);
+  positionPopover(el, anchorEl);
+  el.style.visibility = '';
+
+  el.querySelector(focusSelector)?.focus();
+}
+
+// Redraw the open popover after a change made elsewhere
+function rebuildEditPop() {
+  if (_editPop) _editPop.rebuild();
+}
+
+function cancelEditPop() {
+  if (_editPop) {
+    applySnap(_editPop.snap);
+    undoStack.length = Math.min(undoStack.length, _editPop.undoLen);
+    redoStack = [];
+    updateUndoUI();
+    autoSave();
+  }
+  closeEditPop();
+  renderAll();
+}
+
+function closeEditPop() {
+  if (!_editPop) return;
+  _editPop.el.remove();
+  _editPop = null;
+}
 
 function positionPopover(pop, anchorEl) {
   const rect = anchorEl.getBoundingClientRect();
@@ -5565,164 +5450,102 @@ function groupOptionsHtml(selectedId, excludeIds = new Set(), noneLabel = '— n
       .join('');
 }
 
-function popoverFooter(deleteJs, cancelJs, applyJs) {
+function popoverFooter(deleteJs) {
   return `
     <div class="tep-foot">
       <button class="btn sm danger" onclick="${deleteJs}">Delete</button>
       <div class="tep-foot-right">
-        <button class="btn sm"         onclick="${cancelJs}">Cancel</button>
-        <button class="btn sm primary" onclick="${applyJs}">Apply</button>
+        <button class="btn sm"         onclick="cancelEditPop()">Cancel</button>
+        <button class="btn sm primary" onclick="closeEditPop()">Apply</button>
       </div>
     </div>`;
 }
 
-
-// ── Task popover ───────────────────────────────────────────────────────────
-
 function openTaskEditPop(taskId, anchorEl) {
-  closeTaskEditPop();
-  closeGroupEditPop();
+  openEditPop(anchorEl, '#tep-name', () => {
+    const t = findTask(taskId);
+    if (!t) return null;
 
-  const t = findTask(taskId);
-  if (!t) return;
+    const isMilestone = t.type === 'milestone';
 
-  const isMilestone = t.type === 'milestone';
-  _tepSnap    = snapshot();
-  _tepUndoLen = undoStack.length;
-
-  const pop = document.createElement('div');
-  pop.className = 'task-edit-pop';
-
-  function rebuild() {
-    const tc = findTask(taskId);
-    if (!tc) { closeTaskEditPop(); return; }
-
-    const MONO = 'font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
-
-    pop.innerHTML = `
-      <div class="tep-title"><span>#${taskNumber(tc)} ${isMilestone ? '◆ Milestone' : 'Task'}</span></div>
+    return `
+      <div class="tep-title"><span>#${taskNumber(t)} ${isMilestone ? '◆ Milestone' : 'Task'}</span></div>
 
       <div class="tep-row"><span class="tep-lbl">Name</span>
-        <input type="text" value="${escHtml(tc.name)}" id="tep-name"
+        <input type="text" value="${escHtml(t.name)}" id="tep-name"
           onfocus="beginEdit()"
           oninput="updateTask(${taskId},'name',this.value)"
           onchange="endEdit()"></div>
 
       ${isMilestone ? `
       <div class="tep-row"><span class="tep-lbl">Date</span>
-        <input type="date" value="${tc.date || tc.start}"
-          onchange="updateTask(${taskId},'date',this.value);rebuildTep()"></div>` : `
+        <input type="date" value="${t.date || t.start}"
+          onchange="updateTask(${taskId},'date',this.value);rebuildEditPop()"></div>` : `
 
       <div class="tep-row"><span class="tep-lbl">Start</span>
-        <input type="date" value="${tc.start}"
-          onchange="updateTask(${taskId},'start',this.value);rebuildTep()"></div>
+        <input type="date" value="${t.start}"
+          onchange="updateTask(${taskId},'start',this.value);rebuildEditPop()"></div>
 
       <div class="tep-row"><span class="tep-lbl">Duration</span>
-        <input type="number" min="1" value="${tc.duration}"
-          onchange="updateTask(${taskId},'duration',this.value);rebuildTep()"></div>
+        <input type="number" min="1" value="${t.duration}"
+          onchange="updateTask(${taskId},'duration',this.value);rebuildEditPop()"></div>
 
       <div class="tep-row"><span class="tep-lbl">End (calc)</span>
-        <span class="tep-calc">${fmtDisplay(tc.end)}</span></div>
+        <span class="tep-calc">${fmtDisplay(t.end)}</span></div>
 
       <div class="tep-row"><span class="tep-lbl">Progress</span>
         <div style="display:flex;align-items:center;gap:8px">
-          <input type="range" min="0" max="100" step="5" value="${tc.progress}"
-            style="flex:1;background:linear-gradient(to right,#0969da ${tc.progress}%,#d0d7de ${tc.progress}%)"
+          <input type="range" min="0" max="100" step="5" value="${t.progress}"
+            style="flex:1;background:linear-gradient(to right,#0969da ${t.progress}%,#d0d7de ${t.progress}%)"
             oninput="setSliderFill(this);document.getElementById('tep-prog-val').textContent=this.value+'%'"
             onchange="updateTask(${taskId},'progress',this.value)">
-          <span id="tep-prog-val" style="${MONO};font-size:11px;color:var(--gc-ink-2);min-width:34px;text-align:right">${tc.progress}%</span>
+          <span id="tep-prog-val" style="${MONO};font-size:11px;color:var(--gc-ink-2);min-width:34px;text-align:right">${t.progress}%</span>
         </div></div>`}
 
       <div class="tep-row"><span class="tep-lbl">Preds</span>
-        <input type="text" value="${fmtDeps(tc.deps)}" placeholder="e.g. 2, 3SS, G1"
-          onchange="setDeps('task',${taskId},this.value);rebuildTep()"></div>
+        <input type="text" value="${fmtDeps(t.deps)}" placeholder="e.g. 2, 3SS, G1"
+          onchange="setDeps('task',${taskId},this.value);rebuildEditPop()"></div>
 
       <div class="tep-row"><span class="tep-lbl">Group</span>
-        <select onchange="updateTask(${taskId},'groupId',this.value);rebuildTep()">${groupOptionsHtml(tc.groupId)}</select></div>
+        <select onchange="updateTask(${taskId},'groupId',this.value);rebuildEditPop()">${groupOptionsHtml(t.groupId)}</select></div>
 
       ${isMilestone ? '' : `
       <div class="tep-row"><span class="tep-lbl">Colour</span>
-        <button class="col-btn" style="background:${tc.color};width:32px;height:26px"
+        <button class="col-btn" style="background:${t.color};width:32px;height:26px"
           onclick="openColourPicker(event,${taskId},'task')"></button></div>`}
 
-      ${popoverFooter(
-        `fxConfirm('Delete this ${isMilestone ? 'milestone' : 'task'}?',()=>{closeTaskEditPop();removeTask(${taskId})},{okLabel:'Delete',danger:true})`,
-        `cancelTaskEditPop()`,
-        `closeTaskEditPop()`)}
+      ${popoverFooter(`fxConfirm('Delete this ${isMilestone ? 'milestone' : 'task'}?',()=>{closeEditPop();removeTask(${taskId})},{okLabel:'Delete',danger:true})`)}
     `;
-  }
-
-  rebuild();
-  pop.style.visibility = 'hidden';
-  document.body.appendChild(pop);
-  _tepEl = pop;
-  positionPopover(pop, anchorEl);
-  pop.style.visibility = '';
-
-  window.rebuildTep = () => { if (_tepEl) rebuild(); };
-  pop.querySelector('#tep-name')?.focus();
+  });
 }
-
-function cancelTaskEditPop() {
-  if (_tepSnap) {
-    applySnap(_tepSnap);
-    undoStack.length = Math.min(undoStack.length, _tepUndoLen);
-    redoStack = [];
-    updateUndoUI();
-    autoSave();
-  }
-  closeTaskEditPop();
-  renderTable(true);
-  renderGantt(true);
-}
-
-function closeTaskEditPop() {
-  _tepSnap = null;
-  if (_tepEl) { _tepEl.remove(); _tepEl = null; }
-  window.rebuildTep = null;
-}
-
-
-// ── Group popover ──────────────────────────────────────────────────────────
 
 function openGroupEditPop(groupId, anchorEl) {
-  closeTaskEditPop();
-  closeGroupEditPop();
+  openEditPop(anchorEl, '#gep-name', () => {
+    const g = findGroup(groupId);
+    if (!g) return null;
 
-  const g = findGroup(groupId);
-  if (!g) return;
+    const stats     = groupStats(groupId);
+    const taskCount = getGroupSubtasks(groupId).length;
+    const subCount  = childGroups(groupId).length;
 
-  _gepSnap    = snapshot();
-  _gepUndoLen = undoStack.length;
-
-  const pop = document.createElement('div');
-  pop.className = 'task-edit-pop';
-
-  function rebuild() {
-    const gc = findGroup(groupId);
-    if (!gc) { closeGroupEditPop(); return; }
-
-    const stats = groupStats(groupId);
-    const count = getGroupSubtasks(groupId).length;
-
-    pop.innerHTML = `
-      <div class="tep-title"><span>G${groupNumber(gc)} Group</span></div>
+    return `
+      <div class="tep-title"><span>G${groupNumber(g)} Group</span></div>
 
       <div class="tep-row"><span class="tep-lbl">Name</span>
-        <input type="text" value="${escHtml(gc.name)}" id="gep-name"
+        <input type="text" value="${escHtml(g.name)}" id="gep-name"
           onfocus="beginEdit()"
           oninput="updateGroup(${groupId},'name',this.value)"
           onchange="endEdit();renderTable(true)"></div>
 
       <div class="tep-row"><span class="tep-lbl">Inside</span>
-        <select onchange="setGroupParent(${groupId},this.value);rebuildGep()">
-          ${groupOptionsHtml(gc.parentId ?? null, subtreeGroupIds(groupId), '— top level —')}
+        <select onchange="setGroupParent(${groupId},this.value);rebuildEditPop()">
+          ${groupOptionsHtml(g.parentId ?? null, subtreeGroupIds(groupId), '— top level —')}
         </select></div>
 
       <div class="tep-row"><span class="tep-lbl">Preds</span>
-        <input type="text" value="${fmtDeps(gc.deps)}" placeholder="e.g. G1, 4"
+        <input type="text" value="${fmtDeps(g.deps)}" placeholder="e.g. G1, 4"
           title="Nothing in this group starts before these finish (SS: start)"
-          onchange="setDeps('group',${groupId},this.value);rebuildGep()"></div>
+          onchange="setDeps('group',${groupId},this.value);rebuildEditPop()"></div>
 
       <div class="tep-row"><span class="tep-lbl">Span</span>
         <span class="tep-calc">${stats
@@ -5730,47 +5553,15 @@ function openGroupEditPop(groupId, anchorEl) {
           : 'empty'}</span></div>
 
       <div class="tep-row"><span class="tep-lbl">Contains</span>
-        <span class="tep-calc">${count} task${count === 1 ? '' : 's'}, ${childGroups(groupId).length} subgroup${childGroups(groupId).length === 1 ? '' : 's'}</span></div>
+        <span class="tep-calc">${taskCount} task${taskCount === 1 ? '' : 's'}, ${subCount} subgroup${subCount === 1 ? '' : 's'}</span></div>
 
       <div class="tep-row"><span class="tep-lbl">Colour</span>
-        <button class="col-btn" style="background:${gc.color};width:32px;height:26px"
+        <button class="col-btn" style="background:${g.color};width:32px;height:26px"
           onclick="openColourPicker(event,${groupId},'group')"></button></div>
 
-      ${popoverFooter(
-        `closeGroupEditPop();confirmRemoveGroup(${groupId})`,
-        `cancelGroupEditPop()`,
-        `closeGroupEditPop()`)}
+      ${popoverFooter(`closeEditPop();confirmRemoveGroup(${groupId})`)}
     `;
-  }
-
-  rebuild();
-  pop.style.visibility = 'hidden';
-  document.body.appendChild(pop);
-  _gepEl = pop;
-  positionPopover(pop, anchorEl);
-  pop.style.visibility = '';
-
-  window.rebuildGep = () => { if (_gepEl) rebuild(); };
-  pop.querySelector('#gep-name')?.focus();
-}
-
-function cancelGroupEditPop() {
-  if (_gepSnap) {
-    applySnap(_gepSnap);
-    undoStack.length = Math.min(undoStack.length, _gepUndoLen);
-    redoStack = [];
-    updateUndoUI();
-    autoSave();
-  }
-  closeGroupEditPop();
-  renderTable(true);
-  renderGantt(true);
-}
-
-function closeGroupEditPop() {
-  _gepSnap = null;
-  if (_gepEl) { _gepEl.remove(); _gepEl = null; }
-  window.rebuildGep = null;
+  });
 }
 
 // ── Custom dialog replacements ─────────────────────────────────────────────
@@ -6008,7 +5799,7 @@ function loadSample() {
     task(3, 'Detailed design',          30,   0, COLOURS[3], 2, [fs(2)]),
     task(4, 'Planning application',     40,  30, COLOURS[2], 3, [fs(2)]),
     { id: 5, type: 'milestone', name: 'Planning consent', date: start, start, end: start,
-      duration: 0, progress: 0, color: '#1f2328', groupId: 3, deps: [fs(4)] },
+      duration: 0, progress: 0, color: MILESTONE_COLOUR, groupId: 3, deps: [fs(4)] },
     task(6, 'Procurement',              25,   0, COLOURS[4], 4),
     task(7, 'Construction works',       50,   0, COLOURS[0], 4, [fs(6)]),
     task(8, 'Commissioning & handover', 15,   0, COLOURS[1], 4, [fs(7)]),
@@ -6022,9 +5813,7 @@ function loadSample() {
   schedule('push');
 
   updateProjectUI();
-  updateUndoUI();
-  renderTable(true);
-  renderGantt(true);
+  renderAll();
 }
 
 // ── Settings menu (gear at the right end of the title bar) ────────────────
@@ -6091,9 +5880,12 @@ function loadSample() {
 })();
 
 // ── Init ───────────────────────────────────────────────────────────────────
+//
+//  Reopen the last named project, else the unsaved draft. With other
+//  projects saved, start blank; on a first visit, show the sample.
+
 (function() {
-  const ver = document.getElementById('app-version');
-  if (ver) ver.textContent = 'v' + APP_VERSION;
+  document.getElementById('app-version').textContent = 'v' + APP_VERSION;
 
   const lastKey = localStorage.getItem(ACTIVE_KEY);
   const all     = getAllProjects();
@@ -6102,19 +5894,17 @@ function loadSample() {
     loadProject(lastKey);
   } else if (all[DRAFT_KEY]) {
     loadProject(DRAFT_KEY);
-  } else if (Object.keys(all).filter(k => k !== DRAFT_KEY).length > 0) {
+  } else if (Object.keys(all).some(k => k !== DRAFT_KEY)) {
     updateProjectUI();
     updateUndoUI();
-    renderTable(true);
-    renderGantt(true);
+    renderAll();
   } else {
     loadSample();
   }
-  restoreTasksCard();
+
+  setTasksCardCollapsed(getPref('gantt_tasks_collapsed') === '1');
   applySidebarState();
-  // Show the slim toggle held down if it was left on
-  const slimBtn = document.getElementById('compact-toggle');
-  if (slimBtn) slimBtn.classList.toggle('on', compactMode);
+  syncToggleButtons();
 })();
 </script>
 </body>
