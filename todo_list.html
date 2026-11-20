@@ -2327,7 +2327,7 @@ button {
   gap: 6px;
 }
 .cv-tools .filter-sort-group { margin-right: 8px; }
-.cv-tools .new-task-trigger { margin-left: 8px; }
+.cv-tools #cv-new { margin-left: 8px; }
 .cv-tools .seg button,
 .cv-tools .btn {
   min-height: 26px;
@@ -6679,7 +6679,8 @@ function setUpCanvasOnly() {
   tools.className = 'cv-tools';
   tools.append(
     document.getElementById('filter-sort-group'),
-    ...document.querySelectorAll('.cv-bar > button'),
+    ...document.querySelectorAll('.cv-bar > button:not(#cv-new)'),
+    document.getElementById('cv-new'),            // the two "New" buttons sit together
     document.getElementById('task-trigger-wrap'),
   );
   document.getElementById('settings').before(tools);
