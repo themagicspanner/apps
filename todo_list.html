@@ -3370,7 +3370,7 @@ button {
           <div id="cal-view" style="display:none;"></div>
           <div id="canvas-view" style="display:none;">
             <div class="cv-bar">
-              <span class="cv-hint">Scroll to zoom &middot; drag to pan &middot; drag a title to move &middot; drag a task by its handle to another card &middot; &#8943; for more</span>
+              <span class="cv-hint">Scroll to zoom &middot; drag to pan &middot; drag a title to move (Alt: off the grid) &middot; drag a task by its handle to another card &middot; &#8943; for more</span>
               <button class="btn sm" id="cv-back" title="Back to the canvas of every project" style="display:none;">&larr; All projects</button>
               <button class="btn sm" id="cv-filter" title="Choose what the canvas shows" aria-haspopup="menu">Filter &#9662;</button>
               <button class="btn sm" id="cv-new">New project</button>
@@ -4361,7 +4361,13 @@ function initCalView() {
 //   Frame places:  proj.canvas = {x, y}
 //   Inbox + cameras: localStorage "todo_canvas" = { inbox, inboxCard, cams }
 const CanvasView = (() => {
-  const CARD_W = 340, MIN_W = 220, MAX_W = 720, GAP = 40, FP = 32, FGAP = 104, PAD = 32;
+  // GRID is the spacing of the canvas dots. Cards and frames snap to it when
+  // moved or sized by hand (hold Alt to place freely), and Arrange lays out
+  // on it, so the sizes and gaps here are whole numbers of grid squares.
+  const GRID = 24;
+  const CARD_W = 336, MIN_W = 216, MAX_W = 720, GAP = 48, FP = 32, FGAP = 104, PAD = 32;
+  const snap = v => Math.round(v / GRID) * GRID;
+  const snapUp = v => Math.ceil(v / GRID) * GRID;
   const ZMIN = 0.1, ZMAX = 2, STATE_KEY = 'todo_canvas', ALL_KEY = '*all';
 
   let st = {};
@@ -4425,10 +4431,10 @@ const CanvasView = (() => {
     world.style.transform = 'translate(' + cam.x + 'px,' + cam.y + 'px) scale(' + cam.z + ')';
     world.style.setProperty('--cv-ts', clamp(0.8 / cam.z, 1, 4));
     world.classList.toggle('cv-far', cam.z < 0.55);
-    let grid = 24 * cam.z;               // keep the dots from crowding when zoomed out
+    let grid = GRID * cam.z;              // keep the dots from crowding when zoomed out
     while (grid < 14) grid *= 2;
     viewport.style.backgroundSize = grid + 'px ' + grid + 'px';
-    viewport.style.backgroundPosition = cam.x + 'px ' + cam.y + 'px';
+    viewport.style.backgroundPosition = (cam.x - grid / 2) + 'px ' + (cam.y - grid / 2) + 'px';
     pctBtn.textContent = Math.round(cam.z * 100) + '%';
   }
   function saveCam() {
@@ -4479,6 +4485,7 @@ const CanvasView = (() => {
   // `gap` goes between neighbours; `head` is the extra height above each row
   // that a title needs.
   function flowRects(sz, mode, gap, head) {
+    sz = sz.map(s => ({ w: snapUp(s.w), h: snapUp(s.h) }));
     const flow = wrap => {
       const rows = [], at = [];
       sz.forEach((s, i) => {
@@ -4680,9 +4687,9 @@ const CanvasView = (() => {
     // that have been.
     if (all && !groups.some(g => okXY(g.origin))) {
       const sz = groups.map(g => ({ w: g.b.x1 - g.b.x0 + 2 * FP, h: g.b.y1 - g.b.y0 + 2 * FP }));
-      flowRects(sz, arrangeMode, FGAP - 34, 34).forEach((at, i) => {
+      flowRects(sz, arrangeMode, 72, 24).forEach((at, i) => {
         const g = groups[i];
-        g.origin = { x: Math.round(at.x - (g.b.x0 - FP)), y: Math.round(at.y - (g.b.y0 - FP)) };
+        g.origin = { x: snap(at.x - (g.b.x0 - FP)), y: snap(at.y - (g.b.y0 - FP)) };
       });
       dirty.add('projects'); dirty.add('state');
     }
@@ -4698,7 +4705,7 @@ const CanvasView = (() => {
       else if (okXY(g.origin)) g.at = { x: g.origin.x, y: g.origin.y };
       else {
         const y = nextY === null ? 0 : nextY + FGAP;
-        g.at = { x: left - (g.b.x0 - FP), y: y - (g.b.y0 - FP) };
+        g.at = { x: snap(left - (g.b.x0 - FP)), y: snapUp(y - (g.b.y0 - FP)) };
         nextY = g.at.y + g.b.y1 + FP;
         g.origin = { ...g.at };
         dirty.add(g.store);
@@ -4717,7 +4724,7 @@ const CanvasView = (() => {
           const o = done.find(d => r.x0 < d.x1 && d.x0 < r.x1 && r.y0 < d.y1 && d.y0 < r.y1);
           hit = !!o;
           if (o) {
-            g.at.y += Math.round(o.y1 - r.y0 + FGAP - 34);
+            g.at.y = snapUp(g.at.y + o.y1 - r.y0 + FGAP - 34);
             g.origin = { ...g.at };
             dirty.add(g.store);
           }
@@ -5000,17 +5007,23 @@ const CanvasView = (() => {
         const dx = ev.clientX - sx, dy = ev.clientY - sy;
         if (!moved && Math.abs(dx) + Math.abs(dy) < 3) return;
         moved = true;
+        // Snap to the dots, unless Alt is held. A card is snapped by where it
+        // is on the canvas, not within its frame, so it meets the dots even in
+        // a frame that was placed before snapping existed.
+        const sn = ev.altKey ? v => v : snap;
         if (mode === 'pan') {
           cam.x = start.x + dx; cam.y = start.y + dy; applyCam();
         } else if (mode === 'frame') {
-          g.at = { x: start.x + dx / cam.z, y: start.y + dy / cam.z };
+          g.at = { x: sn(start.x + dx / cam.z), y: sn(start.y + dy / cam.z) };
           g.el.style.left = g.at.x + 'px'; g.el.style.top = g.at.y + 'px';
         } else if (mode === 'card') {
-          c.at.x = start.x + dx / cam.z; c.at.y = start.y + dy / cam.z;
+          c.at.x = sn(g.at.x + start.x + dx / cam.z) - g.at.x;
+          c.at.y = sn(g.at.y + start.y + dy / cam.z) - g.at.y;
           c.el.style.left = c.at.x + 'px'; c.el.style.top = c.at.y + 'px';
           layoutBox(g);
         } else {
-          c.at.w = clamp(start.w + dx / cam.z, MIN_W, MAX_W);
+          const left = g.at.x + c.at.x;
+          c.at.w = clamp(sn(left + start.w + dx / cam.z) - left, MIN_W, MAX_W);
           c.el.style.width = c.at.w + 'px';
           layoutBox(g);
         }
