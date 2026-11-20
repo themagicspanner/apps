@@ -2289,6 +2289,29 @@ button {
 }
 
 /* ==========================================================================
+   CANVAS-ONLY MODE (todo_list.html?canvas)
+   The sidebars, the view switcher and the edit/delete strip are put away; the
+   canvas does all of that itself. The sidebar is shrunk rather than removed
+   because the project dialog lives inside it.
+   ========================================================================== */
+.canvas-only #sidebar-toggle,
+.canvas-only #view-switch-wrap,
+.canvas-only #secondary-nav,
+.canvas-only #secondary-resizer,
+.canvas-only #proj-delete-zone,
+.canvas-only .sub-proj-delete-zone { display: none !important; }
+.canvas-only .panel-left {
+  width: 0 !important;
+  padding: 0;
+  border-right: 0;
+  box-shadow: none;
+  transition: none;
+  visibility: hidden;
+}
+.canvas-only #proj-popover { visibility: visible; }
+.canvas-only .panel-main-resizer { display: none; }
+
+/* ==========================================================================
    CANVAS VIEW
    Projects as frames, phases as cards, on a zoomable, pannable canvas.
    Tasks are the ordinary task rows, dragged between cards to move them.
@@ -3137,6 +3160,9 @@ button {
         <div class="menu-head">Theme</div>
         <div data-theme-choice></div>
         <div class="menu-sep"></div>
+        <div class="menu-head">Window</div>
+        <button id="btn-switch-mode" role="menuitem">Open the canvas on its own</button>
+        <div class="menu-sep"></div>
         <div class="menu-head">Data</div>
         <button id="btn-export" role="menuitem">Export all data (JSON)</button>
         <button id="btn-import" role="menuitem">Import from backup…</button>
@@ -3216,7 +3242,7 @@ button {
 
           <div class="new-task-trigger" id="task-trigger-wrap">
 
-            <div class="ctl">
+            <div class="ctl" id="view-switch-wrap">
               <span class="ctl-label">View</span>
               <div class="seg" role="group" aria-label="View">
                 <button class="view-btn on" data-view="list" aria-pressed="true">List</button>
@@ -3325,7 +3351,13 @@ const ICON_PERSON = svgIcon('<circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.
 // Single source of truth — bump this integer on each published build.
 // Written into the header and the document title at startup.
 // ─────────────────────────────────────────────────────────────────────────────
-const APP_VERSION = 4;
+const APP_VERSION = 5;
+
+// Canvas-only mode: the same app opened as todo_list.html?canvas (which is
+// where todo_canvas.html sends you). Only the canvas is shown — no sidebars,
+// no other views. Being the same page, it reads and writes the same data.
+const CANVAS_ONLY = new URLSearchParams(location.search).has('canvas');
+if (CANVAS_ONLY) document.documentElement.classList.add('canvas-only');
 
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -3340,7 +3372,7 @@ let items    = [];
 let projects = [];
 let filter   = 'open';
 let groupedTags = localStorage.getItem('todo_grouped_tags') !== 'hide'; // project/phase chips in grouped view
-let view     = 'list';    // 'list' | 'calendar'
+let view     = CANVAS_ONLY ? 'canvas' : 'list';    // 'list' | 'calendar'
 let projectFilter = null;
 let subProjectFilter = null;
 let personFilter = null;     // null or a person name (matched case-insensitive)
@@ -4978,7 +5010,16 @@ const CanvasView = (() => {
     document.addEventListener('pointercancel', onCancel);
   }
 
-  return { render };
+  // Another window changed the saved canvas state: take its places and
+  // filters, but keep looking where this window is looking.
+  function reloadState() {
+    try { st = JSON.parse(localStorage.getItem(STATE_KEY) || '{}') || {}; } catch { st = {}; }
+    if (!st.cams || typeof st.cams !== 'object') st.cams = {};
+    if (!st.filter || typeof st.filter !== 'object') st.filter = {};
+    if (camKey) st.cams[camKey] = { x: Math.round(cam.x), y: Math.round(cam.y), z: +cam.z.toFixed(4) };
+  }
+
+  return { render, reloadState };
 })();
 
 function renderGroupedView(visItems, activeProj) {
@@ -5570,6 +5611,13 @@ function makePillToggle(value, opts, onChange) {
   }
 
 function render() {
+  // Canvas-only: always the canvas, of every project or of one
+  if (CANVAS_ONLY) {
+    view = 'canvas';
+    subProjectFilter = null;
+    if (projectFilter && !projects.some(p => p.id === projectFilter)) projectFilter = null;
+  }
+
   // ── Derived filter state (used throughout render) ──
   const dateFilter = projectFilter && projectFilter.startsWith('date:') ? projectFilter.slice(5) : null;
   const activeProj = projectFilter && !['inbox','this-week'].includes(projectFilter) && !dateFilter
@@ -6476,7 +6524,15 @@ resizer.addEventListener('mousedown', e => {
 function showVersion() {
 
   document.getElementById('app-version').textContent = 'v' + APP_VERSION;
-  document.title = 'Todo v' + APP_VERSION;
+  document.title = (CANVAS_ONLY ? 'Todo Canvas v' : 'Todo v') + APP_VERSION;
+  if (CANVAS_ONLY) document.querySelector('.brand a').textContent = 'Todo Canvas';
+
+  // Settings menu: hop between the full app and the canvas on its own
+  const sw = document.getElementById('btn-switch-mode');
+  sw.textContent = CANVAS_ONLY ? 'Open the full app' : 'Open the canvas on its own';
+  sw.addEventListener('click', () => {
+    window.open(location.pathname.split('/').pop() + (CANVAS_ONLY ? '' : '?canvas'), '_blank');
+  });
 }
 
 
@@ -6528,6 +6584,33 @@ load();
 initCal();
 initCalView();
 render();
+
+// ── Keep windows in step ─────────────────────────────────────────────────────
+// The full app and the canvas-only window (or any two tabs) share one set of
+// data. When another window saves, load its changes and redraw. If something
+// is being typed here, the redraw waits until the typing is finished.
+let syncPending = false;
+const isTyping = () => {
+  const ae = document.activeElement;
+  return !!ae && (ae.isContentEditable || ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT');
+};
+function syncRender() {
+  if (isTyping()) { syncPending = true; return; }
+  syncPending = false;
+  render();
+}
+window.addEventListener('storage', e => {
+  if (e.key === STORE_ITEMS || e.key === STORE_PROJECTS) {
+    load();
+    if (projectFilter && !['inbox', 'this-week'].includes(projectFilter) && !projectFilter.startsWith('date:')
+        && !projects.some(p => p.id === projectFilter)) { projectFilter = null; subProjectFilter = null; }
+    syncRender();
+  } else if (e.key === 'todo_canvas') {
+    CanvasView.reloadState();
+    if (view === 'canvas') syncRender();
+  }
+});
+document.addEventListener('focusout', () => setTimeout(() => { if (syncPending) syncRender(); }, 0));
 initTaskDrag(document.querySelector('.panel-right-scroll'));
 </script>
 </body>
