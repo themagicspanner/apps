@@ -2964,6 +2964,35 @@ sup {
 .toast.show {
   opacity: 1;
 }
+/* The whole-window target shown while a file is dragged over Calc pad. It takes no pointer
+   events, so the drag is still tracked by the window underneath. */
+.dropzone {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--panel) 78%, transparent);
+  pointer-events: none;
+}
+.dropzone[hidden] {
+  display: none;
+}
+.dropzone-box {
+  padding: 22px 34px;
+  border: 2px dashed var(--text);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+}
+@media print {
+  .dropzone {
+    display: none;
+  }
+}
 /* A toast with an action button (Undo) must be clickable */
 .toast.act {
   pointer-events: auto;
@@ -3797,6 +3826,7 @@ sup {
       <dt><code>max(route.p)</code>, <code>route.p[C]</code></dt><dd>Use a table's column or a single row's value anywhere else in the calc. A whole column <code>route.p</code> is a vector, so <code>sum(route.p)</code>, <code>mean(route.p)</code> and the rest work on it. In a generated table, <code>beam.M[3]</code> is the third row.</dd>
       <dt><code>v = [1, 2, 3] m</code>, <code>A = [2, 1; 1, 3]</code></dt><dd>A vector (a column) and a matrix: commas between values, <code>;</code> between rows, a unit after the bracket for them all. <code>v[2]</code> and <code>A[2, 1]</code> pick a value, counting from 1.</dd>
       <dt><code>A*B</code>, <code>A^-1</code>, <code>A^T</code>, <code>solve(A, b)</code></dt><dd>Matrix product (two vectors give the dot product), inverse, transpose, and the x that solves A x = b. <code>+</code> and <code>-</code> work value by value, and functions such as <code>sqrt</code> apply to each value.</dd>
+      <dt><code>t = seek 0.2 m to 2 m where FoS = 1.1</code></dt><dd>Goal seek: finds the value of <code>t</code> in that range that makes the condition true. The lines that use <code>t</code> are written as normal, above or below.</dd>
       <dt><code>interp(x, t.x, t.y)</code></dt><dd>Linear interpolation in a table's columns. Values outside the table are flagged rather than extrapolated.</dd>
       <dt><code>plot x from 0 m to R</code></dt><dd>Graph functions of x. Put each curve on an indented line underneath, like <code>y = x*tan(theta) - g_n*x^2/(2*v_0^2*cos(theta)^2) -&gt; m</code> or just <code>h_wall</code> for a limit line. Curves in the same units share a graph; others get their own graph stacked below. The largest value on each curve is marked.</dd>
       <dt><code>plot x in route</code></dt><dd>Graph a table's rows against one of its columns, using its columns and row calcs, e.g. <code>HGL</code> and <code>z_g</code> on indented lines.</dd>
@@ -3833,6 +3863,8 @@ sup {
 </div>
 <!-- Status bar: the calc showing and how many are open; where the calcs are kept -->
 <footer class="status" id="statusBar"><span id="statusLeft">No calc open</span><span id="statusRight">Saved in this browser</span></footer>
+<!-- Shown while a file is dragged over the window -->
+<div class="dropzone" id="dropZone" hidden><div class="dropzone-box">Drop to open as a new calc</div></div>
 <!-- Confirm dialog (delete, restore) and toast messages -->
 <!-- The ring marks the button Enter presses: Create when naming, Cancel when confirming a delete -->
 <dialog id="nameDlg" class="dialog" aria-labelledby="nameTitle">
@@ -4640,6 +4672,25 @@ const SECTION_SHAPE_RE = new RegExp(`^section\\s+(${ID_RE_SRC}\\s*=\\s*)?[A-Za-z
 const SECTION_GONE = 'Calc pad no longer has a section library. Define the properties you need as values.';
 const CHECK_SHAPE_RE = /^check\s.*(<=|>=|<|>|==|≤|≥|=)/;
 
+// A goal seek line: 't = seek 0.2 m to 2 m where FoS = 1.1'. The value is found, between the two
+// ends of the range, that makes the condition true. The node holds the two ends and the two sides
+// of the condition as args, so the usual walkers (names used, functions called) see inside it.
+const SEEK_RE = /^seek\s+(.+?)\s+to\s+(.+?)\s+where\s+(.+)$/;
+const SEEK_USAGE = 'Write a goal seek like: t = seek 0.2 m to 2 m where FoS = 1.1';
+function parseSeek(src, vars) {
+  const m = SEEK_RE.exec(src);
+  if (!m) throw new CalcError(SEEK_USAGE);
+  // The condition is split at its one plain = sign (== is taken as the same thing).
+  const cond = m[3].replace(/==/g, '=');
+  const eqs = [];
+  for (let i = 0; i < cond.length; i++) if (cond[i] === '=' && !'<>!'.includes(cond[i - 1] || ' ')) eqs.push(i);
+  if (eqs.length !== 1 || /<|>|!=|≤|≥|≠/.test(cond))
+    throw new CalcError('A goal seek needs a condition with one = sign, like: where FoS = 1.1');
+  const srcs = [m[1], m[2], cond.slice(0, eqs[0]).trim(), cond.slice(eqs[0] + 1).trim()];
+  if (srcs.some(x => !x)) throw new CalcError(SEEK_USAGE);
+  return { t: 'seek', args: srcs.map(x => parseExpr(x, vars)), srcs };
+}
+
 function classify(t, next = '') {
   if (t === '') return 'blank';
   if (t.startsWith('//')) return 'comment';
@@ -4874,7 +4925,8 @@ function parseDoc(text) {
         }
         s.src = body.trim();
         if (!s.src) throw new CalcError(`Nothing after = for ${s.name}`);
-        s.ast = parseExpr(s.src, vars);
+        if (/^seek\s/.test(s.src) && !vars.has('seek')) s.ast = parseSeek(s.src, vars);
+        else s.ast = parseExpr(s.src, vars);
         if (s.target) parseUnit(s.target);
       } else {
         s.src = g.code.trim().replace(/^check\s+/, '');
@@ -5195,6 +5247,10 @@ function parseDoc(text) {
       kinds[i] = k;
       const s = buildLine(k, i);
       s.inTable = true;
+      if (s.ast && s.ast.t === 'seek') {
+        s.error = "A goal seek can't be a row calc. Put it above the table and use its value in the rows";
+        s.done = true;
+      }
       t.items.push(s);
       i = s.end + 1;
     }
@@ -5545,6 +5601,8 @@ function ev(n, env) {
       return lookupCall(n, env);
     case 'pick':
       throw new CalcError('pick() has to be the whole of a calc line, like OD = pick(bore, 63 mm)');
+    case 'seek':
+      throw new CalcError(SEEK_USAGE);
     case 'qty':
       return {
         v: n.v * n.unit.f,
@@ -6342,9 +6400,11 @@ function evaluateDoc(doc) {
     return null;
   };
   const laterWarn = s => {
-    const later = [...refs(s.ast)]
+    // A goal seek's condition is expected to use lines further down, so only its range counts.
+    const ast = s.ast.t === 'seek' ? { t: 'seek', args: s.ast.args.slice(0, 2) } : s.ast;
+    const later = [...refs(ast)]
       .filter(nm => lineOf(nm, s.line) > s.line)
-      .concat([...callsOf(s.ast)].filter(f => userFns.get(f)?.line > s.line).map(f => f + '()'));
+      .concat([...callsOf(ast)].filter(f => userFns.get(f)?.line > s.line).map(f => f + '()'));
     const shadow = shadowedUnit(s.ast);
     if (later.length)
       s.warn = `Uses ${later.join(', ')} before ${later.length > 1 ? 'they are' : 'it is'} defined`;
@@ -6362,6 +6422,7 @@ function evaluateDoc(doc) {
     else lookups.set(s.name, s);
   }
   const env = { defs, tables, lookups, vars: doc.vars };
+  const rootEnv = env;
   curEnv = env;
   env.resolve = name => {
     const s = defFor(name);
@@ -6399,6 +6460,284 @@ function evaluateDoc(doc) {
     s.visiting = false;
     s.done = true;
   }
+  /* ---- Goal seek: name = seek a to b where left = right ----
+     The condition is worked out again and again with trial values of the name. A trial never
+     touches the statements themselves: the lines (and tables) that depend on the name are worked
+     out afresh in a trial environment, and everything else is read as usual. */
+  const seekDeps = new Map(),
+    seeking = [];
+  // Which statements and tables depend on the seek line s, found from the names they use.
+  function depsOf(s) {
+    if (seekDeps.has(s)) return seekDeps.get(s);
+    const memo = new Map(),
+      fnBusy = new Set();
+    const ast = (n, line, locals) => {
+      if (!n) return false;
+      if (n.t === 'var') {
+        if (locals && locals.has(n.name)) return false;
+        if (TREF_RE.test(n.name) && !defs.has(n.name)) {
+          const t = tables.get(TREF_RE.exec(n.name)[1]);
+          return !!t && table(t);
+        }
+        return defs.has(n.name) && stmt(defFor(n.name, line));
+      }
+      if (n.t === 'call' && userFns.has(n.fn) && !fnBusy.has(n.fn)) {
+        const fn = userFns.get(n.fn);
+        fnBusy.add(n.fn);
+        const hit = !!fn.ast && ast(fn.ast, line, new Set(fn.params));
+        fnBusy.delete(n.fn);
+        if (hit) return true;
+      }
+      return [n.a, n.b, ...(n.args || [])].some(c => ast(c, line, locals));
+    };
+    const stmt = st => {
+      if (st === s) return true;
+      if (!memo.has(st)) {
+        memo.set(st, false);
+        memo.set(st, !!st.ast && ast(st.ast, st.line, null));
+      }
+      return memo.get(st);
+    };
+    const table = t => {
+      if (!memo.has(t)) {
+        memo.set(t, false);
+        const own = new Set([...t.cols.filter(Boolean).map(c => c.name), ...t.items.filter(x => x.name).map(x => x.name)]);
+        memo.set(
+          t,
+          (t.rows || []).some(r => (r.asts || []).some(a => ast(a, r.line, null))) ||
+            (t.gen || []).some(l => (l.asts || []).some(a => ast(a, t.line, null))) ||
+            t.items.some(x => !!x.ast && ast(x.ast, x.line, own))
+        );
+      }
+      return memo.get(t);
+    };
+    const d = { ast, stmt, table };
+    seekDeps.set(s, d);
+    return d;
+  }
+  // The environment for one trial: s has the value q, and whatever depends on s is worked out
+  // afresh (once per trial). Trials nest, for a seek whose condition uses another seek.
+  function trialEnv(parent, s, q, dep) {
+    const done = new Map(),
+      busy = new Set();
+    const tenv = { ...parent, local: null };
+    // The values held by this trial and the trials it sits inside. A seek inside another's trial
+    // reads the outer one's trial value, which is how two seeks that share lines are solved together.
+    tenv.held = new Map(parent.held || []);
+    tenv.held.set(s, { value: q, display: q.h, line: s.line });
+    const fresh = (key, name, line, work) => {
+      if (done.has(key)) {
+        const r = done.get(key);
+        if (r.err) throw r.err;
+        return r;
+      }
+      if (busy.has(key)) throw new CalcError(`Circular reference: ${name} → ${name}`);
+      busy.add(key);
+      const savedLine = atLine;
+      atLine = line;
+      let r;
+      try {
+        r = work();
+      } catch (e) {
+        const plain = !(e instanceof CalcError) || /^(Circular reference|in |Uses )/.test(e.message);
+        r = { err: plain ? e : new CalcError(`in ${name} (line ${line + 1}): ${e.message}`) };
+      }
+      atLine = savedLine;
+      busy.delete(key);
+      done.set(key, r);
+      if (r.err) throw r.err;
+      return r;
+    };
+    tenv.resolve = name => {
+      const st = defFor(name);
+      if (tenv.held.has(st)) return tenv.held.get(st);
+      // A seek that is already settled was solved together with this one, so its answer stands.
+      if (st.done && !st.error && st.value && st.ast && st.ast.t === 'seek') return st;
+      if (!dep.stmt(st)) return parent.resolve(name);
+      return fresh(st, st.name, st.line, () => {
+        const v = st.ast.t === 'pick' ? evalPick(st, tenv) : st.ast.t === 'seek' ? solveSeek(st, tenv) : ev(st.ast, tenv);
+        let display;
+        if (st.target) {
+          display = parseUnit(st.target);
+          if (!dimEq(display.d, v.d)) throw new CalcError(`the result is ${qname(v.d)}, so it can't be shown in ${prettyUnit(st.target)}`);
+        } else display = chooseDisplay(v);
+        if (isArr(v) ? !v.a.every(isFinite) : !isFinite(v.v)) throw new CalcError('the result is not a finite number');
+        return { value: v, display, line: st.line };
+      });
+    };
+    // A table that depends on s is stood in for by a copy holding this trial's rows.
+    const shadows = new Map();
+    const shadow = t => {
+      if (!shadows.has(t)) shadows.set(t, Object.create(t));
+      return shadows.get(t);
+    };
+    tenv.tables = {
+      get: tn => {
+        const t = parent.tables.get(tn);
+        return t && dep.table(t) ? shadow(t) : t;
+      },
+      has: tn => parent.tables.has(tn),
+      values: () => parent.tables.values()
+    };
+    tenv.resolveTable = tn => {
+      const t = tables.get(tn);
+      if (!dep.table(t)) return parent.resolveTable(tn);
+      const sh = shadow(t);
+      fresh(t, `table ${tn}`, t.line, () => {
+        const fatal = t.errs.find(e => e.fatal);
+        if (fatal) throw new CalcError(fatal.msg);
+        // The row calcs settle their display unit on their first row, so that is put back after.
+        const kept = t.items.map(x => [x, x.dispSet, x.display, x.dispDims]);
+        try {
+          sh.colNames = new Set([
+            ...t.cols.filter(Boolean).map(c => c.name),
+            ...t.items.filter(x => x.type === 'calc' && x.name).map(x => x.name)
+          ]);
+          const rows = t.gen ? genRows(t, tenv) : t.rows;
+          sh.res = rows.map(r => evalRow(t, r, tenv));
+        } finally {
+          for (const [x, a, b, c] of kept) {
+            x.dispSet = a;
+            x.display = b;
+            x.dispDims = c;
+          }
+        }
+        return {};
+      });
+      return sh;
+    };
+    return tenv;
+  }
+  // Finds the value. The range is sampled for a change of sign in left − right, which is then
+  // closed in on (false position with the Illinois step, which never leaves the bracket).
+  function solveSeek(s, env) {
+    const [loA, hiA, lhsA, rhsA] = s.ast.args,
+      [loS, hiS, lhsS, rhsS] = s.ast.srcs,
+      name = s.name,
+      cond = `${lhsS} = ${rhsS}`;
+    if (seeking.includes(s))
+      throw new CalcError('Circular reference: ' + [...seeking.slice(seeking.indexOf(s)), s].map(x => x.name).join(' → '));
+    const single = 'The range of a goal seek needs single values, not a vector or matrix';
+    const lo = one(ev(loA, env), single),
+      hi = one(ev(hiA, env), single);
+    if (lo.label != null || hi.label != null) throw new CalcError('The range of a goal seek needs values, not a choice of label');
+    if (!dimEq(lo.d, hi.d)) throw new CalcError(`The range runs from ${qname(lo.d)} to ${qname(hi.d)}`);
+    if (lo.v === hi.v) throw new CalcError('The two ends of the range are the same');
+    const dep = depsOf(s);
+    const mentions = n => !!n && ((n.t === 'var' && n.name === name) || [n.a, n.b, ...(n.args || [])].some(mentions));
+    if (![lhsA, rhsA].some(n => mentions(n) || dep.ast(n, s.line, new Set([name]))))
+      throw new CalcError(`Nothing in ${cond} depends on ${name}, so there is nothing to seek`);
+    const h = lo.h || hi.h,
+      disp = chooseDisplay({ v: hi.v, d: lo.d, h });
+    const show = x => String(fmt(disp ? x / disp.f : x)).replace(/<sup>(.*?)<\/sup>/g, '^$1').replace(/<[^>]+>/g, '') + (disp ? ' ' + prettyUnit(disp.label) : '');
+    // left − right at a trial value, with the two sides for the sheet.
+    const at = x => {
+      const q = { v: x, d: lo.d, h };
+      const tenv = trialEnv(env, s, q, dep);
+      // On the seek line itself the name means the value being sought.
+      const cenv = { ...tenv, local: new Map([[name, q]]) };
+      const a = ev(lhsA, cenv),
+        b = ev(rhsA, cenv);
+      if (isArr(a) || isArr(b)) throw new CalcError('A goal seek compares single values. Use max(v) or min(v)');
+      if (a.label != null || b.label != null) throw new CalcError('A goal seek compares values, not a choice of label');
+      if (!dimEq(a.d, b.d)) throw new CalcError(`Can't compare ${qname(a.d)} with ${qname(b.d)}`);
+      if (!isFinite(a.v) || !isFinite(b.v)) throw new CalcError('The result is not a finite number');
+      return { x, f: a.v - b.v, a, b };
+    };
+    seeking.push(s);
+    try {
+      const N = 40,
+        pts = [];
+      let firstErr = null;
+      for (let k = 0; k <= N; k++) {
+        const x = k === N ? hi.v : lo.v + ((hi.v - lo.v) * k) / N;
+        try {
+          pts.push(at(x));
+        } catch (e) {
+          if (!(e instanceof CalcError)) throw e;
+          // A mistake in the working, as opposed to a value that fails at one point, stops the seek.
+          if (/^(Circular reference|Can't compare|A goal seek)/.test(e.message)) throw e;
+          firstErr = firstErr || e;
+          pts.push(null);
+        }
+      }
+      const ok = pts.filter(Boolean);
+      if (!ok.length) throw new CalcError(`${cond} couldn't be worked out anywhere in the range: ${firstErr.message}`);
+      const scale = Math.max(...ok.map(p => Math.abs(p.f)));
+      // Every place in the range where the condition is met or crossed, nearest the start first.
+      const hits = [];
+      for (let k = 0; k <= N; k++) {
+        const p = pts[k],
+          nx = pts[k + 1];
+        if (!p) continue;
+        if (p.f === 0) hits.push([p, p]);
+        else if (nx && p.f * nx.f < 0) hits.push([p, nx]);
+      }
+      if (!hits.length) {
+        const side = p => valueHTML(p.a, chooseDisplay(p.a)).replace(/<sup>(.*?)<\/sup>/g, '^$1').replace(/<[^>]+>/g, '');
+        const rhsFixed = Math.abs(ok[0].b.v - ok[ok.length - 1].b.v) <= 1e-12 * Math.abs(ok[0].b.v);
+        throw new CalcError(
+          `${cond} has no answer for ${name} between ${show(lo.v)} and ${show(hi.v)}` +
+            (rhsFixed ? `: ${lhsS} runs from ${side(ok[0])} to ${side(ok[ok.length - 1])}` : '') +
+            (ok.length < pts.length ? `. Part of the range couldn't be worked out (${firstErr.message})` : '')
+        );
+      }
+      let [p0, p1] = hits[0],
+        best = p0;
+      if (p0 !== p1) {
+        let a = p0.x,
+          fa = p0.f,
+          b = p1.x,
+          fb = p1.f;
+        best = p1;
+        const span = Math.abs(hi.v - lo.v);
+        for (let it = 0; it < 200; it++) {
+          let c = (a * fb - b * fa) / (fb - fa);
+          // Every third step is a plain bisection, which keeps a stubborn curve moving.
+          if (it % 3 === 2 || !(c > Math.min(a, b) && c < Math.max(a, b))) c = (a + b) / 2;
+          if (c === a || c === b) break;
+          let pc;
+          try {
+            pc = at(c);
+          } catch (e) {
+            if (!(e instanceof CalcError)) throw e;
+            throw new CalcError(`${cond} couldn't be worked out at ${name} = ${show(c)}: ${e.message}`);
+          }
+          // p0 and p1 stay either side of the answer, whichever way the curve runs.
+          if (pc.f * fb < 0) {
+            a = b;
+            fa = fb;
+          } else fa /= 2;
+          b = c;
+          fb = pc.f;
+          best = pc;
+          if (pc.f === 0 || Math.abs(b - a) <= 1e-14 * Math.max(Math.abs(a), Math.abs(b), span)) break;
+        }
+      }
+      // A change of sign with no meeting is a jump: a stepped lookup, ceil(), a divide by nearly zero.
+      const tol = 1e-7 * Math.max(Math.abs(best.a.v), Math.abs(best.b.v), scale);
+      if (!(Math.abs(best.f) <= tol))
+        throw new CalcError(
+          `${lhsS} jumps past ${rhsS} at ${name} = ${show(best.x)} without equalling it, so there is no exact answer. Look for a step in the working, such as a stepped lookup or a rounded value`
+        );
+      const q = { v: best.x, d: lo.d, h };
+      // Only the line's own working is kept for the sheet, not a trial made for another seek.
+      if (env === rootEnv)
+        s.seek = {
+          lo,
+          hi,
+          a: best.a,
+          b: best.b,
+          warn:
+            hits.length > 1
+              ? `${cond} at more than one value of ${name} in this range. This is the one nearest ${loS}; narrow the range to pick another`
+              : null
+        };
+      return q;
+    } finally {
+      seeking.pop();
+    }
+  }
   // Evaluates one calc line, once.
   function evalCalc(s) {
     if (s.done) return;
@@ -6406,7 +6745,7 @@ function evaluateDoc(doc) {
     const savedLine = atLine;
     atLine = s.line;
     try {
-      const q = s.ast.t === 'pick' ? evalPick(s, env) : ev(s.ast, env);
+      const q = s.ast.t === 'pick' ? evalPick(s, env) : s.ast.t === 'seek' ? solveSeek(s, env) : ev(s.ast, env);
       if (q.label != null && s.target) throw new CalcError('A choice of label has no units to show with ->');
       let disp;
       if (s.target) {
@@ -6425,6 +6764,7 @@ function evaluateDoc(doc) {
       s.value = q;
       s.display = disp;
       laterWarn(s);
+      if (!s.warn && s.seek && s.seek.warn) s.warn = s.seek.warn;
       // A clamped lookup is worth a note on the line that used it.
       if (!s.warn) {
         const lw = lookupWarn(s.ast);
@@ -6437,7 +6777,7 @@ function evaluateDoc(doc) {
     leave(s);
   }
   // Evaluates one table row: the input cells, then each indented calc and check in order.
-  function evalRow(t, r) {
+  function evalRow(t, r, env) {
     const local = new Map(),
       res = { label: r.label, labelHTML: r.labelHTML, alt: r.alt, line: r.line, vals: new Map(), checks: [], errs: [], local };
     const renv = { ...env, local };
@@ -6528,7 +6868,7 @@ function evaluateDoc(doc) {
   }
   // The rows of a generated table: one per loop value, or per combination when there are several
   // loops (the first loop changing slowest). Each row is labelled with its values, 'x = 2.5 m'.
-  function genRows(t) {
+  function genRows(t, env) {
     const loops = t.gen.map(l => {
       let vals, d, disp;
       if (l.kind === 'from') {
@@ -6585,8 +6925,8 @@ function evaluateDoc(doc) {
             line: t.line,
             msg: `Can't hide ${h}: the table has no column or row calc with that name`
           });
-      if (t.gen) t.rows = genRows(t);
-      t.res = t.rows.map(r => evalRow(t, r));
+      if (t.gen) t.rows = genRows(t, env);
+      t.res = t.rows.map(r => evalRow(t, r, env));
       for (const c of t.cols) {
         if (!c) continue;
         const r = t.res.find(r => r.vals.get(c.name));
@@ -7230,6 +7570,15 @@ function calcRowHTML(s) {
     let hl = `<div class="line"><span class="eq">${segs(parts)}</span>${text}</div>`;
     if (s.warn && !s.ast.warn) hl += `<div class="msg warn">${esc(s.warn)}</div>`;
     return hl;
+  }
+  if (s.ast.t === 'seek') {
+    // A goal seek: the value found, then what was sought and where, in words.
+    const [lo, hi, lhs, rhs] = s.ast.args.map(a => R(a, 'sym').h);
+    parts.push(res);
+    let hs = `<div class="line"><span class="eq">${segs(parts)}</span>${desc}</div>`;
+    hs += `<div class="lphrase">Goal seek between ${lo} and ${hi}, so that ${lhs}${EQ}${rhs}</div>`;
+    if (s.warn) hs += `<div class="msg warn">${esc(s.warn)}</div>`;
+    return hs;
   }
   if (s.ast.t === 'pick') {
     // A choice: just the value, with a menu on the sheet to change it.
@@ -8241,14 +8590,22 @@ function hlLine(raw, kind, vars, i) {
       );
     }
     case 'calc':
-      if ((m = ASSIGN_RAW.exec(raw)))
+      if ((m = ASSIGN_RAW.exec(raw))) {
+        // A goal seek: seek, to and where are keywords, with expressions between them.
+        const [code, com] = splitComment(m[5]);
+        const sk = !vars.has('seek') && /^(\s*)(seek)(\s+.+?\s+)(to)(\s+.+?\s+)(where)(\s.*)$/.exec(code);
+        const kw = k => `<span class="t-kw">${k}</span>`;
+        const body = sk
+          ? esc(sk[1]) + kw('seek') + hlCode(sk[3], vars) + kw('to') + hlCode(sk[5], vars) + kw('where') + hlCode(sk[7], vars) + hlComment(com)
+          : hlWithComment(m[5], vars);
         return (
           esc(m[1]) +
           (m[2] ? `<span class="t-kw">${esc(m[2])}</span>` : '') +
           `<span class="t-def">${esc(m[3])}</span>` +
           esc(m[4]) +
-          hlWithComment(m[5], vars)
+          body
         );
+      }
       return esc(raw);
     case 'cont':
       return hlWithComment(raw, vars);
@@ -8931,18 +9288,86 @@ async function downloadFile(content, name, type) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
-// An opened file becomes a new calc in the current project.
-function openText(raw, name) {
+// An opened file becomes a new calc in the current project. With quiet set, nothing is said
+// here: the problem, if any, is returned for the caller to report (several files at once).
+function openText(raw, name, quiet) {
   try {
     const text = readCalcFile(raw).replace(/\r\n?/g, '\n');
     FHSidebar.createDoc(text, {
       autoName: true,
       fallbackName: name.replace(/\.calc\.(html|txt)$|\.(html?|txt|calc)$/i, '')
     });
-    toast('Opened ' + name + ' as a new calc');
+    if (!quiet) toast('Opened ' + name + ' as a new calc');
+    return null;
   } catch (e) {
-    toast(e.message);
+    if (!quiet) toast(e.message);
+    return e.message;
   }
+}
+
+/* ---- Drag and drop: files dropped anywhere on the window open as new calcs ----
+   Only a drag that carries files counts, so dragging text in the editor works as before.
+   Each file goes through the same door as the Open button and nothing is overwritten. */
+{
+  const zone = $('#dropZone');
+  const OPENABLE = /\.(html?|txt|calc)$/i;
+  const hasFiles = e => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+  // dragenter and dragleave fire for every element the pointer crosses, so they are counted.
+  let depth = 0;
+  const show = on => {
+    if (!on) depth = 0;
+    zone.hidden = !on;
+  };
+  window.addEventListener('dragenter', e => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    depth++;
+    if (!LIVE) show(true);
+  });
+  window.addEventListener('dragover', e => {
+    if (!hasFiles(e)) return;
+    // Without this the browser would leave Calc pad and show the dropped file instead.
+    e.preventDefault();
+    e.dataTransfer.dropEffect = LIVE ? 'none' : 'copy';
+  });
+  window.addEventListener('dragleave', e => {
+    if (!hasFiles(e)) return;
+    if (--depth <= 0) show(false);
+  });
+  window.addEventListener('drop', async e => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    show(false);
+    if (LIVE) return;
+    const files = [...e.dataTransfer.files];
+    if (!files.length) return;
+    let opened = 0,
+      lastName = '';
+    const problems = [];
+    for (const f of files) {
+      if (!OPENABLE.test(f.name)) {
+        problems.push(`Calc pad can\u2019t open ${f.name}. It opens its own .html files and plain text (.txt, .calc)`);
+        continue;
+      }
+      let raw;
+      try {
+        raw = await f.text();
+      } catch {
+        problems.push(`Couldn\u2019t read ${f.name}`);
+        continue;
+      }
+      const err = openText(raw, f.name, true);
+      if (err) problems.push(files.length > 1 ? `${f.name}: ${err}` : err);
+      else {
+        opened++;
+        lastName = f.name;
+      }
+    }
+    if (opened) fileHandle = null;
+    const done = opened === 1 ? `Opened ${lastName} as a new calc` : opened ? `Opened ${opened} files as new calcs` : '';
+    const bad = problems.length > 1 ? `${problems.length} files couldn\u2019t be opened` : problems[0] || '';
+    toast([done, bad].filter(Boolean).join('. '));
+  });
 }
 $('#fileIn').addEventListener('change', async e => {
   const f = e.target.files[0];
@@ -10492,7 +10917,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 42;
+const APP_VERSION = 44;
 $('#appVersion').textContent = 'v' + APP_VERSION;
 $('#appVersion').title = 'Calc pad version ' + APP_VERSION;
 
@@ -10560,6 +10985,7 @@ const REF_SECTIONS = [
           ['Solve linear equations', '~u = solve(K, F)~', 'Vectors and matrices'],
           ['Read a value off a reference table', '~lookup rho_fl~ then ~| fluid \\ T [degC] | 10 | 20 |~ rows, and ~rho_fl(water, T)~', 'Lookup tables'],
           ['Draw a graph', '~plot x from 0 m to L~ with indented curves', 'Plots'],
+          ['Find the value that meets a target (goal seek)', '~t = seek 0.2 m to 2 m where FoS = 1.1~', 'Calc lines and expressions'],
           ['Define your own function', '~vel(q, D) = 4*q/(pi*D^2)~', 'Functions'],
           ['Conditional value', '~if(test, a, b)~', 'Functions'],
           ['Interpolate in a table', '~interp(x, t.x, t.y)~', 'Functions'],
@@ -10602,7 +11028,7 @@ const REF_SECTIONS = [
         ['Control', 'Behaviour'],
         [
           ['Working selector', 'Working with units (default), Working as numbers, or Hide working. Controls how much of each calculation is shown on the sheet. Remembered in this browser.'],
-          ['Open', 'Opens an HTML calc sheet or a text file as a new calc in the current project (Ctrl+O).'],
+          ['Open', 'Opens an HTML calc sheet or a text file as a new calc in the current project (Ctrl+O). Dropping files onto the window does the same.'],
           ['Save', 'Saves the calc as an HTML sheet (Ctrl+S). The arrow beside it offers the file types: the calc sheet (.calc.html), the source only (.calc.txt, also Ctrl+Shift+S) and a live sheet (.live.html). Disabled when no calc is open.'],
           ['Print', 'Prints the sheet on A4 with the title block repeated on each page. Disabled when no calc is open.'],
           ['Syntax', 'Opens or closes the short syntax summary.'],
@@ -10834,7 +11260,28 @@ const REF_SECTIONS = [
         'Utilisations print to 2 decimals, or 3 when under 0.01.'
       ]),
       H('Order of evaluation'),
-      P('Lines can be in any order. A value is worked out when first needed. A line that uses something defined further down gets a warning, “Uses X before it is defined”. Where a name is defined more than once, a use takes the nearest definition above it (or the first in the calc if none is above), and that applies inside tables, graphs, checks and text too. Inside a function, a name takes the value in force where the function is called. A loop shows “Circular reference: a → b → a” on every line in it. A misspelt name gets a suggestion: “x isn’t defined. Did you mean X?”.')
+      P('Lines can be in any order. A value is worked out when first needed. A line that uses something defined further down gets a warning, “Uses X before it is defined”. Where a name is defined more than once, a use takes the nearest definition above it (or the first in the calc if none is above), and that applies inside tables, graphs, checks and text too. Inside a function, a name takes the value in force where the function is called. A loop shows “Circular reference: a → b → a” on every line in it. A misspelt name gets a suggestion: “x isn’t defined. Did you mean X?”.'),
+      H('Goal seek'),
+      P('A goal seek finds the value of an input that makes something else come out at a target. Write ~name = seek a to b where left = right~. Calc pad tries values of ~name~ between ~a~ and ~b~, working the rest of the calc out each time, until the two sides of the condition are equal. The lines that use the name are ordinary lines, above or below.'),
+      EX([
+        'd_c = 24 kN/m^3                              // Concrete',
+        'A_b = 9 m^2                                  // Base area',
+        'W_ch = 180 kN                                // Chamber weight',
+        'U = 420 kN                                   // Uplift',
+        't_b = seek 0.2 m to 2 m where FoS = 1.1      // Base thickness needed',
+        'W_b = A_b*t_b*d_c                            // Base weight',
+        'FoS = (W_ch + W_b)/U                         // Factor of safety against flotation'
+      ]),
+      UL([
+        'The sheet shows the value found and what was sought: “Goal seek between 0.2 m and 2 m, so that FoS = 1.1”. Every line that uses the value shows its working at the answer, so the calc can be checked by hand.',
+        'The range sets the units of the answer and where to look. Both ends are included. Add ~-> unit~ at the end of the line to choose the unit shown.',
+        'The condition needs one ~=~ sign, with any expression on each side: ~where M_Rd = M_Ed~, ~where max(route.p) = p_max~, ~where x^2 = 2~. The name on its own line means the value being sought.',
+        'It works through functions, lookup tables, tables and other goal seeks. Two goal seeks can share lines, each with its own condition, and are then solved together.',
+        'If the condition is met at more than one value in the range, the one nearest the start of the range is given, with a note. Narrow the range to pick another, or write the range the other way round, ~seek 2 m to 0.2 m~, to get the one nearest the far end.',
+        'When there is no answer the line says what it found: “FoS = 1.1 has no answer for t_b between 0.2 m and 2 m: FoS runs from 0.5314 to 1.457”. Widen the range or check the working.',
+        'A value that changes in steps, such as a stepped lookup or ~ceil()~, can pass the target without ever equalling it: “X jumps past Y at t = 0.5 m without equalling it”.',
+        'A goal seek is a calc line of its own, not a row calc inside a table. Put it above the table and use its value in the rows.'
+      ]),
     ]
   },
 
@@ -11492,7 +11939,8 @@ const REF_SECTIONS = [
         'An HTML file must be one saved by Calc pad. Any other HTML gives “That HTML file wasn’t saved from Calc pad”.',
         'Plain text is used as the source as it stands. Line endings are normalised.',
         'The calc is named from its ~@calc~ and ~@title~, else from the file name.',
-        'Opening never overwrites an existing calc.'
+        'Opening never overwrites an existing calc.',
+        'Files can also be dragged from a folder and dropped anywhere on the Calc pad window. Each one opens as a new calc in the current project, just as with Open, and several can be dropped at once. A file of another kind is refused: “Calc pad can’t open X. It opens its own .html files and plain text (.txt, .calc)”.'
       ]),
       H('Backup and restore'),
       UL([
@@ -11618,6 +12066,7 @@ const REF_SECTIONS = [
           ['Typing', 'Unexpected character “c”; Expected “)” but found X; The expression stops too early; Unexpected X; Nothing after = for X'],
           ['Functions', 'There’s no function called f(); f() takes N values; f() needs a plain number, not a force; f() values must all be the same kind of quantity; if() needs both results to be the same kind of quantity; Square root of a negative number'],
           ['Names', 'X isn’t defined. Did you mean Y?; X() is already defined on line N; X is already used as a value, so it can’t also be a function; X is defined again (first on line N). The lines below use this value; Circular reference: a → b → a; Uses X (line N), which has a problem'],
+          ['Goal seek', 'Write a goal seek like: t = seek 0.2 m to 2 m where FoS = 1.1; A goal seek needs a condition with one = sign; Nothing in FoS = 1.1 depends on t, so there is nothing to seek; FoS = 1.1 has no answer for t between 0.2 m and 2 m; X jumps past Y at t = 0.5 m without equalling it; FoS = 1.1 couldn’t be worked out anywhere in the range; The range runs from a length to a force; The two ends of the range are the same; A goal seek can’t be a row calc'],
           ['Units', 'Can’t add / subtract / compare a force to a length; A power must be a plain number; Raising a force to 0.5 gives fractional units; A unit can’t be raised to 0.5; “foo” isn’t a unit I recognise; The result is a moment, so it can’t be shown in kN; Division by zero; The result is not a finite number'],
           ['Checks', 'A check compares with <=, <, >= or >, not =; A check needs <=, <, >= or > between two values; A check compares single values. Use max(v) or min(v)'],
           ['Vectors and matrices', 'All values in a matrix must be the same kind of quantity: value 1 is a length (mm), but value 2 is a force (kN); Every row of a matrix needs the same number of values; [ ] needs at least one value; Each value in [ ] must be a single value; v has 3 values, so there’s no v[5]; A is 2×2, so there’s no A[3, 1]; A is a 2×2 matrix, so give a row and a column; An index counts from 1, so it must be a whole number 1 or more; s is a single value, not a vector or matrix, so it has no s[1]; Can’t add a vector of 2 values to a vector of 3 values: they must be the same size; Can’t multiply a 2×2 matrix by a 3×2 matrix: the first needs as many columns as the second has rows; Can’t divide by a vector or matrix. Use inv(A) or solve(A, b); A is singular (det = 0); Only a square matrix has an inverse; Only a square matrix can be raised to a power; A matrix can only be raised to a whole-number power; det() needs a square matrix; solve(A, b) needs b to have as many rows as A; cross() needs two vectors of 3 values; dot() needs two vectors of the same length; length() needs a vector; stdev() needs at least two values; range() needs a step when the values have units; range()’s step goes away from the end; range() would have N values; the most it can have is 10000; A comparison needs single values. Use max(v) or min(v); f() needs single values, not a vector of 3 values'],
@@ -12024,7 +12473,7 @@ const findBar = $('#findbar'),
 
 const NAME_CHARS = `${ID_CH}0-9_`;
 const NAME_RE = new RegExp(`^${ID_RE_SRC}$`);
-const KEYWORDS = ['check', 'table', 'lookup', 'plot', 'summary', 'hide', 'hidden', 'noworking', 'from', 'to', 'in', 'step', 'stepup', 'clamp', 'exact', 'for'];
+const KEYWORDS = ['check', 'table', 'lookup', 'plot', 'summary', 'hide', 'hidden', 'noworking', 'from', 'to', 'in', 'step', 'stepup', 'clamp', 'exact', 'for', 'seek', 'where'];
 const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 let fbMatches = [],
