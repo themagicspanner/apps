@@ -66,7 +66,8 @@
 </script>
 
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<!-- The @cantoo build of pdf-lib: same API, but it can also unlock protected PDFs -->
+<script src="https://cdn.jsdelivr.net/npm/@cantoo/pdf-lib@2.11.1/dist/pdf-lib.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
 <style>
@@ -2205,6 +2206,8 @@ kbd {
 .split-rule .inp { width: 150px; }
 .split-rule .inp input { text-align: right; font-family: var(--sp-font-mono); }
 
+#splitLoaded.failed > :not(#splitStatus) { display: none; }
+
 .part-item { user-select: auto; }
 .part-item .file-name { color: var(--sp-text); }
 .part-item.over .file-meta { color: var(--sp-red-text); }
@@ -2215,7 +2218,7 @@ kbd {
 <div class="app">
 
   <header class="titlebar">
-    <div class="brand">PDF Combiner<span class="ver">v6</span></div>
+    <div class="brand">PDF Combiner<span class="ver">v7</span></div>
     <div class="spacer"></div>
     <div class="settings" id="settings">
       <button class="icon-btn settings-btn" id="settings-btn" aria-haspopup="menu" aria-expanded="false"
@@ -2557,6 +2560,28 @@ function clearFlash(barEl) {
 }
 
 
+/**
+ * Open a PDF with pdf-lib, ready to have pages copied out of it.
+ *
+ * Many PDFs are "protected" — encrypted with a blank password so they
+ * open normally but carry print/copy restrictions. Their pages must be
+ * decrypted here; copied as they are, they come out blank.
+ */
+async function openPdf(file) {
+
+  try {
+    return await PDFLib.PDFDocument.load(await file.arrayBuffer(), { password: '' });
+
+  } catch (err) {
+
+    if (/password|encrypt/i.test(err.message || '')) {
+      throw new Error(file.name + ' needs a password to open, so it cannot be read here');
+    }
+    throw err;
+  }
+}
+
+
 /** Trigger a browser download of the given PDF bytes. */
 function downloadPdf(bytes, rawName, fallback) {
   const blob = new Blob([bytes], { type: 'application/pdf' });
@@ -2833,8 +2858,7 @@ combineBtn.addEventListener('click', async () => {
       setFlash(statusBar, spinner, statusText,
                `Reading ${i + 1} of ${files.length}: ${files[i].name}`, 'working');
 
-      const buf   = await files[i].file.arrayBuffer();
-      const doc   = await PDFDocument.load(buf, { ignoreEncryption: true });
+      const doc   = await openPdf(files[i].file);
       const idx   = doc.getPageIndices();
       const pages = await merged.copyPages(doc, idx);
 
@@ -3873,7 +3897,7 @@ async function buildPdf(list, filename, fallback, button) {
 
       editFlash(`Reading ${i + 1} of ${used.length}: ${source.name}`, 'working');
 
-      const doc = await PDFDocument.load(await source.file.arrayBuffer(), { ignoreEncryption: true });
+      const doc = await openPdf(source.file);
 
       // Copy everything needed from this file in ONE call, so fonts and
       // images shared between its pages are only embedded once.
@@ -4122,7 +4146,7 @@ async function loadSplit(file) {
   splitFlash('Reading document…', 'working');
 
   try {
-    const doc = await PDFLib.PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: true });
+    const doc = await openPdf(file);
 
     splitFile      = file;
     splitDoc       = doc;
@@ -4139,7 +4163,8 @@ async function loadSplit(file) {
     closeSplit();
     splitDropzone.style.display = 'block';
     splitLoaded.style.display   = '';
-    splitLoaded.querySelectorAll(':scope > :not(#splitStatus)').forEach(el => el.hidden = true);
+    // Only the message stays on show, under the drop zone
+    splitLoaded.classList.add('failed');
     splitFlash('Could not read that PDF: ' + err.message, 'error');
     console.error(err);
   }
@@ -4154,7 +4179,7 @@ function closeSplit() {
 
   clearSplitResults();
 
-  splitLoaded.querySelectorAll(':scope > [hidden]').forEach(el => el.hidden = false);
+  splitLoaded.classList.remove('failed');
   splitLoaded.style.display   = 'none';
   splitDropzone.style.display = 'block';
 }
