@@ -232,6 +232,7 @@
 
   /* ---------- the project picker ---------- */
   var CSS =
+    '.wtp-back [hidden]{display:none!important}' +
     '.wtp-back{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;padding:16px;background:rgba(20,30,40,.3)}' +
     '.wtp-dlg{width:min(520px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;background:var(--sp-panel);color:var(--sp-text);border:1px solid var(--sp-line-ctrl);border-radius:var(--sp-r-dialog);box-shadow:var(--sp-dialog-shadow);font-family:var(--sp-font);font-size:var(--sp-size);overflow:hidden}' +
     '.wtp-head{display:flex;align-items:center;gap:8px;padding:9px 14px;background:var(--sp-chrome);border-bottom:1px solid var(--sp-line)}' +
@@ -2121,12 +2122,12 @@ function render() {
   const rows = all.filter((p) => !q || (p.jobNo + ' ' + p.name + ' ' + (p.client || '')).toLowerCase().includes(q));
   $('rows').innerHTML = rows.length ? rows.map((p) => {
     const used = use[p.id] || [];
-    const inUse = used.some((x) => x.count > 0);
+    const inUse = used.length > 0;
     return '<tr data-id="' + esc(p.id) + '">' +
       '<td class="no">' + highlight(p.jobNo, q) + '</td>' +
       '<td>' + highlight(p.name, q) + '</td>' +
       '<td class="client">' + highlight(p.client, q) + '</td>' +
-      '<td class="used">' + usedText(used.filter((x) => x.count > 0)) + '</td>' +
+      '<td class="used">' + usedText(used) + '</td>' +
       '<td class="acts">' +
         '<button class="row-btn" type="button" data-act="edit" aria-label="Edit ' + esc(p.jobNo) + '" title="Edit">' + ICON.edit + '</button>' +
         '<button class="row-btn" type="button" data-act="merge" aria-label="Merge ' + esc(p.jobNo) + ' into another project" title="Merge into another project"' + (all.length < 2 ? ' disabled' : '') + '>' + ICON.merge + '</button>' +
@@ -2172,7 +2173,7 @@ function openForm(p) {
   $('fNo').value = p ? p.jobNo : '';
   $('fName').value = p ? p.name : '';
   $('fClient').value = p ? (p.client || '') : '';
-  const used = p ? (usageByProject()[p.id] || []).filter((x) => x.count > 0) : [];
+  const used = p ? (usageByProject()[p.id] || []) : [];
   $('formNote').textContent = p ? (used.length ? 'Changes show straight away in ' + used.map((x) => x.label).join(', ') + '.' : 'Changes show in every tool that uses this project.') : 'Every tool can use the project as soon as it is created.';
   const check = () => {
     const f = { jobNo: $('fNo').value, name: $('fName').value, client: $('fClient').value };
@@ -2214,7 +2215,7 @@ function openMerge(p) {
 function openDelete(p) {
   $('deleteText').innerHTML = '<b>' + esc(p.jobNo) + ' ' + esc(p.name) + '</b> will be removed from the shared list. No tool is using it.';
   dialog($('deleteDlg'), () => {
-    const used = (usageByProject()[p.id] || []).some((x) => x.count > 0);
+    const used = (usageByProject()[p.id] || []).length > 0;
     if (used) { setStatus(p.jobNo + ' is now in use, so it was not deleted'); render(); return; }
     P.remove(p.id);
     setStatus('Deleted ' + p.jobNo + ' ' + p.name);

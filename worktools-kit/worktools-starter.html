@@ -453,6 +453,7 @@ light tints behind warnings). For each, add a rule in the section after the skin
 
   /* ---------- the project picker ---------- */
   var CSS =
+    '.wtp-back [hidden]{display:none!important}' +
     '.wtp-back{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;padding:16px;background:rgba(20,30,40,.3)}' +
     '.wtp-dlg{width:min(520px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;background:var(--sp-panel);color:var(--sp-text);border:1px solid var(--sp-line-ctrl);border-radius:var(--sp-r-dialog);box-shadow:var(--sp-dialog-shadow);font-family:var(--sp-font);font-size:var(--sp-size);overflow:hidden}' +
     '.wtp-head{display:flex;align-items:center;gap:8px;padding:9px 14px;background:var(--sp-chrome);border-bottom:1px solid var(--sp-line)}' +
