@@ -2964,6 +2964,30 @@ sup {
 .toast.show {
   opacity: 1;
 }
+/* An image on the sheet: the picture, then its numbered caption */
+.figure {
+  margin: 0.5em 0 0.3em;
+  break-inside: avoid;
+}
+.figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.figure figcaption {
+  margin-top: 0.35em;
+  font: 13px/1.4 var(--serif);
+  color: var(--ink-2);
+}
+.figure figcaption b {
+  color: var(--ink);
+  margin-right: 0.3em;
+}
+.figload {
+  font: 12px var(--sans);
+  color: var(--ink-2);
+  padding: 0.6em 0;
+}
 /* The whole-window target shown while a file is dragged over Calc pad. It takes no pointer
    events, so the drag is still tracked by the window underneath. */
 .dropzone {
@@ -3829,6 +3853,7 @@ sup {
       <dt><code>t = seek 0.2 m to 2 m where FoS = 1.1</code></dt><dd>Goal seek: finds the value of <code>t</code> in that range that makes the condition true. The lines that use <code>t</code> are written as normal, above or below.</dd>
       <dt><code>interp(x, t.x, t.y)</code></dt><dd>Linear interpolation in a table's columns. Values outside the table are flagged rather than extrapolated.</dd>
       <dt><code>plot x from 0 m to R</code></dt><dd>Graph functions of x. Put each curve on an indented line underneath, like <code>y = x*tan(theta) - g_n*x^2/(2*v_0^2*cos(theta)^2) -&gt; m</code> or just <code>h_wall</code> for a limit line. Curves in the same units share a graph; others get their own graph stacked below. The largest value on each curve is marked.</dd>
+      <dt><code>image img-k3f9x2 width 120 mm</code></dt><dd>A picture, with the text after <code>//</code> as its caption. Paste a sketch or screenshot into the source, or drop the file on the window, and Calc pad writes this line for you.</dd>
       <dt><code>plot x in route</code></dt><dd>Graph a table's rows against one of its columns, using its columns and row calcs, e.g. <code>HGL</code> and <code>z_g</code> on indented lines.</dd>
       <dt><code># Heading</code> <code>## Sub</code></dt><dd>Numbered sections. Use the arrow on the sheet to collapse one, or the Outline button to jump between them.</dd>
       <dt><code>{H}</code> and <code>$H$</code> in text</dt><dd>A live value, or just the symbol. <code>{x -&gt; mm}</code> sets units. <code>**bold**</code> and <code>*italic*</code> work too.</dd>
@@ -3864,7 +3889,7 @@ sup {
 <!-- Status bar: the calc showing and how many are open; where the calcs are kept -->
 <footer class="status" id="statusBar"><span id="statusLeft">No calc open</span><span id="statusRight">Saved in this browser</span></footer>
 <!-- Shown while a file is dragged over the window -->
-<div class="dropzone" id="dropZone" hidden><div class="dropzone-box">Drop to open as a new calc</div></div>
+<div class="dropzone" id="dropZone" hidden><div class="dropzone-box">Drop a calc file to open it, or a picture to add it to this calc</div></div>
 <!-- Confirm dialog (delete, restore) and toast messages -->
 <!-- The ring marks the button Enter presses: Create when naming, Cancel when confirming a delete -->
 <dialog id="nameDlg" class="dialog" aria-labelledby="nameTitle">
@@ -4691,10 +4716,17 @@ function parseSeek(src, vars) {
   return { t: 'seek', args: srcs.map(x => parseExpr(x, vars)), srcs };
 }
 
+// An image line: 'image img-k3f9x2 width 120 mm // Caption [ref]'. The picture itself is kept
+// outside the text, under that id (see Images below).
+const IMAGE_SHAPE_RE = /^image\s+img-[a-z0-9]+\b/;
+const IMAGE_RE = /^image\s+(img-[a-z0-9]+)(?:\s+width\s+(\d+(?:\.\d+)?)\s*mm)?$/;
+const IMAGE_USAGE = 'Write an image line like: image img-k3f9x2 width 120 mm // Caption';
+
 function classify(t, next = '') {
   if (t === '') return 'blank';
   if (t.startsWith('//')) return 'comment';
   if (/^-{3,}$/.test(t)) return 'rule';
+  if (IMAGE_SHAPE_RE.test(t)) return 'image';
   if (/^#{1,6}\s+/.test(t)) return 'heading';
   if (/^@\w+/.test(t)) return 'meta';
   if (/^summary\s*(\/\/.*)?$/.test(t)) return 'summary';
@@ -5273,6 +5305,20 @@ function parseDoc(text) {
     }
     if (kind === 'rule') {
       stmts.push({ type: 'rule', line: i, end: i });
+      i++;
+      continue;
+    }
+    if (kind === 'image') {
+      const [code, com] = splitComment(lines[i]);
+      const m = IMAGE_RE.exec(code.trim());
+      const s = { type: 'image', line: i, end: i, ...parseDesc(com) };
+      if (!m) s.error = IMAGE_USAGE;
+      else {
+        s.id = m[1];
+        s.width = m[2] ? Number(m[2]) : null;
+        if (s.width != null && !(s.width >= 5 && s.width <= 400)) s.error = 'An image can be 5 mm to 400 mm wide';
+      }
+      stmts.push(s);
       i++;
       continue;
     }
@@ -7522,6 +7568,24 @@ function inlineHTML(text, doc, line, errs) {
 }
 const t_hasChecks = t => t.res && t.checkCount > 0;
 
+// An image line: the picture at its width with a numbered caption, or what is wrong with it.
+// The size is set from the stored width and height, so the page is laid out before it loads.
+function imageHTML(s, n) {
+  if (s.error) return `<div class="line"><span class="srcx">image</span></div><div class="msg err">${esc(s.error)}</div>`;
+  const pic = images.get(s.id);
+  if (!pic) {
+    wantImages([s.id]);
+    return `<div class="figload">Loading image\u2026</div>`;
+  }
+  if (pic.missing)
+    return `<div class="line"><span class="srcx">image ${esc(s.id)}</span></div><div class="msg err">${esc(
+      `The image ${s.id} isn't stored in this browser. Paste or drop the picture in again, or open the calc's saved .html file, which carries its images`
+    )}</div>`;
+  const mm = s.width ?? Math.round((pic.w * 25.4) / 96);
+  const cap = `<figcaption><b>Figure ${n}</b>${s.desc ? ' ' + esc(s.desc) : ''}</figcaption>`;
+  return `<figure class="figure"><img data-img="${esc(s.id)}" data-w="${pic.w}" data-h="${pic.h}" src="${pic.url}" alt="${esc(s.desc || 'Figure ' + n)}" style="width:${mm}mm;aspect-ratio:${pic.w}/${pic.h}">${cap}</figure>`;
+}
+
 // One row of the calc sheet: Ref, Calculations and Output cells.
 // data-s/data-e record the source lines, so clicking a row jumps to its source.
 function row(s, cls, rc, wc, oc) {
@@ -8275,6 +8339,7 @@ function renderView(doc) {
   let hideLevel = null, // while a folded heading's section is being drawn: that heading's level
     hideKey = null;
   let lastBlank = true;
+  let figNo = 0;
   doc.inlineErrs = [];
   for (const s of doc.stmts) {
     const firstRow = out.length;
@@ -8335,6 +8400,12 @@ function renderView(doc) {
       case 'rule':
         out.push(row(s, 'pb', '', 'Page break'));
         break;
+      case 'image': {
+        const pic = !s.error && images.get(s.id);
+        const bad = s.error || (pic && pic.missing);
+        out.push(row(s, 'fig' + (bad ? ' err' : ''), esc(s.ref), imageHTML(s, bad ? 0 : ++figNo)));
+        break;
+      }
       case 'plot':
         out.push(row(s, 'plot' + (s.error ? ' err' : ''), esc(s.ref), plotHTML(s)));
         break;
@@ -8615,6 +8686,19 @@ function hlLine(raw, kind, vars, i) {
       return esc(raw);
     case 'heading':
       return `<span class="t-h">${esc(raw)}</span>`;
+    case 'image': {
+      const [code, com] = splitComment(raw);
+      const mm = /^(\s*)(image)(\s+)(\S+)(.*)$/.exec(code);
+      if (!mm) return esc(raw);
+      return (
+        esc(mm[1]) +
+        '<span class="t-kw">image</span>' +
+        esc(mm[3]) +
+        `<span class="t-c">${esc(mm[4])}</span>` +
+        mm[5].replace(/^(\s+)(width)\b(.*)$/, (z, a, b, c) => `${a}<span class="t-kw">width</span>` + hlCode(c, vars)) +
+        hlComment(com)
+      );
+    }
     case 'meta':
       m = /^(\s*@\w+)(.*)$/.exec(raw);
       return `<span class="t-kw">${esc(m[1])}</span>${esc(m[2])}`;
@@ -8947,6 +9031,14 @@ ta.addEventListener('keydown', e => {
 // more likely to be code or a note than cells.
 ta.addEventListener('paste', e => {
   const t = e.clipboardData && e.clipboardData.getData('text/plain');
+  // A picture on the clipboard (a snip or a copied sketch) becomes an image line. A copy from a
+  // spreadsheet also carries a picture of the cells, so text, when there is any, wins.
+  const pics = e.clipboardData ? [...e.clipboardData.files].filter(isImageFile) : [];
+  if (pics.length && !t) {
+    e.preventDefault();
+    addImageFiles(pics);
+    return;
+  }
   if (!t || !t.includes('\t') || ta.readOnly) return;
   const atLineStart = ta.selectionStart === 0 || ta.value[ta.selectionStart - 1] === '\n';
   if (!atLineStart) return;
@@ -9052,6 +9144,205 @@ $('#btnPrint').addEventListener('click', () => {
   }
 });
 
+/* ---------- images ----------
+   A picture is kept outside the calc's text, under a short id such as img-k3f9x2, and the text
+   holds only an 'image' line naming it. The pictures live in IndexedDB (the text store has room
+   for only a few megabytes in all), with a copy in memory for drawing. A saved .html file, a live
+   sheet and a backup each carry the pictures their calcs use, and bring them in when opened. */
+const IMG_DATA_RE = /^data:image\/(png|jpeg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/]+=*$/;
+const IMG_ID_RE = /^img-[a-z0-9]{1,40}$/;
+// id -> { id, data, w, h, url } for a picture in hand, or { missing: true } once looked for.
+const images = new Map();
+let imgDBP = null;
+// Opens the store, or settles on null where the browser won't allow one (a private window).
+function imgDB() {
+  if (LIVE) return Promise.resolve(null);
+  if (!imgDBP)
+    imgDBP = new Promise(res => {
+      try {
+        const rq = indexedDB.open('calcpad-images', 1);
+        rq.onupgradeneeded = () => rq.result.createObjectStore('images', { keyPath: 'id' });
+        rq.onsuccess = () => res(rq.result);
+        rq.onerror = rq.onblocked = () => res(null);
+      } catch {
+        res(null);
+      }
+    });
+  return imgDBP;
+}
+// Runs one request against the store. Any failure gives null, so a broken store never stops a calc.
+async function imgTx(mode, work) {
+  const db = await imgDB();
+  if (!db) return null;
+  return new Promise(res => {
+    try {
+      const rq = work(db.transaction('images', mode).objectStore('images'));
+      rq.onsuccess = () => res(rq.result ?? true);
+      rq.onerror = () => res(null);
+    } catch {
+      res(null);
+    }
+  });
+}
+// Checks a record from a file or the store: only a known id shape, an image data URL and
+// sensible sizes get through.
+function cleanImage(r) {
+  if (!r || typeof r.id !== 'string' || !IMG_ID_RE.test(r.id)) return null;
+  if (typeof r.data !== 'string' || !IMG_DATA_RE.test(r.data)) return null;
+  const size = v => (Number.isFinite(Number(v)) && Number(v) >= 1 && Number(v) <= 20000 ? Math.round(Number(v)) : 0);
+  return { id: r.id, data: r.data, w: size(r.w) || 300, h: size(r.h) || 200, added: Number.isFinite(r.added) ? r.added : Date.now() };
+}
+// Puts a picture in memory, ready to draw.
+function rememberImage(r) {
+  const old = images.get(r.id);
+  if (old && old.data === r.data) return old;
+  if (old && old.url) URL.revokeObjectURL(old.url);
+  const [head, b64] = r.data.split(','),
+    bin = atob(b64),
+    bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const pic = { ...r, url: URL.createObjectURL(new Blob([bytes], { type: /^data:([^;]+)/.exec(head)[1] })) };
+  images.set(r.id, pic);
+  return pic;
+}
+// Takes in pictures that came with a file or a backup. Ones already here are left as they are.
+// Returns true if every one was stored (or there is nowhere to store them, as in a live sheet).
+async function adoptImages(list) {
+  let kept = true;
+  for (const raw of Array.isArray(list) ? list : []) {
+    const r = cleanImage(raw);
+    if (!r) continue;
+    const have = images.get(r.id);
+    if (have && !have.missing) continue;
+    rememberImage(r);
+    if (!LIVE && !(await imgTx('readwrite', st => st.put(r)))) kept = false;
+  }
+  return kept;
+}
+// Fetches pictures the sheet needs and redraws once they are in. Each id is looked for once.
+const imgWanted = new Set();
+function wantImages(ids) {
+  const need = ids.filter(id => !images.has(id) && !imgWanted.has(id));
+  if (!need.length) return;
+  need.forEach(id => imgWanted.add(id));
+  Promise.all(need.map(id => imgTx('readonly', st => st.get(id)))).then(found => {
+    need.forEach((id, i) => {
+      imgWanted.delete(id);
+      if (images.has(id)) return;
+      const r = found[i] && found[i] !== true ? cleanImage(found[i]) : null;
+      if (r) rememberImage(r);
+      else images.set(id, { missing: true });
+    });
+    if (doc) renderPaper();
+  });
+}
+// The pictures a calc's text uses, as plain records for a file.
+function imagesIn(text) {
+  const ids = new Set();
+  for (const line of text.split('\n')) {
+    const m = IMAGE_SHAPE_RE.test(line.trim()) && /^image\s+(img-[a-z0-9]+)/.exec(line.trim());
+    if (m) ids.add(m[1]);
+  }
+  return [...ids]
+    .map(id => images.get(id))
+    .filter(p => p && !p.missing)
+    .map(({ id, data, w, h, added }) => ({ id, data, w, h, added }));
+}
+// Reads a picture file into a record. Large pictures are scaled down (2000 px on the long side)
+// and anything but a JPEG photo is kept as PNG, which suits sketches and screenshots.
+async function makeImage(file) {
+  const asData = blob =>
+    new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onload = () => res(fr.result);
+      fr.onerror = () => rej(new Error('Couldn’t read ' + (file.name || 'the image')));
+      fr.readAsDataURL(blob);
+    });
+  const el = await new Promise((res, rej) => {
+    const im = new Image(),
+      u = URL.createObjectURL(file);
+    im.onload = () => {
+      URL.revokeObjectURL(u);
+      res(im);
+    };
+    im.onerror = () => {
+      URL.revokeObjectURL(u);
+      rej(new Error((file.name || 'That') + ' isn’t a picture Calc pad can show'));
+    };
+    im.src = u;
+  });
+  let w = el.naturalWidth || 300,
+    h = el.naturalHeight || 200;
+  const MAX = 2000,
+    known = /^image\/(png|jpeg|gif|webp|svg\+xml)$/.test(file.type);
+  let data;
+  if (known && Math.max(w, h) <= MAX && file.size <= 1500000) data = await asData(file);
+  else {
+    const k = Math.min(1, MAX / Math.max(w, h));
+    w = Math.max(1, Math.round(w * k));
+    h = Math.max(1, Math.round(h * k));
+    const cv = document.createElement('canvas');
+    cv.width = w;
+    cv.height = h;
+    const cx = cv.getContext('2d');
+    const jpeg = file.type === 'image/jpeg';
+    if (jpeg) {
+      cx.fillStyle = '#fff';
+      cx.fillRect(0, 0, w, h);
+    }
+    cx.drawImage(el, 0, 0, w, h);
+    data = cv.toDataURL(jpeg ? 'image/jpeg' : 'image/png', 0.85);
+  }
+  // A data URL the browser labelled loosely (image/jpg, a charset) is put in the plain form.
+  data = data.replace(/^data:image\/jpg;/, 'data:image/jpeg;');
+  const rnd = crypto.getRandomValues(new Uint32Array(2));
+  const id = 'img-' + ((rnd[0] % 60466176) + 60466176).toString(36).slice(-5) + (rnd[1] % 36).toString(36);
+  const r = cleanImage({ id, data, w, h, added: Date.now() });
+  if (!r) throw new Error((file.name || 'That') + ' isn’t a picture Calc pad can show');
+  return r;
+}
+const isImageFile = f => /^image\//.test(f.type) || /\.(png|jpe?g|gif|webp|svg)$/i.test(f.name || '');
+// Adds pictures to the open calc: each is stored, then its image line goes in at the cursor,
+// on a line of its own. The caption of a single picture is left selected, ready to type over.
+async function addImageFiles(files) {
+  if (LIVE || ta.readOnly || !FHSidebar.getActiveDoc()) return toast('Open a calc you can edit, then add the picture');
+  const lines = [],
+    problems = [];
+  let unsaved = false,
+    cap = '';
+  for (const f of files) {
+    try {
+      const r = await makeImage(f);
+      rememberImage(r);
+      if (!(await imgTx('readwrite', st => st.put(r)))) unsaved = true;
+      const mm = Math.min(120, Math.max(20, Math.round((r.w * 25.4) / 96 / 5) * 5));
+      cap = (f.name || '').replace(/\.[a-z0-9]+$/i, '').replace(/[\[\]]/g, '').replace(/^image$/i, '') || 'Caption';
+      lines.push(`image ${r.id} width ${mm} mm    // ${cap}`);
+    } catch (e) {
+      problems.push(e.message);
+    }
+  }
+  if (lines.length) {
+    const v = ta.value,
+      pos = ta.selectionEnd,
+      a = v.lastIndexOf('\n', pos - 1) + 1,
+      b = v.indexOf('\n', pos) < 0 ? v.length : v.indexOf('\n', pos);
+    const blank = v.slice(a, b).trim() === '';
+    ta.focus();
+    ta.setSelectionRange(blank ? a : b, b);
+    insertText((blank ? '' : '\n') + lines.join('\n'));
+    if (lines.length === 1) {
+      const end = ta.selectionStart;
+      ta.setSelectionRange(end - cap.length, end);
+    }
+  }
+  const said = [];
+  if (lines.length) said.push(lines.length === 1 ? 'Image added' : `${lines.length} images added`);
+  if (unsaved) said.push('This browser wouldn’t store it, so save the calc as .html to keep it');
+  if (problems.length) said.push(problems.length > 1 ? `${problems.length} pictures couldn’t be added` : problems[0]);
+  toast(said.join('. '));
+}
+
 /* ---------- files ---------- */
 // When running as a published artifact, saving goes through its 'downloads' capability;
 // otherwise the File System Access API is used if available, else an ordinary download.
@@ -9093,6 +9384,11 @@ function exportHTML() {
   const sheet = paper.cloneNode(true);
   printLayout(false);
   sheet.querySelectorAll('.active').forEach(el => el.classList.remove('active'));
+  // The pictures go into the file itself, which is also how Calc pad gets them back on opening it.
+  sheet.querySelectorAll('img[data-img]').forEach(im => {
+    const pic = images.get(im.dataset.img);
+    if (pic && pic.data) im.src = pic.data;
+  });
   const css = document.querySelector('style').textContent;
   const title = esc(doc?.meta.title || fileBase());
   const src = JSON.stringify(text).replace(/</g, '\\u003c');
@@ -9143,12 +9439,14 @@ function exportLive(text) {
   const cut = APP_HTML.indexOf("<script>\n'use strict';");
   let head = APP_HTML.slice(0, cut),
     tail = APP_HTML.slice(cut);
-  head = head.replace(/<script type="application\/json" id="calcpad-(source|issued)">[^]*?<\/script>\s*/g, '');
+  head = head.replace(/<script type="application\/json" id="calcpad-(source|issued|images)">[^]*?<\/script>\s*/g, '');
+  const pics = imagesIn(text + '\n' + issuedText);
   head = head.replace(/<body([^>]*)>/, (m, attrs) => {
     const a = /\bclass="/.test(attrs) ? attrs.replace(/class="([^"]*)"/, (mm, c) => `class="${/\blive\b/.test(c) ? c : c + ' live'}"`) : attrs + ' class="live"';
     return (
       `<body${a}>\n<script type="application/json" id="calcpad-source">${json(text)}<\/script>\n` +
-      `<script type="application/json" id="calcpad-issued">${json(issuedText)}<\/script>`
+      `<script type="application/json" id="calcpad-issued">${json(issuedText)}<\/script>` +
+      (pics.length ? `\n<script type="application/json" id="calcpad-images">${json(pics)}<\/script>` : '')
     );
   });
   head = head.replace(/<title>[^<]*<\/title>/, `<title>${esc(doc?.meta.title || fileBase())} (live sheet)</title>`);
@@ -9166,6 +9464,9 @@ function startLive() {
   const src = JSON.parse($('#calcpad-source').textContent);
   const issuedEl = $('#calcpad-issued');
   liveIssued = issuedEl ? JSON.parse(issuedEl.textContent) : src;
+  try {
+    adoptImages(JSON.parse($('#calcpad-images')?.textContent || '[]'));
+  } catch {}
   main.dataset.pane = 'view';
   // The editing tools are hidden rather than removed, since the app still wires them up below.
   ['btnOpen', 'saveSplit', 'btnHelp', 'btnRef', 'dm', 'roBar', 'noDoc'].forEach(id => $('#' + id)?.classList.add('live-hide'));
@@ -9205,6 +9506,13 @@ function readCalcFile(raw) {
       src = null;
     }
     if (typeof src !== 'string') throw new Error('That HTML file wasn\u2019t saved from Calc pad');
+    // The file's pictures come with it: drawn on a saved calc sheet, or listed in a live sheet.
+    const dom = el.ownerDocument;
+    const pics = [...dom.querySelectorAll('img[data-img]')].map(im => ({ id: im.dataset.img, data: im.getAttribute('src'), w: im.dataset.w, h: im.dataset.h }));
+    try {
+      pics.push(...JSON.parse(dom.getElementById('calcpad-images')?.textContent || '[]'));
+    } catch {}
+    if (pics.length) adoptImages(pics).then(() => doc && renderPaper());
     return src;
   }
   return raw;
@@ -9339,7 +9647,11 @@ function openText(raw, name, quiet) {
     e.preventDefault();
     show(false);
     if (LIVE) return;
-    const files = [...e.dataTransfer.files];
+    const all = [...e.dataTransfer.files];
+    // Pictures go into the open calc; anything else is opened as a calc of its own.
+    const pics = all.filter(isImageFile),
+      files = all.filter(f => !isImageFile(f));
+    if (pics.length) await addImageFiles(pics);
     if (!files.length) return;
     let opened = 0,
       lastName = '';
@@ -10917,7 +11229,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 44;
+const APP_VERSION = 45;
 $('#appVersion').textContent = 'v' + APP_VERSION;
 $('#appVersion').title = 'Calc pad version ' + APP_VERSION;
 
@@ -10985,6 +11297,7 @@ const REF_SECTIONS = [
           ['Solve linear equations', '~u = solve(K, F)~', 'Vectors and matrices'],
           ['Read a value off a reference table', '~lookup rho_fl~ then ~| fluid \\ T [degC] | 10 | 20 |~ rows, and ~rho_fl(water, T)~', 'Lookup tables'],
           ['Draw a graph', '~plot x from 0 m to L~ with indented curves', 'Plots'],
+          ['Add a sketch or screenshot', 'Paste it, or drop the file on the window: ~image img-k3f9x2 width 120 mm // Caption~', 'Source format'],
           ['Find the value that meets a target (goal seek)', '~t = seek 0.2 m to 2 m where FoS = 1.1~', 'Calc lines and expressions'],
           ['Define your own function', '~vel(q, D) = 4*q/(pi*D^2)~', 'Functions'],
           ['Conditional value', '~if(test, a, b)~', 'Functions'],
@@ -11168,6 +11481,18 @@ const REF_SECTIONS = [
         'Consecutive prose lines join into one paragraph.',
         'Bullets start with ~- ~ and consecutive bullets form one list.',
         'In headings, prose and bullets you can use ~{expr}~ for a live value, ~{expr -> mm}~ to choose its unit, ~$expr$~ for the formula in symbols only, ~**bold**~ and ~*italic*~. A bad expression in braces is underlined with a wavy red line and the reason appears when you hover over it.'
+      ]),
+      H('Images'),
+      P('To add a sketch or a screenshot, paste it into the source (Ctrl+V) or drop the picture file onto the window. Calc pad stores the picture and writes an ~image~ line where the cursor is, with the caption selected ready to type over.'),
+      EX(['image img-k3f9x2 width 120 mm    // Section through the chamber [Drg 101]']),
+      UL([
+        'The sheet shows the picture at that width with a numbered caption, “Figure 1 Section through the chamber”, and the reference in the Ref column. Figures are numbered in order down the calc.',
+        '~width~ is in mm, from 5 to 400, and a picture wider than the column is shrunk to fit. Leave it out for the picture’s own size.',
+        'The id (~img-k3f9x2~) is how the line finds its picture, so leave it as it is. The line can be moved, copied to another calc or deleted like any other.',
+        'PNG, JPEG, GIF, WebP and SVG pictures are kept as they are. A picture more than 2000 pixels across is scaled down first.',
+        'The pictures are kept in this browser, beside the calcs. A saved ~.html~ calc sheet, a live sheet and a backup carry their pictures with them, and opening one brings them in. A plain-text save does not: a calc opened without its picture says “The image img-k3f9x2 isn’t stored in this browser”.',
+        'Deleting an ~image~ line leaves the stored picture where it is, so undo and paste still work. Stored pictures are not cleared out automatically.',
+        'Copying cells from a spreadsheet still pastes as a table, even though the clipboard also holds a picture of them.'
       ]),
       H('Comments and references'),
       UL([
@@ -11928,7 +12253,7 @@ const REF_SECTIONS = [
           ['**Ctrl+Shift+S**', 'Saves the plain-text source instead, ~<name>.calc.txt~. Also in the arrow menu beside Save.'],
           ['**Live sheet**', 'In the arrow menu beside Save: ~<name>.live.html~, the calc with its inputs editable on the sheet, for someone without Calc pad to try values in. It opens in any browser. Plain numbers, table cells, units and title-block fields can be changed; formulas can’t. The sheet recalculates and prints, with “Values changed from the issued calc” shown in the title block once anything differs. **Reset** puts the issued values back and **Save a copy** (Ctrl+S) writes a live sheet with the current values, which Calc pad can open with Open to see what was changed. It is about 400 KB, as it carries the whole of Calc pad.'],
           ['**Open** (Ctrl+O)', 'Opens an HTML sheet saved by Calc pad, or a ~.txt~, ~.calc~ or ~.html~ text file, as a new calc in the current project.'],
-          ['**Back up**', 'In the Settings menu (the gear). Downloads ~calcpad-backup-<date>.json~ containing every project and calc.'],
+          ['**Back up**', 'In the Settings menu (the gear). Downloads ~calcpad-backup-<date>.json~ containing every project and calc, and every stored picture.'],
           ['**Restore**', 'In the Settings menu. Loads a backup file after asking you to confirm.']
         ]
       ),
@@ -11938,6 +12263,7 @@ const REF_SECTIONS = [
       UL([
         'An HTML file must be one saved by Calc pad. Any other HTML gives “That HTML file wasn’t saved from Calc pad”.',
         'Plain text is used as the source as it stands. Line endings are normalised.',
+        'A picture file (PNG, JPEG, GIF, WebP, SVG) dropped on the window is added to the open calc as an ~image~ line, not opened as a calc.',
         'The calc is named from its ~@calc~ and ~@title~, else from the file name.',
         'Opening never overwrites an existing calc.',
         'Files can also be dragged from a folder and dropped anywhere on the Calc pad window. Each one opens as a new calc in the current project, just as with Open, and several can be dropped at once. A file of another kind is refused: “Calc pad can’t open X. It opens its own .html files and plain text (.txt, .calc)”.'
@@ -13648,10 +13974,16 @@ main.addEventListener('pointerdown', () => {
   if (narrow() && !$('#shell').classList.contains('collapsed')) $('#btnSide').click();
 });
 $('#btnNoDocNew').addEventListener('click', () => FHSidebar.createDoc(null));
-$('#btnBackup').addEventListener('click', () => {
+$('#btnBackup').addEventListener('click', async () => {
   saveNow();
+  // Every stored picture goes in the backup with the calcs.
+  const all = FHSidebar.exportAll();
+  const stored = await imgTx('readonly', st => st.getAll());
+  const pics = new Map((Array.isArray(stored) ? stored : []).map(r => [r.id, r]));
+  for (const p of images.values()) if (!p.missing) pics.set(p.id, { id: p.id, data: p.data, w: p.w, h: p.h, added: p.added });
+  if (pics.size) all.images = [...pics.values()];
   downloadFile(
-    JSON.stringify(FHSidebar.exportAll(), null, 1),
+    JSON.stringify(all, null, 1),
     `calcpad-backup-${FHSidebar.today()}.json`,
     'application/json'
   );
@@ -13662,8 +13994,15 @@ $('#backupIn').addEventListener('change', async e => {
   e.target.value = '';
   if (!f) return;
   try {
-    const ok = await FHSidebar.importAll(JSON.parse(await f.text()));
-    if (ok) toast('Restored ' + f.name);
+    const obj = JSON.parse(await f.text());
+    const ok = await FHSidebar.importAll(obj);
+    if (ok) {
+      await adoptImages(obj.images);
+      // Pictures that were looked for and not found before the restore are looked for again.
+      for (const [id, p] of images) if (p.missing) images.delete(id);
+      if (doc) renderPaper();
+      toast('Restored ' + f.name);
+    }
   } catch (err) {
     toast(err instanceof SyntaxError ? 'That file isn\u2019t a Calc pad backup' : err.message);
   }
