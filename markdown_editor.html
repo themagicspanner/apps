@@ -3024,6 +3024,7 @@ body.canvas-mode #click-sync-pill { display: none; }
             <button class="tb-btn tb-dd-btn" onclick="toggleDropdown('export')" title="Export">Export</button>
             <div class="tb-dd-menu">
               <button class="tb-dd-item" onclick="ddAction('export', copyHTML)"><span class="tb-dd-item-label">Copy HTML</span></button>
+              <button class="tb-dd-item" onclick="ddAction('export', exportDocx)" title="Word document: headings, lists, quotes and code keep their Word styles"><span class="tb-dd-item-label">Save .docx (Word)</span></button>
               <button class="tb-dd-item" onclick="ddAction('export', exportRTF)"><span class="tb-dd-item-label">Save .rtf</span></button>
               <button class="tb-dd-item" onclick="ddAction('export', printDoc)"><span class="tb-dd-item-label">Print / PDF</span></button>
             </div>
@@ -4286,6 +4287,405 @@ function renderInline(node) {
     }
     default: return inner;
   }
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// WORD EXPORT — a real .docx built from the Markdown. Headings are Word's own
+// Heading 1–6 styles (so the navigation pane, a table of contents and restyling
+// all work), lists are real Word lists, and code, quotes, links and tables each
+// have a named style. No library: the file is assembled and zipped here.
+// ════════════════════════════════════════════════════════════════════════════
+function exportDocx() {
+  if (!editor.value.trim()) { showToast('Nothing to export'); return; }
+  // Parsed in an inert document: nothing in it loads or runs
+  const root = new DOMParser().parseFromString(marked.parse(editor.value), 'text/html').body;
+  const active = (typeof FHSidebar !== 'undefined' && FHSidebar.getActiveDoc) ? FHSidebar.getActiveDoc() : null;
+  const h1 = root.querySelector('h1');
+  const title = (active && active.name) || (h1 && h1.textContent.trim()) || 'document';
+  const name = (title.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'document') + '.docx';
+  const blob = buildDocx(root, { title: title, numbered: document.body.classList.contains('heading-numbers') });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  showToast('✓ Exported ' + name);
+}
+
+function buildDocx(root, opts) {
+  const W_NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  const R_NS = 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  const PAGE_W = 9026;                 // A4 text width with 2.54 cm margins, in twentieths of a point
+  const BLOCK = /^(p|h[1-6]|ul|ol|blockquote|pre|hr|table|div|section|article|details|summary|figure|figcaption|dl|dt|dd|header|footer|main|aside|nav)$/;
+  // Escape for XML, dropping characters XML cannot hold (Word refuses the file otherwise)
+  const X = s => String(s)
+    .replace(/[^\x09\x0A\x0D\x20-퟿-�\u{10000}-\u{10FFFF}]/gu, '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  const links = [];                    // external link targets -> relationships rId4, rId5, …
+  const olNums = [];                   // one numbering instance per numbered list, so each restarts
+  let nextNum = 3;                     // 1 = bullets, 2 = heading numbers
+
+  // ── Runs (inline text) ───────────────────────────────────────────────────
+  function rPr(f) {
+    let s = '';
+    if (f.link) s += '<w:rStyle w:val="Hyperlink"/>';
+    else if (f.code) s += '<w:rStyle w:val="InlineCode"/>';
+    if (f.link && f.code) s += '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/>';
+    if (f.b) s += '<w:b/>';
+    if (f.i) s += '<w:i/>';
+    if (f.strike) s += '<w:strike/>';
+    if (f.muted) s += '<w:color w:val="656D76"/>';
+    if (f.mark) s += '<w:highlight w:val="yellow"/>';
+    if (f.u) s += '<w:u w:val="single"/>';
+    if (f.sub) s += '<w:vertAlign w:val="subscript"/>';
+    else if (f.sup) s += '<w:vertAlign w:val="superscript"/>';
+    return s ? '<w:rPr>' + s + '</w:rPr>' : '';
+  }
+  // One run; line breaks and tabs in the text become Word's own
+  function run(text, f) {
+    if (!text) return '';
+    let s = '';
+    text.split(/(\n|\t)/).forEach(part => {
+      if (part === '\n') s += '<w:br/>';
+      else if (part === '\t') s += '<w:tab/>';
+      else if (part) s += '<w:t xml:space="preserve">' + X(part) + '</w:t>';
+    });
+    return '<w:r>' + rPr(f) + s + '</w:r>';
+  }
+  function linkId(href) {
+    let u;
+    try { u = new URL(href); } catch (e) { return null; }     // relative or #anchor: no target outside the file
+    if (!/^(https?|mailto|ftp|tel):$/.test(u.protocol)) return null;
+    let i = links.indexOf(u.href);
+    if (i === -1) i = links.push(u.href) - 1;
+    return 'rId' + (i + 4);
+  }
+  // st.trim: the next text starts a line, or follows a space, so its leading space goes
+  function inline(node, f, st) {
+    if (node.nodeType === 3) {
+      let t = node.textContent.replace(/\s+/g, ' ');
+      if (st.trim) t = t.replace(/^ /, '');
+      if (!t) return '';
+      st.trim = / $/.test(t);
+      return run(t, f);
+    }
+    if (node.nodeType !== 1) return '';
+    const tag = node.tagName.toLowerCase();
+    const kids = g => { let s = ''; node.childNodes.forEach(c => { s += inline(c, g, st); }); return s; };
+    const plus = o => Object.assign({}, f, o);
+    switch (tag) {
+      case 'br': st.trim = true; return '<w:r><w:br/></w:r>';
+      case 'strong': case 'b': return kids(plus({ b: true }));
+      case 'em': case 'i': return kids(plus({ i: true }));
+      case 'del': case 's': case 'strike': return kids(plus({ strike: true }));
+      case 'u': case 'ins': return kids(plus({ u: true }));
+      case 'sub': return kids(plus({ sub: true, sup: false }));
+      case 'sup': return kids(plus({ sup: true, sub: false }));
+      case 'mark': return kids(plus({ mark: true }));
+      case 'code': case 'kbd': case 'samp': return kids(plus({ code: true }));
+      case 'a': {
+        const id = f.link ? null : linkId(node.getAttribute('href') || '');
+        if (!id) return kids(f);
+        const inner = kids(plus({ link: true }));
+        return inner ? '<w:hyperlink r:id="' + id + '" w:history="1">' + inner + '</w:hyperlink>' : '';
+      }
+      case 'img': st.trim = false; return run('[' + (node.getAttribute('alt') || 'image') + ']', plus({ i: true, muted: true }));
+      case 'input':
+        if (node.getAttribute('type') !== 'checkbox') return '';
+        st.trim = true;
+        return run(node.hasAttribute('checked') ? '☒ ' : '☐ ', f);
+      case 'script': case 'style': case 'template': return '';
+      default: return kids(f);
+    }
+  }
+
+  // ── Paragraphs ───────────────────────────────────────────────────────────
+  // ctx: { quote: depth, list: {id, lvl, ordered}, jc, bold }   o: { style, num, jc }
+  function para(ctx, o, runs) {
+    let p = '';
+    const style = o.style || (ctx.quote ? 'Quote' : ctx.list ? 'ListParagraph' : '');
+    if (style) p += '<w:pStyle w:val="' + style + '"/>';
+    if (o.num) p += '<w:numPr><w:ilvl w:val="' + o.num.lvl + '"/><w:numId w:val="' + o.num.id + '"/></w:numPr>';
+    if (o.rule) p += '<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="D0D7DE"/></w:pBdr>';
+    // Under a list item, or in a quote: lined up with the text it belongs to
+    const left = o.num ? 0 : (ctx.list ? 720 * (ctx.list.lvl + 1) : 0) + (ctx.quote ? 360 * ctx.quote : 0);
+    if (left) p += '<w:ind w:left="' + left + '"/>';
+    const jc = o.jc || ctx.jc;
+    if (jc) p += '<w:jc w:val="' + jc + '"/>';
+    return '<w:p>' + (p ? '<w:pPr>' + p + '</w:pPr>' : '') + runs + '</w:p>';
+  }
+  function align(el) {
+    const a = (el.getAttribute('align') || el.style.textAlign || '').toLowerCase();
+    return a === 'center' ? 'center' : a === 'right' ? 'right' : a === 'justify' ? 'both' : '';
+  }
+  // The blocks inside an element. lead: {num, used} — the list marker, which
+  // goes on the first paragraph made (or on an empty one, if a list or table comes first)
+  function blocks(parent, ctx, lead) {
+    let out = '', buf = [];
+    const base = ctx.bold ? { b: true } : {};
+    const num = () => { if (lead && !lead.used) { lead.used = true; return lead.num; } return null; };
+    const ensureLead = () => { const n = num(); if (n) out += para(ctx, { num: n }, ''); };
+    const runsOf = nodes => { const st = { trim: true }; let r = ''; nodes.forEach(n => { r += inline(n, base, st); }); return r; };
+    const flush = () => {
+      if (!buf.length) return;
+      const r = runsOf(buf);
+      buf = [];
+      if (r) out += para(ctx, { num: num() }, r);
+    };
+    parent.childNodes.forEach(node => {
+      const tag = node.nodeType === 1 ? node.tagName.toLowerCase() : '';
+      if (!BLOCK.test(tag)) {
+        if (node.nodeType === 3 && !buf.length && !node.textContent.trim()) return;
+        if (node.nodeType === 1 || node.nodeType === 3) buf.push(node);
+        return;
+      }
+      flush();
+      if (tag === 'p') {
+        const r = runsOf(Array.from(node.childNodes));
+        if (r) out += para(ctx, { num: num(), jc: align(node) }, r);
+      } else if (/^h[1-6]$/.test(tag)) {
+        const r = runsOf(Array.from(node.childNodes));
+        if (r) out += para(ctx, { style: 'Heading' + tag[1], num: num(), jc: align(node) }, r);
+      } else if (tag === 'pre') {
+        out += para(ctx, { style: 'CodeBlock', num: num() }, run(node.textContent.replace(/\n$/, ''), {}) || '');
+      } else if (tag === 'hr') {
+        ensureLead();
+        out += para(ctx, { style: 'Normal', rule: true }, '');
+      } else if (tag === 'blockquote') {
+        ensureLead();
+        out += blocks(node, Object.assign({}, ctx, { quote: (ctx.quote || 0) + 1 }), null);
+      } else if (tag === 'ul' || tag === 'ol') {
+        ensureLead();
+        out += list(node, ctx, tag === 'ol');
+      } else if (tag === 'table') {
+        ensureLead();
+        out += table(node, ctx);
+      } else {
+        out += blocks(node, ctx, lead);        // a plain container: its contents, in place
+      }
+    });
+    flush();
+    return out;
+  }
+  function list(el, ctx, ordered) {
+    const up = ctx.list;
+    const lvl = up ? Math.min(up.lvl + 1, 8) : 0;
+    let id = 1;
+    if (ordered) {
+      if (up && up.ordered) id = up.id;        // a numbered list inside a numbered item: the next level down
+      else { id = nextNum++; olNums.push({ id: id, lvl: lvl, start: parseInt(el.getAttribute('start'), 10) || 1 }); }
+    }
+    const inner = Object.assign({}, ctx, { list: { id: id, lvl: lvl, ordered: ordered } });
+    let out = '';
+    Array.from(el.children).forEach(li => {
+      if (li.tagName !== 'LI') return;
+      const lead = { num: { id: id, lvl: lvl }, used: false };
+      const body = blocks(li, inner, lead);
+      out += lead.used ? body : para(inner, { num: lead.num }, '') + body;
+    });
+    return out;
+  }
+  function table(el, ctx) {
+    const rows = Array.from(el.rows || []);
+    const ncols = Math.max(0, ...rows.map(r => r.cells.length));
+    if (!ncols) return '';
+    const w = Math.floor(PAGE_W / ncols);
+    let out = '<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:w="5000" w:type="pct"/>' +
+      '<w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr><w:tblGrid>';
+    for (let i = 0; i < ncols; i++) out += '<w:gridCol w:w="' + w + '"/>';
+    out += '</w:tblGrid>';
+    rows.forEach(tr => {
+      const head = tr.cells.length > 0 && Array.from(tr.cells).every(c => c.tagName === 'TH');
+      out += '<w:tr>' + (head ? '<w:trPr><w:tblHeader/></w:trPr>' : '');
+      for (let i = 0; i < ncols; i++) {
+        const cell = tr.cells[i];
+        const th = cell && cell.tagName === 'TH';
+        out += '<w:tc><w:tcPr><w:tcW w:w="' + w + '" w:type="dxa"/>' +
+          (th ? '<w:shd w:val="clear" w:color="auto" w:fill="F6F8FA"/>' : '') + '</w:tcPr>';
+        const body = cell ? blocks(cell, { jc: align(cell), bold: th }, null) : '';
+        out += (/<\/w:p>$/.test(body) ? body : body + '<w:p/>') + '</w:tc>';     // a cell must end in a paragraph
+      }
+      out += '</w:tr>';
+    });
+    // Word joins tables that touch, and needs a paragraph after one that ends a cell or the page
+    return out + '</w:tbl>' + para(ctx, { style: 'TableGap' }, '');
+  }
+
+  const body = blocks(root, {}, null);
+  const documentXml = HEAD + '<w:document ' + W_NS + ' ' + R_NS + '><w:body>' + body +
+    '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>' +
+    '<w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/>' +
+    '</w:sectPr></w:body></w:document>';
+
+  // ── Styles ───────────────────────────────────────────────────────────────
+  const rule = c => '<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="4" w:color="' + c + '"/></w:pBdr>';
+  // n, size (half-points), space before / after, extra paragraph and run properties
+  const heading = (n, sz, before, after, pExtra, rExtra) =>
+    '<w:style w:type="paragraph" w:styleId="Heading' + n + '"><w:name w:val="heading ' + n + '"/><w:basedOn w:val="Normal"/>' +
+    '<w:next w:val="Normal"/><w:uiPriority w:val="9"/><w:qFormat/><w:pPr><w:keepNext/><w:keepLines/>' +
+    (opts.numbered && n > 1 ? '<w:numPr><w:ilvl w:val="' + (n - 2) + '"/><w:numId w:val="2"/></w:numPr>' : '') +
+    (pExtra || '') + '<w:spacing w:before="' + before + '" w:after="' + after + '"/><w:outlineLvl w:val="' + (n - 1) + '"/></w:pPr>' +
+    '<w:rPr><w:b/><w:bCs/>' + (rExtra || '') + '<w:sz w:val="' + sz + '"/><w:szCs w:val="' + sz + '"/></w:rPr></w:style>';
+  const stylesXml = HEAD + '<w:styles ' + W_NS + '>' +
+    '<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/>' +
+    '<w:color w:val="1F2328"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="en-GB" w:eastAsia="en-GB" w:bidi="ar-SA"/></w:rPr></w:rPrDefault>' +
+    '<w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="300" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>' +
+    '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>' +
+    '<w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/><w:uiPriority w:val="1"/><w:semiHidden/><w:unhideWhenUsed/></w:style>' +
+    '<w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:uiPriority w:val="99"/><w:semiHidden/><w:unhideWhenUsed/>' +
+      '<w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style>' +
+    '<w:style w:type="numbering" w:default="1" w:styleId="NoList"><w:name w:val="No List"/><w:uiPriority w:val="99"/><w:semiHidden/><w:unhideWhenUsed/></w:style>' +
+    heading(1, 40, 240, 180, rule('D0D7DE')) +
+    heading(2, 30, 280, 160, rule('D0D7DE')) +
+    heading(3, 26, 240, 120) +
+    heading(4, 24, 200, 100) +
+    heading(5, 22, 180, 80, '', '<w:color w:val="656D76"/>') +
+    heading(6, 20, 160, 80, '', '<w:caps/><w:color w:val="656D76"/>') +
+    '<w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/><w:uiPriority w:val="34"/><w:qFormat/>' +
+      '<w:pPr><w:spacing w:after="60"/><w:ind w:left="720"/><w:contextualSpacing/></w:pPr></w:style>' +
+    '<w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/><w:uiPriority w:val="29"/><w:qFormat/>' +
+      '<w:pPr><w:pBdr><w:left w:val="single" w:sz="24" w:space="10" w:color="D0D7DE"/></w:pBdr><w:ind w:left="360"/></w:pPr><w:rPr><w:color w:val="656D76"/></w:rPr></w:style>' +
+    '<w:style w:type="paragraph" w:customStyle="1" w:styleId="CodeBlock"><w:name w:val="Code Block"/><w:basedOn w:val="Normal"/><w:qFormat/>' +
+      '<w:pPr><w:pBdr><w:top w:val="single" w:sz="4" w:space="6" w:color="D0D7DE"/><w:left w:val="single" w:sz="4" w:space="6" w:color="D0D7DE"/>' +
+      '<w:bottom w:val="single" w:sz="4" w:space="6" w:color="D0D7DE"/><w:right w:val="single" w:sz="4" w:space="6" w:color="D0D7DE"/></w:pBdr>' +
+      '<w:shd w:val="clear" w:color="auto" w:fill="F6F8FA"/><w:spacing w:before="120" w:after="200" w:line="240" w:lineRule="auto"/></w:pPr>' +
+      '<w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/><w:noProof/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:style>' +
+    '<w:style w:type="paragraph" w:customStyle="1" w:styleId="TableGap"><w:name w:val="Table Gap"/><w:basedOn w:val="Normal"/>' +
+      '<w:pPr><w:spacing w:after="0" w:line="120" w:lineRule="exact"/></w:pPr><w:rPr><w:sz w:val="8"/><w:szCs w:val="8"/></w:rPr></w:style>' +
+    '<w:style w:type="character" w:customStyle="1" w:styleId="InlineCode"><w:name w:val="Inline Code"/><w:uiPriority w:val="1"/><w:qFormat/>' +
+      '<w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/><w:noProof/><w:sz w:val="20"/><w:szCs w:val="20"/><w:shd w:val="clear" w:color="auto" w:fill="EFF1F3"/></w:rPr></w:style>' +
+    '<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:uiPriority w:val="99"/><w:unhideWhenUsed/>' +
+      '<w:rPr><w:color w:val="0969DA"/><w:u w:val="single"/></w:rPr></w:style>' +
+    '<w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:basedOn w:val="TableNormal"/><w:uiPriority w:val="39"/>' +
+      '<w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:tblPr><w:tblBorders>' +
+      ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(s => '<w:' + s + ' w:val="single" w:sz="4" w:space="0" w:color="D0D7DE"/>').join('') +
+      '</w:tblBorders><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style>' +
+    '</w:styles>';
+
+  // ── Numbering: bullets, numbered lists, and the heading numbers ──────────
+  const levels = fn => { let s = ''; for (let i = 0; i < 9; i++) s += fn(i); return s; };
+  const BULLETS = [['&#xF0B7;', 'Symbol'], ['o', 'Courier New'], ['&#xF0A7;', 'Wingdings']];
+  const indent = i => '<w:pPr><w:ind w:left="' + 720 * (i + 1) + '" w:hanging="360"/></w:pPr>';
+  let numberingXml = HEAD + '<w:numbering ' + W_NS + '>' +
+    '<w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="hybridMultilevel"/>' + levels(i =>
+      '<w:lvl w:ilvl="' + i + '"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="' + BULLETS[i % 3][0] + '"/><w:lvlJc w:val="left"/>' +
+      indent(i) + '<w:rPr><w:rFonts w:ascii="' + BULLETS[i % 3][1] + '" w:hAnsi="' + BULLETS[i % 3][1] + '" w:cs="' + BULLETS[i % 3][1] + '" w:hint="default"/></w:rPr></w:lvl>') +
+    '</w:abstractNum>' +
+    '<w:abstractNum w:abstractNumId="1"><w:multiLevelType w:val="hybridMultilevel"/>' + levels(i =>
+      '<w:lvl w:ilvl="' + i + '"><w:start w:val="1"/><w:numFmt w:val="' + ['decimal', 'lowerLetter', 'lowerRoman'][i % 3] + '"/>' +
+      '<w:lvlText w:val="%' + (i + 1) + '."/><w:lvlJc w:val="left"/>' + indent(i) + '</w:lvl>') +
+    '</w:abstractNum>' +
+    // Heading 2 is the top numbered level, as in the preview: 1. / 1.1 / 1.1.1
+    '<w:abstractNum w:abstractNumId="2"><w:multiLevelType w:val="multilevel"/>' + levels(i => {
+      let text = '';
+      for (let k = 1; k <= i + 1; k++) text += (k > 1 ? '.' : '') + '%' + k;
+      return '<w:lvl w:ilvl="' + i + '"><w:start w:val="1"/><w:numFmt w:val="decimal"/>' +
+        (opts.numbered && i < 5 ? '<w:pStyle w:val="Heading' + (i + 2) + '"/>' : '') +
+        '<w:suff w:val="space"/><w:lvlText w:val="' + text + (i === 0 ? '.' : '') + '"/><w:lvlJc w:val="left"/>' +
+        '<w:pPr><w:ind w:left="0" w:firstLine="0"/></w:pPr></w:lvl>';
+    }) + '</w:abstractNum>' +
+    '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>' +
+    '<w:num w:numId="2"><w:abstractNumId w:val="2"/></w:num>';
+  olNums.forEach(n => {
+    numberingXml += '<w:num w:numId="' + n.id + '"><w:abstractNumId w:val="1"/>' +
+      '<w:lvlOverride w:ilvl="' + n.lvl + '"><w:startOverride w:val="' + n.start + '"/></w:lvlOverride></w:num>';
+  });
+  numberingXml += '</w:numbering>';
+
+  // ── The rest of the package ──────────────────────────────────────────────
+  const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const PKG = 'http://schemas.openxmlformats.org/package/2006';
+  const CT = 'application/vnd.openxmlformats-officedocument.wordprocessingml';
+  const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+  const files = [
+    ['[Content_Types].xml', HEAD + '<Types xmlns="' + PKG + '/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/>' +
+      '<Override PartName="/word/document.xml" ContentType="' + CT + '.document.main+xml"/>' +
+      '<Override PartName="/word/styles.xml" ContentType="' + CT + '.styles+xml"/>' +
+      '<Override PartName="/word/numbering.xml" ContentType="' + CT + '.numbering+xml"/>' +
+      '<Override PartName="/word/settings.xml" ContentType="' + CT + '.settings+xml"/>' +
+      '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>' +
+      '</Types>'],
+    ['_rels/.rels', HEAD + '<Relationships xmlns="' + PKG + '/relationships">' +
+      '<Relationship Id="rId1" Type="' + REL + '/officeDocument" Target="word/document.xml"/>' +
+      '<Relationship Id="rId2" Type="' + PKG + '/relationships/metadata/core-properties" Target="docProps/core.xml"/>' +
+      '</Relationships>'],
+    ['word/document.xml', documentXml],
+    ['word/_rels/document.xml.rels', HEAD + '<Relationships xmlns="' + PKG + '/relationships">' +
+      '<Relationship Id="rId1" Type="' + REL + '/styles" Target="styles.xml"/>' +
+      '<Relationship Id="rId2" Type="' + REL + '/numbering" Target="numbering.xml"/>' +
+      '<Relationship Id="rId3" Type="' + REL + '/settings" Target="settings.xml"/>' +
+      links.map((u, i) => '<Relationship Id="rId' + (i + 4) + '" Type="' + REL + '/hyperlink" Target="' + X(u) + '" TargetMode="External"/>').join('') +
+      '</Relationships>'],
+    ['word/styles.xml', stylesXml],
+    ['word/numbering.xml', numberingXml],
+    ['word/settings.xml', HEAD + '<w:settings ' + W_NS + '><w:compat>' +
+      '<w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>'],
+    ['docProps/core.xml', HEAD + '<cp:coreProperties xmlns:cp="' + PKG + '/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" ' +
+      'xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">' +
+      '<dc:title>' + X(opts.title || '') + '</dc:title>' +
+      '<dcterms:created xsi:type="dcterms:W3CDTF">' + now + '</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">' + now + '</dcterms:modified>' +
+      '</cp:coreProperties>']
+  ];
+  return zipStore(files, CT + '.document');
+}
+
+// A zip file of the given [name, text] pairs, stored uncompressed (which is all Word needs)
+function zipStore(files, type) {
+  const table = zipStore.table || (zipStore.table = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[n] = c >>> 0;
+    }
+    return t;
+  })());
+  const enc = new TextEncoder();
+  const d = new Date();
+  const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+  const date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  const parts = [], central = [];
+  let offset = 0;
+  files.forEach(([name, text]) => {
+    const nameB = enc.encode(name), data = enc.encode(text);
+    let crc = 0xFFFFFFFF;
+    for (let i = 0; i < data.length; i++) crc = table[(crc ^ data[i]) & 0xFF] ^ (crc >>> 8);
+    crc = (crc ^ 0xFFFFFFFF) >>> 0;
+    // Fields shared by the local header and the central directory entry
+    const common = new DataView(new ArrayBuffer(26));
+    common.setUint16(0, 20, true);              // version needed
+    common.setUint16(2, 0x0800, true);          // names are UTF-8
+    common.setUint16(4, 0, true);               // stored
+    common.setUint16(6, time, true);
+    common.setUint16(8, date, true);
+    common.setUint32(10, crc, true);
+    common.setUint32(14, data.length, true);
+    common.setUint32(18, data.length, true);
+    common.setUint16(22, nameB.length, true);
+    common.setUint16(24, 0, true);              // no extra field
+    const local = new Uint8Array(30);
+    local.set([0x50, 0x4B, 0x03, 0x04]);
+    local.set(new Uint8Array(common.buffer), 4);
+    const cen = new Uint8Array(46);
+    cen.set([0x50, 0x4B, 0x01, 0x02, 20, 0]);
+    cen.set(new Uint8Array(common.buffer), 6);
+    new DataView(cen.buffer).setUint32(42, offset, true);
+    parts.push(local, nameB, data);
+    central.push(cen, nameB);
+    offset += 30 + nameB.length + data.length;
+  });
+  const cenSize = central.reduce((n, b) => n + b.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054B50, true);
+  end.setUint16(8, files.length, true);
+  end.setUint16(10, files.length, true);
+  end.setUint32(12, cenSize, true);
+  end.setUint32(16, offset, true);
+  return new Blob(parts.concat(central, [new Uint8Array(end.buffer)]), { type: type });
 }
 
 function loadFile(e) {
