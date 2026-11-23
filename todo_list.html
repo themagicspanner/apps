@@ -2632,6 +2632,18 @@ button {
 }
 
 /* Second click on a delete button: the red stays on */
+#status-undo[hidden] { display: none; }
+#status-undo { font-weight: 600; color: var(--sp-text); }
+#btn-undo-delete {
+  padding: 0 4px;
+  font: inherit;
+  color: var(--sp-accent-text, var(--sp-accent));
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
 .btn.danger.confirm {
   color: #ffffff;
   background: linear-gradient(#e5534b, var(--sp-red));
@@ -3295,6 +3307,8 @@ button {
                 <select class="person-select" id="person-select" aria-label="Filter by person"></select>
               </span>
 
+              <button class="btn sm danger" id="btn-clear-done" style="display:none;"></button>
+
               <label class="check" id="tags-toggle-wrap" style="display:none;" title="Show or hide the project and phase tags on each task">
                 <input type="checkbox" id="tags-check" checked> Tags
               </label>
@@ -3394,6 +3408,7 @@ button {
   <!-- ── Status bar ── -->
   <footer class="status">
     <span id="status-counts"></span>
+    <span id="status-undo" hidden><span id="status-undo-text"></span> <button id="btn-undo-delete">Undo</button></span>
     <span id="status-saved">Stored in this browser</span>
   </footer>
 
@@ -5123,7 +5138,10 @@ const CanvasView = (() => {
     if (camKey) st.cams[camKey] = { x: Math.round(cam.x), y: Math.round(cam.y), z: +cam.z.toFixed(4) };
   }
 
-  return { render, reloadState };
+  // The tasks drawn on the canvas just now (after its own filters)
+  const shownTasks = () => groups.flatMap(g => g.cards.flatMap(c => c.tasks));
+
+  return { render, reloadState, shownTasks };
 })();
 
 function renderGroupedView(visItems, activeProj) {
@@ -6175,6 +6193,7 @@ function render() {
   if (view === 'canvas') {
     CanvasView.render(vis, activeProj);
   }
+  updateClearDone(view === 'calendar' ? [] : view === 'canvas' ? CanvasView.shownTasks() : vis);
 
   // ── Delete project zone (only when filtered to a named project) ──
   const scroll = document.querySelector('.panel-right-scroll');
@@ -6675,6 +6694,67 @@ function updateStatus() {
   document.getElementById('status-counts').textContent =
     open + ' open' + (overdue ? ', ' + overdue + ' overdue' : '');
 }
+
+// ── Delete completed tasks ───────────────────────────────────────────────────
+// A button beside the Show filter removes every completed task now on screen
+// (so it follows the project, phase, person and canvas filters). It asks for a
+// second click, and the status bar offers Undo for a short while afterwards.
+let clearDoneIds = [];        // what the button would delete
+let clearDoneArmed = false;
+let clearDoneTimer = null;
+let undoBatch = null;         // the tasks last deleted, while Undo is on offer
+let undoTimer = null;
+
+function updateClearDone(shown) {
+  const btn = document.getElementById('btn-clear-done');
+  clearDoneIds = shown.filter(i => i.done).map(i => i.id);
+  const n = clearDoneIds.length;
+  if (!n) clearDoneArmed = false;
+  btn.style.display = n ? '' : 'none';
+  btn.classList.toggle('confirm', clearDoneArmed);
+  btn.textContent = clearDoneArmed
+    ? 'Confirm: delete ' + n + ' completed'
+    : 'Delete completed (' + n + ')';
+  btn.title = 'Delete the ' + n + ' completed task' + (n === 1 ? '' : 's') + ' shown here';
+}
+document.getElementById('btn-clear-done').addEventListener('click', () => {
+  clearTimeout(clearDoneTimer);
+  if (!clearDoneArmed) {
+    clearDoneArmed = true;
+    clearDoneTimer = setTimeout(() => { clearDoneArmed = false; render(); }, 5000);
+    render();
+    return;
+  }
+  clearDoneArmed = false;
+  deleteItems(clearDoneIds);
+});
+
+function deleteItems(ids) {
+  const gone = new Set(ids);
+  const batch = items.filter(i => gone.has(i.id));
+  if (!batch.length) return;
+  items = items.filter(i => !gone.has(i.id));
+  save(); render();
+
+  undoBatch = batch;
+  document.getElementById('status-undo-text').textContent =
+    'Deleted ' + batch.length + ' task' + (batch.length === 1 ? '' : 's') + '.';
+  document.getElementById('status-undo').hidden = false;
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(endUndo, 20000);
+}
+function endUndo() {
+  undoBatch = null;
+  clearTimeout(undoTimer);
+  document.getElementById('status-undo').hidden = true;
+}
+document.getElementById('btn-undo-delete').addEventListener('click', () => {
+  if (!undoBatch) return;
+  const have = new Set(items.map(i => i.id));
+  items.push(...undoBatch.filter(i => !have.has(i.id)));
+  endUndo();
+  save(); render();
+});
 
 function markSaved() {
 
