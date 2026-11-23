@@ -2964,6 +2964,30 @@ sup {
 .toast.show {
   opacity: 1;
 }
+/* An image on the sheet: the picture, then its numbered caption */
+.figure {
+  margin: 0.5em 0 0.3em;
+  break-inside: avoid;
+}
+.figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.figure figcaption {
+  margin-top: 0.35em;
+  font: 13px/1.4 var(--serif);
+  color: var(--ink-2);
+}
+.figure figcaption b {
+  color: var(--ink);
+  margin-right: 0.3em;
+}
+.figload {
+  font: 12px var(--sans);
+  color: var(--ink-2);
+  padding: 0.6em 0;
+}
 /* The whole-window target shown while a file is dragged over Calc pad. It takes no pointer
    events, so the drag is still tracked by the window underneath. */
 .dropzone {
@@ -3032,6 +3056,321 @@ sup {
   box-shadow: var(--sp-sunken), var(--sp-focus);
 }
 
+
+/* ---------- canvas ----------
+   Every calc as a card showing its sheet, on a zoomable, pannable canvas, as in the Markdown
+   editor. --cv-ts grows as the canvas zooms out, so titles stay readable. */
+.view-seg button {
+  min-height: 24px;
+  padding: 1px 12px;
+  font-size: var(--sp-size-tiny);
+}
+body.live .view-seg {
+  display: none;
+}
+.cv-pane {
+  display: none;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--panel);
+}
+body.canvas-mode .cv-pane {
+  display: flex;
+}
+/* On screen only: printing from the canvas prints the open calc as usual */
+@media screen {
+  body.canvas-mode main,
+  body.canvas-mode #roBar,
+  body.canvas-mode .cv-hide {
+    display: none !important;
+  }
+}
+@media print {
+  .cv-pane {
+    display: none !important;
+  }
+}
+.cv-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 8px 6px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bar);
+}
+.cv-title {
+  flex: none;
+  max-width: 30%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: var(--sp-size-small);
+}
+.cv-hint {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--sp-text-muted);
+}
+#cvScope button {
+  min-height: 26px;
+  padding: 2px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.cv-zoom {
+  display: inline-flex;
+  gap: 2px;
+}
+#cvZoomPct {
+  min-width: 52px;
+  font-variant-numeric: tabular-nums;
+}
+.cv-viewport {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  outline: none;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background-color: var(--sp-chrome);
+  background-image: radial-gradient(circle, var(--sp-line) 1px, transparent 1.6px);
+  background-size: 24px 24px;
+  box-shadow: var(--sp-sunken);
+}
+.cv-viewport.cv-panning {
+  cursor: grabbing;
+}
+.cv-viewport.cv-moving {
+  cursor: move;
+}
+.cv-world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  --cv-ts: 1;
+}
+.cv-card {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--paper);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-card);
+  box-shadow: 0 1px 3px rgba(20, 30, 40, 0.12), 0 8px 22px rgba(20, 30, 40, 0.1);
+}
+.cv-card.active {
+  border-color: var(--sp-accent);
+}
+.cv-card.selected {
+  outline: calc(2px * var(--cv-ts)) solid var(--sp-accent);
+}
+.cv-card-hdr {
+  /* width 0 with min-width 100%: a long name never widens the card past its sheet */
+  width: 0;
+  min-width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: calc(8px * var(--cv-ts));
+  padding: calc(6px * var(--cv-ts)) calc(8px * var(--cv-ts)) calc(6px * var(--cv-ts)) calc(12px * var(--cv-ts));
+  font-family: var(--sp-font);
+  font-size: calc(13px * var(--cv-ts));
+  line-height: 1.3;
+  color: var(--sp-text-label);
+  background: var(--sp-chrome);
+  border-bottom: 1px solid var(--sp-line);
+  cursor: move;
+  flex-shrink: 0;
+}
+.cv-card-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.cv-card.active .cv-card-name {
+  color: var(--sp-accent-text);
+}
+.cv-card-sub {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.85em;
+  color: var(--sp-text-muted);
+}
+.cv-card-sub .bad {
+  color: var(--bad, #cf222e);
+}
+.cv-card-sub .elsewhere {
+  color: var(--warn);
+}
+.cv-card-edit {
+  flex-shrink: 0;
+  font: inherit;
+  font-size: calc(12px * var(--cv-ts));
+  color: var(--sp-text);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: calc(var(--sp-r-ctrl) * var(--cv-ts));
+  padding: calc(1px * var(--cv-ts)) calc(9px * var(--cv-ts));
+  cursor: pointer;
+}
+.cv-world.cv-far .cv-card-sub,
+.cv-world.cv-far .cv-card-edit,
+.cv-world.cv-far .cv-card-menu {
+  display: none;
+}
+.cv-card-edit:hover {
+  background: var(--sp-face-hover);
+  color: var(--sp-accent-text);
+}
+.cv-frame-menu,
+.cv-card-menu,
+.cv-proj-menu {
+  flex: none;
+  font: inherit;
+  font-size: calc(15px * var(--cv-ts, 1));
+  font-weight: 700;
+  line-height: 1;
+  padding: calc(2px * var(--cv-ts, 1)) calc(6px * var(--cv-ts, 1));
+  color: var(--sp-text-muted);
+  background: none;
+  border: 0;
+  border-radius: calc(var(--sp-r-ctrl) * var(--cv-ts, 1));
+  cursor: pointer;
+}
+.cv-frame-menu:hover,
+.cv-card-menu:hover,
+.cv-proj-menu:hover {
+  color: var(--sp-text);
+  background: var(--sp-pressed);
+}
+.cv-proj-menu[hidden] {
+  display: none;
+}
+/* The card's sheet: the paper itself, without the margin and border it has on the page.
+   Nothing on it can be clicked here, so the whole card pans or opens. */
+.cv-card .cv-paper {
+  margin: 0;
+  border: 0;
+  pointer-events: none;
+}
+.cv-card .cv-paper.cv-pending {
+  width: 54rem;
+  min-height: 70rem;
+}
+.cv-card .cv-paper.cv-pending::before {
+  content: 'Drawing\2026';
+  font: 13px var(--sp-font);
+  color: var(--ink-2);
+}
+.cv-card .cv-paper .fold {
+  visibility: hidden;
+}
+.cv-broken {
+  font: 13px var(--sp-font);
+  color: var(--ink-2);
+}
+.cv-frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+.cv-frame-box,
+.cv-frame-title {
+  display: none;
+  position: absolute;
+}
+.cv-world.cv-all .cv-frame-box {
+  display: block;
+  border: calc(1px * var(--cv-ts)) solid var(--sp-line-ctrl);
+  border-radius: calc(10px * var(--cv-ts));
+  background: color-mix(in srgb, var(--sp-panel) 60%, transparent);
+}
+.cv-world.cv-all .cv-frame.active .cv-frame-box {
+  border-color: var(--sp-accent);
+}
+.cv-world.cv-all .cv-frame-title {
+  display: flex;
+  align-items: center;
+  gap: calc(8px * var(--cv-ts));
+  transform: translateY(-100%);
+  padding: 0 calc(8px * var(--cv-ts)) calc(6px * var(--cv-ts)) calc(4px * var(--cv-ts));
+  font-family: var(--sp-font);
+  font-size: calc(17px * var(--cv-ts));
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  color: var(--sp-text-label);
+  cursor: move;
+}
+.cv-world.cv-all .cv-frame.active .cv-frame-title {
+  color: var(--sp-accent-text);
+}
+.cv-world.cv-all .cv-frame.empty .cv-frame-box::after {
+  content: 'No calcs';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--sp-font);
+  font-size: calc(13px * var(--cv-ts));
+  color: var(--sp-text-muted);
+}
+/* A card dragged over another project's frame will move into that project */
+.cv-world.cv-all .cv-frame.drop .cv-frame-box {
+  border-color: var(--sp-accent);
+  box-shadow: 0 0 0 calc(3px * var(--cv-ts)) var(--sp-selection);
+}
+#cvMenu {
+  position: fixed;
+  z-index: 520;
+}
+#cvMenu[hidden] {
+  display: none;
+}
+.cv-empty {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--sp-text-muted);
+  pointer-events: none;
+}
+.cv-empty.show {
+  display: flex;
+}
+@media (max-width: 820px) {
+  .view-seg {
+    display: none;
+  }
+}
 /* ---------- narrow ---------- */
 /* ---------- frames ----------
    On a desktop the calcs list, the source and the sheet are separate frames,
@@ -3046,6 +3385,7 @@ sup {
   :root:not(.live) body:not(.live) .src,
   :root:not(.live) body:not(.live) .view,
   :root:not(.live) body:not(.live) .ref,
+  :root:not(.live) body:not(.live) .cv-pane,
   :root:not(.live) body:not(.live) .nodoc {
     border: 1px solid var(--border);
     border-radius: var(--sp-r-card);
@@ -3702,26 +4042,31 @@ sup {
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
   </button>
   <div class="brand">Calc pad<span class="ver" id="appVersion"></span><span id="docTitle" hidden></span></div>
+  <!-- Calc: the open calc's source and sheet. Canvas: every calc as a card to arrange and open. -->
+  <div class="seg view-seg" id="viewSeg" role="group" aria-label="View">
+    <button type="button" data-view="calc" class="on" aria-pressed="true" title="The open calc: its source and sheet">Calc</button>
+    <button type="button" data-view="canvas" aria-pressed="false" title="Every calc as a card on a canvas, to arrange and open">Canvas</button>
+  </div>
   <div class="pane-tabs" role="tablist">
     <button role="tab" data-pane="src" aria-selected="true">Source</button>
     <button role="tab" data-pane="view" aria-selected="false">Calc</button>
   </div>
   <div class="spacer"></div>
-  <select id="subMode" aria-label="Working shown in the calc">
+  <select class="cv-hide" id="subMode" aria-label="Working shown in the calc">
     <option value="units">Working with units</option>
     <option value="numbers">Working as numbers</option>
     <option value="off">Hide working</option>
   </select>
   <button class="btn sm" id="btnOpen">Open</button>
   <!-- Save: the button saves the HTML sheet; the arrow offers the sheet or the source only -->
-  <span class="split" id="saveSplit">
+  <span class="split cv-hide" id="saveSplit">
     <button class="btn sm" id="btnSave" title="Save the calc as an HTML sheet (Ctrl+S)">Save</button>
     <button class="btn sm split-arrow" id="btnSaveMenu" aria-haspopup="menu" aria-expanded="false" aria-controls="saveMenu" aria-label="Save as…"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg></button>
   </span>
-  <button class="btn sm hide-narrow" id="btnPrint">Print</button>
-  <button class="btn sm" id="btnHelp" aria-expanded="false" aria-controls="help">Syntax</button>
-  <button class="btn sm" id="btnOutline" aria-haspopup="menu" aria-expanded="false" aria-controls="outline" title="Jump to a heading in the source, or fold sections on the sheet">Outline</button>
-  <button class="btn sm" id="btnRef" aria-expanded="false" aria-controls="ref">Reference</button>
+  <button class="btn sm hide-narrow cv-hide" id="btnPrint">Print</button>
+  <button class="btn sm cv-hide" id="btnHelp" aria-expanded="false" aria-controls="help">Syntax</button>
+  <button class="btn sm cv-hide" id="btnOutline" aria-haspopup="menu" aria-expanded="false" aria-controls="outline" title="Jump to a heading in the source, or fold sections on the sheet">Outline</button>
+  <button class="btn sm cv-hide" id="btnRef" aria-expanded="false" aria-controls="ref">Reference</button>
   <!-- Settings: theme, and backup / restore of every project and calc -->
   <div class="settings">
     <button class="icon-btn settings-btn" id="btnSettings" aria-haspopup="menu" aria-expanded="false" aria-controls="settingsMenu" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
@@ -3766,6 +4111,31 @@ sup {
 <div class="work">
 <!-- Shown when another window is editing this calc -->
 <div class="ro-bar" id="roBar" role="status" hidden><span id="roMsg"></span><button class="btn sm" id="btnTakeOver">Edit here instead</button></div>
+<!-- Canvas: every calc as a card showing its sheet, on a zoomable, pannable canvas -->
+<section class="cv-pane" id="cvPane" aria-label="Canvas">
+  <div class="cv-head">
+    <span class="cv-title" id="cvTitle">Canvas</span>
+    <button type="button" class="cv-proj-menu" id="cvProjMenu" title="Project actions" aria-label="Project actions" hidden>&#8943;</button>
+    <span class="cv-hint">Scroll to zoom &middot; drag to pan &middot; drag a title to move &middot; double-click a calc to edit it, or empty space to add one</span>
+    <span class="spacer"></span>
+    <div class="seg" id="cvScope" role="group" aria-label="What the canvas shows">
+      <button type="button" data-scope="project" title="Only the calcs of the current project">This project</button>
+      <button type="button" data-scope="all" title="Every project, each in its own frame (A)">All projects</button>
+    </div>
+    <button class="btn sm" id="cvArrange" title="Line everything up in one row">Arrange</button>
+    <button class="btn sm" id="cvFit" title="Fit everything in view (F)">Fit all</button>
+    <span class="cv-zoom">
+      <button class="btn sm" id="cvZoomOut" title="Zoom out (-)" aria-label="Zoom out">&minus;</button>
+      <button class="btn sm" id="cvZoomPct" title="Zoom to 100% (1)">100%</button>
+      <button class="btn sm" id="cvZoomIn" title="Zoom in (+)" aria-label="Zoom in">+</button>
+    </span>
+  </div>
+  <div class="cv-viewport" id="cvViewport" tabindex="0" aria-label="Calc canvas">
+    <div class="cv-world" id="cvWorld"></div>
+    <div class="cv-empty" id="cvEmpty"></div>
+  </div>
+</section>
+<div class="menu" id="cvMenu" role="menu" hidden></div>
 <!-- Source editor (left) and calc sheet (right). data-pane picks one on phones. -->
 <main id="main" data-pane="src">
   <div class="nodoc" id="noDoc" hidden><div><p>No calc open.</p><button class="btn primary" id="btnNoDocNew">New calc</button></div></div>
@@ -3829,6 +4199,7 @@ sup {
       <dt><code>t = seek 0.2 m to 2 m where FoS = 1.1</code></dt><dd>Goal seek: finds the value of <code>t</code> in that range that makes the condition true. The lines that use <code>t</code> are written as normal, above or below.</dd>
       <dt><code>interp(x, t.x, t.y)</code></dt><dd>Linear interpolation in a table's columns. Values outside the table are flagged rather than extrapolated.</dd>
       <dt><code>plot x from 0 m to R</code></dt><dd>Graph functions of x. Put each curve on an indented line underneath, like <code>y = x*tan(theta) - g_n*x^2/(2*v_0^2*cos(theta)^2) -&gt; m</code> or just <code>h_wall</code> for a limit line. Curves in the same units share a graph; others get their own graph stacked below. The largest value on each curve is marked.</dd>
+      <dt><code>image img-k3f9x2 width 120 mm</code></dt><dd>A picture, with the text after <code>//</code> as its caption. Paste a sketch or screenshot into the source, or drop the file on the window, and Calc pad writes this line for you.</dd>
       <dt><code>plot x in route</code></dt><dd>Graph a table's rows against one of its columns, using its columns and row calcs, e.g. <code>HGL</code> and <code>z_g</code> on indented lines.</dd>
       <dt><code># Heading</code> <code>## Sub</code></dt><dd>Numbered sections. Use the arrow on the sheet to collapse one, or the Outline button to jump between them.</dd>
       <dt><code>{H}</code> and <code>$H$</code> in text</dt><dd>A live value, or just the symbol. <code>{x -&gt; mm}</code> sets units. <code>**bold**</code> and <code>*italic*</code> work too.</dd>
@@ -3864,7 +4235,7 @@ sup {
 <!-- Status bar: the calc showing and how many are open; where the calcs are kept -->
 <footer class="status" id="statusBar"><span id="statusLeft">No calc open</span><span id="statusRight">Saved in this browser</span></footer>
 <!-- Shown while a file is dragged over the window -->
-<div class="dropzone" id="dropZone" hidden><div class="dropzone-box">Drop to open as a new calc</div></div>
+<div class="dropzone" id="dropZone" hidden><div class="dropzone-box">Drop a calc file to open it, or a picture to add it to this calc</div></div>
 <!-- Confirm dialog (delete, restore) and toast messages -->
 <!-- The ring marks the button Enter presses: Create when naming, Cancel when confirming a delete -->
 <dialog id="nameDlg" class="dialog" aria-labelledby="nameTitle">
@@ -4691,10 +5062,17 @@ function parseSeek(src, vars) {
   return { t: 'seek', args: srcs.map(x => parseExpr(x, vars)), srcs };
 }
 
+// An image line: 'image img-k3f9x2 width 120 mm // Caption [ref]'. The picture itself is kept
+// outside the text, under that id (see Images below).
+const IMAGE_SHAPE_RE = /^image\s+img-[a-z0-9]+\b/;
+const IMAGE_RE = /^image\s+(img-[a-z0-9]+)(?:\s+width\s+(\d+(?:\.\d+)?)\s*mm)?$/;
+const IMAGE_USAGE = 'Write an image line like: image img-k3f9x2 width 120 mm // Caption';
+
 function classify(t, next = '') {
   if (t === '') return 'blank';
   if (t.startsWith('//')) return 'comment';
   if (/^-{3,}$/.test(t)) return 'rule';
+  if (IMAGE_SHAPE_RE.test(t)) return 'image';
   if (/^#{1,6}\s+/.test(t)) return 'heading';
   if (/^@\w+/.test(t)) return 'meta';
   if (/^summary\s*(\/\/.*)?$/.test(t)) return 'summary';
@@ -5273,6 +5651,20 @@ function parseDoc(text) {
     }
     if (kind === 'rule') {
       stmts.push({ type: 'rule', line: i, end: i });
+      i++;
+      continue;
+    }
+    if (kind === 'image') {
+      const [code, com] = splitComment(lines[i]);
+      const m = IMAGE_RE.exec(code.trim());
+      const s = { type: 'image', line: i, end: i, ...parseDesc(com) };
+      if (!m) s.error = IMAGE_USAGE;
+      else {
+        s.id = m[1];
+        s.width = m[2] ? Number(m[2]) : null;
+        if (s.width != null && !(s.width >= 5 && s.width <= 400)) s.error = 'An image can be 5 mm to 400 mm wide';
+      }
+      stmts.push(s);
       i++;
       continue;
     }
@@ -7522,6 +7914,24 @@ function inlineHTML(text, doc, line, errs) {
 }
 const t_hasChecks = t => t.res && t.checkCount > 0;
 
+// An image line: the picture at its width with a numbered caption, or what is wrong with it.
+// The size is set from the stored width and height, so the page is laid out before it loads.
+function imageHTML(s, n) {
+  if (s.error) return `<div class="line"><span class="srcx">image</span></div><div class="msg err">${esc(s.error)}</div>`;
+  const pic = images.get(s.id);
+  if (!pic) {
+    wantImages([s.id]);
+    return `<div class="figload">Loading image\u2026</div>`;
+  }
+  if (pic.missing)
+    return `<div class="line"><span class="srcx">image ${esc(s.id)}</span></div><div class="msg err">${esc(
+      `The image ${s.id} isn't stored in this browser. Paste or drop the picture in again, or open the calc's saved .html file, which carries its images`
+    )}</div>`;
+  const mm = s.width ?? Math.round((pic.w * 25.4) / 96);
+  const cap = `<figcaption><b>Figure ${n}</b>${s.desc ? ' ' + esc(s.desc) : ''}</figcaption>`;
+  return `<figure class="figure"><img data-img="${esc(s.id)}" data-w="${pic.w}" data-h="${pic.h}" src="${pic.url}" alt="${esc(s.desc || 'Figure ' + n)}" style="width:${mm}mm;aspect-ratio:${pic.w}/${pic.h}">${cap}</figure>`;
+}
+
 // One row of the calc sheet: Ref, Calculations and Output cells.
 // data-s/data-e record the source lines, so clicking a row jumps to its source.
 function row(s, cls, rc, wc, oc) {
@@ -8268,13 +8678,16 @@ function setAllFolds(on) {
 
 // Builds the calc sheet HTML from the evaluated statements and puts it in #paper.
 // Headings are numbered 1, 1.1, 1.1.1 here.
-function renderView(doc) {
+// With asParts it returns { head, rows } instead, for a sheet drawn elsewhere (the canvas).
+function renderView(doc, asParts) {
   const out = [];
   const heads = new Map(headingList(doc).map(hd => [hd.line, hd]));
-  const folds = foldsNow(); // the headings folded on screen, or null (print and export show everything)
+  // The headings folded on screen, or null (print, export and the canvas show everything).
+  const folds = asParts ? null : foldsNow();
   let hideLevel = null, // while a folded heading's section is being drawn: that heading's level
     hideKey = null;
   let lastBlank = true;
+  let figNo = 0;
   doc.inlineErrs = [];
   for (const s of doc.stmts) {
     const firstRow = out.length;
@@ -8335,6 +8748,12 @@ function renderView(doc) {
       case 'rule':
         out.push(row(s, 'pb', '', 'Page break'));
         break;
+      case 'image': {
+        const pic = !s.error && images.get(s.id);
+        const bad = s.error || (pic && pic.missing);
+        out.push(row(s, 'fig' + (bad ? ' err' : ''), esc(s.ref), imageHTML(s, bad ? 0 : ++figNo)));
+        break;
+      }
       case 'plot':
         out.push(row(s, 'plot' + (s.error ? ' err' : ''), esc(s.ref), plotHTML(s)));
         break;
@@ -8395,7 +8814,29 @@ function renderView(doc) {
   }
   if (!out.length) out.push(`<div class="empty">Start typing on the left. Try <code>L = 8.5 m</code>.</div>`);
   const head = `${titleBlock(doc.meta)}<div class="cols"><div>Ref</div><div>Calculations</div><div>Output</div></div>`;
+  if (asParts) return { head, rows: out };
   patchPaper(head, out);
+}
+
+// Draws any calc's sheet as HTML without disturbing the calc being edited: the evaluator's
+// working state is put back afterwards. The canvas uses this for its cards.
+function sheetFor(text) {
+  const keep = { doc, SF, userFns, lookupNames, curDefs, curTables, curDefsAll, curLocal, curEnv, atLine, subBig };
+  try {
+    SF = 4;
+    const d = parseDoc(text);
+    const sf = parseInt(d.meta.sf, 10);
+    if (sf >= 2 && sf <= 8) SF = sf;
+    evaluateDoc(d);
+    doc = d;
+    const { head, rows } = renderView(d, true);
+    return {
+      html: `<table class="sheet"><thead><tr><td>${head}</td></tr></thead><tbody><tr><td>${rows.join('')}</td></tr></tbody></table>`,
+      ps: pageSetup(d.meta)
+    };
+  } finally {
+    ({ doc, SF, userFns, lookupNames, curDefs, curTables, curDefsAll, curLocal, curEnv, atLine, subBig } = keep);
+  }
 }
 
 // Puts the sheet on the page, replacing only the rows whose HTML changed since the last
@@ -8615,6 +9056,19 @@ function hlLine(raw, kind, vars, i) {
       return esc(raw);
     case 'heading':
       return `<span class="t-h">${esc(raw)}</span>`;
+    case 'image': {
+      const [code, com] = splitComment(raw);
+      const mm = /^(\s*)(image)(\s+)(\S+)(.*)$/.exec(code);
+      if (!mm) return esc(raw);
+      return (
+        esc(mm[1]) +
+        '<span class="t-kw">image</span>' +
+        esc(mm[3]) +
+        `<span class="t-c">${esc(mm[4])}</span>` +
+        mm[5].replace(/^(\s+)(width)\b(.*)$/, (z, a, b, c) => `${a}<span class="t-kw">width</span>` + hlCode(c, vars)) +
+        hlComment(com)
+      );
+    }
     case 'meta':
       m = /^(\s*@\w+)(.*)$/.exec(raw);
       return `<span class="t-kw">${esc(m[1])}</span>${esc(m[2])}`;
@@ -8947,6 +9401,14 @@ ta.addEventListener('keydown', e => {
 // more likely to be code or a note than cells.
 ta.addEventListener('paste', e => {
   const t = e.clipboardData && e.clipboardData.getData('text/plain');
+  // A picture on the clipboard (a snip or a copied sketch) becomes an image line. A copy from a
+  // spreadsheet also carries a picture of the cells, so text, when there is any, wins.
+  const pics = e.clipboardData ? [...e.clipboardData.files].filter(isImageFile) : [];
+  if (pics.length && !t) {
+    e.preventDefault();
+    addImageFiles(pics);
+    return;
+  }
   if (!t || !t.includes('\t') || ta.readOnly) return;
   const atLineStart = ta.selectionStart === 0 || ta.value[ta.selectionStart - 1] === '\n';
   if (!atLineStart) return;
@@ -9052,6 +9514,207 @@ $('#btnPrint').addEventListener('click', () => {
   }
 });
 
+/* ---------- images ----------
+   A picture is kept outside the calc's text, under a short id such as img-k3f9x2, and the text
+   holds only an 'image' line naming it. The pictures live in IndexedDB (the text store has room
+   for only a few megabytes in all), with a copy in memory for drawing. A saved .html file, a live
+   sheet and a backup each carry the pictures their calcs use, and bring them in when opened. */
+const IMG_DATA_RE = /^data:image\/(png|jpeg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/]+=*$/;
+const IMG_ID_RE = /^img-[a-z0-9]{1,40}$/;
+// id -> { id, data, w, h, url } for a picture in hand, or { missing: true } once looked for.
+const images = new Map();
+let imgDBP = null;
+// Opens the store, or settles on null where the browser won't allow one (a private window).
+function imgDB() {
+  if (LIVE) return Promise.resolve(null);
+  if (!imgDBP)
+    imgDBP = new Promise(res => {
+      try {
+        const rq = indexedDB.open('calcpad-images', 1);
+        rq.onupgradeneeded = () => rq.result.createObjectStore('images', { keyPath: 'id' });
+        rq.onsuccess = () => res(rq.result);
+        rq.onerror = rq.onblocked = () => res(null);
+      } catch {
+        res(null);
+      }
+    });
+  return imgDBP;
+}
+// Runs one request against the store. Any failure gives null, so a broken store never stops a calc.
+async function imgTx(mode, work) {
+  const db = await imgDB();
+  if (!db) return null;
+  return new Promise(res => {
+    try {
+      const rq = work(db.transaction('images', mode).objectStore('images'));
+      rq.onsuccess = () => res(rq.result ?? true);
+      rq.onerror = () => res(null);
+    } catch {
+      res(null);
+    }
+  });
+}
+// Checks a record from a file or the store: only a known id shape, an image data URL and
+// sensible sizes get through.
+function cleanImage(r) {
+  if (!r || typeof r.id !== 'string' || !IMG_ID_RE.test(r.id)) return null;
+  if (typeof r.data !== 'string' || !IMG_DATA_RE.test(r.data)) return null;
+  const size = v => (Number.isFinite(Number(v)) && Number(v) >= 1 && Number(v) <= 20000 ? Math.round(Number(v)) : 0);
+  return { id: r.id, data: r.data, w: size(r.w) || 300, h: size(r.h) || 200, added: Number.isFinite(r.added) ? r.added : Date.now() };
+}
+// Puts a picture in memory, ready to draw.
+function rememberImage(r) {
+  const old = images.get(r.id);
+  if (old && old.data === r.data) return old;
+  if (old && old.url) URL.revokeObjectURL(old.url);
+  const [head, b64] = r.data.split(','),
+    bin = atob(b64),
+    bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const pic = { ...r, url: URL.createObjectURL(new Blob([bytes], { type: /^data:([^;]+)/.exec(head)[1] })) };
+  images.set(r.id, pic);
+  return pic;
+}
+// Takes in pictures that came with a file or a backup. Ones already here are left as they are.
+// Returns true if every one was stored (or there is nowhere to store them, as in a live sheet).
+async function adoptImages(list) {
+  let kept = true;
+  for (const raw of Array.isArray(list) ? list : []) {
+    const r = cleanImage(raw);
+    if (!r) continue;
+    const have = images.get(r.id);
+    if (have && !have.missing) continue;
+    rememberImage(r);
+    if (!LIVE && !(await imgTx('readwrite', st => st.put(r)))) kept = false;
+  }
+  return kept;
+}
+// Fetches pictures the sheet needs and redraws once they are in. Each id is looked for once.
+const imgWanted = new Set();
+function wantImages(ids) {
+  const need = ids.filter(id => !images.has(id) && !imgWanted.has(id));
+  if (!need.length) return;
+  need.forEach(id => imgWanted.add(id));
+  Promise.all(need.map(id => imgTx('readonly', st => st.get(id)))).then(found => {
+    need.forEach((id, i) => {
+      imgWanted.delete(id);
+      if (images.has(id)) return;
+      const r = found[i] && found[i] !== true ? cleanImage(found[i]) : null;
+      if (r) rememberImage(r);
+      else images.set(id, { missing: true });
+    });
+    if (doc) renderPaper();
+    CanvasView.imagesArrived();
+  });
+}
+// The pictures a calc's text uses, as plain records for a file.
+function imagesIn(text) {
+  const ids = new Set();
+  for (const line of text.split('\n')) {
+    const m = IMAGE_SHAPE_RE.test(line.trim()) && /^image\s+(img-[a-z0-9]+)/.exec(line.trim());
+    if (m) ids.add(m[1]);
+  }
+  return [...ids]
+    .map(id => images.get(id))
+    .filter(p => p && !p.missing)
+    .map(({ id, data, w, h, added }) => ({ id, data, w, h, added }));
+}
+// Reads a picture file into a record. Large pictures are scaled down (2000 px on the long side)
+// and anything but a JPEG photo is kept as PNG, which suits sketches and screenshots.
+async function makeImage(file) {
+  const asData = blob =>
+    new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onload = () => res(fr.result);
+      fr.onerror = () => rej(new Error('Couldn’t read ' + (file.name || 'the image')));
+      fr.readAsDataURL(blob);
+    });
+  const el = await new Promise((res, rej) => {
+    const im = new Image(),
+      u = URL.createObjectURL(file);
+    im.onload = () => {
+      URL.revokeObjectURL(u);
+      res(im);
+    };
+    im.onerror = () => {
+      URL.revokeObjectURL(u);
+      rej(new Error((file.name || 'That') + ' isn’t a picture Calc pad can show'));
+    };
+    im.src = u;
+  });
+  let w = el.naturalWidth || 300,
+    h = el.naturalHeight || 200;
+  const MAX = 2000,
+    known = /^image\/(png|jpeg|gif|webp|svg\+xml)$/.test(file.type);
+  let data;
+  if (known && Math.max(w, h) <= MAX && file.size <= 1500000) data = await asData(file);
+  else {
+    const k = Math.min(1, MAX / Math.max(w, h));
+    w = Math.max(1, Math.round(w * k));
+    h = Math.max(1, Math.round(h * k));
+    const cv = document.createElement('canvas');
+    cv.width = w;
+    cv.height = h;
+    const cx = cv.getContext('2d');
+    const jpeg = file.type === 'image/jpeg';
+    if (jpeg) {
+      cx.fillStyle = '#fff';
+      cx.fillRect(0, 0, w, h);
+    }
+    cx.drawImage(el, 0, 0, w, h);
+    data = cv.toDataURL(jpeg ? 'image/jpeg' : 'image/png', 0.85);
+  }
+  // A data URL the browser labelled loosely (image/jpg, a charset) is put in the plain form.
+  data = data.replace(/^data:image\/jpg;/, 'data:image/jpeg;');
+  const rnd = crypto.getRandomValues(new Uint32Array(2));
+  const id = 'img-' + ((rnd[0] % 60466176) + 60466176).toString(36).slice(-5) + (rnd[1] % 36).toString(36);
+  const r = cleanImage({ id, data, w, h, added: Date.now() });
+  if (!r) throw new Error((file.name || 'That') + ' isn’t a picture Calc pad can show');
+  return r;
+}
+const isImageFile = f => /^image\//.test(f.type) || /\.(png|jpe?g|gif|webp|svg)$/i.test(f.name || '');
+// Adds pictures to the open calc: each is stored, then its image line goes in at the cursor,
+// on a line of its own. The caption of a single picture is left selected, ready to type over.
+async function addImageFiles(files) {
+  if (LIVE || ta.readOnly || !FHSidebar.getActiveDoc() || CanvasView.isOn())
+    return toast('Open a calc you can edit, then add the picture');
+  const lines = [],
+    problems = [];
+  let unsaved = false,
+    cap = '';
+  for (const f of files) {
+    try {
+      const r = await makeImage(f);
+      rememberImage(r);
+      if (!(await imgTx('readwrite', st => st.put(r)))) unsaved = true;
+      const mm = Math.min(120, Math.max(20, Math.round((r.w * 25.4) / 96 / 5) * 5));
+      cap = (f.name || '').replace(/\.[a-z0-9]+$/i, '').replace(/[\[\]]/g, '').replace(/^image$/i, '') || 'Caption';
+      lines.push(`image ${r.id} width ${mm} mm    // ${cap}`);
+    } catch (e) {
+      problems.push(e.message);
+    }
+  }
+  if (lines.length) {
+    const v = ta.value,
+      pos = ta.selectionEnd,
+      a = v.lastIndexOf('\n', pos - 1) + 1,
+      b = v.indexOf('\n', pos) < 0 ? v.length : v.indexOf('\n', pos);
+    const blank = v.slice(a, b).trim() === '';
+    ta.focus();
+    ta.setSelectionRange(blank ? a : b, b);
+    insertText((blank ? '' : '\n') + lines.join('\n'));
+    if (lines.length === 1) {
+      const end = ta.selectionStart;
+      ta.setSelectionRange(end - cap.length, end);
+    }
+  }
+  const said = [];
+  if (lines.length) said.push(lines.length === 1 ? 'Image added' : `${lines.length} images added`);
+  if (unsaved) said.push('This browser wouldn’t store it, so save the calc as .html to keep it');
+  if (problems.length) said.push(problems.length > 1 ? `${problems.length} pictures couldn’t be added` : problems[0]);
+  toast(said.join('. '));
+}
+
 /* ---------- files ---------- */
 // When running as a published artifact, saving goes through its 'downloads' capability;
 // otherwise the File System Access API is used if available, else an ordinary download.
@@ -9093,6 +9756,11 @@ function exportHTML() {
   const sheet = paper.cloneNode(true);
   printLayout(false);
   sheet.querySelectorAll('.active').forEach(el => el.classList.remove('active'));
+  // The pictures go into the file itself, which is also how Calc pad gets them back on opening it.
+  sheet.querySelectorAll('img[data-img]').forEach(im => {
+    const pic = images.get(im.dataset.img);
+    if (pic && pic.data) im.src = pic.data;
+  });
   const css = document.querySelector('style').textContent;
   const title = esc(doc?.meta.title || fileBase());
   const src = JSON.stringify(text).replace(/</g, '\\u003c');
@@ -9143,12 +9811,14 @@ function exportLive(text) {
   const cut = APP_HTML.indexOf("<script>\n'use strict';");
   let head = APP_HTML.slice(0, cut),
     tail = APP_HTML.slice(cut);
-  head = head.replace(/<script type="application\/json" id="calcpad-(source|issued)">[^]*?<\/script>\s*/g, '');
+  head = head.replace(/<script type="application\/json" id="calcpad-(source|issued|images)">[^]*?<\/script>\s*/g, '');
+  const pics = imagesIn(text + '\n' + issuedText);
   head = head.replace(/<body([^>]*)>/, (m, attrs) => {
     const a = /\bclass="/.test(attrs) ? attrs.replace(/class="([^"]*)"/, (mm, c) => `class="${/\blive\b/.test(c) ? c : c + ' live'}"`) : attrs + ' class="live"';
     return (
       `<body${a}>\n<script type="application/json" id="calcpad-source">${json(text)}<\/script>\n` +
-      `<script type="application/json" id="calcpad-issued">${json(issuedText)}<\/script>`
+      `<script type="application/json" id="calcpad-issued">${json(issuedText)}<\/script>` +
+      (pics.length ? `\n<script type="application/json" id="calcpad-images">${json(pics)}<\/script>` : '')
     );
   });
   head = head.replace(/<title>[^<]*<\/title>/, `<title>${esc(doc?.meta.title || fileBase())} (live sheet)</title>`);
@@ -9166,6 +9836,9 @@ function startLive() {
   const src = JSON.parse($('#calcpad-source').textContent);
   const issuedEl = $('#calcpad-issued');
   liveIssued = issuedEl ? JSON.parse(issuedEl.textContent) : src;
+  try {
+    adoptImages(JSON.parse($('#calcpad-images')?.textContent || '[]'));
+  } catch {}
   main.dataset.pane = 'view';
   // The editing tools are hidden rather than removed, since the app still wires them up below.
   ['btnOpen', 'saveSplit', 'btnHelp', 'btnRef', 'dm', 'roBar', 'noDoc'].forEach(id => $('#' + id)?.classList.add('live-hide'));
@@ -9205,6 +9878,13 @@ function readCalcFile(raw) {
       src = null;
     }
     if (typeof src !== 'string') throw new Error('That HTML file wasn\u2019t saved from Calc pad');
+    // The file's pictures come with it: drawn on a saved calc sheet, or listed in a live sheet.
+    const dom = el.ownerDocument;
+    const pics = [...dom.querySelectorAll('img[data-img]')].map(im => ({ id: im.dataset.img, data: im.getAttribute('src'), w: im.dataset.w, h: im.dataset.h }));
+    try {
+      pics.push(...JSON.parse(dom.getElementById('calcpad-images')?.textContent || '[]'));
+    } catch {}
+    if (pics.length) adoptImages(pics).then(() => doc && renderPaper());
     return src;
   }
   return raw;
@@ -9339,7 +10019,11 @@ function openText(raw, name, quiet) {
     e.preventDefault();
     show(false);
     if (LIVE) return;
-    const files = [...e.dataTransfer.files];
+    const all = [...e.dataTransfer.files];
+    // Pictures go into the open calc; anything else is opened as a calc of its own.
+    const pics = all.filter(isImageFile),
+      files = all.filter(f => !isImageFile(f));
+    if (pics.length) await addImageFiles(pics);
     if (!files.length) return;
     let opened = 0,
       lastName = '';
@@ -10093,6 +10777,7 @@ const FHSidebar = (() => {
     }
     updateTitle();
     renderTabs();
+    cfg.onRender && cfg.onRender();
   }
   // Open calcs live in a menu at the right of the toolbar, like the Markdown editor's open-documents menu.
   const dmBtn = $('#dmBtn'),
@@ -10261,9 +10946,9 @@ const FHSidebar = (() => {
     return { activeGone, next };
   }
   /* ---- actions ---- */
-  function rename(id, name) {
+  function rename(id, name, kind = view === 'projects' ? 'project' : 'doc') {
     if (!name) return;
-    if (view === 'projects')
+    if (kind === 'project')
       updateProject(id, p => {
         p.name = name;
         p.updated = Date.now();
@@ -10285,7 +10970,7 @@ const FHSidebar = (() => {
   // Creates a calc in the current project and opens it. With text == null, onNew supplies a template.
   function createDoc(text, opts = {}) {
     if (!opts.pristine) clearPristine();
-    let pid = state.proj;
+    let pid = opts.projectId && proj(opts.projectId) ? opts.projectId : state.proj;
     if (!proj(pid)) {
       pid = projects[0]?.id;
       if (!pid)
@@ -10309,6 +10994,7 @@ const FHSidebar = (() => {
       data: { text: text ?? '' },
       info: {}
     };
+    if (opts.canvas) d.canvas = { x: Math.round(opts.canvas.x), y: Math.round(opts.canvas.y) };
     if (text == null) d.data.text = cfg.onNew ? (cfg.onNew(d, p) ?? '') : '';
     writeDoc(d);
     state.proj = pid;
@@ -10349,6 +11035,7 @@ const FHSidebar = (() => {
       id: uid(),
       name: src.name + ' copy',
       autoName: false,
+      canvas: undefined, // a copy joins the end of the row on the canvas
       created: Date.now(),
       updated: Date.now()
     });
@@ -10421,9 +11108,17 @@ const FHSidebar = (() => {
 
   // Asks for a project name. Resolves to the trimmed name, or '' if cancelled.
   function askName() {
+    return askText('New project', 'Name of the new project', '', 'Create');
+  }
+  // Asks for a name in the small dialog. Resolves to the trimmed text, or '' if cancelled.
+  function askText(title, msg, value, okLabel) {
     const dlg = $('#nameDlg'),
       inp = $('#nameIn');
-    inp.value = '';
+    $('#nameTitle').textContent = title;
+    $('#nameMsg').textContent = msg;
+    dlg.querySelector('button[value="ok"]').textContent = okLabel;
+    inp.value = value;
+    setTimeout(() => inp.select(), 0);
     inp.onkeydown = e => {
       if (e.key !== 'Enter' || e.isComposing) return;
       e.preventDefault();
@@ -10438,14 +11133,18 @@ const FHSidebar = (() => {
   }
 
   // Moves a calc to another project. Only its project changes, so it is safe while open anywhere.
-  function moveDoc(id, pid, quiet) {
+  function moveDoc(id, pid, quiet, canvas) {
     const d = docOf(id),
       from = d && d.projectId,
-      to = proj(pid);
+      to = proj(pid),
+      wasAt = d && d.canvas;
     if (!d || !to || from === pid) return;
     clearPristine();
     updateDoc(id, x => {
       x.projectId = pid;
+      // A calc dragged into another project on the canvas lands where it was let go; one moved
+      // from the sidebar joins the end of the row there.
+      x.canvas = canvas ? { x: Math.round(canvas.x), y: Math.round(canvas.y) } : undefined;
     });
     render();
     renderTabs();
@@ -10453,7 +11152,7 @@ const FHSidebar = (() => {
       toast(`Moved ${d.name} to ${to.name}`, {
         label: 'Undo',
         run: () => {
-          if (proj(from)) moveDoc(id, from, true);
+          if (proj(from)) moveDoc(id, from, true, wasAt);
           toast(`Moved ${d.name} back`);
         }
       });
@@ -10469,6 +11168,7 @@ const FHSidebar = (() => {
       ...JSON.parse(JSON.stringify(src)),
       id: uid(),
       projectId: pid,
+      canvas: undefined,
       created: Date.now(),
       updated: Date.now()
     });
@@ -10813,6 +11513,54 @@ const FHSidebar = (() => {
     getActiveDoc() {
       return docOf(state.doc) || null;
     },
+    /* ---- for the canvas ---- */
+    list: () => ({ projects: projects.slice(), docs: docs.slice() }),
+    activeProjectId: () => state.proj,
+    showProject(pid) {
+      if (!proj(pid)) return;
+      state.proj = pid;
+      view = 'docs';
+      persistState();
+      render();
+    },
+    openDoc: id => open(id),
+    // Where a calc sits inside its project, and a project on the all-projects canvas. Only the
+    // place changes, so this is safe while the calc is open in another window.
+    placeDoc(id, xy) {
+      updateDoc(id, x => {
+        x.canvas = { x: Math.round(xy.x), y: Math.round(xy.y) };
+      });
+    },
+    placeProject(id, xy) {
+      updateProject(id, x => {
+        x.canvas = { x: Math.round(xy.x), y: Math.round(xy.y) };
+      });
+    },
+    newDoc: (pid, xy) => createDoc(null, { projectId: pid, canvas: xy }),
+    async newProject(xy) {
+      const name = await askName();
+      if (!name) return null;
+      clearPristine();
+      const p = writeProject({ id: uid(), name, created: Date.now(), updated: Date.now() });
+      if (xy) p.canvas = { x: Math.round(xy.x), y: Math.round(xy.y) };
+      writeProject(p);
+      render();
+      return p;
+    },
+    async renameItem(kind, id) {
+      const cur = kind === 'project' ? proj(id) : docOf(id);
+      if (!cur) return;
+      const name = await askText(kind === 'project' ? 'Rename project' : 'Rename calc', 'New name', cur.name, 'Rename');
+      if (!name || name === cur.name) return;
+      rename(id, name, kind);
+      render();
+    },
+    duplicateDoc: id => duplicate(id),
+    deleteItem: (kind, id) => remove(id, kind),
+    moveDocTo: (id, pid, xy) => moveDoc(id, pid, false, xy),
+    subOf: d => docSub(d),
+    lockedElsewhere: id => lockedElsewhere(id),
+    confirm: (msg, okLabel) => confirmDialog(msg, okLabel),
     refresh() {
       render();
     },
@@ -10844,9 +11592,11 @@ const FHSidebar = (() => {
       const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
       const stamp = v => (Number.isFinite(v) ? v : Date.now());
       const count = v => (Number.isInteger(v) && v >= 0 ? v : 0);
+      // A place on the canvas, kept only when it is two finite numbers.
+      const place = v => (v && Number.isFinite(v.x) && Number.isFinite(v.y) ? { canvas: { x: Math.round(v.x), y: Math.round(v.y) } } : {});
       const cleanProject = p => {
         const id = cleanId(p?.id);
-        return id ? { id, name: text(p.name, 200) || 'Project', created: stamp(p.created), updated: stamp(p.updated) } : null;
+        return id ? { id, name: text(p.name, 200) || 'Project', created: stamp(p.created), updated: stamp(p.updated), ...place(p.canvas) } : null;
       };
       const cleanDoc = d => {
         const id = cleanId(d?.id),
@@ -10862,7 +11612,8 @@ const FHSidebar = (() => {
           created: stamp(d.created),
           updated: stamp(d.updated),
           data: { text: text(d.data?.text, 2e6) },
-          info: { calc: text(i.calc, 100), title: text(i.title, 300), checks: count(i.checks), fails: count(i.fails), errors: count(i.errors) }
+          info: { calc: text(i.calc, 100), title: text(i.title, 300), checks: count(i.checks), fails: count(i.fails), errors: count(i.errors) },
+          ...place(d.canvas)
         };
       };
       obj = { projects: obj.projects.map(cleanProject).filter(Boolean), docs: obj.docs.map(cleanDoc).filter(Boolean) };
@@ -10917,7 +11668,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 44;
+const APP_VERSION = 46;
 $('#appVersion').textContent = 'v' + APP_VERSION;
 $('#appVersion').title = 'Calc pad version ' + APP_VERSION;
 
@@ -10985,6 +11736,7 @@ const REF_SECTIONS = [
           ['Solve linear equations', '~u = solve(K, F)~', 'Vectors and matrices'],
           ['Read a value off a reference table', '~lookup rho_fl~ then ~| fluid \\ T [degC] | 10 | 20 |~ rows, and ~rho_fl(water, T)~', 'Lookup tables'],
           ['Draw a graph', '~plot x from 0 m to L~ with indented curves', 'Plots'],
+          ['Add a sketch or screenshot', 'Paste it, or drop the file on the window: ~image img-k3f9x2 width 120 mm // Caption~', 'Source format'],
           ['Find the value that meets a target (goal seek)', '~t = seek 0.2 m to 2 m where FoS = 1.1~', 'Calc lines and expressions'],
           ['Define your own function', '~vel(q, D) = 4*q/(pi*D^2)~', 'Functions'],
           ['Conditional value', '~if(test, a, b)~', 'Functions'],
@@ -11168,6 +11920,18 @@ const REF_SECTIONS = [
         'Consecutive prose lines join into one paragraph.',
         'Bullets start with ~- ~ and consecutive bullets form one list.',
         'In headings, prose and bullets you can use ~{expr}~ for a live value, ~{expr -> mm}~ to choose its unit, ~$expr$~ for the formula in symbols only, ~**bold**~ and ~*italic*~. A bad expression in braces is underlined with a wavy red line and the reason appears when you hover over it.'
+      ]),
+      H('Images'),
+      P('To add a sketch or a screenshot, paste it into the source (Ctrl+V) or drop the picture file onto the window. Calc pad stores the picture and writes an ~image~ line where the cursor is, with the caption selected ready to type over.'),
+      EX(['image img-k3f9x2 width 120 mm    // Section through the chamber [Drg 101]']),
+      UL([
+        'The sheet shows the picture at that width with a numbered caption, “Figure 1 Section through the chamber”, and the reference in the Ref column. Figures are numbered in order down the calc.',
+        '~width~ is in mm, from 5 to 400, and a picture wider than the column is shrunk to fit. Leave it out for the picture’s own size.',
+        'The id (~img-k3f9x2~) is how the line finds its picture, so leave it as it is. The line can be moved, copied to another calc or deleted like any other.',
+        'PNG, JPEG, GIF, WebP and SVG pictures are kept as they are. A picture more than 2000 pixels across is scaled down first.',
+        'The pictures are kept in this browser, beside the calcs. A saved ~.html~ calc sheet, a live sheet and a backup carry their pictures with them, and opening one brings them in. A plain-text save does not: a calc opened without its picture says “The image img-k3f9x2 isn’t stored in this browser”.',
+        'Deleting an ~image~ line leaves the stored picture where it is, so undo and paste still work. Stored pictures are not cleared out automatically.',
+        'Copying cells from a spreadsheet still pastes as a table, even though the clipboard also holds a picture of them.'
       ]),
       H('Comments and references'),
       UL([
@@ -11892,6 +12656,31 @@ const REF_SECTIONS = [
         ]
       ),
       P('Projects and calcs are sorted by name, with numbers in order (C-2 before C-10). On a narrow screen the sidebar is a drawer that closes itself when you pick a calc.'),
+      H('Canvas'),
+      P('**Canvas**, beside **Calc** at the left of the toolbar, shows every calc as a card with its sheet on it, laid out on a board you can zoom and move around. **Calc** goes back to the open calc’s source and sheet. Calc pad starts in whichever of the two you used last.'),
+      TBL(
+        ['Do this', 'To'],
+        [
+          ['Scroll', 'Zoom in or out where the pointer is'],
+          ['Drag empty space', 'Move around the board'],
+          ['Drag a card’s title bar', 'Move the calc on the board. Let go over another project’s frame to move the calc into that project, with Undo on the message'],
+          ['Drag a project’s name', 'Move the whole project, with all projects shown'],
+          ['Double-click a card, or its **Edit** button', 'Open the calc in the editor. Escape in the editor comes back to the board, once anything open over the editor (find, autocomplete, the Syntax panel) is closed'],
+          ['Double-click empty space', 'Inside a project’s frame: a new calc there, opened in the editor. Outside every frame: a new project there, after asking its name'],
+          ['Double-click a project’s name', 'Show that project on its own'],
+          ['**⋯** on a card', 'Edit, Rename, Duplicate, Delete'],
+          ['**⋯** on a project', 'New calc, Rename, Open on its own, Delete']
+        ]
+      ),
+      UL([
+        '**This project** shows the current project’s calcs; **All projects** puts each project in a frame of its own. Picking a calc or project in the sidebar brings it into view.',
+        '**Arrange** lines the calcs (or, with all projects shown, the projects) up in one row, after asking. **Fit all** fits everything in view; the zoom buttons zoom by steps, and the percentage goes back to 100%.',
+        'Keys on the board: F fits all, 1 or 0 is 100%, + and − zoom, A switches between this project and all projects, Enter opens the selected card and Escape clears the selection.',
+        'The sheets are drawn from each calc’s saved text with the working setting in use, so they follow edits made here or in another window. A card for a calc being edited in another window says so in its title bar.',
+        'Zoomed well out, a card’s title bar shows just the name, so it can still be grabbed.',
+        'Where each calc and project sits is saved with it, so it is kept in backups and shared by every window. The zoom and position of each board is kept in this browser.',
+        'The canvas is not offered on a narrow screen. Printing from it prints the open calc.'
+      ]),
       H('Calc names'),
       P('A calc is named from its ~@calc~ and ~@title~ (joined by a space) as you type them. Until a title exists it is named after the file it was opened from, or “Untitled calc”. Renaming it by hand stops the automatic naming for that calc.'),
       P('A new calc starts from this template, with your cursor after ~@title~:'),
@@ -11928,7 +12717,7 @@ const REF_SECTIONS = [
           ['**Ctrl+Shift+S**', 'Saves the plain-text source instead, ~<name>.calc.txt~. Also in the arrow menu beside Save.'],
           ['**Live sheet**', 'In the arrow menu beside Save: ~<name>.live.html~, the calc with its inputs editable on the sheet, for someone without Calc pad to try values in. It opens in any browser. Plain numbers, table cells, units and title-block fields can be changed; formulas can’t. The sheet recalculates and prints, with “Values changed from the issued calc” shown in the title block once anything differs. **Reset** puts the issued values back and **Save a copy** (Ctrl+S) writes a live sheet with the current values, which Calc pad can open with Open to see what was changed. It is about 400 KB, as it carries the whole of Calc pad.'],
           ['**Open** (Ctrl+O)', 'Opens an HTML sheet saved by Calc pad, or a ~.txt~, ~.calc~ or ~.html~ text file, as a new calc in the current project.'],
-          ['**Back up**', 'In the Settings menu (the gear). Downloads ~calcpad-backup-<date>.json~ containing every project and calc.'],
+          ['**Back up**', 'In the Settings menu (the gear). Downloads ~calcpad-backup-<date>.json~ containing every project and calc, and every stored picture.'],
           ['**Restore**', 'In the Settings menu. Loads a backup file after asking you to confirm.']
         ]
       ),
@@ -11938,6 +12727,7 @@ const REF_SECTIONS = [
       UL([
         'An HTML file must be one saved by Calc pad. Any other HTML gives “That HTML file wasn’t saved from Calc pad”.',
         'Plain text is used as the source as it stands. Line endings are normalised.',
+        'A picture file (PNG, JPEG, GIF, WebP, SVG) dropped on the window is added to the open calc as an ~image~ line, not opened as a calc.',
         'The calc is named from its ~@calc~ and ~@title~, else from the file name.',
         'Opening never overwrites an existing calc.',
         'Files can also be dragged from a folder and dropped anywhere on the Calc pad window. Each one opens as a new calc in the current project, just as with Open, and several can be dropped at once. A file of another kind is refused: “Calc pad can’t open X. It opens its own .html files and plain text (.txt, .calc)”.'
@@ -12005,8 +12795,9 @@ const REF_SECTIONS = [
           ['Ctrl+Shift+S', 'Save the plain-text source'],
           ['Ctrl+O (Cmd+O)', 'Open a file'],
           ['Tab', 'Insert two spaces (it does not move focus)'],
-          ['Escape', 'In the editor: leave it. With the Syntax panel open: close it. In the Reference panel or a menu: close it. While renaming: cancel'],
-          ['Enter', 'Confirm a rename'],
+          ['Escape', 'In the editor: leave it, or go back to the canvas if you came from there. With the Syntax panel open: close it. In the Reference panel or a menu: close it. While renaming: cancel'],
+          ['Enter', 'Confirm a rename. On the canvas: open the selected calc'],
+          ['F, 1, +, −, A (on the canvas)', 'Fit all, zoom to 100%, zoom in, zoom out, switch between this project and all projects'],
           ['Down arrow on the open-calcs button', 'Open the menu. Up and Down then move through it'],
           ['Ctrl+Z / Ctrl+Y', 'Undo and redo, as in any text box. Insertions made by the editor and by this reference are part of the undo history']
         ]
@@ -13589,10 +14380,948 @@ new ResizeObserver(fitHL).observe(ta);
   }).observe(view);
 }
 
+/* =====================================================================
+   Canvas view
+   ===================================================================== */
+// Every calc as a card showing its sheet, on a zoomable, pannable canvas, as in the Markdown
+// editor. 'This project' shows the current project's calcs; 'All projects' puts each project in a
+// frame of its own. Scroll to zoom, drag empty space to pan, drag a card's title bar to move it
+// (onto another project's frame to move the calc there), double-click a card to edit it, and Esc
+// in the editor comes back. Double-clicking empty space adds a calc, or outside every frame a project.
+// Where things sit is kept on the records: doc.canvas = {x, y} inside its project, and
+// project.canvas = {x, y} on the all-projects canvas. Each canvas's camera is kept in this browser.
+const CanvasView = (() => {
+  const viewport = $('#cvViewport'),
+    world = $('#cvWorld'),
+    emptyEl = $('#cvEmpty'),
+    titleEl = $('#cvTitle'),
+    pctBtn = $('#cvZoomPct'),
+    scopeEl = $('#cvScope'),
+    menuEl = $('#cvMenu'),
+    projMenuBtn = $('#cvProjMenu'),
+    viewSeg = $('#viewSeg');
+  const CAM_KEY = 'calcpad.canvas.cams',
+    SCOPE_KEY = 'calcpad.canvas.scope',
+    ON_KEY = 'calcpad.canvas.on',
+    ALL = '*all';
+  const GAP = 48, // between cards
+    PAD = 48, // round the edge of the view
+    FP = 40, // a frame's padding round its cards
+    FGAP = 140, // between frames
+    ZMIN = 0.03,
+    ZMAX = 4;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const validXY = p => !!p && Number.isFinite(p.x) && Number.isFinite(p.y);
+  const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+
+  let cam = { x: PAD, y: PAD, z: 1 };
+  let cams = {};
+  try {
+    cams = JSON.parse(store.get(CAM_KEY) || '{}') || {};
+  } catch {
+    cams = {};
+  }
+  let scope = store.get(SCOPE_KEY) === 'project' ? 'project' : 'all';
+  let frames = {}, // project id -> { el, boxEl, titleEl, nameEl, origin, b }
+    cards = {}, // calc id -> { el, nameEl, subEl, paperEl, pid, pos, key, sub }
+    docsById = new Map();
+  let shownKey = null, // whose camera is in use: a project id, or ALL
+    selectedId = null,
+    lastActiveId = null,
+    lastPid = null,
+    draggingId = null, // a card being moved: its place is ours until it is let go
+    draggingFrame = null,
+    fromCanvas = false; // the editor was reached from the canvas, so Esc goes back
+  let syncQueued = false,
+    boxesQueued = false,
+    camTimer = 0,
+    animToken = 0,
+    justDragged = false;
+
+  const isOn = () => document.body.classList.contains('canvas-mode');
+  const isAll = () => scope === 'all';
+  const padTop = () => (isAll() ? PAD + 34 : PAD); // room for the frame titles
+
+  /* ---- Sheets: each card's sheet is drawn off-screen from the calc's own text ----
+     A few are drawn per frame, nearest the middle of the view first, and each is kept until the
+     calc's text (or the working setting) changes. */
+  const sheets = new Map(); // calc id -> { key, html, style }
+  const queue = new Set();
+  let pumping = false;
+  const sheetKey = d => SUBMODE + '\u0000' + ((d.data && d.data.text) || '');
+  function paperStyle(ps) {
+    const l = ps.margins[3],
+      r = ps.margins[1],
+      printable = ps.widthMm - l - r;
+    return `width:${((54 * printable) / 186).toFixed(2)}rem;max-width:none;font-size:${(15.5 * ps.text).toFixed(2)}px`;
+  }
+  function drawCard(id) {
+    const c = cards[id],
+      d = docsById.get(id);
+    if (!c || !d) return;
+    const key = sheetKey(d);
+    let s = sheets.get(id);
+    if (!s || s.key !== key) {
+      try {
+        const r = sheetFor((d.data && d.data.text) || '');
+        s = { key, html: r.html, style: paperStyle(r.ps) };
+      } catch (e) {
+        console.error('Calc pad could not draw this calc on the canvas', e);
+        s = { key, html: '<p class="cv-broken">This calc couldn’t be drawn here. Open it to see the problem.</p>', style: '' };
+      }
+      sheets.set(id, s);
+    }
+    if (c.key === key) return;
+    c.key = key;
+    c.paperEl.setAttribute('style', s.style);
+    c.paperEl.innerHTML = s.html;
+    c.paperEl.classList.remove('cv-pending');
+    queueBoxes();
+  }
+  function want(id) {
+    queue.add(id);
+    if (!pumping) {
+      pumping = true;
+      requestAnimationFrame(pump);
+    }
+  }
+  function pump() {
+    if (!isOn()) {
+      pumping = false;
+      return;
+    }
+    const t0 = performance.now(),
+      mx = (viewport.clientWidth / 2 - cam.x) / cam.z,
+      my = (viewport.clientHeight / 2 - cam.y) / cam.z;
+    while (queue.size && performance.now() - t0 < 24) {
+      let best = null,
+        bd = Infinity;
+      for (const id of queue) {
+        const c = cards[id];
+        if (!c || !c.pos) {
+          queue.delete(id);
+          continue;
+        }
+        const o = frames[c.pid] ? frames[c.pid].origin : { x: 0, y: 0 };
+        const dx = o.x + c.pos.x + 400 - mx,
+          dy = o.y + c.pos.y + 300 - my,
+          dd = dx * dx + dy * dy;
+        if (dd < bd) {
+          bd = dd;
+          best = id;
+        }
+      }
+      if (best == null) break;
+      queue.delete(best);
+      drawCard(best);
+    }
+    if (queue.size) requestAnimationFrame(pump);
+    else pumping = false;
+  }
+
+  /* ---- Camera ---- */
+  function applyCam() {
+    world.style.transform = `translate(${Math.round(cam.x)}px,${Math.round(cam.y)}px) scale(${cam.z})`;
+    world.style.setProperty('--cv-ts', clamp(0.85 / cam.z, 1, 20).toFixed(3));
+    // Zoomed well out, a card's title bar keeps just the name, so it can still be grabbed.
+    world.classList.toggle('cv-far', cam.z < 0.3);
+    let step = 24 * cam.z;
+    while (step < 14) step *= 2;
+    while (step > 56) step /= 2;
+    viewport.style.backgroundSize = `${step}px ${step}px`;
+    viewport.style.backgroundPosition = `${Math.round(cam.x)}px ${Math.round(cam.y)}px`;
+    pctBtn.textContent = Math.round(cam.z * 100) + '%';
+    clearTimeout(camTimer);
+    camTimer = setTimeout(saveCam, 400);
+    queueBoxes(); // card title bars change height with the zoom, so the frames do too
+  }
+  function saveCam() {
+    clearTimeout(camTimer);
+    if (!shownKey) return;
+    cams[shownKey] = { x: Math.round(cam.x), y: Math.round(cam.y), z: +cam.z.toFixed(4) };
+    const ids = new Set(FHSidebar.list().projects.map(p => p.id));
+    for (const k of Object.keys(cams)) if (k !== ALL && !ids.has(k)) delete cams[k];
+    store.set(CAM_KEY, JSON.stringify(cams));
+  }
+  function zoomAt(sx, sy, z) {
+    z = clamp(z, ZMIN, ZMAX);
+    const wx = (sx - cam.x) / cam.z,
+      wy = (sy - cam.y) / cam.z;
+    cam = { x: sx - wx * z, y: sy - wy * z, z };
+    applyCam();
+  }
+  function zoomCentre(z) {
+    animToken++;
+    zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, z);
+  }
+  function moveCam(target, animate) {
+    const token = ++animToken;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!animate || still) {
+      cam = { ...target };
+      applyCam();
+      return;
+    }
+    const from = { ...cam },
+      t0 = performance.now(),
+      ms = 260;
+    const frame = now => {
+      if (token !== animToken) return;
+      const t = clamp((now - t0) / ms, 0, 1),
+        k = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      cam = {
+        z: from.z * Math.pow(target.z / from.z, k),
+        x: from.x + (target.x - from.x) * k,
+        y: from.y + (target.y - from.y) * k
+      };
+      applyCam();
+      if (t < 1) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+
+  /* ---- Geometry ---- */
+  // A project's cards, in the project's own coordinates. An empty project still gets a
+  // card-sized frame, so there is something to see and move.
+  function localBounds(pid) {
+    let x0 = Infinity,
+      y0 = Infinity,
+      x1 = -Infinity,
+      y1 = -Infinity,
+      any = false;
+    for (const c of Object.values(cards)) {
+      if (c.pid !== pid || !c.pos) continue;
+      any = true;
+      x0 = Math.min(x0, c.pos.x);
+      y0 = Math.min(y0, c.pos.y);
+      x1 = Math.max(x1, c.pos.x + c.el.offsetWidth);
+      y1 = Math.max(y1, c.pos.y + c.el.offsetHeight);
+    }
+    return any ? { x0, y0, x1, y1 } : { x0: 0, y0: 0, x1: 640, y1: 200 };
+  }
+  // One project's rectangle on the canvas: its frame with all projects shown, else its cards.
+  function frameRect(pid) {
+    const f = frames[pid];
+    if (!f) return null;
+    const b = localBounds(pid),
+      m = isAll() ? FP : 0;
+    return { x: f.origin.x + b.x0 - m, y: f.origin.y + b.y0 - m, w: b.x1 - b.x0 + 2 * m, h: b.y1 - b.y0 + 2 * m };
+  }
+  function bounds() {
+    let x0 = Infinity,
+      y0 = Infinity,
+      x1 = -Infinity,
+      y1 = -Infinity,
+      any = false;
+    for (const pid of Object.keys(frames)) {
+      if (!isAll() && !Object.values(cards).some(c => c.pid === pid)) continue;
+      const r = frameRect(pid);
+      any = true;
+      x0 = Math.min(x0, r.x);
+      y0 = Math.min(y0, r.y);
+      x1 = Math.max(x1, r.x + r.w);
+      y1 = Math.max(y1, r.y + r.h);
+    }
+    return any ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
+  }
+  function layoutBoxes() {
+    boxesQueued = false;
+    if (!isAll() || !isOn()) return;
+    for (const [pid, f] of Object.entries(frames)) {
+      const b = (f.b = localBounds(pid));
+      Object.assign(f.boxEl.style, {
+        left: b.x0 - FP + 'px',
+        top: b.y0 - FP + 'px',
+        width: b.x1 - b.x0 + 2 * FP + 'px',
+        height: b.y1 - b.y0 + 2 * FP + 'px'
+      });
+      f.titleEl.style.left = b.x0 - FP + 'px';
+      f.titleEl.style.top = b.y0 - FP + 'px';
+    }
+  }
+  function queueBoxes() {
+    if (boxesQueued || !isAll()) return;
+    boxesQueued = true;
+    requestAnimationFrame(layoutBoxes);
+  }
+  // Everything in view, however long the calcs are.
+  function fitAll(animate) {
+    const b = bounds(),
+      vw = viewport.clientWidth,
+      vh = viewport.clientHeight,
+      pt = padTop();
+    if (!b || !vw || !vh) return;
+    const z = clamp(Math.min((vw - 2 * PAD) / b.w, (vh - PAD - pt) / b.h, 1), ZMIN, ZMAX);
+    moveCam({ z, x: (vw - b.w * z) / 2 - b.x * z, y: pt + (vh - PAD - pt - b.h * z) / 2 - b.y * z }, animate);
+  }
+  // A first look: the tops of the sheets across the width, at a readable size where possible.
+  function fitWidth(animate, rect) {
+    const b = rect || bounds(),
+      vw = viewport.clientWidth;
+    if (!b || !vw) return;
+    const z = clamp((vw - 2 * PAD) / b.w, isAll() ? 0.12 : 0.3, 1);
+    const x = b.w * z <= vw - 2 * PAD ? (vw - b.w * z) / 2 - b.x * z : PAD - b.x * z;
+    moveCam({ z, x, y: padTop() - b.y * z }, animate);
+  }
+  function outOfSight(r) {
+    const vw = viewport.clientWidth,
+      vh = viewport.clientHeight;
+    const w = r.w * cam.z,
+      h = r.h * cam.z,
+      l = r.x * cam.z + cam.x,
+      t = r.y * cam.z + cam.y;
+    const ix = Math.min(l + w, vw) - Math.max(l, 0),
+      iy = Math.min(t + h, vh) - Math.max(t, 0);
+    return !(ix > Math.min(120, w) && iy > Math.min(120, h));
+  }
+  // Brings a card into view, but only if it is (nearly) out of sight.
+  function reveal(id) {
+    const c = cards[id],
+      f = c && frames[c.pid],
+      vw = viewport.clientWidth;
+    if (!c || !f || !c.pos || !vw) return;
+    const r = { x: f.origin.x + c.pos.x, y: f.origin.y + c.pos.y, w: c.el.offsetWidth, h: c.el.offsetHeight };
+    if (!outOfSight(r)) return;
+    let z = cam.z < 0.35 || cam.z > 2 ? 1 : cam.z;
+    z = clamp(Math.min(z, (vw - 2 * PAD) / r.w), ZMIN, ZMAX);
+    moveCam({ z, x: (vw - r.w * z) / 2 - r.x * z, y: PAD - r.y * z }, true);
+  }
+  function revealFrame(pid) {
+    const r = frameRect(pid);
+    if (r && outOfSight(r)) fitWidth(true, r);
+  }
+
+  /* ---- Frames and cards ---- */
+  function placeCard(c) {
+    c.el.style.left = c.pos.x + 'px';
+    c.el.style.top = c.pos.y + 'px';
+  }
+  function placeFrame(f) {
+    f.el.style.left = f.origin.x + 'px';
+    f.el.style.top = f.origin.y + 'px';
+  }
+  function makeFrame(p) {
+    const el = document.createElement('div');
+    el.className = 'cv-frame';
+    el.dataset.pid = p.id;
+    el.innerHTML =
+      '<div class="cv-frame-box"></div>' +
+      '<div class="cv-frame-title" title="Drag to move the project · double-click to open it on its own">' +
+      '<span class="cv-frame-name"></span>' +
+      '<button type="button" class="cv-frame-menu" title="Project actions" aria-label="Project actions">⋯</button>' +
+      '</div>';
+    world.appendChild(el);
+    return { el, boxEl: el.firstChild, titleEl: el.lastChild, nameEl: el.querySelector('.cv-frame-name'), origin: { x: 0, y: 0 }, b: null };
+  }
+  function makeCard(d, f) {
+    const el = document.createElement('div');
+    el.className = 'cv-card';
+    el.dataset.id = d.id;
+    el.innerHTML =
+      '<div class="cv-card-hdr" title="Drag to move · double-click to edit">' +
+      '<span class="cv-card-name"></span>' +
+      '<span class="cv-card-sub"></span>' +
+      '<button type="button" class="cv-card-menu" title="Calc actions" aria-label="Calc actions">⋯</button>' +
+      '<button type="button" class="cv-card-edit" title="Edit this calc (double-click, or Enter)">Edit</button>' +
+      '</div>' +
+      '<div class="paper cv-paper cv-pending"></div>';
+    f.el.appendChild(el);
+    return {
+      el,
+      nameEl: el.querySelector('.cv-card-name'),
+      subEl: el.querySelector('.cv-card-sub'),
+      paperEl: el.querySelector('.cv-paper'),
+      pid: d.projectId,
+      pos: null,
+      key: null,
+      sub: null
+    };
+  }
+  function markCards() {
+    const active = FHSidebar.getActiveDoc(),
+      pid = FHSidebar.activeProjectId();
+    for (const [id, c] of Object.entries(cards)) {
+      c.el.classList.toggle('active', !!active && active.id === id);
+      c.el.classList.toggle('selected', selectedId === id);
+    }
+    for (const [id, f] of Object.entries(frames)) f.el.classList.toggle('active', id === pid);
+  }
+  function select(id) {
+    selectedId = id && cards[id] ? id : null;
+    markCards();
+  }
+  function clearWorld() {
+    for (const f of Object.values(frames)) f.el.remove();
+    frames = {};
+    cards = {};
+  }
+
+  function sync() {
+    syncQueued = false;
+    if (!isOn()) return;
+    const { projects, docs } = FHSidebar.list();
+    docsById = new Map(docs.map(d => [d.id, d]));
+    const all = isAll();
+    let pid = FHSidebar.activeProjectId();
+    const proj = projects.find(p => p.id === pid) || null;
+    if (!proj) pid = null;
+    const key = all ? ALL : pid;
+    const keyChanged = key !== shownKey;
+    if (keyChanged) {
+      saveCam();
+      shownKey = key;
+      selectedId = null;
+      clearWorld();
+    }
+    world.classList.toggle('cv-all', all);
+    scopeEl.querySelectorAll('button').forEach(b => {
+      const on = b.dataset.scope === scope;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    titleEl.textContent = all ? 'All projects' : proj ? proj.name : 'No project';
+    projMenuBtn.hidden = all || !proj;
+
+    const projs = all ? [...projects].sort(byName) : proj ? [proj] : [];
+    const keepFrame = new Set(projs.map(p => p.id)),
+      keepCard = new Set(docs.filter(d => keepFrame.has(d.projectId)).map(d => d.id));
+    for (const id of Object.keys(cards))
+      if (!keepCard.has(id)) {
+        cards[id].el.remove();
+        delete cards[id];
+        if (selectedId === id) selectedId = null;
+      }
+    for (const id of Object.keys(frames))
+      if (!keepFrame.has(id)) {
+        frames[id].el.remove();
+        delete frames[id];
+      }
+
+    let count = 0;
+    for (const p of projs) {
+      const f = frames[p.id] || (frames[p.id] = makeFrame(p));
+      if (f.nameEl.textContent !== p.name) f.nameEl.textContent = p.name;
+      const list = docs.filter(d => d.projectId === p.id).sort(byName);
+      count += list.length;
+      f.el.classList.toggle('empty', !list.length);
+      for (const d of list) {
+        const c = cards[d.id] || (cards[d.id] = makeCard(d, f));
+        if (c.pid !== p.id) {
+          c.pid = p.id;
+          f.el.appendChild(c.el);
+        }
+        if (c.nameEl.textContent !== d.name) c.nameEl.textContent = d.name;
+        const sub = FHSidebar.subOf(d);
+        if (c.sub !== sub) {
+          c.sub = sub;
+          c.subEl.innerHTML = sub;
+        }
+        c.el.classList.toggle('locked', FHSidebar.lockedElsewhere(d.id));
+        if (c.key !== sheetKey(d)) want(d.id);
+      }
+      // Calcs that have never been on the canvas join the end of the project's top row.
+      let right = null,
+        top = 0;
+      for (const d of list)
+        if (validXY(d.canvas)) {
+          const r = d.canvas.x + cards[d.id].el.offsetWidth;
+          right = right == null ? r : Math.max(right, r);
+          top = Math.min(top, d.canvas.y);
+        }
+      let nextX = right == null ? 0 : right + GAP;
+      for (const d of list) {
+        const c = cards[d.id];
+        if (d.id === draggingId) continue;
+        if (validXY(d.canvas)) c.pos = { x: d.canvas.x, y: d.canvas.y };
+        else {
+          c.pos = { x: nextX, y: top };
+          nextX += c.el.offsetWidth + GAP;
+          FHSidebar.placeDoc(d.id, c.pos);
+        }
+        placeCard(c);
+      }
+    }
+
+    // Where each project's frame sits. Projects never placed join the end of the row of frames.
+    if (all) {
+      let fRight = null;
+      for (const p of projs) {
+        frames[p.id].b = localBounds(p.id);
+        if (validXY(p.canvas)) {
+          const r = p.canvas.x + frames[p.id].b.x1 + FP;
+          fRight = fRight == null ? r : Math.max(fRight, r);
+        }
+      }
+      let fNext = fRight == null ? 0 : fRight + FGAP;
+      for (const p of projs) {
+        const f = frames[p.id];
+        if (p.id === draggingFrame) continue;
+        if (validXY(p.canvas)) f.origin = { x: p.canvas.x, y: p.canvas.y };
+        else {
+          f.origin = { x: fNext - (f.b.x0 - FP), y: -(f.b.y0 - FP) };
+          fNext += f.b.x1 - f.b.x0 + 2 * FP + FGAP;
+          FHSidebar.placeProject(p.id, f.origin);
+        }
+        placeFrame(f);
+      }
+      layoutBoxes();
+    } else for (const p of projs) placeFrame(Object.assign(frames[p.id], { origin: { x: 0, y: 0 } }));
+
+    const nothing = all ? !projs.length : !count;
+    emptyEl.classList.toggle('show', nothing);
+    if (nothing)
+      emptyEl.textContent = all
+        ? 'No projects yet. Double-click here to add one.'
+        : proj
+          ? 'This project has no calcs yet. Double-click here to add one.'
+          : 'No project chosen. Switch to All projects, or double-click here to add a project.';
+
+    const active = FHSidebar.getActiveDoc(),
+      activeId = active && cards[active.id] ? active.id : null,
+      activeChanged = activeId !== lastActiveId,
+      pidChanged = pid !== lastPid;
+    lastActiveId = activeId;
+    lastPid = pid;
+    if (activeChanged && activeId) selectedId = activeId;
+    markCards();
+
+    if (keyChanged) {
+      const saved = key ? cams[key] : null;
+      if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y) && saved.z > 0)
+        moveCam({ x: saved.x, y: saved.y, z: clamp(saved.z, ZMIN, ZMAX) }, false);
+      else fitWidth(false);
+    } else if (activeChanged && activeId) reveal(activeId);
+    else if (all && pidChanged && pid) revealFrame(pid); // a project was picked in the sidebar
+  }
+  function refresh() {
+    if (!isOn() || syncQueued) return;
+    syncQueued = true;
+    requestAnimationFrame(sync);
+  }
+  function setScope(s) {
+    scope = s === 'all' ? 'all' : 'project';
+    store.set(SCOPE_KEY, scope);
+    refresh();
+  }
+
+  /* ---- In and out of the editor ---- */
+  function setOn(on) {
+    viewSeg.querySelectorAll('button').forEach(b => {
+      const p = (b.dataset.view === 'canvas') === on;
+      b.classList.toggle('on', p);
+      b.setAttribute('aria-pressed', String(p));
+    });
+    if (on === isOn()) return;
+    store.set(ON_KEY, on ? '1' : '');
+    if (on) {
+      saveNow(); // typing still waiting on the autosave timer, so the card is current
+      if (typeof inputEditing !== 'undefined' && inputEditing) finishInputEdit(true);
+      ta.blur();
+      fromCanvas = false;
+      if (FHSidebar.getActiveDoc()) lastActiveId = null; // look for the calc just edited
+      document.body.classList.add('canvas-mode');
+      refresh();
+      viewport.focus({ preventScroll: true });
+    } else {
+      saveCam();
+      document.body.classList.remove('canvas-mode');
+      // Leaving by the switch with another card selected: that is the calc wanted.
+      const active = FHSidebar.getActiveDoc();
+      if (selectedId && docsById.has(selectedId) && (!active || active.id !== selectedId)) FHSidebar.openDoc(selectedId);
+      fromCanvas = true;
+      requestAnimationFrame(() => {
+        fitHL();
+        layoutChanged();
+        redrawPaper();
+      });
+    }
+  }
+  function edit(id) {
+    if (!docsById.has(id)) return;
+    selectedId = id;
+    const active = FHSidebar.getActiveDoc();
+    if (!active || active.id !== id) FHSidebar.openDoc(id);
+    setOn(false);
+    if (narrow()) setPane('view');
+    else ta.focus();
+  }
+
+  /* ---- Mouse and pointer ---- */
+  viewport.addEventListener(
+    'wheel',
+    e => {
+      e.preventDefault();
+      animToken++;
+      closeMenu();
+      const r = viewport.getBoundingClientRect();
+      const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? r.height : 1);
+      zoomAt(e.clientX - r.left, e.clientY - r.top, cam.z * Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0015)));
+    },
+    { passive: false }
+  );
+  viewport.addEventListener('mousedown', e => {
+    if (e.button === 1) e.preventDefault(); // no middle-click autoscroll
+  });
+  viewport.addEventListener('dragstart', e => e.preventDefault());
+  viewport.addEventListener('pointerdown', e => {
+    if (e.button !== 0 && e.button !== 1) return;
+    if (e.target.closest('button')) return;
+    animToken++;
+    viewport.focus({ preventScroll: true });
+    const cardEl = e.target.closest('.cv-card'),
+      id = cardEl ? cardEl.dataset.id : null,
+      ft = e.target.closest('.cv-frame-title'),
+      fid = ft ? ft.parentNode.dataset.pid : null;
+    let mode = 'pan';
+    if (e.button === 0 && id && cards[id] && e.target.closest('.cv-card-hdr')) mode = 'move';
+    else if (e.button === 0 && fid && frames[fid]) mode = 'frame';
+    const c = mode === 'move' ? cards[id] : null,
+      f = mode === 'frame' ? frames[fid] : null;
+    const sx = e.clientX,
+      sy = e.clientY,
+      start = c ? { ...c.pos } : f ? { ...f.origin } : { x: cam.x, y: cam.y },
+      cls = mode === 'pan' ? 'cv-panning' : 'cv-moving';
+    let moved = false;
+    const onMove = ev => {
+      const dx = ev.clientX - sx,
+        dy = ev.clientY - sy;
+      if (!moved) {
+        if (Math.abs(dx) + Math.abs(dy) < 4) return;
+        moved = true;
+        viewport.classList.add(cls);
+        if (c) {
+          draggingId = id;
+          select(id);
+          if (isAll() && frames[c.pid]) frames[c.pid].el.style.zIndex = 5; // above the other frames
+        }
+        if (f) draggingFrame = fid;
+      }
+      if (mode === 'pan') {
+        cam.x = start.x + dx;
+        cam.y = start.y + dy;
+        applyCam();
+      } else if (mode === 'frame') {
+        f.origin = { x: start.x + dx / cam.z, y: start.y + dy / cam.z };
+        placeFrame(f);
+      } else {
+        c.pos = { x: start.x + dx / cam.z, y: start.y + dy / cam.z };
+        placeCard(c);
+        queueBoxes();
+        markDrop(dropTarget(c));
+      }
+    };
+    const onUp = () => {
+      removeEventListener('pointermove', onMove);
+      removeEventListener('pointerup', onUp);
+      removeEventListener('pointercancel', onUp);
+      viewport.classList.remove(cls);
+      if (!moved) {
+        if (e.button === 0 && !f) select(id);
+        return;
+      }
+      justDragged = true;
+      setTimeout(() => (justDragged = false), 0);
+      if (c) {
+        draggingId = null;
+        c.pos = { x: Math.round(c.pos.x), y: Math.round(c.pos.y) };
+        placeCard(c);
+        const from = frames[c.pid],
+          target = dropTarget(c);
+        markDrop(null);
+        if (from) from.el.style.zIndex = '';
+        if (target && from) {
+          // Let go over another project's frame: the calc moves to that project.
+          const to = frames[target];
+          FHSidebar.moveDocTo(id, target, { x: from.origin.x + c.pos.x - to.origin.x, y: from.origin.y + c.pos.y - to.origin.y });
+        } else FHSidebar.placeDoc(id, c.pos);
+        queueBoxes();
+      }
+      if (f) {
+        draggingFrame = null;
+        f.origin = { x: Math.round(f.origin.x), y: Math.round(f.origin.y) };
+        placeFrame(f);
+        FHSidebar.placeProject(fid, f.origin);
+      }
+    };
+    addEventListener('pointermove', onMove);
+    addEventListener('pointerup', onUp);
+    addEventListener('pointercancel', onUp);
+  });
+  // A drag that ends on a button is not a click on it.
+  viewport.addEventListener(
+    'click',
+    e => {
+      if (justDragged) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      const ed = e.target.closest('.cv-card-edit');
+      if (ed) edit(ed.closest('.cv-card').dataset.id);
+      const fm = e.target.closest('.cv-frame-menu');
+      if (fm) openMenu(fm, projectItems(fm.closest('.cv-frame').dataset.pid));
+      const cm = e.target.closest('.cv-card-menu');
+      if (cm) openMenu(cm, cardItems(cm.closest('.cv-card').dataset.id));
+    },
+    true
+  );
+  viewport.addEventListener('dblclick', e => {
+    // A project's title: that project on its own canvas.
+    const ft = e.target.closest('.cv-frame-title');
+    if (ft) {
+      if (!e.target.closest('button')) {
+        FHSidebar.showProject(ft.parentNode.dataset.pid);
+        setScope('project');
+      }
+      return;
+    }
+    if (e.target.closest('button')) return;
+    const cardEl = e.target.closest('.cv-card');
+    if (cardEl) return edit(cardEl.dataset.id);
+    addAt(e); // empty space: a new calc, or a new project
+  });
+
+  /* ---- Toolbar ---- */
+  viewSeg.addEventListener('click', e => {
+    const b = e.target.closest('button[data-view]');
+    if (b) setOn(b.dataset.view === 'canvas');
+  });
+  scopeEl.addEventListener('click', e => {
+    const b = e.target.closest('button[data-scope]');
+    if (b && b.dataset.scope !== scope) setScope(b.dataset.scope);
+  });
+  $('#cvFit').addEventListener('click', () => fitAll(true));
+  $('#cvZoomIn').addEventListener('click', () => zoomCentre(cam.z * 1.25));
+  $('#cvZoomOut').addEventListener('click', () => zoomCentre(cam.z / 1.25));
+  pctBtn.addEventListener('click', () => zoomCentre(1));
+  $('#cvArrange').addEventListener('click', async () => {
+    let x = 0;
+    if (isAll()) {
+      // Lines the project frames up; the calcs inside each keep their places.
+      const ids = Object.keys(frames);
+      if (!ids.length) return;
+      if (!(await FHSidebar.confirm('Line every project up in one row? The calcs keep their places inside each project.', 'Arrange'))) return;
+      ids.sort((a, b) => frames[a].origin.x - frames[b].origin.x || frames[a].origin.y - frames[b].origin.y);
+      for (const pid of ids) {
+        const f = frames[pid],
+          b = localBounds(pid);
+        f.origin = { x: x - (b.x0 - FP), y: -(b.y0 - FP) };
+        x += b.x1 - b.x0 + 2 * FP + FGAP;
+        placeFrame(f);
+        FHSidebar.placeProject(pid, f.origin);
+      }
+    } else {
+      const ids = Object.keys(cards);
+      if (!ids.length) return;
+      if (!(await FHSidebar.confirm('Line every calc up in one row? This replaces the current layout.', 'Arrange'))) return;
+      ids.sort((a, b) => cards[a].pos.x - cards[b].pos.x || cards[a].pos.y - cards[b].pos.y);
+      for (const id of ids) {
+        const c = cards[id];
+        c.pos = { x, y: 0 };
+        x += c.el.offsetWidth + GAP;
+        placeCard(c);
+        FHSidebar.placeDoc(id, c.pos);
+      }
+    }
+    queueBoxes();
+    fitWidth(true);
+  });
+
+  /* ---- Menus, and adding things by double-clicking empty space ---- */
+  let menuAnchor = null;
+  function closeMenu() {
+    menuEl.hidden = true;
+    menuAnchor = null;
+  }
+  // items: [label, fn] pairs; null draws a divider.
+  function openMenu(anchor, items) {
+    if (!menuEl.hidden && menuAnchor === anchor) return closeMenu();
+    menuEl.innerHTML = '';
+    for (const it of items) {
+      if (!it) {
+        const sep = document.createElement('div');
+        sep.className = 'menu-sep';
+        menuEl.appendChild(sep);
+        continue;
+      }
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'menuitem');
+      b.textContent = it[0];
+      b.addEventListener('click', () => {
+        closeMenu();
+        it[1]();
+      });
+      menuEl.appendChild(b);
+    }
+    menuAnchor = anchor;
+    menuEl.hidden = false;
+    const r = anchor.getBoundingClientRect(),
+      w = menuEl.offsetWidth,
+      h = menuEl.offsetHeight;
+    let top = r.bottom + 4;
+    if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 4);
+    menuEl.style.left = clamp(r.left, 8, innerWidth - w - 8) + 'px';
+    menuEl.style.top = top + 'px';
+  }
+  // A new calc goes straight into the editor; Esc comes back to the canvas.
+  function newCalc(pid, pos) {
+    const first = ![...docsById.values()].some(d => d.projectId === pid);
+    const d = FHSidebar.newDoc(pid, first ? { x: 0, y: 0 } : pos); // a project's first calc fills its empty frame
+    if (!d) return;
+    selectedId = d.id;
+    setOn(false);
+    if (!narrow()) ta.focus();
+  }
+  async function newProject(origin) {
+    const p = await FHSidebar.newProject(origin);
+    if (p && !isAll()) FHSidebar.showProject(p.id);
+  }
+  function projectItems(pid) {
+    const items = [
+      ['New calc', () => newCalc(pid, null)],
+      ['Rename…', () => FHSidebar.renameItem('project', pid)]
+    ];
+    if (isAll())
+      items.push([
+        'Open on its own',
+        () => {
+          FHSidebar.showProject(pid);
+          setScope('project');
+        }
+      ]);
+    items.push(null, ['Delete…', () => FHSidebar.deleteItem('project', pid)]);
+    return items;
+  }
+  function cardItems(id) {
+    return [
+      ['Edit', () => edit(id)],
+      ['Rename…', () => FHSidebar.renameItem('doc', id)],
+      ['Duplicate', () => FHSidebar.duplicateDoc(id)],
+      null,
+      ['Delete…', () => FHSidebar.deleteItem('doc', id)]
+    ];
+  }
+  // Double-click on empty space: inside a project's frame, a new calc there; outside every
+  // frame, a new project there.
+  function addAt(e) {
+    const r = viewport.getBoundingClientRect(),
+      wx = (e.clientX - r.left - cam.x) / cam.z,
+      wy = (e.clientY - r.top - cam.y) / cam.z;
+    if (isAll()) {
+      const box = e.target.closest('.cv-frame-box'),
+        pid = box ? box.parentNode.dataset.pid : null;
+      if (pid && frames[pid]) newCalc(pid, { x: Math.round(wx - frames[pid].origin.x - 20), y: Math.round(wy - frames[pid].origin.y - 14) });
+      else newProject({ x: Math.round(wx + FP), y: Math.round(wy + FP) });
+    } else if (shownKey && frames[shownKey]) newCalc(shownKey, { x: Math.round(wx - 20), y: Math.round(wy - 14) });
+    else newProject(null);
+  }
+  // Which other project's frame a dragged card is over (all projects shown).
+  function dropTarget(c) {
+    const from = frames[c.pid];
+    if (!isAll() || !from) return null;
+    const wx = from.origin.x + c.pos.x + c.el.offsetWidth / 2,
+      wy = from.origin.y + c.pos.y + 20;
+    let hit = null;
+    for (const [pid, f] of Object.entries(frames)) {
+      if (pid === c.pid || !f.b) continue;
+      if (wx >= f.origin.x + f.b.x0 - FP && wx <= f.origin.x + f.b.x1 + FP && wy >= f.origin.y + f.b.y0 - FP && wy <= f.origin.y + f.b.y1 + FP) hit = pid;
+    }
+    return hit;
+  }
+  function markDrop(pid) {
+    for (const [id, f] of Object.entries(frames)) f.el.classList.toggle('drop', id === pid);
+  }
+  projMenuBtn.addEventListener('click', () => {
+    const pid = FHSidebar.activeProjectId();
+    if (pid) openMenu(projMenuBtn, projectItems(pid));
+  });
+  document.addEventListener(
+    'pointerdown',
+    e => {
+      if (menuEl.hidden || menuEl.contains(e.target) || (menuAnchor && menuAnchor.contains(e.target))) return;
+      closeMenu();
+    },
+    true
+  );
+
+  /* ---- Keyboard ---- */
+  // Anything open over the page that Esc should close first.
+  const somethingOpen = () =>
+    !!document.querySelector('dialog[open], .menu:not([hidden]), .dm-menu:not([hidden]), .ac:not([hidden])') ||
+    !help.hidden ||
+    !$('#ref').hidden ||
+    !findBar.hidden ||
+    !!unitMenu ||
+    (typeof inputEditing !== 'undefined' && !!inputEditing);
+  document.addEventListener(
+    'keydown',
+    e => {
+      if (e.key !== 'Escape') return;
+      if (!menuEl.hidden) {
+        e.stopPropagation();
+        return closeMenu();
+      }
+      // In the editor, reached from the canvas, with nothing open over it: back to the canvas.
+      if (!fromCanvas || isOn() || somethingOpen()) return;
+      if (e.target.closest && e.target.closest('.side')) return; // renaming in the sidebar
+      e.preventDefault();
+      e.stopPropagation();
+      setOn(true);
+    },
+    true
+  );
+  document.addEventListener('keydown', e => {
+    if (!isOn() || e.ctrlKey || e.metaKey || e.altKey || somethingOpen()) return;
+    if (/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target.tagName)) return;
+    const k = e.key;
+    if (k === 'Enter' && selectedId) {
+      e.preventDefault();
+      edit(selectedId);
+    } else if (k === 'Escape') select(null);
+    else if (k === 'f' || k === 'F') fitAll(true);
+    else if (k === '1' || k === '0') zoomCentre(1);
+    else if (k === '+' || k === '=') zoomCentre(cam.z * 1.25);
+    else if (k === '-' || k === '_') zoomCentre(cam.z / 1.25);
+    else if (k === 'a' || k === 'A') setScope(isAll() ? 'project' : 'all');
+  });
+  addEventListener('pagehide', saveCam);
+  // A phone-width window has no room for the canvas, nor the switch to leave it.
+  matchMedia('(max-width: 820px)').addEventListener('change', e => {
+    if (e.matches && isOn()) setOn(false);
+  });
+
+  // Pictures that were still loading when a sheet was drawn: draw those sheets again.
+  function imagesArrived() {
+    let any = false;
+    for (const [id, s] of sheets)
+      if (s.html.includes('class="figload"')) {
+        sheets.delete(id);
+        if (cards[id]) cards[id].key = null;
+        any = true;
+      }
+    if (any) refresh();
+  }
+
+  return {
+    refresh,
+    isOn,
+    show: () => setOn(true),
+    // Starts on the canvas if that is where this browser was last.
+    start() {
+      setOn(store.get(ON_KEY) === '1' && !narrow());
+    },
+    imagesArrived
+  };
+})();
+
 // A live sheet starts from its built-in calc; otherwise the sidebar is connected to the editor.
 if (LIVE) startLive();
 else FHSidebar.init({
   storageKey: 'calcpad',
+  onRender() {
+    CanvasView.refresh();
+  },
   onFirstRun() {
     // Bring across whatever was in the single-calc version, or start with the example
     const old = store.get('calcpad.doc');
@@ -13643,15 +15372,22 @@ else FHSidebar.init({
     return `@project ${p?.name || ''}\n@title \n@calc \n@by \n@checked\n@date ${new Date().toLocaleDateString('en-GB')}\n@rev P01\n\n# `;
   }
 });
+if (!LIVE) CanvasView.start();
 $('#btnTakeOver').addEventListener('click', () => FHSidebar.takeOver());
 main.addEventListener('pointerdown', () => {
   if (narrow() && !$('#shell').classList.contains('collapsed')) $('#btnSide').click();
 });
 $('#btnNoDocNew').addEventListener('click', () => FHSidebar.createDoc(null));
-$('#btnBackup').addEventListener('click', () => {
+$('#btnBackup').addEventListener('click', async () => {
   saveNow();
+  // Every stored picture goes in the backup with the calcs.
+  const all = FHSidebar.exportAll();
+  const stored = await imgTx('readonly', st => st.getAll());
+  const pics = new Map((Array.isArray(stored) ? stored : []).map(r => [r.id, r]));
+  for (const p of images.values()) if (!p.missing) pics.set(p.id, { id: p.id, data: p.data, w: p.w, h: p.h, added: p.added });
+  if (pics.size) all.images = [...pics.values()];
   downloadFile(
-    JSON.stringify(FHSidebar.exportAll(), null, 1),
+    JSON.stringify(all, null, 1),
     `calcpad-backup-${FHSidebar.today()}.json`,
     'application/json'
   );
@@ -13662,8 +15398,15 @@ $('#backupIn').addEventListener('change', async e => {
   e.target.value = '';
   if (!f) return;
   try {
-    const ok = await FHSidebar.importAll(JSON.parse(await f.text()));
-    if (ok) toast('Restored ' + f.name);
+    const obj = JSON.parse(await f.text());
+    const ok = await FHSidebar.importAll(obj);
+    if (ok) {
+      await adoptImages(obj.images);
+      // Pictures that were looked for and not found before the restore are looked for again.
+      for (const [id, p] of images) if (p.missing) images.delete(id);
+      if (doc) renderPaper();
+      toast('Restored ' + f.name);
+    }
   } catch (err) {
     toast(err instanceof SyntaxError ? 'That file isn\u2019t a Calc pad backup' : err.message);
   }
