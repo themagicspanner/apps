@@ -1655,6 +1655,17 @@ button {
 
 /* ----- Rows (projects and phases) ----- */
 
+/* A linked project's job number, before its name */
+.job-no {
+  flex: none;
+  margin-right: 6px;
+  font-family: var(--sp-font-mono);
+  font-size: var(--sp-size-tiny);
+  font-weight: 400;
+  color: var(--sp-text-muted);
+}
+.proj-row .job-no { margin-right: 0; }
+
 .proj-row {
   display: flex;
   align-items: center;
@@ -3601,6 +3612,9 @@ button {
         <div class="menu-head">Window</div>
         <button id="btn-switch-mode" role="menuitem">Open the canvas on its own</button>
         <div class="menu-sep"></div>
+<div class="menu-head">Jobs</div>
+        <button role="menuitem" type="button" onclick="window.open('projects.html', '_blank')" title="The shared list of jobs that every tool uses">Projects page</button>
+        <div class="menu-sep"></div>
         <div class="menu-head">Data</div>
         <button id="btn-export" role="menuitem">Export all data (JSON)</button>
         <button id="btn-import" role="menuitem">Import from backup…</button>
@@ -3907,6 +3921,14 @@ function uid() { return Date.now().toString(36) + Math.random().toString(36).sli
 // ─────────────────────────────────────────────────────────────────────────────
 const WTP = window.WorkToolsProjects;
 const isLinked = p => !!(p && p.pid);
+// The job number shown before a linked project's name
+function jobNoEl(p) {
+  const el = document.createElement('span');
+  el.className = 'job-no';
+  el.textContent = p.number;
+  el.title = 'Job ' + p.number + ' (from the Projects page)';
+  return el;
+}
 
 // First sight of a Todo project: link it by 6-digit job number, then by name
 function linkExistingProjects() {
@@ -4794,6 +4816,7 @@ function openProjectPicker(itemId, anchorEl, currentProjectId) {
   check.style.opacity = (item.projectId === p.id ? '1' : '0');
     check.textContent = '✓';
     row.appendChild(dot);
+    if (isLinked(p)) row.appendChild(jobNoEl(p));
     row.appendChild(document.createTextNode(p.name));
     row.appendChild(check);
     row.addEventListener('click', e => {
@@ -5097,6 +5120,7 @@ const CanvasView = (() => {
       nm.className = 'cv-frame-name';
       nm.textContent = g.name;
       nm.title = g.name;
+      if (isLinked(g.proj)) { nm.textContent = ''; nm.append(jobNoEl(g.proj), document.createTextNode(g.name)); nm.title = g.proj.number + ' · ' + g.name; }
       const cnt = document.createElement('span');
       cnt.className = 'cv-frame-count';
       cnt.textContent = g.count || '';
@@ -6356,7 +6380,7 @@ function render() {
     lbl.className = 'panel-label';
     lbl.textContent = 'Projects';
     const activeOpenIds = new Set(items.filter(i => !i.done).map(i => i.projectId));
-    const hasInactiveProjects = projects.some(p => !activeOpenIds.has(p.id));
+    const hasInactiveProjects = projects.some(p => !activeOpenIds.has(p.id) && items.some(i => i.projectId === p.id));
     if (hasInactiveProjects) {
       hdr.append(lbl, makePillToggle(projectsView, ['active','all'], v => { projectsView = v; render(); }));
     } else {
@@ -6367,8 +6391,11 @@ function render() {
   }
 
   const activeOpenIds = new Set(items.filter(i => !i.done).map(i => i.projectId));
+  // "active" hides projects whose tasks are all done; a project with no tasks yet
+  // (just added) and the one being shown stay in the list
+  const usedIds = new Set(items.map(i => i.projectId));
   const visibleProjects = projectsView === 'active'
-    ? projects.filter(p => activeOpenIds.has(p.id))
+    ? projects.filter(p => activeOpenIds.has(p.id) || !usedIds.has(p.id) || p.id === projectFilter)
     : projects;
 
   visibleProjects.forEach(p => {
@@ -6411,7 +6438,9 @@ function render() {
     cnt.className = 'proj-row-count';
     cnt.textContent = items.filter(i => i.projectId === p.id && !i.done).length;
 
-    row.append(handle, sw, nm, cnt);
+    row.append(handle, sw);
+    if (isLinked(p)) row.append(jobNoEl(p));
+    row.append(nm, cnt);
     projListEl.appendChild(row);
   });
 
