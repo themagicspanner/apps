@@ -3914,15 +3914,14 @@ function linkExistingProjects() {
   projects.forEach(p => {
     if (p.pid || p.linkChecked) return;
     p.linkChecked = true; changed = true;
+    // an existing job with this number, then one with this name; a new job is made from
+    // the number only when no job has a similar name (so a mistyped number can't add a duplicate)
     const no = String(p.number || '').replace(/\s+/g, '');
-    let shared = null;
-    if (WTP.isJobNo(no)) {
-      shared = WTP.findByJobNo(no);
-      if (!shared) { try { shared = WTP.create({ jobNo: no, name: p.name }); } catch (e) { shared = null; } }
-    }
-    if (!shared) {
-      const key = String(p.name || '').trim().toLowerCase();
-      shared = key ? WTP.list().find(x => x.name.trim().toLowerCase() === key) || null : null;
+    const key = String(p.name || '').trim().toLowerCase();
+    let shared = WTP.isJobNo(no) ? WTP.findByJobNo(no) : null;
+    if (!shared && key) shared = WTP.list().find(x => x.name.trim().toLowerCase() === key) || null;
+    if (!shared && WTP.isJobNo(no) && !WTP.validate({ jobNo: no, name: p.name }).similar.length) {
+      try { shared = WTP.create({ jobNo: no, name: p.name }); } catch (e) { shared = null; }
     }
     if (shared) p.pid = shared.id;
   });
@@ -3934,7 +3933,12 @@ function syncSharedProjects() {
   let changed = false;
   projects.forEach(p => {
     if (!p.pid) return;
-    const r = WTP.resolve(p.pid);
+    let r = WTP.resolve(p.pid);
+    if (!r && WTP.isJobNo(p.number)) {      // restored from a backup made elsewhere
+      let found = WTP.findByJobNo(p.number);
+      if (!found) { try { found = WTP.create({ jobNo: p.number, name: p.name }); } catch (e) { found = null; } }
+      r = found ? found.id : null;
+    }
     if (r && r !== p.pid) { p.pid = r; changed = true; }
     const sh = r ? WTP.get(r) : null;
     if (sh && (p.name !== sh.name || p.number !== sh.jobNo)) { p.name = sh.name; p.number = sh.jobNo; changed = true; }
