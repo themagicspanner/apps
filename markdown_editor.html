@@ -201,14 +201,30 @@
     return { added: added, updated: updated, skipped: skipped };
   }
 
-  /* Each tool reports which projects it uses:
+  /* Each tool reports which projects it uses, and a catalogue of its work
+     for the canvas on projects.html:
      setUsage('calc_pad', { label: 'Calc pad', noun: ['calc', 'calcs'],
-                            used: { <project id>: <count> },
-                            unlinked: ['Project with no job number', …] }) */
+       used: { <project id>: <count> },
+       unlinked: ['Project with no job number', …],
+       open: 'calc_pad.html?doc={id}',          how to open one item
+       docs: [{ id, title, sub, pid,            pid: the job, or
+                local, updated, lines }] })     local: the tool's own project name
+     sub is one summary line, lines a few short lines (Todo's open tasks),
+     updated a time in ms. Keep entries short: everything shares one store. */
   function setUsage(tool, u) {
-    var rec = { label: u.label || tool, noun: u.noun || ['item', 'items'], used: u.used || {}, unlinked: u.unlinked || [], updated: now() };
+    var docs = (u.docs || []).slice(0, 400).map(function (d) {
+      var o = { id: String(d.id), title: clean(d.title).slice(0, 120) || 'Untitled' };
+      if (d.sub) o.sub = clean(d.sub).slice(0, 160);
+      if (d.pid) o.pid = String(d.pid); else o.local = clean(d.local).slice(0, 120) || 'No project';
+      if (d.updated) o.updated = +d.updated || 0;
+      if (d.lines && d.lines.length) o.lines = d.lines.slice(0, 6).map(function (l) { return clean(l).slice(0, 100); });
+      return o;
+    });
+    var rec = { label: u.label || tool, noun: u.noun || ['item', 'items'], used: u.used || {}, unlinked: u.unlinked || [],
+                open: u.open || '', docs: docs, updated: now() };
+    var key = function (r) { return JSON.stringify([r.label, r.noun, r.used, r.unlinked, r.open || '', r.docs || []]); };
     var old = readJSON(USAGE + tool);
-    if (old && JSON.stringify([old.label, old.noun, old.used, old.unlinked]) === JSON.stringify([rec.label, rec.noun, rec.used, rec.unlinked])) return;
+    if (old && key(old) === key(rec)) return;
     try { writeJSON(USAGE + tool, rec); } catch (e) {}
   }
   function usage() {
@@ -5888,6 +5904,7 @@ var FHSidebar = (function() {
   // edited only on projects.html.
   var WTP = window.WorkToolsProjects;
   function isLinked(p) { return !!(p && p.pid); }
+  var _usageTimer = null;
   function _nameKey(n) { return String(n || '').trim().toLowerCase(); }
   // The shared project for a job number, added to the list if it isn't there
   function _jobFor(no, name) {
@@ -5929,15 +5946,38 @@ var FHSidebar = (function() {
       if (activeProjectId === p.id) { activeProjectId = keep.id; _saveWin(); }
     });
   }
-  // Tells the Projects page which jobs this tool uses, and which projects have no job
+  // Tells the Projects page which jobs this tool uses, which projects have no job, and
+  // what each document is (for the canvas there)
   function reportUsage() {
     var used = {};
     projects.forEach(function(p) {
       if (p.pid) used[p.pid] = (used[p.pid] || 0) + docs.filter(function(d){ return d.projectId === p.id; }).length;
     });
+    // A document's summary: its first line of body text without Markdown marks, or
+    // failing that its first heading that isn't just the document's name
+    function firstLine(d) {
+      var lines = String((d.data && d.data.content) || '').split('\n'), heading = '';
+      var plain = function(t) { return t.replace(/^\s*(#{1,6}\s+|>\s*|[-*+]\s+(\[[ xX]\]\s+)?|\d+[.)]\s+)/, '').replace(/[*_`~]|\]\([^)]*\)|\[/g, '').replace(/\]/g, '').trim(); };
+      for (var i = 0; i < lines.length; i++) {
+        var raw = lines[i];
+        if (/^\s*(```|~~~|\||-{3,}|\*{3,}|<)/.test(raw)) continue;   // fences, tables, rules, html
+        var t = plain(raw);
+        if (!t) continue;
+        if (/^\s*#{1,6}\s/.test(raw)) { if (!heading && t.toLowerCase() !== String(d.name).trim().toLowerCase()) heading = t; continue; }
+        return t;
+      }
+      return heading;
+    }
     WTP.setUsage(cfg.storageKey, {
       label: cfg.toolName || 'Markdown', noun: cfg.docNoun || ['doc', 'docs'], used: used,
-      unlinked: projects.filter(function(p){ return !p.pid; }).map(function(p){ return p.name; })
+      unlinked: projects.filter(function(p){ return !p.pid; }).map(function(p){ return p.name; }),
+      open: cfg.openUrl || '',
+      docs: docs.map(function(d) {
+        var p = projects.find(function(x){ return x.id === d.projectId; });
+        var o = { id: d.id, title: d.name, sub: firstLine(d), updated: Date.parse(d.savedAt || d.createdAt || '') || 0 };
+        if (isLinked(p)) o.pid = p.pid; else o.local = p ? p.name : '';
+        return o;
+      })
     });
   }
   // Adds a project: a job from the shared list (or a new one), or one kept only here.
@@ -6881,6 +6921,9 @@ var FHSidebar = (function() {
         cur.savedAt = new Date().toISOString();
         return cur;
       });
+      // keep the Projects page's canvas up to date, without re-reporting on every keystroke
+      clearTimeout(_usageTimer);
+      _usageTimer = setTimeout(reportUsage, 1500);
     },
     getActiveDoc: function() {
       return docs.find(function(x){ return x.id===activeDocId; }) || null;
@@ -7038,6 +7081,7 @@ var FHSidebar = (function() {
   FHSidebar.init({
     storageKey: 'md_editor',
     toolName: 'Markdown',
+    openUrl: 'markdown_editor.html?doc={id}',
     docNoun: ['doc', 'docs'],
     editorEl: editor,
     // Called when the active doc's content is updated in another window and
@@ -8193,6 +8237,15 @@ var QuickSwitch = (function () {
 
 // v10: start on the canvas (all projects) rather than the split editor
 setView('canvas');
+
+// A link from the canvas on the Projects page names the document to open: ?doc=<id>
+(function () {
+  var params = new URLSearchParams(location.search), id = params.get('doc');
+  if (!id) return;
+  params.delete('doc');
+  history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash);
+  if (FHSidebar.docs.some(function (d) { return d.id === id; })) CanvasView.openForEdit(id);
+})();
 </script>
 </body>
 </html>

@@ -201,14 +201,30 @@
     return { added: added, updated: updated, skipped: skipped };
   }
 
-  /* Each tool reports which projects it uses:
+  /* Each tool reports which projects it uses, and a catalogue of its work
+     for the canvas on projects.html:
      setUsage('calc_pad', { label: 'Calc pad', noun: ['calc', 'calcs'],
-                            used: { <project id>: <count> },
-                            unlinked: ['Project with no job number', …] }) */
+       used: { <project id>: <count> },
+       unlinked: ['Project with no job number', …],
+       open: 'calc_pad.html?doc={id}',          how to open one item
+       docs: [{ id, title, sub, pid,            pid: the job, or
+                local, updated, lines }] })     local: the tool's own project name
+     sub is one summary line, lines a few short lines (Todo's open tasks),
+     updated a time in ms. Keep entries short: everything shares one store. */
   function setUsage(tool, u) {
-    var rec = { label: u.label || tool, noun: u.noun || ['item', 'items'], used: u.used || {}, unlinked: u.unlinked || [], updated: now() };
+    var docs = (u.docs || []).slice(0, 400).map(function (d) {
+      var o = { id: String(d.id), title: clean(d.title).slice(0, 120) || 'Untitled' };
+      if (d.sub) o.sub = clean(d.sub).slice(0, 160);
+      if (d.pid) o.pid = String(d.pid); else o.local = clean(d.local).slice(0, 120) || 'No project';
+      if (d.updated) o.updated = +d.updated || 0;
+      if (d.lines && d.lines.length) o.lines = d.lines.slice(0, 6).map(function (l) { return clean(l).slice(0, 100); });
+      return o;
+    });
+    var rec = { label: u.label || tool, noun: u.noun || ['item', 'items'], used: u.used || {}, unlinked: u.unlinked || [],
+                open: u.open || '', docs: docs, updated: now() };
+    var key = function (r) { return JSON.stringify([r.label, r.noun, r.used, r.unlinked, r.open || '', r.docs || []]); };
     var old = readJSON(USAGE + tool);
-    if (old && JSON.stringify([old.label, old.noun, old.used, old.unlinked]) === JSON.stringify([rec.label, rec.noun, rec.used, rec.unlinked])) return;
+    if (old && key(old) === key(rec)) return;
     try { writeJSON(USAGE + tool, rec); } catch (e) {}
   }
   function usage() {
@@ -10944,15 +10960,28 @@ const FHSidebar = (() => {
       if (state.proj === p.id) state.proj = keep.id;
     }
   }
-  // Tells the Projects page which jobs this tool uses, and which projects have no job
+  // Tells the Projects page which jobs this tool uses, which projects have no job, and
+  // what each calc is (for the canvas there)
   function reportUsage() {
     const used = {};
     projects.forEach(p => {
       if (p.pid) used[p.pid] = (used[p.pid] || 0) + docs.filter(d => d.projectId === p.id).length;
     });
+    const summary = d => {
+      const i = d.info || {};
+      if (i.errors) return 'Errors';
+      if (i.fails) return `${i.fails} ${i.fails > 1 ? 'checks fail' : 'check fails'}`;
+      return i.checks ? `${i.checks} check${i.checks > 1 ? 's' : ''} pass` : '';
+    };
     WTP.setUsage(cfg.storageKey, {
       label: cfg.toolName, noun: cfg.docNoun,
-      used, unlinked: projects.filter(p => !p.pid).map(p => p.name)
+      used, unlinked: projects.filter(p => !p.pid).map(p => p.name),
+      open: cfg.openUrl || '',
+      docs: docs.map(d => {
+        const p = proj(d.projectId);
+        return { id: d.id, title: d.name, sub: [d.info?.calc, summary(d)].filter(Boolean).join(' · '),
+                 updated: d.updated, ...(linked(p) ? { pid: p.pid } : { local: p?.name }) };
+      })
     });
   }
   // The starter project made on first run is 'pristine' until the user changes something.
@@ -11939,7 +11968,15 @@ const FHSidebar = (() => {
       setCollapsed(narrow() ? true : !!state.collapsed);
       if (!projects.length && cfg.onFirstRun) cfg.onFirstRun();
       state.open = state.open.filter(id => docOf(id));
+      // A link from the canvas on the Projects page names the calc to open: ?doc=<id>
+      const params = new URLSearchParams(location.search),
+        linkDoc = params.get('doc');
+      if (linkDoc) {
+        params.delete('doc');
+        history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash);
+      }
       const d =
+        docOf(linkDoc) ||
         docOf(state.doc) ||
         docs.filter(x => x.projectId === state.proj).sort((a, b) => b.updated - a.updated)[0] ||
         [...docs].sort((a, b) => b.updated - a.updated)[0];
@@ -15793,6 +15830,7 @@ if (LIVE) startLive();
 else FHSidebar.init({
   storageKey: 'calcpad',
   toolName: 'Calc pad',
+  openUrl: 'calc_pad.html?doc={id}',
   docNoun: ['calc', 'calcs'],
   // A project's job number when first linking it: the @job its calcs agree on
   jobHint(ds) {

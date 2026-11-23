@@ -79,6 +79,12 @@ managed on `projects.html`.
   noun: ['calc', 'calcs'], used: { <id>: <count> }, unlinked: [names] })`.
   `projects.html` uses it to show where a project is used, to list local
   projects that need a job number, and to allow deleting only unused projects.
+- **Appear on the canvas** (the Canvas view of `projects.html`): add to the same
+  report `open: 'my_tool.html?doc={id}'` and `docs: [{ id, title, sub, pid or
+  local, updated, lines }]`, one short entry per piece of work (`pid` for a job,
+  `local` with the project's name otherwise). Then make the tool open that item
+  when the page loads with `?doc=<id>`, and remove the parameter with
+  `history.replaceState` once used. Keep entries short: the store is shared.
 - **Refresh on `onChange()`**: a project created or edited in another tab or
   tool calls it, so lists and titles update without a reload.
 - Moving existing projects across: link a tool's own project to a shared one
@@ -422,14 +428,30 @@ light tints behind warnings). For each, add a rule in the section after the skin
     return { added: added, updated: updated, skipped: skipped };
   }
 
-  /* Each tool reports which projects it uses:
+  /* Each tool reports which projects it uses, and a catalogue of its work
+     for the canvas on projects.html:
      setUsage('calc_pad', { label: 'Calc pad', noun: ['calc', 'calcs'],
-                            used: { <project id>: <count> },
-                            unlinked: ['Project with no job number', …] }) */
+       used: { <project id>: <count> },
+       unlinked: ['Project with no job number', …],
+       open: 'calc_pad.html?doc={id}',          how to open one item
+       docs: [{ id, title, sub, pid,            pid: the job, or
+                local, updated, lines }] })     local: the tool's own project name
+     sub is one summary line, lines a few short lines (Todo's open tasks),
+     updated a time in ms. Keep entries short: everything shares one store. */
   function setUsage(tool, u) {
-    var rec = { label: u.label || tool, noun: u.noun || ['item', 'items'], used: u.used || {}, unlinked: u.unlinked || [], updated: now() };
+    var docs = (u.docs || []).slice(0, 400).map(function (d) {
+      var o = { id: String(d.id), title: clean(d.title).slice(0, 120) || 'Untitled' };
+      if (d.sub) o.sub = clean(d.sub).slice(0, 160);
+      if (d.pid) o.pid = String(d.pid); else o.local = clean(d.local).slice(0, 120) || 'No project';
+      if (d.updated) o.updated = +d.updated || 0;
+      if (d.lines && d.lines.length) o.lines = d.lines.slice(0, 6).map(function (l) { return clean(l).slice(0, 100); });
+      return o;
+    });
+    var rec = { label: u.label || tool, noun: u.noun || ['item', 'items'], used: u.used || {}, unlinked: u.unlinked || [],
+                open: u.open || '', docs: docs, updated: now() };
+    var key = function (r) { return JSON.stringify([r.label, r.noun, r.used, r.unlinked, r.open || '', r.docs || []]); };
     var old = readJSON(USAGE + tool);
-    if (old && JSON.stringify([old.label, old.noun, old.used, old.unlinked]) === JSON.stringify([rec.label, rec.noun, rec.used, rec.unlinked])) return;
+    if (old && key(old) === key(rec)) return;
     try { writeJSON(USAGE + tool, rec); } catch (e) {}
   }
   function usage() {
