@@ -2403,22 +2403,43 @@ select {
 .ic.danger:hover {
   color: var(--fail);
 }
-/* The Recently deleted list: no hover needed to reach Restore, and the row itself isn't a button */
-.it.bin {
-  flex-wrap: wrap;
+/* Recently deleted: a dialog from the Settings menu */
+.bin-dlg {
+  width: min(30rem, calc(100vw - 32px));
 }
-.it.bin .it-main {
-  flex: 1 0 100%;
+.bin-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 55vh;
+  overflow-y: auto;
 }
-.it.bin .it-acts {
-  opacity: 1;
+.bin-row {
+  display: flex;
   align-items: center;
-  gap: 4px;
-  margin-left: auto;
-  padding: 0 6px 6px;
+  gap: 6px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--sp-line-soft, var(--border));
 }
-.it-main.static {
-  cursor: default;
+.bin-what {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.bin-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.bin-sub,
+.bin-empty {
+  font-size: var(--sp-size-small);
+  color: var(--muted);
+}
+.bin-empty {
+  padding: 12px 0;
 }
 .ic svg {
   width: 16px;
@@ -2484,7 +2505,7 @@ dialog p {
 .nodoc p {
   margin: 0 0 10px;
 }
-/* ---------- work area: read-only banner and the open-calcs menu ---------- */
+/* ---------- work area: read-only banner ---------- */
 .work {
   flex: 1;
   min-width: 0;
@@ -2536,57 +2557,38 @@ dialog p {
   border-radius: 50%;
   background: var(--fail);
 }
-/* Open-calcs menu at the right of the toolbar */
-
-/* A hairline between the toolbar's buttons and the open-calcs menu */
-.tb-sep {
-  flex: none;
-  align-self: center;
-  width: 1px;
-  height: 18px;
-  margin: 0 2px;
-  background: var(--sp-line);
-  box-shadow: 1px 0 0 #ffffff;
-}
-:root[data-theme^="github"] .tb-sep { box-shadow: none; }
-
-.dm {
-  position: relative;
-}
-.dm-btn {
+/* Where you are while a calc is open: project › calc */
+.crumb {
   display: flex;
   align-items: center;
-  gap: 7px;
-  max-width: 14.5rem; /* keeps the toolbar on one line on a 1400 px wide window */
-}
-.dm-btn .dm-name {
+  gap: 6px;
   min-width: 0;
+  flex: 0 1 auto;
+}
+.crumb[hidden],
+body.canvas-mode .crumb,
+body.live .crumb {
+  display: none;
+}
+.crumb-proj {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 16rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.dm-btn .chev {
+.crumb-sep {
   flex: none;
-  width: 10px;
-  height: 10px;
   color: var(--muted);
 }
-.dm-count {
-  flex: none;
-  font-size: 11px;
-  line-height: 16px;
-  min-width: 18px;
-  text-align: center;
-  background: var(--accent);
-  color: #fff;
-  border-radius: 9px;
-  padding: 0 5px;
-}
-.dm-btn.empty {
-  color: var(--muted);
-}
-.dm-btn.empty .dm-count {
-  display: none;
+.crumb-calc {
+  min-width: 0;
+  max-width: 22rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
 }
 /* Menus follow the theme's .menu: a white plate with a drop shadow, items highlight in solid blue */
 .dm-menu {
@@ -4006,9 +4008,6 @@ sup {
 /* ---------- canvas ----------
    Every calc as a card showing its sheet, on a zoomable, pannable canvas, as in the Markdown
    editor. --cv-ts grows as the canvas zooms out, so titles stay readable. */
-body.live .view-seg {
-  display: none;
-}
 .cv-pane {
   display: none;
   flex: 1;
@@ -4061,7 +4060,9 @@ body.canvas-mode .cv-pane {
   color: var(--sp-text-muted);
 }
 @media (max-width: 820px) {
-  .view-seg {
+  .crumb-sep,
+  .crumb-calc,
+  .back-hint {
     display: none;
   }
 }
@@ -4730,15 +4731,19 @@ body.canvas-mode .cv-pane {
 <style id="pageStyle"></style>
 </head>
 <body>
-<!-- Toolbar: sidebar toggle, title, pane tabs (phones), then on the right the working selector, actions and open-calcs menu -->
+<!-- Toolbar: sidebar toggle, title, where you are (while a calc is open), pane tabs (phones), then on the right the working selector and actions -->
 <header class="toolbar titlebar">
   <button class="btn side-toggle" id="btnSide" aria-expanded="true" aria-controls="side" aria-label="Show or hide the sidebar" title="Sidebar">
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
   </button>
   <div class="brand">Calc pad<span class="ver" id="appVersion"></span><span id="docTitle" hidden></span></div>
-  <!-- While editing: back to the project's canvas (Esc does the same) -->
-  <button type="button" class="btn sm view-seg" id="btnBack" hidden></button>
-  <div class="pane-tabs" role="tablist">
+  <!-- While a calc is open: its project (back to the project's canvas, as Esc does) › the calc -->
+  <nav class="crumb" id="crumb" aria-label="Where you are" hidden>
+    <button type="button" class="btn sm crumb-proj" id="crumbProj"></button>
+    <span class="crumb-sep" aria-hidden="true">›</span>
+    <span class="crumb-calc" id="crumbCalc"></span>
+  </nav>
+  <div class="pane-tabs cv-hide" role="tablist">
     <button role="tab" data-pane="src" aria-selected="true">Source</button>
     <button role="tab" data-pane="view" aria-selected="false">Calc</button>
   </div>
@@ -4774,14 +4779,6 @@ body.canvas-mode .cv-pane {
       <button role="menuitem" id="btnBin" title="Calcs and projects you have deleted, which can be restored" hidden>Recently deleted</button>
       <input type="file" id="backupIn" accept=".json,application/json" hidden>
     </div>
-  </div>
-  <div class="tb-sep" aria-hidden="true"></div>
-  <div class="dm" id="dm">
-    <button class="btn sm dm-btn empty" id="dmBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="dmMenu" title="Open calcs">
-      <span class="dm-name" id="dmName">No calc open</span><span class="dm-count" id="dmCount">0</span>
-      <svg class="chev" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg>
-    </button>
-    <div class="dm-menu" id="dmMenu" role="menu" aria-label="Open calcs" hidden></div>
   </div>
   <div class="dm-menu outline" id="outline" role="menu" aria-label="Outline" hidden></div>
   <div class="dm-menu outline" id="saveMenu" role="menu" aria-label="Save as" hidden>
@@ -4923,6 +4920,12 @@ body.canvas-mode .cv-pane {
     <div class="dialog-foot"><span class="ring"><button class="btn" value="cancel">Cancel</button></span><button class="btn danger" value="ok" id="dlgOk">Delete</button></div>
   </form>
 </dialog>
+<!-- Recently deleted: from the Settings menu -->
+<dialog id="binDlg" class="dialog bin-dlg" aria-labelledby="binTitle">
+  <div class="dialog-head"><h2 id="binTitle">Recently deleted</h2></div>
+  <div class="dialog-body"><ul class="bin-list" id="binList"></ul></div>
+  <div class="dialog-foot"><button class="btn danger" type="button" data-act="empty" id="binEmpty">Empty</button><span class="spacer"></span><span class="ring"><button class="btn" type="button" data-act="close">Close</button></span></div>
+</dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -4988,7 +4991,7 @@ let liveIssued = ''; // the source as issued, to show what has been changed and 
      Source highlighting        colouring the left-hand editor
      Status summary             check counts for the sidebar
      App wiring                 editor events, files, print
-     FHSidebar                  projects, calcs, open-calcs menu, storage,
+     FHSidebar                  projects, calcs, where-you-are crumb, storage,
                                 multi-window edit locks
      Start-up                   connects FHSidebar to the editor
    ===================================================================== */
@@ -10121,20 +10124,6 @@ paper.addEventListener('click', e => {
 document
   .querySelectorAll('.pane-tabs button')
   .forEach(b => b.addEventListener('click', () => setPane(b.dataset.pane)));
-// The divider before the open-calcs menu only makes sense while the two share a row.
-// When the toolbar wraps and the menu drops to the next row, the divider is hidden.
-// (visibility, not display, so hiding it can't change how the toolbar wraps.)
-(() => {
-  const sep = document.querySelector('header .tb-sep'),
-    dm = $('#dm');
-  if (!sep || !dm || typeof ResizeObserver === 'undefined') return;
-  const place = () => {
-    const sameRow = Math.abs(sep.getBoundingClientRect().top + 9 - (dm.getBoundingClientRect().top + dm.offsetHeight / 2)) < 8;
-    sep.style.visibility = sameRow ? '' : 'hidden';
-  };
-  new ResizeObserver(place).observe(sep.parentElement);
-  place();
-})();
 subSel.value = store.get('calcpad.sub') || 'units';
 SUBMODE = subSel.value;
 subSel.addEventListener('change', () => {
@@ -10512,7 +10501,7 @@ function startLive() {
   } catch {}
   main.dataset.pane = 'view';
   // The editing tools are hidden rather than removed, since the app still wires them up below.
-  ['btnOpen', 'saveSplit', 'btnHelp', 'btnRef', 'dm', 'roBar', 'noDoc'].forEach(id => $('#' + id)?.classList.add('live-hide'));
+  ['btnOpen', 'saveSplit', 'btnHelp', 'btnRef', 'roBar', 'noDoc'].forEach(id => $('#' + id)?.classList.add('live-hide'));
   // A live sheet keeps nothing, so its settings menu holds only the theme.
   document.querySelectorAll('.settings-data, #btnBackup, #btnRestore, #btnBin').forEach(el => el.classList.add('live-hide'));
 
@@ -10824,10 +10813,6 @@ $('#btnSave').addEventListener('click', () => saveFile(false));
   document.addEventListener('pointerdown', e => {
     if (!menu.hidden && !e.target.closest('.settings')) open(false, true);
   });
-  // Recently deleted opens in the sidebar, so show the sidebar if it is hidden
-  $('#btnBin').addEventListener('click', () => {
-    if ($('#shell').classList.contains('collapsed')) $('#btnSide').click();
-  });
 }
 
 /* ---------- start ---------- */
@@ -10987,8 +10972,8 @@ summary // Design summary
 //   calcpad_d_<id>     one calc: {id, projectId, name, autoName, data:{text}, info, created, updated}
 //   calcpad_lock_<id>  which window is editing that calc: {win, t}
 //   calcpad_prefs      sidebar width and the last layout (seeds new windows)
-//   sessionStorage calcpad_win   this window's open calcs and current calc
-let openedForJob = false; // a ?job= link opened Calc pad: start on that project's canvas
+//   sessionStorage calcpad_win   this window's current project and calc
+let openedForDoc = false; // a ?doc= link opened Calc pad: start in that calc, not on the canvas
 const FHSidebar = (() => {
   const ICONS = {
     edit: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11.2 2.6l2.2 2.2L6 12.2l-3 .8.8-3z"/></svg>',
@@ -11002,9 +10987,8 @@ const FHSidebar = (() => {
     projects = [],
     docs = [],
     bin = [], // deleted calcs and projects that can still be restored, newest first
-    view = 'docs',
     renaming = null;
-  const state = { proj: null, doc: null, open: [], width: 260, collapsed: false };
+  const state = { proj: null, doc: null, width: 260, collapsed: false };
   const listEl = $('#sideList'),
     headEl = $('#sideHead'),
     shell = $('#shell'),
@@ -11143,9 +11127,10 @@ const FHSidebar = (() => {
         } else writeDoc(d);
       });
       binDrop(id);
-      view = 'projects';
+      state.proj = rec.project.id;
       persistState();
       render();
+      cfg.onProjectPick && cfg.onProjectPick(rec.project.id);
       toast(`Restored the project ${rec.name}`);
       return;
     }
@@ -11159,17 +11144,15 @@ const FHSidebar = (() => {
     // The bin copy is only given up once the calc is safely back in storage.
     if (ls.get(dKey(d.id))) binDrop(id);
     else return toast('Couldn\u2019t restore it: browser storage is full');
-    view = 'docs';
     state.proj = d.projectId;
     open(d.id);
-    toast(`Restored ${d.name}`);
+    toast(`Restored ${d.name} to ${proj(d.projectId)?.name || 'its project'}`);
   }
   async function emptyBin() {
     if (!bin.length) return;
     if (!(await confirmDialog(`Permanently delete the ${bin.length} item${bin.length > 1 ? 's' : ''} in Recently deleted? This can\u2019t be undone.`, 'Delete forever')))
       return;
     bin.slice().forEach(r => binDrop(r.id));
-    view = 'projects';
     render();
   }
   // Converts the older single-list storage format to one key per record.
@@ -11312,8 +11295,8 @@ const FHSidebar = (() => {
       );
   }
 
-  /* ---- per-window state: each window keeps its own open calcs; the last layout seeds new windows ---- */
-  // This window's open calcs, from sessionStorage, or the last layout used in any window.
+  /* ---- per-window state: each window keeps its own project and calc; the last layout seeds new windows ---- */
+  // This window's project and calc, from sessionStorage, or the last layout used in any window.
   function loadState() {
     const prefs = ls.get(P + 'prefs') || {};
     state.width = prefs.width || 260;
@@ -11325,10 +11308,9 @@ const FHSidebar = (() => {
     const s = w || prefs.last || {};
     state.proj = s.proj || null;
     state.doc = s.doc || null;
-    state.open = Array.isArray(s.open) ? s.open : [];
   }
   function persistState() {
-    const win = { proj: state.proj, doc: state.doc, open: state.open };
+    const win = { proj: state.proj, doc: state.doc };
     try {
       sessionStorage.setItem(P + 'win', JSON.stringify(win));
     } catch {}
@@ -11428,7 +11410,6 @@ const FHSidebar = (() => {
 
   const proj = id => projects.find(p => p.id === id),
     docOf = id => docs.find(d => d.id === id);
-  const docsIn = pid => docs.filter(d => d.projectId === pid).sort(byName);
   function fmtDate(t) {
     const d = new Date(t);
     return d.toLocaleDateString('en-GB', {
@@ -11472,52 +11453,27 @@ const FHSidebar = (() => {
   }
 
   /* ---- rendering ---- */
-  // Draws the sidebar: the projects list, or one project's calcs.
-  // While the canvas shows, the sidebar lists the projects and the canvas shows the chosen one
-  const projectsOnly = () => !!(cfg.projectsOnly && cfg.projectsOnly());
+  // Draws the sidebar: the list of projects (a project's calcs are on its canvas).
   function render() {
     syncShared();
-    const p = proj(state.proj);
-    if (view === 'docs' && (!p || projectsOnly())) view = 'projects';
-    if (view === 'bin' && !bin.length) view = 'projects';
     const binBtn = $('#btnBin');
     binBtn.hidden = !bin.length;
     binBtn.textContent = `Recently deleted (${bin.length})`;
-
-    if (view === 'bin') {
-      headEl.innerHTML = `<button class="back" data-act="back" aria-label="All projects"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4l-4 4 4 4"/></svg>Back</button><h2>Recently deleted</h2><button class="btn sm" data-act="emptyBin">Empty</button>`;
-      listEl.innerHTML = bin.map(binItem).join('');
-    } else if (view === 'projects') {
-      headEl.innerHTML = `<h2>Projects</h2><button class="btn sm" data-act="newProject">New project</button>`;
-      const ps = [...projects].sort(byName);
-      listEl.innerHTML = ps.length
-        ? ps
-            .map(pr => {
-              const n = docs.filter(d => d.projectId === pr.id).length;
-              return item(
-                pr.id,
-                'project',
-                pr.name,
-                `${linked(pr) ? esc(pr.jobNo) : 'No job no.'} · ${n} calc${n === 1 ? '' : 's'}`,
-                projectsOnly() ? pr.id === state.proj : pr.id === docOf(state.doc)?.projectId,
-                false,
-                linked(pr)
-              );
-            })
-            .join('')
-        : `<li class="side-empty">No projects yet.</li>`;
-    } else {
-      headEl.innerHTML = `<button class="back" data-act="back" aria-label="All projects"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4l-4 4 4 4"/></svg>Projects</button><h2 title="${esc(linked(p) ? p.jobNo + ' ' + p.name : p.name + ' (no job number)')}">${esc(p.name)}</h2><button class="btn sm" data-act="newDoc">New calc</button>`;
-      const ds = docsIn(p.id);
-      listEl.innerHTML = ds.length
-        ? ds.map(d => item(d.id, 'doc', d.name, docSub(d), d.id === state.doc, true)).join('')
-        : `<li class="side-empty">No calcs in this project yet.</li>`;
-    }
+    if (binDlg.open) renderBin();
+    headEl.innerHTML = `<h2>Projects</h2><button class="btn sm" data-act="newProject">New project</button>`;
+    const ps = [...projects].sort(byName);
+    listEl.innerHTML = ps.length
+      ? ps
+          .map(pr => {
+            const n = docs.filter(d => d.projectId === pr.id).length;
+            return item(pr.id, pr.name, `${linked(pr) ? esc(pr.jobNo) : 'No job no.'} · ${n} calc${n === 1 ? '' : 's'}`, pr.id === state.proj, linked(pr));
+          })
+          .join('')
+      : `<li class="side-empty">No projects yet.</li>`;
     if (renaming) {
       const li = listEl.querySelector(`[data-id="${CSS.escape(renaming)}"]`);
       if (li) {
-        const cur = (view === 'projects' ? proj(renaming) : docOf(renaming))?.name || '';
-        li.innerHTML = `<input aria-label="Name" value="${esc(cur)}">`;
+        li.innerHTML = `<input aria-label="Name" value="${esc(proj(renaming)?.name || '')}">`;
         const inp = li.querySelector('input');
         inp.focus();
         inp.select();
@@ -11527,7 +11483,7 @@ const FHSidebar = (() => {
           done = true;
           const id = renaming;
           renaming = null;
-          if (ok) rename(id, inp.value.trim());
+          if (ok) rename(id, inp.value.trim(), 'project');
           render();
         };
         inp.addEventListener('keydown', e => {
@@ -11544,184 +11500,82 @@ const FHSidebar = (() => {
       }
     }
     updateTitle();
-    renderTabs();
+    renderCrumb();
     reportUsage();
     cfg.onRender && cfg.onRender();
   }
-  // Open calcs live in a menu at the right of the toolbar, like the Markdown editor's open-documents menu.
-  const dmBtn = $('#dmBtn'),
-    dmMenu = $('#dmMenu');
-  // Updates the open-calcs button (name and count) and the menu if it is showing.
-  function renderTabs() {
-    state.open = state.open.filter(id => docOf(id));
-    const cur = docOf(state.doc);
-    $('#dmName').textContent = cur ? cur.name + (ro ? ' (read only)' : '') : 'No calc open';
-    $('#dmCount').textContent = state.open.length;
-    $('#statusLeft').textContent =
-      (cur ? cur.name + (ro ? ' (read only)' : '') : 'No calc open') + ' · ' + state.open.length + ' open';
-    dmBtn.classList.toggle('empty', !cur);
-    dmBtn.title = `Open calcs (${state.open.length})`;
-    if (!dmMenu.hidden) buildMenu();
+    // Where you are, in the toolbar while a calc is open: its project (a button back to the
+  // project's canvas) › the calc. The status bar says the same.
+  function renderCrumb() {
+    const cur = docOf(state.doc),
+      p = cur ? proj(cur.projectId) : proj(state.proj),
+      label = cur ? cur.name + (ro ? ' (read only)' : '') : '';
+    $('#crumb').hidden = !cur;
+    $('#crumbProj').textContent = p ? p.name : 'Canvas';
+    $('#crumbProj').title = `Back to the canvas of ${p ? p.name : 'this project'} (Esc)`;
+    $('#crumbCalc').textContent = label;
+    $('#crumbCalc').title = label;
+    // the canvas shows the chosen project, which may not be the open calc's
+    const shown = proj(state.proj),
+      n = shown ? docs.filter(d => d.projectId === shown.id).length : 0;
+    $('#statusLeft').textContent = cfg.statusText ? cfg.statusText(shown, label, n) : label;
   }
-  // The open-calcs menu: one entry per open calc, then Close calc and Close other calcs.
-  function buildMenu() {
-    let h = '<div class="dm-head">Open calcs</div>';
-    h +=
-      state.open
-        .map(id => {
-          const d = docOf(id),
-            p = proj(d.projectId),
-            i = d.info || {},
-            on = id === state.doc;
-          const flag = i.errors ? 'Has errors' : i.fails ? 'Checks fail' : '';
-          const elsewhere = on ? ro : lockedElsewhere(id);
-          return (
-            `<button class="dm-item${on ? ' on' : ''}" role="menuitemradio" aria-checked="${on}" data-id="${id}">` +
-            `<span class="dm-check">${on ? '✓' : ''}</span>` +
-            `<span class="dm-title"><b>${esc(d.name)}</b><span class="dm-proj">${esc(p ? p.name : '')}</span></span>` +
-            (elsewhere ? '<span class="dm-tag">editing in another window</span>' : '') +
-            (flag ? `<span class="tdot" title="${flag}"></span><span class="sr">${flag}</span>` : '') +
-            `</button>`
-          );
-        })
-        .join('') || '<div class="dm-head" style="font-weight:400">None</div>';
-    h += '<div class="dm-sep"></div>';
-    h += `<button class="dm-item" role="menuitem" data-act="close"${state.doc ? '' : ' disabled'}><span class="dm-check"></span>Close calc</button>`;
-    h += `<button class="dm-item" role="menuitem" data-act="others"${state.open.length > 1 ? '' : ' disabled'}><span class="dm-check"></span>Close other calcs</button>`;
-    dmMenu.innerHTML = h;
-  }
-  // Positions the menu under its button, kept inside the window.
-  function placeMenu() {
-    const r = dmBtn.getBoundingClientRect(),
-      w = dmMenu.offsetWidth;
-    dmMenu.style.top = r.bottom + 4 + 'px';
-    dmMenu.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
-  }
-  function showMenu(on, focusFirst) {
-    if (on) {
-      buildMenu();
-      dmMenu.hidden = false;
-      placeMenu();
-      if (focusFirst)
-        (dmMenu.querySelector('.dm-item.on') || dmMenu.querySelector('.dm-item:not(:disabled)'))?.focus();
-    } else dmMenu.hidden = true;
-    dmBtn.setAttribute('aria-expanded', String(on));
-  }
-  dmBtn.addEventListener('click', () => showMenu(dmMenu.hidden, false));
-  dmBtn.addEventListener('keydown', e => {
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      showMenu(true, true);
-    }
-  });
-  dmMenu.addEventListener('click', e => {
-    const b = e.target.closest('.dm-item');
-    if (!b || b.disabled) return;
-    showMenu(false);
-    if (b.dataset.id) {
-      if (b.dataset.id !== state.doc) open(b.dataset.id);
-      return;
-    }
-    if (b.dataset.act === 'close') closeTab(state.doc);
-    if (b.dataset.act === 'others') {
-      state.open = state.open.filter(x => x === state.doc);
-      persistState();
-      renderTabs();
-    }
-  });
-  dmMenu.addEventListener('keydown', e => {
-    const items = [...dmMenu.querySelectorAll('.dm-item:not(:disabled)')],
-      i = items.indexOf(document.activeElement);
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
-    }
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      showMenu(false);
-      dmBtn.focus();
-    }
-    if (e.key === 'Tab') showMenu(false);
-  });
-  document.addEventListener('pointerdown', e => {
-    if (!dmMenu.hidden && !e.target.closest('#dm')) showMenu(false);
-  });
-  window.addEventListener('resize', () => {
-    if (!dmMenu.hidden) placeMenu();
-  });
-  // One row in Recently deleted: what it was, when it was deleted, and Restore / Delete forever.
+    // One row in Recently deleted: what it was, when it was deleted, and Restore / Delete forever.
   function binItem(r) {
     const isProject = r.kind === 'project';
     const name = isProject ? r.name : r.doc.name;
     const what = isProject
       ? `Project with ${r.docs.length} calc${r.docs.length === 1 ? '' : 's'}`
       : `Calc from ${esc(r.projectName || 'a deleted project')}`;
-    return `<li class="it bin" data-id="${r.id}" data-kind="bin">
-      <div class="it-main static"><span class="it-name">${esc(name)}</span><span class="it-sub">${what}, deleted ${fmtDate(r.deleted)}</span></div>
-      <span class="it-acts"><button class="btn sm" data-act="restore">Restore</button><button class="ic danger" data-act="purge" aria-label="Delete forever" title="Delete forever">${ICONS.del}</button></span>
+    return `<li class="bin-row" data-id="${r.id}">
+      <span class="bin-what"><span class="bin-name">${esc(name)}</span><span class="bin-sub">${what}, deleted ${fmtDate(r.deleted)}</span></span>
+      <button class="btn sm" data-act="restore">Restore</button><button class="ic danger" data-act="purge" aria-label="Delete forever" title="Delete forever">${ICONS.del}</button>
     </li>`;
   }
-  function item(id, kind, name, sub, active, canCopy, isJob) {
-    const nameActs =
-      kind !== 'project'
-        ? `<button class="ic" data-act="rename" aria-label="Rename" title="Rename">${ICONS.edit}</button>`
-        : isJob
-          ? ''
-          : `<button class="ic" data-act="link" aria-label="Link to a job" title="Link to job…">${ICONS.link}</button><button class="ic" data-act="rename" aria-label="Rename" title="Rename">${ICONS.edit}</button>`;
-    return `<li class="it${active ? ' active' : ''}" data-id="${id}" data-kind="${kind}"${isJob ? ' data-job="1"' : ''}>
-      <button class="it-main" data-act="open"${active && kind === 'doc' ? ' aria-current="true"' : ''}><span class="it-name">${esc(name)}</span><span class="it-sub">${sub}</span></button>
-      <span class="it-acts">${nameActs}${canCopy ? `<button class="ic" data-act="copy" aria-label="Duplicate" title="Duplicate">${ICONS.copy}</button><button class="ic" data-act="move" aria-label="Move or copy to another project" title="Move or copy to another project" aria-haspopup="menu">${ICONS.move}</button>` : ''}<button class="ic danger" data-act="delete" aria-label="Delete" title="Delete">${ICONS.del}</button></span>
+  const binDlg = $('#binDlg');
+  function renderBin() {
+    $('#binList').innerHTML = bin.length ? bin.map(binItem).join('') : '<li class="bin-empty">Nothing has been deleted.</li>';
+    $('#binEmpty').disabled = !bin.length;
+  }
+  function openBin() {
+    renderBin();
+    binDlg.showModal();
+  }
+  binDlg.addEventListener('click', e => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const id = b.closest('.bin-row')?.dataset.id;
+    if (b.dataset.act === 'restore') restore(id);
+    if (b.dataset.act === 'purge') {
+      binDrop(id);
+      render();
+    }
+    if (b.dataset.act === 'empty') emptyBin();
+    if (b.dataset.act === 'close') binDlg.close();
+    renderBin();
+  });
+    // One project in the sidebar. A job's project takes its name from the job list, so it has no Rename.
+  function item(id, name, sub, active, isJob) {
+    const acts = isJob
+      ? ''
+      : `<button class="ic" data-act="link" aria-label="Link to a job" title="Link to job…">${ICONS.link}</button><button class="ic" data-act="rename" aria-label="Rename" title="Rename">${ICONS.edit}</button>`;
+    return `<li class="it${active ? ' active' : ''}" data-id="${id}" data-kind="project"${isJob ? ' data-job="1"' : ''}>
+      <button class="it-main" data-act="open"${active ? ' aria-current="true"' : ''}><span class="it-name">${esc(name)}</span><span class="it-sub">${sub}</span></button>
+      <span class="it-acts">${acts}<button class="ic danger" data-act="delete" aria-label="Delete" title="Delete">${ICONS.del}</button></span>
     </li>`;
   }
-  function updateTitle() {
+    function updateTitle() {
     const d = docOf(state.doc),
       p = d && proj(d.projectId);
     document.title = d ? `${d.name} – Calc pad` : 'Calc pad';
   }
 
-  /* ---- tabs ---- */
-  // Removes a calc from the open calcs (it stays in its project). Closing the current one
-  // opens the next calc along, or shows the 'No calc open' screen.
-  function closeTab(id) {
-    const i = state.open.indexOf(id);
-    if (i < 0) return;
-    if (id !== state.doc) {
-      state.open.splice(i, 1);
-      persistState();
-      renderTabs();
-      return;
-    }
-    saveNow();
-    release();
-    state.open.splice(i, 1);
-    const next = state.open[i] ?? state.open[i - 1];
-    persistState();
-    if (next) open(next);
-    else {
-      closeDoc();
-      render();
-    }
-  }
-  // Removes deleted calcs from the open calcs and says which calc to show next.
+  // Whether the calc being edited is among those deleted. It is closed, and the canvas shows.
   function forgetTabs(ids) {
-    const gone = new Set(ids),
-      i = state.open.indexOf(state.doc),
-      activeGone = gone.has(state.doc);
-    let next = null;
-    if (activeGone) {
-      const after = state.open.slice(i + 1).find(x => !gone.has(x)),
-        before = state.open
-          .slice(0, i)
-          .reverse()
-          .find(x => !gone.has(x));
-      next = after ?? before ?? null;
-    }
-    state.open = state.open.filter(x => !gone.has(x));
-    persistState();
-    return { activeGone, next };
+    return { activeGone: ids.includes(state.doc), next: null };
   }
-  /* ---- actions ---- */
-  function rename(id, name, kind = view === 'projects' ? 'project' : 'doc') {
+    /* ---- actions ---- */
+  function rename(id, name, kind) {
     if (!name) return;
     if (kind === 'project' && linked(proj(id))) return; // a job's name is changed on the Projects page
     if (kind === 'project')
@@ -11738,13 +11592,23 @@ const FHSidebar = (() => {
   }
   // Adds a project: a job from the shared list (or a new one), or a project kept only here
   async function newProject() {
+    const p = await pickProject('Add a project to ' + cfg.toolName);
+    if (!p) return;
+    state.proj = p.id;
+    persistState();
+    render();
+    cfg.onProjectPick && cfg.onProjectPick(p.id);
+  }
+  // Asks for a project from the job list (or one kept only here). A job already here gives its
+  // project; otherwise one is made. Resolves to the project, or null if cancelled.
+  async function pickProject(title) {
     const r = await WTP.pick({
-      title: 'Add a project to ' + cfg.toolName,
+      title,
       toolName: cfg.toolName,
       allowLocal: true,
       inTool: projects.filter(linked).map(p => p.pid)
     });
-    if (!r) return;
+    if (!r) return null;
     clearPristine();
     let p = r.local ? null : projects.find(x => linked(x) && WTP.resolve(x.pid) === r.id);
     if (!p) {
@@ -11755,10 +11619,7 @@ const FHSidebar = (() => {
           : { id: uid(), name: r.name, linkChecked: true, created: Date.now(), updated: Date.now() }
       );
     }
-    state.proj = p.id;
-    view = 'docs';
-    persistState();
-    render();
+    return p;
   }
   // Links a project kept only here to a job
   async function linkProject(id) {
@@ -11824,13 +11685,12 @@ const FHSidebar = (() => {
     if (text == null) d.data.text = cfg.onNew ? (cfg.onNew(d, p) ?? '') : '';
     writeDoc(d);
     state.proj = pid;
-    view = 'docs';
     open(d.id);
     if (text == null && cfg.onCreated) cfg.onCreated(d);
     return d;
   }
-  // Shows a calc: saves and unlocks the previous one, reads the latest stored copy, adds it to the
-  // open calcs, and takes the edit lock (or opens it read-only if another window has it).
+  // Shows a calc: saves and unlocks the previous one, reads the latest stored copy, and takes the
+  // edit lock (or opens it read-only if another window has it).
   function open(id) {
     if (!docOf(id)) return;
     if (id !== state.doc) {
@@ -11838,10 +11698,6 @@ const FHSidebar = (() => {
       release();
     }
     const d = upsert(docs, ls.get(dKey(id)) || docOf(id)); // latest copy, in case another window changed it
-    if (!state.open.includes(id)) {
-      const i = state.open.indexOf(state.doc);
-      state.open.splice(i >= 0 ? i + 1 : state.open.length, 0, id);
-    }
     state.doc = id;
     state.proj = d.projectId;
     persistState();
@@ -11883,6 +11739,7 @@ const FHSidebar = (() => {
     const d = docOf(id);
     if (!d) return;
     const others = projects.filter(p => p.id !== d.projectId).sort(byName);
+    btn = btn || document.body;
     const items = (verb, act) =>
       others.map(p => `<button class="dm-item" role="menuitem" data-mv="${act}" data-p="${p.id}"><span class="dm-title"><b>${esc(p.name)}</b></span></button>`).join('');
     moveMenu = document.createElement('div');
@@ -11907,10 +11764,10 @@ const FHSidebar = (() => {
       closeMoveMenu();
       let pid = b.dataset.p;
       if (pid === 'new') {
-        const name = await askName();
-        if (!name) return;
-        clearPristine();
-        pid = writeProject({ id: uid(), name, created: Date.now(), updated: Date.now() }).id;
+        const np = await pickProject(`${b.dataset.mv === 'move' ? 'Move' : 'Copy'} ${docOf(id)?.name || 'the calc'} to`);
+        if (!np) return;
+        pid = np.id;
+        if (pid === docOf(id)?.projectId) return;
       }
       if (b.dataset.mv === 'move') moveDoc(id, pid);
       else copyDoc(id, pid);
@@ -11973,7 +11830,7 @@ const FHSidebar = (() => {
       x.canvas = canvas ? { ...canvas } : undefined;
     });
     render();
-    renderTabs();
+    renderCrumb();
     if (!quiet)
       toast(`Moved ${d.name} to ${to.name}`, {
         label: 'Undo',
@@ -12162,7 +12019,7 @@ const FHSidebar = (() => {
       if (id === state.doc && old?.data?.text !== nd.data?.text && held !== id)
         cfg.onExternalChange && cfg.onExternalChange(nd);
       if (!renaming) render();
-      else renderTabs();
+      else renderCrumb();
       return;
     }
     if (k.startsWith('lock_')) {
@@ -12183,7 +12040,7 @@ const FHSidebar = (() => {
         toast(`The other window has closed ${d.name}, so you can edit it here now`);
       }
       if (!renaming) render();
-      else renderTabs();
+      else renderCrumb();
     }
   });
   document.addEventListener('visibilitychange', () => {
@@ -12205,18 +12062,9 @@ const FHSidebar = (() => {
   /* ---- sidebar events ---- */
   headEl.addEventListener('click', e => {
     const a = e.target.closest('[data-act]')?.dataset.act;
-    if (a === 'back') {
-      view = 'projects';
-      render();
-    }
     if (a === 'newProject') newProject();
-    if (a === 'newDoc') createDoc(null);
-    if (a === 'emptyBin') emptyBin();
   });
-  $('#btnBin').addEventListener('click', () => {
-    view = 'bin';
-    render();
-  });
+  $('#btnBin').addEventListener('click', openBin);
   listEl.addEventListener('click', e => {
     const btn = e.target.closest('[data-act]');
     const li = e.target.closest('.it');
@@ -12224,32 +12072,24 @@ const FHSidebar = (() => {
     const id = li.dataset.id,
       kind = li.dataset.kind,
       act = btn.dataset.act;
+    // Picking a project shows its canvas, from the editor too
     if (act === 'open') {
-      if (kind === 'project') {
-        state.proj = id;
-        view = projectsOnly() ? 'projects' : 'docs';
-        persistState();
-        render();
-      } else if (id !== state.doc) open(id);
-      else if (narrow()) setCollapsed(true);
+      state.proj = id;
+      persistState();
+      render();
+      if (narrow()) setCollapsed(true);
+      cfg.onProjectPick && cfg.onProjectPick(id);
     }
     if (act === 'rename') {
       renaming = id;
       render();
     }
     if (act === 'link') linkProject(id);
-    if (act === 'copy') duplicate(id);
-    if (act === 'move') openMoveMenu(id, btn);
     if (act === 'delete') remove(id, kind);
-    if (act === 'restore') restore(id);
-    if (act === 'purge') {
-      binDrop(id);
-      render();
-    }
   });
   listEl.addEventListener('dblclick', e => {
     const li = e.target.closest('.it');
-    if (li && li.dataset.kind !== 'bin' && !li.dataset.job && e.target.closest('.it-main')) {
+    if (li && !li.dataset.job && e.target.closest('.it-main')) {
       renaming = li.dataset.id;
       render();
     }
@@ -12299,7 +12139,6 @@ const FHSidebar = (() => {
       side.style.setProperty('--side-w', (state.width || 260) + 'px');
       setCollapsed(narrow() ? true : !!state.collapsed);
       if (!projects.length && cfg.onFirstRun) cfg.onFirstRun();
-      state.open = state.open.filter(id => docOf(id));
       // A link can name a calc to open (?doc=<id>) or a job to show (?job=<shared project id>,
       // from the Projects page)
       const params = new URLSearchParams(location.search),
@@ -12312,8 +12151,7 @@ const FHSidebar = (() => {
       }
       const jobProj = linkJob ? projects.find(x => linked(x) && WTP.resolve(x.pid) === WTP.resolve(linkJob)) : null;
       if (jobProj) {
-        state.proj = jobProj.id;
-        openedForJob = true; // the canvas shows it
+        state.proj = jobProj.id; // the canvas shows it
       }
       const d =
         docOf(linkDoc) ||
@@ -12321,7 +12159,8 @@ const FHSidebar = (() => {
         docOf(state.doc) ||
         docs.filter(x => x.projectId === state.proj).sort((a, b) => b.updated - a.updated)[0] ||
         [...docs].sort((a, b) => b.updated - a.updated)[0];
-      view = proj(state.proj) || (d && !d.none) ? 'docs' : 'projects';
+      if (!proj(state.proj) && d && !d.none) state.proj = d.projectId;
+      openedForDoc = !!docOf(linkDoc);
       if (d && !d.none) open(d.id);
       else closeDoc();
       render();
@@ -12353,7 +12192,7 @@ const FHSidebar = (() => {
           });
       }
       if (!renaming) render();
-      else renderTabs();
+      else renderCrumb();
     },
     canEdit() {
       return !!state.doc && held === state.doc;
@@ -12368,7 +12207,6 @@ const FHSidebar = (() => {
     showProject(pid) {
       if (!proj(pid)) return;
       state.proj = pid;
-      view = 'docs';
       persistState();
       render();
     },
@@ -12391,6 +12229,7 @@ const FHSidebar = (() => {
       render();
     },
     duplicateDoc: id => duplicate(id),
+    moveOrCopy: (id, anchor) => openMoveMenu(id, anchor),
     deleteItem: (kind, id) => remove(id, kind),
     subOf: d => docSub(d),
     confirm: (msg, okLabel) => confirmDialog(msg, okLabel),
@@ -12506,7 +12345,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 48;
+const APP_VERSION = 49;
 $('#appVersion').textContent = 'v' + APP_VERSION;
 $('#appVersion').title = 'Calc pad version ' + APP_VERSION;
 
@@ -12604,8 +12443,8 @@ const REF_SECTIONS = [
       TBL(
         ['Area', 'What it does'],
         [
-          ['Toolbar', 'Sidebar toggle, calc title, working selector, Open, Save, Print, Syntax, Outline, Reference and the open-calcs menu.'],
-          ['Sidebar', 'Projects and calcs. Back up and Restore are in the Settings menu (the gear in the toolbar). Drag its edge to resize (180 to 480 px); double-click the edge to reset to 260 px.'],
+          ['Toolbar', 'Sidebar toggle, where you are (project › calc), working selector, Open, Save, Print, Syntax, Outline and Reference. On the canvas only Open and Settings stay.'],
+          ['Sidebar', 'Projects; a project’s calcs are on its canvas. Back up and Restore are in the Settings menu (the gear in the toolbar). Drag its edge to resize (180 to 480 px); double-click the edge to reset to 260 px.'],
           ['Source pane (left)', 'Plain-text editor with syntax colouring and line numbers. Problem lines are tinted red.'],
           ['Calc sheet (right)', 'The A4 sheet: title block, then one row per statement in three columns: Ref, Calculations, Output.'],
           ['Syntax and Reference panels', 'Both cover the calc sheet while open. Syntax is a short summary; Reference is this full guide.'],
@@ -13475,25 +13314,22 @@ const REF_SECTIONS = [
     id: 'projects',
     title: 'Projects, calcs and the sidebar',
     blocks: [
-      P('Everything you write is kept automatically in this browser. Calcs are grouped into projects.'),
+      P('Everything you write is kept automatically in this browser. Calcs are grouped into projects. The sidebar lists the projects; a project’s calcs are on its canvas, which is the only place calcs are listed.'),
       H('The sidebar'),
       TBL(
         ['Item', 'Behaviour'],
         [
-          ['Projects view', 'Lists projects with their job number (or “No job no.”) and calc count. Click one to see its calcs, or with the canvas showing, to show that project there. **New project** opens the job list: see Jobs below.'],
-          ['Calcs view', 'Lists the calcs in one project. **Projects** goes back. **New calc** adds a calc from a template and opens it.'],
-          ['Calc entry', 'Shows the name and a grey line with its state: Open in another window, “@job is not N” (see Jobs), Errors, N checks fail or N checks pass, then its last-edited date.'],
-          ['Row actions', 'Appear when you hover or focus a row: Rename, Duplicate (calcs only, named “... copy”), Move or copy (calcs only) and Delete. A project with no job number also has **Link to job**; a job’s project has no Rename, since its name comes from the job list.'],
-          ['Move or copy', 'The folder button on a calc lists the other projects twice: under **Move to** to move the calc there, and under **Copy to** to put a copy there (same name, not opened). **New project…** in either list asks for a name and creates it. Only the calc’s project changes on a move, so it is safe while the calc is open, here or in another window. A message with **Undo** follows either.'],
+          ['Projects', 'Each project with its job number (or “No job no.”) and calc count. Click one to show its canvas, from the editor too. **New project** opens the job list: see Jobs below.'],
+          ['Row actions', 'Appear when you hover or focus a row: Delete, and for a project with no job number **Link to job** and Rename. A job’s project has no Rename, since its name comes from the job list.'],
           ['Rename', 'Pencil icon or double-click the name. Enter confirms, Escape cancels, clicking away confirms. An empty name is ignored.'],
-          ['Delete', 'Asks first. Deleting a project deletes all its calcs. It warns if any are open for editing in another window. The calc or project moves to Recently deleted, and a message with **Undo** stays up for about 9 seconds.'],
-          ['Recently deleted', 'In the Settings menu (the gear in the toolbar), shown once something has been deleted; it opens the list in the sidebar. Lists deleted calcs and projects with **Restore** and Delete forever, and **Empty** clears the list. Items are kept for 30 days, up to the latest 20, in this browser only, and are not included in a backup. A calc whose project was deleted too is restored into a new project of the same name.'],
+          ['Delete', 'Asks first. Deleting a project deletes all its calcs. It warns if any are open for editing in another window. The project moves to Recently deleted, and a message with **Undo** stays up for about 9 seconds.'],
           ['Toggle', 'The first toolbar button hides or shows the sidebar.'],
-          ['Resize', 'Drag the edge between 180 and 480 px. Double-click it to go back to 260 px.'],
-          ['Back up / Restore', 'See Saving, opening, backup and print.']
+          ['Resize', 'Drag the edge between 180 and 480 px. Double-click it to go back to 260 px.']
         ]
       ),
-      P('Projects and calcs are sorted by name, with numbers in order (C-2 before C-10). On a narrow screen the sidebar is a drawer that closes itself when you pick a calc.'),
+      P('Projects are sorted by name, with numbers in order (C-2 before C-10). On a narrow screen the sidebar is a drawer that closes itself when you pick a project.'),
+      H('Recently deleted'),
+      P('**Recently deleted** in the Settings menu (the gear), shown once something has been deleted, lists deleted calcs and projects with **Restore** and Delete forever; **Empty** clears the list. Items are kept for 30 days, up to the latest 20, in this browser only, and are not included in a backup. A restored calc goes back to its project’s canvas; one whose project was deleted too is restored into a new project of the same name.'),
       H('Jobs'),
       P('Projects come from the job list shared by every Work Tools app, so a job is set up once with its 6-digit number, name and client. **Projects page** in the Settings menu opens that list, where jobs are added, renamed, merged and deleted.'),
       UL([
@@ -13505,44 +13341,37 @@ const REF_SECTIONS = [
         'Projects from before the job list are linked once: to the job with the same name, or else to the ~@job~ all their calcs agree on. That number becomes a new job only when no job has a similar name, so a mistyped ~@job~ doesn’t add a duplicate.'
       ]),
       H('Canvas'),
-      P('The canvas shows the current project’s calcs as cards, each with its sheet on it, on a board you can zoom and move around. While the canvas shows, the sidebar lists the projects: click one to show it. While a calc is open, **‹ project name** in the toolbar, or Escape in the editor, goes to the canvas; the status bar says so. Calc pad starts on the canvas if that is where you were last. A link from the Projects page opens that job’s canvas.'),
+      P('A project’s canvas shows its calcs as cards, each with its sheet on it, on a board you can zoom and move around. Calc pad starts on the canvas of the project you used last; a link from the Projects page opens that job’s canvas.'),
       TBL(
         ['Do this', 'To'],
         [
           ['Scroll', 'Zoom in or out where the pointer is'],
           ['Drag empty space', 'Move around the board'],
           ['Drag a card’s title bar', 'Move the card. It snaps to the dot grid (hold Alt not to), and the card moved last is drawn on top. Cards it now overlaps move down'],
-          ['Double-click a card, or its **Edit** button', 'Open the calc in the editor. Escape there comes back, once anything open over the editor (find, autocomplete, the Syntax panel, a menu or dialog) is closed'],
+          ['Double-click a card, or its **Edit** button', 'Open the calc in the editor'],
           ['Double-click empty space, or **New calc**', 'A new calc in this project, opened in the editor'],
           ['**Whole** on a card', 'Show all of a calc longer than a page; **First page** cuts it at a page again'],
-          ['**⋯** on a card', 'Edit, Rename, Duplicate, Delete']
+          ['**⋯** on a card', 'Edit, Rename, Duplicate (named “... copy”), Move or copy, Delete']
         ]
       ),
       UL([
+        '**Move or copy…** lists the other projects twice: under **Move to** to move the calc there, and under **Copy to** to put a copy there. **New project…** in either list opens the job list. Only the calc’s project changes on a move, so it is safe while the calc is open, here or in another window. A message with **Undo** follows either.',
+        'Each card’s title bar shows the calc’s name and its state: Open in another window, “@job is not N” (see Jobs), Errors, N checks fail or N checks pass, then its last-edited date.',
         '**First page** and **Whole** in the toolbar set every card at once. **Tidy** lays the cards out in rows of three, after asking. **Fit** shows everything; the zoom buttons zoom by steps, and the percentage goes back to 100%.',
         'The find box shows the cards whose text matches and fades the rest; Enter brings the first into view.',
         'Keys on the board: F fits, 1 or 0 is 100%, + and − zoom, Enter opens the selected card and Escape clears the selection.',
-        'The sheets are drawn from each calc’s saved text with the working setting in use, so they follow edits made here or in another window. A card for a calc being edited in another window says so in its title bar.',
+        'The sheets are drawn from each calc’s saved text with the working setting in use, so they follow edits made here or in another window.',
         'Zoomed well out, a card’s title bar shows just the name, so it can still be grabbed.',
         'Where each card sits is saved with its calc, so it is kept in backups and shared by every window. The zoom and position of each project’s board is kept in this browser.',
-        'The canvas is not offered on a narrow screen. Printing from it prints the open calc.'
+        'On a narrow screen the cards stand in one column in name order and a tap opens one. That column isn’t saved, so a wider screen keeps its own layout.',
+        'The status bar shows the project and how many calcs it has. Printing from the canvas prints the calc open last.'
       ]),
+      H('In a calc'),
+      P('While a calc is open the toolbar shows where you are: the project, then the calc’s name (with “(read only)” when another window is editing it). Click the project, or press Escape in the editor, to go back to its canvas; the status bar says so. Escape first closes anything open over the editor: find, autocomplete, the Syntax or Reference panel, a menu or a dialog. Deleting or closing the open calc also goes back to the canvas.'),
       H('Calc names'),
       P('A calc is named from its ~@calc~ and ~@title~ (joined by a space) as you type them. Until a title exists it is named after the file it was opened from, or “Untitled calc”. Renaming it by hand stops the automatic naming for that calc.'),
       P('A new calc starts from this template, with your cursor after ~@title~:'),
       EX(['@project <project name>', '@title ', '@calc ', '@by ', '@checked', '@date <today, dd/mm/yyyy>', '@rev P01', '', '# ']),
-      H('Open calcs menu'),
-      P('The button at the right of the toolbar shows the current calc’s name (with “(read only)” when it is a read-only copy) and a count of the calcs open in this window. Open it to switch between them.'),
-      TBL(
-        ['Menu item', 'Behaviour'],
-        [
-          ['One line per open calc', 'Project name underneath, a tick on the current one, “editing in another window” if it is, and a red dot if it has errors or failing checks.'],
-          ['Close calc', 'Closes the current one and shows the next along (or the previous). Closing the last shows the “No calc open” screen with a New calc button.'],
-          ['Close other calcs', 'Closes all but the current one. Nothing is deleted.']
-        ]
-      ),
-      P('Keyboard: Down arrow on the button opens the menu, Up and Down move through it, Escape closes it and returns to the button.'),
-      P('Open calcs are per window, so two windows can have different sets open. A new window starts from the layout last used.'),
       H('First run'),
       P('The first time Calc pad opens in a browser it makes a project called My calcs holding the example calc. That starter project is replaced if you restore a backup before changing anything else.')
     ]
@@ -13641,10 +13470,9 @@ const REF_SECTIONS = [
           ['Ctrl+Shift+S', 'Save the plain-text source'],
           ['Ctrl+O (Cmd+O)', 'Open a file'],
           ['Tab', 'Insert two spaces (it does not move focus)'],
-          ['Escape', 'In the editor: go to the project’s canvas (on a narrow screen: leave the editor). With the Syntax panel open: close it. In the Reference panel or a menu: close it. While renaming: cancel'],
+          ['Escape', 'In the editor: go to the project’s canvas. With the Syntax panel open: close it. In the Reference panel or a menu: close it. While renaming: cancel'],
           ['Enter', 'Confirm a rename. On the canvas: open the selected calc'],
           ['F, 1, +, − (on the canvas)', 'Fit, zoom to 100%, zoom in, zoom out'],
-          ['Down arrow on the open-calcs button', 'Open the menu. Up and Down then move through it'],
           ['Ctrl+Z / Ctrl+Y', 'Undo and redo, as in any text box. Insertions made by the editor and by this reference are part of the undo history']
         ]
       ),
@@ -13671,7 +13499,7 @@ const REF_SECTIONS = [
         ]
       ),
       H('Narrow screens'),
-      P('Below 820 px wide the toolbar shows Source and Calc tabs. Only one pane is visible at a time, and the sidebar is a drawer over the page. Clicking a row on the sheet switches to the source at that line. The source text is set to 16 px so phones don’t zoom in when you tap it. In this reference, Insert on a narrow screen puts the text in the source and closes the panel.'),
+      P('Below 820 px wide the canvas shows its cards in one column, and a tap opens one. In a calc the toolbar shows Source and Calc tabs, only one pane is visible at a time, and the project button goes back to the canvas. The sidebar is a drawer over the page. Clicking a row on the sheet switches to the source at that line. The source text is set to 16 px so phones don’t zoom in when you tap it. In this reference, Insert on a narrow screen puts the text in the source and closes the panel.'),
       H('This reference'),
       UL([
         'It covers the sheet pane and leaves the source editor visible, so you can read and insert side by side.',
@@ -13763,7 +13591,7 @@ const REF_SECTIONS = [
           ['~calcpad_lock_<id>~', 'Which window is editing that calc, and when it last said so'],
           ['~calcpad_prefs~', 'Sidebar width, collapsed state and the last layout (seeds new windows)'],
           ['~calcpad.sub~', 'Working display choice'],
-          ['~calcpad_win~ (session storage)', 'This window’s open calcs and current calc']
+          ['~calcpad_win~ (session storage)', 'This window’s current project and calc']
         ]
       ),
       P('Calcs from the older single-calc version, and from the earlier single-list storage format, are brought across the first time the app opens.'),
@@ -15232,11 +15060,11 @@ new ResizeObserver(fitHL).observe(ta);
 // The project's calcs as cards showing their sheets, on the Work Tools canvas block. Where a
 // card sits is kept on its calc: doc.canvas = {x, y, z}. Each project's camera is kept in this browser.
 const CanvasView = (() => {
-  // The canvas: one project's calcs, each card showing the calc's sheet. The project is the
-  // one chosen in the sidebar. Layout, pan and zoom, Tidy, Fit and the rest come from the
-  // Work Tools canvas block; this part supplies the calcs and draws their sheets.
-  const pane = $('#cvPane'),
-    ON_KEY = 'calcpad.canvas.on';
+  // The canvas: one project's calcs, each card showing the calc's sheet. It is the only place
+  // calcs are listed: the sidebar lists projects, and picking one shows its canvas. Layout, pan
+  // and zoom, Tidy, Fit and the rest come from the Work Tools canvas block; this part supplies
+  // the calcs and draws their sheets.
+  const pane = $('#cvPane');
   let on = false,
     shownPid = null,
     lastActiveId = null,
@@ -15266,6 +15094,25 @@ const CanvasView = (() => {
       style = 'width:54rem';
     }
     body.innerHTML = `<div class="paper cv-paper" style="${style}">${html}</div>`;
+    if (column()) reflowSoon(); // on a phone the cards below move to fit this one's height
+  }
+  // On a phone the cards stand in one column in name order, each below the last. That layout
+  // isn't saved, so on a wider screen the cards keep the places they were given there.
+  const column = () => narrow();
+  function columnPlaces(list) {
+    const out = new Map();
+    let y = 0;
+    for (const d of list) {
+      out.set(d.id, { x: 0, y });
+      const el = pane.querySelector(`.wtc-card[data-id="${CSS.escape(d.id)}"]`);
+      y += (el ? el.offsetHeight : 700) + 32;
+    }
+    return out;
+  }
+  let reflowTimer = 0;
+  function reflowSoon() {
+    clearTimeout(reflowTimer);
+    reflowTimer = setTimeout(refresh, 120);
   }
 
   const cv = WorkToolsCanvas.create({
@@ -15275,13 +15122,14 @@ const CanvasView = (() => {
     pages: true,
     placeholder: { w: 864, h: 600 },
     draw,
-    place: (id, pos) => FHSidebar.placeDoc(id, pos),
+    place: (id, pos) => column() || FHSidebar.placeDoc(id, pos),
     open: id => edit(id),
     openLabel: 'Edit',
     menu: id => [
       ['Edit', () => edit(id)],
       ['Rename…', () => FHSidebar.renameItem('doc', id)],
       ['Duplicate', () => FHSidebar.duplicateDoc(id)],
+      ['Move or copy…', () => FHSidebar.moveOrCopy(id, pane.querySelector(`.wtc-card[data-id="${CSS.escape(id)}"] .wtc-menu-btn`))],
       null,
       ['Delete…', () => FHSidebar.deleteItem('doc', id)]
     ],
@@ -15306,8 +15154,8 @@ const CanvasView = (() => {
     !findBar.hidden ||
     !!unitMenu ||
     (typeof inputEditing !== 'undefined' && !!inputEditing);
+  // Esc in the editor and the hint in the status bar; the breadcrumb's project button is the way back
   const back = WorkToolsCanvas.back({
-    button: $('#btnBack'),
     hint: $('#backHint'),
     busy: somethingOpen,
     ignore: '.side',
@@ -15324,15 +15172,16 @@ const CanvasView = (() => {
       proj = projects.find(p => p.id === pid) || null;
     shownPid = proj ? proj.id : null;
     const active = FHSidebar.getActiveDoc();
+    const list = proj
+      ? docs.filter(d => d.projectId === proj.id).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }))
+      : [];
+    const col = column() ? columnPlaces(list) : null;
     const items = proj
-      ? docs
-          .filter(d => d.projectId === proj.id)
-          .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }))
-          .map(d => ({
+      ? list.map(d => ({
             id: d.id,
             name: d.name,
             sub: FHSidebar.subOf(d),
-            pos: d.canvas,
+            pos: col ? col.get(d.id) : d.canvas,
             rev: sheetKey(d),
             active: !!active && active.id === d.id
           }))
@@ -15354,10 +15203,9 @@ const CanvasView = (() => {
 
   /* ---- In and out of the editor ---- */
   function setOn(next) {
-    if (next && narrow()) next = false; // a phone-width window has no room for the canvas
+    if (!next && !FHSidebar.getActiveDoc()) next = true; // there is no editor without a calc
     if (next === on) return;
     on = next;
-    store.set(ON_KEY, on ? '1' : '');
     if (on) {
       saveNow(); // typing still waiting on the autosave timer, so the card is current
       if (typeof inputEditing !== 'undefined' && inputEditing) finishInputEdit(true);
@@ -15371,12 +15219,8 @@ const CanvasView = (() => {
     } else {
       cv.saveCam();
       document.body.classList.remove('canvas-mode');
-      const p = FHSidebar.list().projects.find(x => x.id === FHSidebar.activeProjectId());
-      if (narrow()) back.canvas();
-      else back.editing(p ? p.name : '');
-      // The sidebar listed only the projects while the canvas showed; now it shows this project's calcs
-      if (p) FHSidebar.showProject(p.id);
-      else FHSidebar.refresh();
+      back.editing('');
+      FHSidebar.refresh();
       requestAnimationFrame(() => {
         fitHL();
         layoutChanged();
@@ -15402,12 +15246,23 @@ const CanvasView = (() => {
     if (!narrow()) ta.focus();
   }
   addEventListener('pagehide', () => cv.saveCam());
-  matchMedia('(max-width: 820px)').addEventListener('change', e => {
-    if (e.matches) {
-      if (on) setOn(false);
-      back.canvas();
-    }
+  // Between phone and wider layouts the cards change places, so the view fits them again
+  matchMedia('(max-width: 820px)').addEventListener('change', () => {
+    if (!on) return;
+    refresh();
+    setTimeout(() => cv.fit(false), 200);
   });
+  // On a phone a tap on a card opens it (double-tapping is awkward there)
+  pane.addEventListener('click', e => {
+    if (!narrow() || e.target.closest('button, input, a')) return;
+    const card = e.target.closest('.wtc-card');
+    if (card) edit(card.dataset.id);
+  });
+  // Tapping the canvas closes the sidebar drawer, as tapping the editor does
+  pane.addEventListener('pointerdown', () => {
+    if (narrow() && !$('#shell').classList.contains('collapsed')) $('#btnSide').click();
+  });
+  $('#crumbProj').addEventListener('click', () => setOn(true));
 
   // Pictures that were still loading when a sheet was drawn: draw those sheets again
   function imagesArrived() {
@@ -15420,13 +15275,10 @@ const CanvasView = (() => {
     refresh,
     isOn,
     show: () => setOn(true),
-    // Starts on the canvas if that is where this browser was last, or a job link asked for it
-    start(wantCanvas) {
-      if (wantCanvas || store.get(ON_KEY) === '1') setOn(true);
-      else if (!narrow()) {
-        const p = FHSidebar.list().projects.find(x => x.id === FHSidebar.activeProjectId());
-        back.editing(p ? p.name : '');
-      }
+    // Starts on the current project's canvas, unless a link named a calc to open
+    start(forDoc) {
+      if (forDoc && FHSidebar.getActiveDoc()) back.editing('');
+      else setOn(true);
     },
     imagesArrived
   };
@@ -15437,7 +15289,15 @@ if (LIVE) startLive();
 else FHSidebar.init({
   storageKey: 'calcpad',
   toolName: 'Calc pad',
-  projectsOnly: () => CanvasView.isOn(),
+  // Picking a project in the sidebar shows its canvas, from the editor too
+  onProjectPick() {
+    CanvasView.show();
+  },
+  // The status bar: the project and its calc count on the canvas, the calc in the editor
+  statusText(p, calc, n) {
+    if (CanvasView.isOn()) return p ? `${p.name} · ${n} calc${n === 1 ? '' : 's'}` : 'No project chosen';
+    return calc;
+  },
   openJob: 'calc_pad.html?job={id}',
   docNoun: ['calc', 'calcs'],
   // A project's job number when first linking it: the @job its calcs agree on
@@ -15466,10 +15326,12 @@ else FHSidebar.init({
     if (p?.pid && p.jobNo && job && job !== p.jobNo)
       toast(`This calc says @job ${job}, but its project is job ${p.jobNo}. Check which is right.`);
   },
+  // With no calc open the canvas shows: there's no editor without a calc
   onDocumentClose() {
     ta.value = '';
     update();
     showNoDoc(true);
+    CanvasView.show();
   },
   onReadOnly(on, msg) {
     readOnlyCopy = on;
@@ -15507,7 +15369,7 @@ else FHSidebar.init({
     return `@project ${p?.name || ''}\n@title \n${job}@calc \n@by \n@checked\n@date ${new Date().toLocaleDateString('en-GB')}\n@rev P01\n\n# `;
   }
 });
-if (!LIVE) CanvasView.start(openedForJob);
+if (!LIVE) CanvasView.start(openedForDoc);
 $('#btnTakeOver').addEventListener('click', () => FHSidebar.takeOver());
 main.addEventListener('pointerdown', () => {
   if (narrow() && !$('#shell').classList.contains('collapsed')) $('#btnSide').click();
