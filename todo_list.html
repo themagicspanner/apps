@@ -4178,18 +4178,16 @@ function jobNoEl(p) {
   return el;
 }
 
-// First sight of a Todo project: link it by 6-digit job number, then by name
+// First sight of a Todo project: link it by its 6-digit job number (never by name alone)
 function linkExistingProjects() {
   let changed = false;
   projects.forEach(p => {
     if (p.pid || p.linkChecked) return;
     p.linkChecked = true; changed = true;
-    // an existing job with this number, then one with this name; a new job is made from
-    // the number only when no job has a similar name (so a mistyped number can't add a duplicate)
+    // an existing job with this number; a new job is made from the number only when
+    // no job has a similar name (so a mistyped number can't add a duplicate)
     const no = String(p.number || '').replace(/\s+/g, '');
-    const key = String(p.name || '').trim().toLowerCase();
     let shared = WTP.isJobNo(no) ? WTP.findByJobNo(no) : null;
-    if (!shared && key) shared = WTP.list().find(x => x.name.trim().toLowerCase() === key) || null;
     if (!shared && WTP.isJobNo(no) && !WTP.validate({ jobNo: no, name: p.name }).similar.length) {
       try { shared = WTP.create({ jobNo: no, name: p.name }); } catch (e) { shared = null; }
     }
@@ -4197,8 +4195,8 @@ function linkExistingProjects() {
   });
   return changed;
 }
-// Copy job number and name from the shared list; follow merges, and fold two
-// Todo projects that now point at the same job into one
+// Copy job number and name from the shared list, and follow merges. Two Todo
+// projects on the same job stay separate: they are never folded together.
 function syncSharedProjects() {
   let changed = false;
   projects.forEach(p => {
@@ -4212,18 +4210,6 @@ function syncSharedProjects() {
     if (r && r !== p.pid) { p.pid = r; changed = true; }
     const sh = r ? WTP.get(r) : null;
     if (sh && (p.name !== sh.name || p.number !== sh.jobNo)) { p.name = sh.name; p.number = sh.jobNo; changed = true; }
-  });
-  const first = {};
-  projects.slice().forEach(p => {
-    if (!p.pid) return;
-    const keep = first[p.pid];
-    if (!keep) { first[p.pid] = p; return; }
-    items.forEach(it => { if (it.projectId === p.id) it.projectId = keep.id; });
-    keep.subProjects = (keep.subProjects || []).concat(p.subProjects || []);
-    if (p.phasesEnabled) keep.phasesEnabled = true;
-    projects = projects.filter(x => x !== p);
-    if (projectFilter === p.id) projectFilter = keep.id;
-    changed = true;
   });
   return changed;
 }
@@ -4268,6 +4254,10 @@ async function linkProjectFlow(projId) {
   const r = await WTP.pick({ title: 'Link “' + p.name + '” to a job', toolName: 'Todo', search: p.name,
     inTool: projects.filter(isLinked).map(x => x.pid) });
   if (!r || r.local) return;
+  const other = projects.find(x => x !== p && x.pid && WTP.resolve(x.pid) === r.id);
+  const sh = WTP.get(r.id);
+  if (other && !confirm('\u201c' + other.name + '\u201d is already linked to job ' + (sh ? sh.jobNo : '') +
+      '. Link \u201c' + p.name + '\u201d to it as well? The two projects stay separate.')) return;
   p.pid = r.id; p.linkChecked = true;
   syncSharedProjects();
   save(); render();
