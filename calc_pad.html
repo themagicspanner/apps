@@ -4006,11 +4006,6 @@ sup {
 /* ---------- canvas ----------
    Every calc as a card showing its sheet, on a zoomable, pannable canvas, as in the Markdown
    editor. --cv-ts grows as the canvas zooms out, so titles stay readable. */
-.view-seg button {
-  min-height: 24px;
-  padding: 1px 12px;
-  font-size: var(--sp-size-tiny);
-}
 body.live .view-seg {
   display: none;
 }
@@ -11138,7 +11133,14 @@ const FHSidebar = (() => {
     if (rec.kind === 'project') {
       if (!proj(rec.project.id)) writeProject(rec.project);
       rec.docs.forEach(d => {
-        if (!docOf(d.id)) writeDoc(d);
+        // A project whose calcs were put into another one takes them back, as they are now.
+        if (docOf(d.id)) {
+          if (rec.merged)
+            updateDoc(d.id, x => {
+              x.projectId = rec.project.id;
+              x.canvas = d.canvas;
+            });
+        } else writeDoc(d);
       });
       binDrop(id);
       view = 'projects';
@@ -11261,11 +11263,30 @@ const FHSidebar = (() => {
       if (!p.pid) continue;
       const keep = first[p.pid];
       if (!keep) { first[p.pid] = p; continue; }
-      docs.filter(d => d.projectId === p.id).forEach(d => updateDoc(d.id, x => { x.projectId = keep.id; }));
-      ls.del(pKey(p.id));
-      projects = projects.filter(x => x.id !== p.id);
-      if (state.proj === p.id) state.proj = keep.id;
+      foldInto(p, keep, `Two projects here were job ${keep.jobNo} ${keep.name}, so their calcs are now in one`);
     }
+  }
+  // Puts one project's calcs into another and moves the emptied project to Recently deleted,
+  // so Undo (or Restore) puts it back with its calcs in it. Used when two projects here turn out
+  // to be the same job. The copy kept there has no job link, so restoring it doesn't fold it
+  // straight back in.
+  function foldInto(p, keep, msg) {
+    const ds = docs.filter(d => d.projectId === p.id);
+    const kept = binAdd({
+      id: uid(),
+      kind: 'project',
+      merged: true,
+      deleted: Date.now(),
+      name: p.name,
+      project: { ...(ls.get(pKey(p.id)) || p), pid: undefined, jobNo: undefined, linkChecked: true },
+      docs: ds.map(d => ls.get(dKey(d.id)) || d)
+    });
+    ds.forEach(d => updateDoc(d.id, x => { x.projectId = keep.id; }));
+    ls.del(pKey(p.id));
+    projects = projects.filter(x => x.id !== p.id);
+    if (state.proj === p.id) state.proj = keep.id;
+    persistState();
+    afterDelete(msg, kept);
   }
   // Tells the Projects page which jobs this tool uses, and which projects have no job
   function reportUsage() {
@@ -11752,6 +11773,20 @@ const FHSidebar = (() => {
     if (!r || r.local) return;
     const sh = WTP.get(r.id);
     if (!sh) return;
+    // The job may already be a project here: then this project's calcs join it, after asking.
+    const other = projects.find(x => x.id !== id && linked(x) && WTP.resolve(x.pid) === sh.id);
+    if (other) {
+      const ok = await confirmDialog(
+        `${sh.jobNo} ${sh.name} is already a project in ${cfg.toolName}. Put the calcs of ${p.name} into it? ${p.name} moves to Recently deleted, where you can restore it.`,
+        'Merge'
+      );
+      if (!ok) return;
+      foldInto(p, other, `Put the calcs of ${p.name} into ${sh.jobNo} ${sh.name}`);
+      state.proj = other.id;
+      persistState();
+      render();
+      return;
+    }
     updateProject(id, x => {
       Object.assign(x, { pid: sh.id, jobNo: sh.jobNo, name: sh.name, linkChecked: true, updated: Date.now() });
     });
@@ -11933,9 +11968,9 @@ const FHSidebar = (() => {
     clearPristine();
     updateDoc(id, x => {
       x.projectId = pid;
-      // A calc dragged into another project on the canvas lands where it was let go; one moved
-      // from the sidebar joins the end of the row there.
-      x.canvas = canvas ? { x: Math.round(canvas.x), y: Math.round(canvas.y) } : undefined;
+      // A calc moved to another project joins the end of the row on that project's canvas;
+      // Undo puts it back where it was.
+      x.canvas = canvas ? { ...canvas } : undefined;
     });
     render();
     renderTabs();
@@ -12338,29 +12373,15 @@ const FHSidebar = (() => {
       render();
     },
     openDoc: id => open(id),
-    // Where a calc sits inside its project, and a project on the all-projects canvas. Only the
-    // place changes, so this is safe while the calc is open in another window.
+    // Where a calc's card sits on its project's canvas. Only the place changes, so this is safe
+    // while the calc is open in another window.
     placeDoc(id, xy) {
       updateDoc(id, x => {
         x.canvas = { x: Math.round(xy.x), y: Math.round(xy.y) };
-      });
-    },
-    placeProject(id, xy) {
-      updateProject(id, x => {
-        x.canvas = { x: Math.round(xy.x), y: Math.round(xy.y) };
+        if (Number.isFinite(xy.z)) x.canvas.z = xy.z; // the card moved last is drawn on top
       });
     },
     newDoc: (pid, xy) => createDoc(null, { projectId: pid, canvas: xy }),
-    async newProject(xy) {
-      const name = await askName();
-      if (!name) return null;
-      clearPristine();
-      const p = writeProject({ id: uid(), name, created: Date.now(), updated: Date.now() });
-      if (xy) p.canvas = { x: Math.round(xy.x), y: Math.round(xy.y) };
-      writeProject(p);
-      render();
-      return p;
-    },
     async renameItem(kind, id) {
       const cur = kind === 'project' ? proj(id) : docOf(id);
       if (!cur) return;
@@ -12371,9 +12392,7 @@ const FHSidebar = (() => {
     },
     duplicateDoc: id => duplicate(id),
     deleteItem: (kind, id) => remove(id, kind),
-    moveDocTo: (id, pid, xy) => moveDoc(id, pid, false, xy),
     subOf: d => docSub(d),
-    lockedElsewhere: id => lockedElsewhere(id),
     confirm: (msg, okLabel) => confirmDialog(msg, okLabel),
     refresh() {
       render();
@@ -12407,12 +12426,15 @@ const FHSidebar = (() => {
       const stamp = v => (Number.isFinite(v) ? v : Date.now());
       const count = v => (Number.isInteger(v) && v >= 0 ? v : 0);
       // A place on the canvas, kept only when it is two finite numbers.
-      const place = v => (v && Number.isFinite(v.x) && Number.isFinite(v.y) ? { canvas: { x: Math.round(v.x), y: Math.round(v.y) } } : {});
+      const place = v =>
+        v && Number.isFinite(v.x) && Number.isFinite(v.y)
+          ? { canvas: { x: Math.round(v.x), y: Math.round(v.y), ...(Number.isFinite(v.z) ? { z: Math.round(v.z) } : {}) } }
+          : {};
       const cleanProject = p => {
         const id = cleanId(p?.id);
         if (!id) return null;
         const job = WTP.isJobNo(p.jobNo) ? { pid: cleanId(p.pid) || undefined, jobNo: String(p.jobNo).replace(/\s+/g, '') } : {};
-        return { id, name: text(p.name, 200) || 'Project', created: stamp(p.created), updated: stamp(p.updated), linkChecked: p.linkChecked === true, ...job, ...place(p.canvas) };
+        return { id, name: text(p.name, 200) || 'Project', created: stamp(p.created), updated: stamp(p.updated), linkChecked: p.linkChecked === true, ...job };
       };
       const cleanDoc = d => {
         const id = cleanId(d?.id),
@@ -12484,7 +12506,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 47;
+const APP_VERSION = 48;
 $('#appVersion').textContent = 'v' + APP_VERSION;
 $('#appVersion').title = 'Calc pad version ' + APP_VERSION;
 
@@ -13458,10 +13480,10 @@ const REF_SECTIONS = [
       TBL(
         ['Item', 'Behaviour'],
         [
-          ['Projects view', 'Lists projects with their calc counts. Click one to see its calcs. **New project** adds one called New project and opens its name for typing.'],
+          ['Projects view', 'Lists projects with their job number (or “No job no.”) and calc count. Click one to see its calcs, or with the canvas showing, to show that project there. **New project** opens the job list: see Jobs below.'],
           ['Calcs view', 'Lists the calcs in one project. **Projects** goes back. **New calc** adds a calc from a template and opens it.'],
-          ['Calc entry', 'Shows the name and a grey line with its state: Open in another window, Errors, N checks fail or N checks pass, then its last-edited date.'],
-          ['Row actions', 'Appear when you hover or focus a row: Rename, Duplicate (calcs only, named “... copy”), Move or copy (calcs only) and Delete.'],
+          ['Calc entry', 'Shows the name and a grey line with its state: Open in another window, “@job is not N” (see Jobs), Errors, N checks fail or N checks pass, then its last-edited date.'],
+          ['Row actions', 'Appear when you hover or focus a row: Rename, Duplicate (calcs only, named “... copy”), Move or copy (calcs only) and Delete. A project with no job number also has **Link to job**; a job’s project has no Rename, since its name comes from the job list.'],
           ['Move or copy', 'The folder button on a calc lists the other projects twice: under **Move to** to move the calc there, and under **Copy to** to put a copy there (same name, not opened). **New project…** in either list asks for a name and creates it. Only the calc’s project changes on a move, so it is safe while the calc is open, here or in another window. A message with **Undo** follows either.'],
           ['Rename', 'Pencil icon or double-click the name. Enter confirms, Escape cancels, clicking away confirms. An empty name is ignored.'],
           ['Delete', 'Asks first. Deleting a project deletes all its calcs. It warns if any are open for editing in another window. The calc or project moves to Recently deleted, and a message with **Undo** stays up for about 9 seconds.'],
@@ -13472,29 +13494,37 @@ const REF_SECTIONS = [
         ]
       ),
       P('Projects and calcs are sorted by name, with numbers in order (C-2 before C-10). On a narrow screen the sidebar is a drawer that closes itself when you pick a calc.'),
+      H('Jobs'),
+      P('Projects come from the job list shared by every Work Tools app, so a job is set up once with its 6-digit number, name and client. **Projects page** in the Settings menu opens that list, where jobs are added, renamed, merged and deleted.'),
+      UL([
+        '**New project** opens the job list: pick a job, add a new one with **New project…**, or choose **No job number…** for a project kept only in Calc pad. A job already in Calc pad is tagged “in Calc pad”, and picking it opens that project.',
+        'A job’s project shows its number in the sidebar and takes its name from the job list, so a rename on the Projects page shows here straight away. It is renamed there, not here.',
+        '**Link to job** on a project with no job number gives it one. If that job is already a project here, Calc pad asks before putting the calcs together; the emptied project goes to Recently deleted, and Undo or Restore takes its calcs back.',
+        'A new calc in a job’s project starts with ~@job~ filled in. A calc whose ~@job~ differs from its project’s job number says “@job is not N” in the sidebar and when it is opened. Its text is never changed for you.',
+        'Deleting a project here leaves the job on the Projects page. A job used by any app can’t be deleted there.',
+        'Projects from before the job list are linked once: to the job with the same name, or else to the ~@job~ all their calcs agree on. That number becomes a new job only when no job has a similar name, so a mistyped ~@job~ doesn’t add a duplicate.'
+      ]),
       H('Canvas'),
-      P('**Canvas**, beside **Calc** at the left of the toolbar, shows every calc as a card with its sheet on it, laid out on a board you can zoom and move around. **Calc** goes back to the open calc’s source and sheet. Calc pad starts in whichever of the two you used last.'),
+      P('The canvas shows the current project’s calcs as cards, each with its sheet on it, on a board you can zoom and move around. While the canvas shows, the sidebar lists the projects: click one to show it. While a calc is open, **‹ project name** in the toolbar, or Escape in the editor, goes to the canvas; the status bar says so. Calc pad starts on the canvas if that is where you were last. A link from the Projects page opens that job’s canvas.'),
       TBL(
         ['Do this', 'To'],
         [
           ['Scroll', 'Zoom in or out where the pointer is'],
           ['Drag empty space', 'Move around the board'],
-          ['Drag a card’s title bar', 'Move the calc on the board. Let go over another project’s frame to move the calc into that project, with Undo on the message'],
-          ['Drag a project’s name', 'Move the whole project, with all projects shown'],
-          ['Double-click a card, or its **Edit** button', 'Open the calc in the editor. Escape in the editor comes back to the board, once anything open over the editor (find, autocomplete, the Syntax panel) is closed'],
-          ['Double-click empty space', 'Inside a project’s frame: a new calc there, opened in the editor. Outside every frame: a new project there, after asking its name'],
-          ['Double-click a project’s name', 'Show that project on its own'],
-          ['**⋯** on a card', 'Edit, Rename, Duplicate, Delete'],
-          ['**⋯** on a project', 'New calc, Rename, Open on its own, Delete']
+          ['Drag a card’s title bar', 'Move the card. It snaps to the dot grid (hold Alt not to), and the card moved last is drawn on top. Cards it now overlaps move down'],
+          ['Double-click a card, or its **Edit** button', 'Open the calc in the editor. Escape there comes back, once anything open over the editor (find, autocomplete, the Syntax panel, a menu or dialog) is closed'],
+          ['Double-click empty space, or **New calc**', 'A new calc in this project, opened in the editor'],
+          ['**Whole** on a card', 'Show all of a calc longer than a page; **First page** cuts it at a page again'],
+          ['**⋯** on a card', 'Edit, Rename, Duplicate, Delete']
         ]
       ),
       UL([
-        '**This project** shows the current project’s calcs; **All projects** puts each project in a frame of its own. Picking a calc or project in the sidebar brings it into view.',
-        '**Arrange** lines the calcs (or, with all projects shown, the projects) up in one row, after asking. **Fit all** fits everything in view; the zoom buttons zoom by steps, and the percentage goes back to 100%.',
-        'Keys on the board: F fits all, 1 or 0 is 100%, + and − zoom, A switches between this project and all projects, Enter opens the selected card and Escape clears the selection.',
+        '**First page** and **Whole** in the toolbar set every card at once. **Tidy** lays the cards out in rows of three, after asking. **Fit** shows everything; the zoom buttons zoom by steps, and the percentage goes back to 100%.',
+        'The find box shows the cards whose text matches and fades the rest; Enter brings the first into view.',
+        'Keys on the board: F fits, 1 or 0 is 100%, + and − zoom, Enter opens the selected card and Escape clears the selection.',
         'The sheets are drawn from each calc’s saved text with the working setting in use, so they follow edits made here or in another window. A card for a calc being edited in another window says so in its title bar.',
         'Zoomed well out, a card’s title bar shows just the name, so it can still be grabbed.',
-        'Where each calc and project sits is saved with it, so it is kept in backups and shared by every window. The zoom and position of each board is kept in this browser.',
+        'Where each card sits is saved with its calc, so it is kept in backups and shared by every window. The zoom and position of each project’s board is kept in this browser.',
         'The canvas is not offered on a narrow screen. Printing from it prints the open calc.'
       ]),
       H('Calc names'),
@@ -13611,9 +13641,9 @@ const REF_SECTIONS = [
           ['Ctrl+Shift+S', 'Save the plain-text source'],
           ['Ctrl+O (Cmd+O)', 'Open a file'],
           ['Tab', 'Insert two spaces (it does not move focus)'],
-          ['Escape', 'In the editor: leave it, or go back to the canvas if you came from there. With the Syntax panel open: close it. In the Reference panel or a menu: close it. While renaming: cancel'],
+          ['Escape', 'In the editor: go to the project’s canvas (on a narrow screen: leave the editor). With the Syntax panel open: close it. In the Reference panel or a menu: close it. While renaming: cancel'],
           ['Enter', 'Confirm a rename. On the canvas: open the selected calc'],
-          ['F, 1, +, −, A (on the canvas)', 'Fit all, zoom to 100%, zoom in, zoom out, switch between this project and all projects'],
+          ['F, 1, +, − (on the canvas)', 'Fit, zoom to 100%, zoom in, zoom out'],
           ['Down arrow on the open-calcs button', 'Open the menu. Up and Down then move through it'],
           ['Ctrl+Z / Ctrl+Y', 'Undo and redo, as in any text box. Insertions made by the editor and by this reference are part of the undo history']
         ]
@@ -15199,13 +15229,8 @@ new ResizeObserver(fitHL).observe(ta);
 /* =====================================================================
    Canvas view
    ===================================================================== */
-// Every calc as a card showing its sheet, on a zoomable, pannable canvas, as in the Markdown
-// editor. 'This project' shows the current project's calcs; 'All projects' puts each project in a
-// frame of its own. Scroll to zoom, drag empty space to pan, drag a card's title bar to move it
-// (onto another project's frame to move the calc there), double-click a card to edit it, and Esc
-// in the editor comes back. Double-clicking empty space adds a calc, or outside every frame a project.
-// Where things sit is kept on the records: doc.canvas = {x, y} inside its project, and
-// project.canvas = {x, y} on the all-projects canvas. Each canvas's camera is kept in this browser.
+// The project's calcs as cards showing their sheets, on the Work Tools canvas block. Where a
+// card sits is kept on its calc: doc.canvas = {x, y, z}. Each project's camera is kept in this browser.
 const CanvasView = (() => {
   // The canvas: one project's calcs, each card showing the calc's sheet. The project is the
   // one chosen in the sidebar. Layout, pan and zoom, Tidy, Fit and the rest come from the
@@ -15275,7 +15300,7 @@ const CanvasView = (() => {
 
   // Anything open over the page that Esc should close first
   const somethingOpen = () =>
-    !!document.querySelector('dialog[open], .menu:not([hidden]), .wtc-menu:not([hidden]), .dm-menu:not([hidden]), .ac:not([hidden])') ||
+    !!document.querySelector('dialog[open], .wtp-back, .menu:not([hidden]), .wtc-menu:not([hidden]), .dm-menu:not([hidden]), .ac:not([hidden])') ||
     !help.hidden ||
     !$('#ref').hidden ||
     !findBar.hidden ||
@@ -15349,7 +15374,9 @@ const CanvasView = (() => {
       const p = FHSidebar.list().projects.find(x => x.id === FHSidebar.activeProjectId());
       if (narrow()) back.canvas();
       else back.editing(p ? p.name : '');
-      FHSidebar.refresh();
+      // The sidebar listed only the projects while the canvas showed; now it shows this project's calcs
+      if (p) FHSidebar.showProject(p.id);
+      else FHSidebar.refresh();
       requestAnimationFrame(() => {
         fitHL();
         layoutChanged();
