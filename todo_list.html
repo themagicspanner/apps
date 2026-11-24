@@ -88,19 +88,6 @@
    Keep this block byte-for-byte the same in every tool. */
 (function () {
   var PREFIX = 'worktools.project.', USAGE = 'worktools.usage.', EVT = 'worktools-projects';
-
-  /* ?render: the tool is projects.html's hidden helper, drawing previews of its items
-     for the canvas there. Storage writes are switched off in this window before the
-     tool's own code runs, so nothing the tool does on the way up (opening an item, an
-     edit lock, its layout, its usage report) can reach the real tool. */
-  var RENDER = /[?&]render(=|&|$)/.test(location.search) && window.parent !== window;
-  if (RENDER) {
-    try {
-      Storage.prototype.setItem = function () {};
-      Storage.prototype.removeItem = function () {};
-      Storage.prototype.clear = function () {};
-    } catch (e) {}
-  }
   var listeners = [];
 
   function readJSON(k) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
@@ -214,31 +201,16 @@
     return { added: added, updated: updated, skipped: skipped };
   }
 
-  /* Each tool reports which projects it uses, and a catalogue of its work
-     for the canvas on projects.html:
-     setUsage('calc_pad', { label: 'Calc pad', noun: ['calc', 'calcs'],
-       used: { <project id>: <count> },
-       unlinked: ['Project with no job number', …],
-       open: 'calc_pad.html?doc={id}',          how to open one item
-       docs: [{ id, title, sub, pid,            pid: the job, or
-                local, updated, lines, rev }] })  local: the tool's own project name
-     sub is one summary line, lines a few short lines (Todo's open tasks),
-     updated a time in ms, rev anything that changes when the item's preview
-     would (for items with no updated time). Keep entries short: everything
-     shares one store. */
+  /* Each tool reports which projects it uses:
+     setUsage('calcpad', { label: 'Calc pad', noun: ['calc', 'calcs'],
+                           used: { <project id>: <count> },
+                           unlinked: ['Project with no job number', …],
+                           openJob: 'calc_pad.html?job={id}' })
+     openJob opens the tool on that job's canvas; projects.html links to it. */
   function setUsage(tool, u) {
-    var docs = (u.docs || []).slice(0, 400).map(function (d) {
-      var o = { id: String(d.id), title: clean(d.title).slice(0, 120) || 'Untitled' };
-      if (d.sub) o.sub = clean(d.sub).slice(0, 160);
-      if (d.pid) o.pid = String(d.pid); else o.local = clean(d.local).slice(0, 120) || 'No project';
-      if (d.updated) o.updated = +d.updated || 0;
-      if (d.lines && d.lines.length) o.lines = d.lines.slice(0, 6).map(function (l) { return clean(l).slice(0, 100); });
-      if (d.rev) o.rev = String(d.rev).slice(0, 40);
-      return o;
-    });
     var rec = { label: u.label || tool, noun: u.noun || ['item', 'items'], used: u.used || {}, unlinked: u.unlinked || [],
-                open: u.open || '', docs: docs, updated: now() };
-    var key = function (r) { return JSON.stringify([r.label, r.noun, r.used, r.unlinked, r.open || '', r.docs || []]); };
+                openJob: u.openJob || '', updated: now() };
+    var key = function (r) { return JSON.stringify([r.label, r.noun, r.used, r.unlinked, r.openJob || '']); };
     var old = readJSON(USAGE + tool);
     if (old && key(old) === key(rec)) return;
     try { writeJSON(USAGE + tool, rec); } catch (e) {}
@@ -252,34 +224,6 @@
       }
     } catch (e) {}
     return out;
-  }
-
-  /* serveRenders('calcpad', function (id) { return { html, width, cls, style, bodyClass }; })
-     In ?render mode, answers the canvas's requests for previews: html is the item
-     drawn as the tool draws it, inside <div class="cls" style="style"> at width px
-     (or the content's own width). bodyClass: classes the tool's styles expect on
-     <body> for this item (the canvas puts them on a wrapper). It may return a
-     promise. The tool's styles go to the canvas once, when the helper is ready.
-     Returns false outside ?render. */
-  function serveRenders(tool, render) {
-    if (!RENDER) return false;
-    var css = '', links = [];
-    document.querySelectorAll('style').forEach(function (s) { css += s.textContent + '\n'; });
-    document.querySelectorAll('link[rel="stylesheet"][href]').forEach(function (l) { links.push(l.href); });
-    window.addEventListener('message', function (e) {
-      var m = e.data;
-      if (e.source !== window.parent || !m || m.type !== 'wt-render') return;
-      var reply = function (r) {
-        r = r || {};
-        window.parent.postMessage({ type: 'wt-rendered', tool: tool, id: m.id, seq: m.seq, html: String(r.html || ''),
-          width: +r.width || 0, cls: r.cls || '', style: r.style || '', bodyClass: r.bodyClass || '' }, '*');
-      };
-      Promise.resolve().then(function () { return render(m.id); }).then(reply, function () {
-        reply({ html: '<p>This item couldn\u2019t be drawn here. Open it to see why.</p>' });
-      });
-    });
-    window.parent.postMessage({ type: 'wt-render-ready', tool: tool, css: css, links: links }, '*');
-    return true;
   }
 
   function onChange(fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; }
@@ -471,9 +415,595 @@
     list: list, get: get, resolve: resolve, findByJobNo: findByJobNo, validate: validate,
     create: create, update: update, merge: merge, remove: remove, importProjects: importProjects,
     setUsage: setUsage, usage: usage, onChange: onChange, pick: pick,
-    renderMode: RENDER, serveRenders: serveRenders,
     all: all, isJobNo: function (s) { return /^\d{6}$/.test(jobNo(s)); }
   };
+})();
+</script>
+<script>
+/* Work Tools canvas — v1  (Nov 2026)
+   One project's work laid out on a canvas, the same in every tool. The tool picks
+   the project (in its sidebar), lists that project's items and draws each card's
+   body; this block does the rest: the toolbar, pan and zoom, placing and moving
+   cards, Tidy and Fit, First page | Whole, find, and the way back from editing.
+
+   const cv = WorkToolsCanvas.create({
+     host,            element the canvas is built in (toolbar, view, cards)
+     store,           key prefix for this tool's canvas settings, e.g. 'calcpad.canvas'
+     noun,            ['calc', 'calcs']
+     pages,           true: offer First page | Whole (long cards are cut at a page)
+     resize,          true: cards can be made wider or narrower (pos.w)
+     placeholder,     { w, h }: the size a card's body takes until it is drawn
+     width,           a card's width when the tool doesn't size it (with resize)
+     extra(bar),      add tool buttons to the toolbar (optional)
+     draw(id, body),  draw an item's card body (called when it comes into view, and
+                      again whenever the item's rev changes)
+     place(id, pos),  keep a card's place: { x, y, z } (and w with resize); z puts
+                      the card moved last on top
+     open(id),        edit the item (double-click, its Edit button, or Enter)
+     openLabel,       the Edit button's text ('Edit'); '' for none
+     menu(id),        a card's menu: [[label, fn], null (a divider), …] (optional);
+                      [label, fn, 'Confirm: …'] asks for a second click first
+     addAt(pos),      double-click on empty space (optional)
+     confirm(msg, ok) a promise of true/false (optional; window.confirm otherwise)
+   });
+   A card's body is white paper; a tool whose cards follow the theme sets
+   --wtc-paper on the host (the fade at a cut page uses it).
+   cv.show(project, items)   project: { id, name } or null; items: [{ id, name, sub
+                             (html), pos, rev, active, cls }]. Call whenever they change.
+   cv.select(id) · cv.reveal(id) · cv.fit() · cv.toWorld(clientX, clientY)
+   cv.redraw(id)             draw a card's body again (e.g. pictures arrived)
+   cv.drawNow(id)            draw a card's body now, if it is due (e.g. to focus in it)
+   Inside a card, [data-wtc-keep] marks the tool's own controls: pressing there
+   neither pans nor moves the card, and text can be selected.
+
+   The way back from editing (one per tool):
+   WorkToolsCanvas.back({ button, hint, busy, ignore, go })
+     button  a title-bar button; shows "‹ <project>" while editing
+     hint    an element that says "Esc: back to the canvas" while editing
+     busy()  true while something is open that Esc should close first
+     ignore  a selector for places where Esc is left alone (e.g. the sidebar)
+     go()    show the canvas
+   …and returns { editing(projectName) , canvas() } for the tool to call.
+   Keep this block byte-for-byte the same in every tool. */
+(function () {
+  var CSS =
+    '.wtc{display:flex;flex-direction:column;min-height:0;flex:1}' +
+    '.wtc-bar{flex:none;display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:5px 8px;background:var(--sp-chrome);border-bottom:1px solid var(--sp-line)}' +
+    '.wtc-title{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:32ch}' +
+    '.wtc-sp{flex:1}' +
+    '.wtc-find{display:flex;align-items:center;min-height:26px;padding:0 6px;width:200px;background:var(--sp-well);border:1px solid var(--sp-line-field);border-radius:var(--sp-r-field);box-shadow:var(--sp-sunken)}' +
+    '.wtc-find:focus-within{border-color:var(--sp-accent);box-shadow:var(--sp-sunken),var(--sp-focus)}' +
+    '.wtc-find input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:var(--sp-size-small);color:inherit;padding:3px 0}' +
+    '.wtc-pages button{min-height:26px;padding:2px 9px;font-size:var(--sp-size-small)}' +
+    '.wtc-bar .btn{min-height:26px;padding:2px 10px;font-size:var(--sp-size-small)}' +
+    '.wtc-pct{min-width:52px}' +
+    '.wtc-view{position:relative;flex:1;min-height:0;overflow:hidden;cursor:grab;touch-action:none;outline:none;user-select:none;-webkit-user-select:none;' +
+      'background-color:var(--sp-ground);background-image:radial-gradient(circle,#c3cad2 1px,transparent 1.2px)}' +
+    ':root[data-theme="github-dark"] .wtc-view{background-image:radial-gradient(circle,#2a313c 1px,transparent 1.2px)}' +
+    '.wtc-view.wtc-panning{cursor:grabbing}' +
+    '.wtc-world{position:absolute;left:0;top:0;transform-origin:0 0}' +
+    '.wtc-empty{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--sp-text-muted);pointer-events:none}' +
+    '.wtc-empty[hidden]{display:none}' +
+    '.wtc-card{position:absolute;display:flex;flex-direction:column;min-width:0;background:var(--sp-well);color:var(--sp-text);border:1px solid var(--sp-line);border-radius:8px;' +
+      'box-shadow:0 1px 3px rgba(31,35,40,.1)}' +
+    '.wtc-card[hidden]{display:none}' +
+    '.wtc-card.wtc-sel{border-color:var(--sp-accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--sp-accent) 35%,transparent)}' +
+    '.wtc-card.wtc-active .wtc-name{color:var(--sp-accent-text)}' +
+    '.wtc-card.wtc-hit{border-color:var(--sp-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--sp-accent) 40%,transparent)}' +
+    '.wtc-card.wtc-dim{opacity:.3}' +
+    '.wtc-card.wtc-moving{box-shadow:var(--sp-float-shadow)}' +
+    '.wtc-hdr{flex:none;width:0;min-width:100%;box-sizing:border-box;display:flex;align-items:center;gap:6px;padding:6px 8px 6px 10px;border-bottom:1px solid var(--sp-line-soft);cursor:move;' +
+      'font-size:calc(var(--sp-size) * var(--wtc-ts,1));border-radius:8px 8px 0 0;background:var(--sp-panel)}' +
+    '.wtc-name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}' +
+    '.wtc-sub{color:var(--sp-text-muted);font-size:.85em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}' +
+    '.wtc-hdr button{flex:none;font:inherit;font-size:.85em;padding:1px 7px;min-height:0;line-height:1.5;border-radius:4px;cursor:pointer;' +
+      'color:var(--sp-text-muted);background:transparent;border:1px solid transparent}' +
+    '.wtc-hdr button:hover{color:var(--sp-text);border-color:var(--sp-line-ctrl);background:var(--sp-face)}' +
+    '.wtc-hdr .wtc-open{color:var(--sp-text);border-color:var(--sp-line-ctrl);background:var(--sp-face)}' +
+    '.wtc-whole[hidden]{display:none}' +
+    '.wtc-body{position:relative;overflow:hidden;border-radius:0 0 8px 8px;min-height:40px}' +
+    '.wtc-fade{position:absolute;left:0;right:0;bottom:0;height:40px;background:linear-gradient(color-mix(in srgb,var(--wtc-paper,#fff) 0%,transparent),var(--wtc-paper,#fff));pointer-events:none}' +
+    '.wtc-fade[hidden]{display:none}' +
+    '.wtc-grip{position:absolute;top:0;right:-5px;width:10px;height:100%;cursor:ew-resize}' +
+    '.wtc-far .wtc-sub,.wtc-far .wtc-hdr button{display:none}' +
+    '.wtc-menu{position:fixed;z-index:200;min-width:170px;padding:4px;background:var(--sp-panel);border:1px solid var(--sp-line-ctrl);border-radius:var(--sp-r-ctrl);box-shadow:var(--sp-float-shadow)}' +
+    '.wtc-menu[hidden]{display:none}' +
+    '.wtc-menu button{display:block;width:100%;text-align:left;padding:5px 10px;border:0;border-radius:4px;background:transparent;font:inherit;color:var(--sp-text);cursor:pointer}' +
+    '.wtc-menu button:hover,.wtc-menu button:focus-visible{background:var(--sp-selection-hov);outline:none}' +
+    '.wtc-menu .wtc-sep{height:1px;margin:4px 6px;background:var(--sp-line-soft)}' +
+    '.wtc-menu button.wtc-armed{color:#fff;background:var(--sp-red-text,#d1242f)}' +
+    '.wtc-back[hidden]{display:none}' +
+    '.wtc-back{max-width:28ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}';
+
+  function style() {
+    if (document.getElementById('wtc-style')) return;
+    var s = document.createElement('style'); s.id = 'wtc-style'; s.textContent = CSS;
+    document.head.appendChild(s);
+  }
+  function readJSON(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+  function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function ok(p) { return !!p && isFinite(p.x) && isFinite(p.y); }
+
+  function create(o) {
+    style();
+    var GRID = 20, GAP = 48, PAD = 48, ZMIN = 0.03, ZMAX = 4, ZFAR = 0.3, PER_ROW = 3, MINW = 240, MAXW = 1600;
+    var K_CAMS = o.store + '.cams', K_PAGES = o.store + '.pages', K_WHOLE = o.store + '.whole';
+    var noun = o.noun || ['item', 'items'];
+
+    // ── Building ──
+    o.host.classList.add('wtc');
+    o.host.innerHTML = '';
+    var bar = el('div', 'wtc-bar');
+    var title = el('span', 'wtc-title');
+    var find = el('div', 'wtc-find', '<input type="search" placeholder="Find in this project" aria-label="Find in this project" autocomplete="off">');
+    var q = find.querySelector('input');
+    var pagesSeg = null;
+    if (o.pages) {
+      pagesSeg = el('div', 'seg wtc-pages',
+        '<button type="button" data-pages="first" title="Show the first page of every ' + noun[0] + '">First page</button>' +
+        '<button type="button" data-pages="whole" title="Show every ' + noun[0] + ' in full">Whole</button>');
+      pagesSeg.setAttribute('role', 'group'); pagesSeg.setAttribute('aria-label', 'How much of each ' + noun[0] + ' to show');
+    }
+    var tidyBtn = el('button', 'btn sm', 'Tidy'); tidyBtn.type = 'button'; tidyBtn.title = 'Lay the ' + noun[1] + ' out in rows';
+    var fitBtn = el('button', 'btn sm', 'Fit'); fitBtn.type = 'button'; fitBtn.title = 'Show everything (F)';
+    var outBtn = el('button', 'btn sm', '−'); outBtn.type = 'button'; outBtn.title = 'Zoom out (−)'; outBtn.setAttribute('aria-label', 'Zoom out');
+    var pctBtn = el('button', 'btn sm wtc-pct', '100%'); pctBtn.type = 'button'; pctBtn.title = 'Zoom to 100% (1)';
+    var inBtn = el('button', 'btn sm', '+'); inBtn.type = 'button'; inBtn.title = 'Zoom in (+)'; inBtn.setAttribute('aria-label', 'Zoom in');
+    bar.append(title, find);
+    var extra = el('span', 'wtc-extra'); extra.style.display = 'contents';
+    bar.appendChild(extra);
+    bar.appendChild(el('span', 'wtc-sp'));
+    if (pagesSeg) bar.appendChild(pagesSeg);
+    bar.append(tidyBtn, fitBtn, outBtn, pctBtn, inBtn);
+    var view = el('div', 'wtc-view'); view.tabIndex = 0; view.setAttribute('aria-label', 'Canvas of ' + noun[1]);
+    var world = el('div', 'wtc-world');
+    var empty = el('div', 'wtc-empty');
+    view.append(world, empty);
+    o.host.append(bar, view);
+    var menu = el('div', 'wtc-menu'); menu.hidden = true; menu.setAttribute('role', 'menu');
+    document.body.appendChild(menu);
+    if (o.extra) o.extra(extra);
+
+    // ── State ──
+    var cams = readJSON(K_CAMS, {}), whole = readJSON(K_WHOLE, {});
+    var wholeAll = readJSON(K_PAGES, 'first') === 'whole';
+    var cam = { x: PAD, y: PAD, z: 1 }, project = null, shownKey = null;
+    var cards = {}, order = [], selected = null, top = 0;
+    var anim = 0, camTimer = 0, settleTimer = 0, justDragged = false;
+
+    // ── Camera ──
+    function applyCam() {
+      world.style.transform = 'translate(' + Math.round(cam.x) + 'px,' + Math.round(cam.y) + 'px) scale(' + cam.z + ')';
+      world.style.setProperty('--wtc-ts', clamp(0.85 / cam.z, 1, 12).toFixed(3));
+      world.classList.toggle('wtc-far', cam.z < ZFAR);
+      var step = 24 * cam.z; while (step < 14) step *= 2; while (step > 56) step /= 2;
+      view.style.backgroundSize = step + 'px ' + step + 'px';
+      view.style.backgroundPosition = Math.round(cam.x) + 'px ' + Math.round(cam.y) + 'px';
+      pctBtn.textContent = Math.round(cam.z * 100) + '%';
+      clearTimeout(camTimer); camTimer = setTimeout(saveCam, 400);
+      queueDraw();
+    }
+    function saveCam() {
+      clearTimeout(camTimer);
+      if (!shownKey) return;
+      cams[shownKey] = { x: Math.round(cam.x), y: Math.round(cam.y), z: +cam.z.toFixed(4) };
+      writeJSON(K_CAMS, cams);
+    }
+    function zoomAt(sx, sy, z) {
+      z = clamp(z, ZMIN, ZMAX);
+      var wx = (sx - cam.x) / cam.z, wy = (sy - cam.y) / cam.z;
+      cam = { x: sx - wx * z, y: sy - wy * z, z: z };
+      applyCam();
+    }
+    function zoomCentre(z) { anim++; zoomAt(view.clientWidth / 2, view.clientHeight / 2, z); }
+    function moveCam(t, animate) {
+      var token = ++anim;
+      if (!animate || matchMedia('(prefers-reduced-motion: reduce)').matches) { cam = { x: t.x, y: t.y, z: t.z }; applyCam(); return; }
+      var from = { x: cam.x, y: cam.y, z: cam.z }, t0 = performance.now(), ms = 260;
+      requestAnimationFrame(function frame(now) {
+        if (token !== anim) return;
+        var u = clamp((now - t0) / ms, 0, 1), k = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+        cam = { z: from.z * Math.pow(t.z / from.z, k), x: from.x + (t.x - from.x) * k, y: from.y + (t.y - from.y) * k };
+        applyCam();
+        if (u < 1) requestAnimationFrame(frame);
+      });
+    }
+    function rectOf(c) { return { x: c.pos.x, y: c.pos.y, w: c.el.offsetWidth, h: c.el.offsetHeight }; }
+    function bounds(list) {
+      var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      list.forEach(function (c) { var r = rectOf(c); x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.x + r.w); y1 = Math.max(y1, r.y + r.h); });
+      return list.length ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
+    }
+    function shown() { return order.map(function (id) { return cards[id]; }).filter(function (c) { return c && !c.el.hidden && c.pos; }); }
+    function fitRect(b, animate, zmax) {
+      var vw = view.clientWidth, vh = view.clientHeight;
+      if (!b || !vw || !vh) return;
+      var z = clamp(Math.min((vw - 2 * PAD) / b.w, (vh - 2 * PAD) / b.h, zmax || 1), ZMIN, ZMAX);
+      moveCam({ z: z, x: (vw - b.w * z) / 2 - b.x * z, y: PAD + (vh - 2 * PAD - b.h * z) / 2 - b.y * z }, animate);
+    }
+    // A first look: the tops of the cards across the width, at a readable size where possible
+    function fitWidth(animate) {
+      var b = bounds(shown()), vw = view.clientWidth;
+      if (!b || !vw) return;
+      var z = clamp((vw - 2 * PAD) / b.w, 0.3, 1);
+      moveCam({ z: z, x: b.w * z <= vw - 2 * PAD ? (vw - b.w * z) / 2 - b.x * z : PAD - b.x * z, y: PAD - b.y * z }, animate);
+    }
+    function outOfSight(r) {
+      var vw = view.clientWidth, vh = view.clientHeight, w = r.w * cam.z, h = r.h * cam.z, l = r.x * cam.z + cam.x, t = r.y * cam.z + cam.y;
+      var ix = Math.min(l + w, vw) - Math.max(l, 0), iy = Math.min(t + h, vh) - Math.max(t, 0);
+      return !(ix > Math.min(120, w) && iy > Math.min(120, h));
+    }
+    function reveal(id) {
+      var c = cards[id], vw = view.clientWidth;
+      if (!c || !c.pos || c.el.hidden || !vw) return;
+      var r = rectOf(c);
+      if (!outOfSight(r)) return;
+      var z = cam.z < 0.35 || cam.z > 2 ? 1 : cam.z;
+      z = clamp(Math.min(z, (vw - 2 * PAD) / r.w), ZMIN, ZMAX);
+      moveCam({ z: z, x: (vw - r.w * z) / 2 - r.x * z, y: PAD - r.y * z }, true);
+    }
+
+    // ── Cards ──
+    function makeCard(it) {
+      var e = el('div', 'wtc-card');
+      e.dataset.id = it.id;
+      e.tabIndex = -1;
+      var hdr = el('div', 'wtc-hdr');
+      hdr.title = 'Drag to move' + (o.open ? ' · double-click to ' + (o.openLabel || 'open').toLowerCase() : '');
+      var name = el('span', 'wtc-name'), sub = el('span', 'wtc-sub');
+      hdr.append(name, sub);
+      var wholeBtn = null;
+      if (o.pages) { wholeBtn = el('button', 'wtc-whole'); wholeBtn.type = 'button'; wholeBtn.hidden = true; hdr.appendChild(wholeBtn); }
+      if (o.menu) { var mb = el('button', 'wtc-menu-btn', '⋯'); mb.type = 'button'; mb.title = 'Actions'; mb.setAttribute('aria-label', 'Actions'); hdr.appendChild(mb); }
+      if (o.open && o.openLabel !== '') { var ob = el('button', 'wtc-open', o.openLabel || 'Open'); ob.type = 'button'; ob.title = (o.openLabel || 'Open') + ' (double-click, or Enter)'; hdr.appendChild(ob); }
+      var body = el('div', 'wtc-body'), fade = el('div', 'wtc-fade');
+      fade.hidden = true;
+      body.appendChild(fade);
+      var inner = el('div', 'wtc-inner');
+      if (o.placeholder) { inner.style.width = o.placeholder.w + 'px'; inner.style.minHeight = o.placeholder.h + 'px'; }
+      body.insertBefore(inner, fade);
+      if (o.width) e.style.width = o.width + 'px';
+      e.append(hdr, body);
+      if (o.resize) { var g = el('div', 'wtc-grip'); g.title = 'Drag to make it wider or narrower'; e.appendChild(g); }
+      world.appendChild(e);
+      return { id: it.id, el: e, name: name, sub: sub, body: body, inner: inner, fade: fade, wholeBtn: wholeBtn, rev: null, drawnRev: null, pos: null };
+    }
+    function isWhole(c) { return wholeAll !== !!whole[c.id]; }
+    // First page: a card's body is cut at a page (its width × √2) unless it is shown whole
+    function sizeCard(c) {
+      if (!o.pages) return;
+      var w = c.inner.offsetWidth || c.el.offsetWidth, full = c.inner.scrollHeight, cap = Math.round(w * 1.414);
+      var cut = !isWhole(c) && full > cap + 8;
+      c.body.style.maxHeight = cut ? cap + 'px' : '';
+      c.fade.hidden = !cut;
+      c.wholeBtn.hidden = full <= cap + 8;
+      c.wholeBtn.textContent = isWhole(c) ? 'First page' : 'Whole';
+      c.wholeBtn.title = isWhole(c) ? 'Show only the first page' : 'Show all of it';
+    }
+    function placeCard(c) { c.el.style.left = c.pos.x + 'px'; c.el.style.top = c.pos.y + 'px'; if (c.pos.w) c.el.style.width = c.pos.w + 'px'; }
+    function keep(c) {
+      var p = { x: Math.round(c.pos.x), y: Math.round(c.pos.y) };
+      if (c.pos.w) p.w = Math.round(c.pos.w);
+      if (c.z) p.z = c.z;
+      c.pos = p; o.place(c.id, p);
+    }
+    function mark() {
+      Object.keys(cards).forEach(function (id) { cards[id].el.classList.toggle('wtc-sel', id === selected); });
+    }
+    function select(id) { selected = id && cards[id] ? id : null; mark(); }
+
+    // Draws bodies for cards in (or near) view, nearest the middle first, a few per frame
+    var drawQueued = false;
+    function queueDraw() { if (drawQueued) return; drawQueued = true; requestAnimationFrame(pump); }
+    function needsDraw(c) { return c.drawnRev !== c.rev; }
+    function inReach(c) {
+      if (!c.pos) return false;
+      var vw = view.clientWidth, vh = view.clientHeight, mx = vw, my = vh;
+      var l = c.pos.x * cam.z + cam.x, t = c.pos.y * cam.z + cam.y, w = c.el.offsetWidth * cam.z, h = c.el.offsetHeight * cam.z;
+      return l < vw + mx && t < vh + my && l + w > -mx && t + h > -my;
+    }
+    function drawOne(c) {
+      c.drawnRev = c.rev;
+      c.inner.style.width = ''; c.inner.style.minHeight = '';
+      try { o.draw(c.id, c.inner); } catch (e) { c.inner.textContent = 'This ' + noun[0] + ' couldn’t be drawn here.'; }
+      sizeCard(c);
+    }
+    function pump() {
+      drawQueued = false;
+      var t0 = performance.now(), mx = (view.clientWidth / 2 - cam.x) / cam.z, my = (view.clientHeight / 2 - cam.y) / cam.z;
+      var todo = shown().filter(function (c) { return needsDraw(c) && inReach(c); });
+      todo.sort(function (a, b) {
+        var da = Math.pow(a.pos.x + 200 - mx, 2) + Math.pow(a.pos.y + 150 - my, 2), db = Math.pow(b.pos.x + 200 - mx, 2) + Math.pow(b.pos.y + 150 - my, 2);
+        return da - db;
+      });
+      var any = false;
+      while (todo.length && performance.now() - t0 < 24) { drawOne(todo.shift()); any = true; }
+      if (any) scheduleSettle();
+      if (todo.length) queueDraw();
+    }
+    function drawAll() { shown().forEach(function (c) { if (needsDraw(c)) drawOne(c); }); }
+
+    // When cards grow, whatever they now overlap is moved down just enough; Tidy closes gaps
+    function scheduleSettle() { clearTimeout(settleTimer); settleTimer = setTimeout(settle, 60); }
+    function settle() {
+      var cs = shown().slice().sort(function (a, b) { return a.pos.y - b.pos.y || a.pos.x - b.pos.x; });
+      cs.forEach(function (c, i) {
+        for (var j = 0; j < i; j++) {
+          var p = cs[j], pb = p.pos.y + p.el.offsetHeight;
+          var ox = c.pos.x < p.pos.x + p.el.offsetWidth && p.pos.x < c.pos.x + c.el.offsetWidth;
+          if (ox && c.pos.y < pb + GAP / 2 && c.pos.y + c.el.offsetHeight > p.pos.y) {
+            c.pos.y = Math.ceil((pb + GAP) / GRID) * GRID;
+            placeCard(c); keep(c);
+          }
+        }
+      });
+    }
+    // Tidy: rows of up to three, each row as tall as its tallest card as shown
+    function tidy() {
+      drawAll();
+      var cs = shown().slice().sort(function (a, b) { return a.pos.y - b.pos.y || a.pos.x - b.pos.x; });
+      var x = 0, y = 0, n = 0, rowH = 0;
+      cs.forEach(function (c) {
+        if (n === PER_ROW) { n = 0; x = 0; y += rowH + GAP; rowH = 0; }
+        c.pos.x = x; c.pos.y = y; placeCard(c); keep(c);
+        x += c.el.offsetWidth + GAP; rowH = Math.max(rowH, c.el.offsetHeight); n++;
+      });
+    }
+    function fit(animate) { drawAll(); settle(); fitRect(bounds(shown()), animate !== false); }
+
+    // Find: matching cards stand out, the rest fade; Enter brings the first into view
+    function findNow() {
+      var s = q.value.trim().toLowerCase();
+      order.forEach(function (id) {
+        var c = cards[id]; if (!c) return;
+        var hit = !!s && c.el.textContent.toLowerCase().indexOf(s) >= 0;
+        c.el.classList.toggle('wtc-hit', hit);
+        c.el.classList.toggle('wtc-dim', !!s && !hit);
+      });
+    }
+
+    // ── Showing a project ──
+    function show(proj, items) {
+      project = proj;
+      var key = proj ? proj.id : null, changed = key !== shownKey;
+      if (changed) {
+        saveCam();
+        shownKey = key;
+        Object.keys(cards).forEach(function (id) { cards[id].el.remove(); });
+        cards = {}; selected = null; q.value = '';
+      }
+      title.textContent = proj ? proj.name : '';
+      var seen = {};
+      order = items.map(function (it) { return it.id; });
+      items.forEach(function (it) {
+        seen[it.id] = 1;
+        var c = cards[it.id] || (cards[it.id] = makeCard(it));
+        if (c.name.textContent !== it.name) c.name.textContent = it.name;
+        if (c.subHtml !== (it.sub || '')) { c.subHtml = it.sub || ''; c.sub.innerHTML = c.subHtml; }
+        c.el.className = 'wtc-card' + (it.cls ? ' ' + it.cls : '') + (it.active ? ' wtc-active' : '') + (it.id === selected ? ' wtc-sel' : '');
+        c.rev = it.rev == null ? '' : String(it.rev);
+        if (!c.moving) {
+          if (ok(it.pos)) c.pos = { x: it.pos.x, y: it.pos.y, w: o.resize && isFinite(it.pos.w) ? clamp(it.pos.w, MINW, MAXW) : undefined };
+          else c.pos = null;
+          c.z = it.pos && isFinite(it.pos.z) ? it.pos.z : 0;
+          top = Math.max(top, c.z);
+        }
+      });
+      Object.keys(cards).forEach(function (id) { if (!seen[id]) { cards[id].el.remove(); delete cards[id]; } });
+      // items never placed join the end of the top row
+      var placed = order.map(function (id) { return cards[id]; }).filter(function (c) { return c.pos; });
+      var right = null, y0 = 0;
+      placed.forEach(function (c) { placeCard(c); var r = c.pos.x + c.el.offsetWidth; right = right == null ? r : Math.max(right, r); y0 = Math.min(y0, c.pos.y); });
+      var nx = right == null ? 0 : right + GAP;
+      order.forEach(function (id) {
+        var c = cards[id];
+        if (c.pos) return;
+        c.pos = { x: nx, y: y0 }; placeCard(c); keep(c);
+        nx += c.el.offsetWidth + GAP;
+      });
+      // the card moved last draws on top
+      order.slice().sort(function (a, b) { return (cards[a].z || 0) - (cards[b].z || 0); }).forEach(function (id) { world.appendChild(cards[id].el); });
+      empty.hidden = !!items.length;
+      empty.textContent = !proj ? 'Choose a project in the sidebar.' : 'This project has no ' + noun[1] + ' yet.' + (o.addAt ? ' Double-click here to add one.' : '');
+      findNow();
+      if (changed) {
+        var saved = key && cams[key];
+        if (saved && isFinite(saved.x) && isFinite(saved.y) && saved.z > 0) moveCam({ x: saved.x, y: saved.y, z: clamp(saved.z, ZMIN, ZMAX) }, false);
+        else { drawAll(); fitWidth(false); }
+      }
+      queueDraw();
+    }
+
+    // ── Menu ──
+    var menuAnchor = null;
+    function closeMenu() { menu.hidden = true; menuAnchor = null; }
+    function openMenu(anchor, items) {
+      if (!menu.hidden && menuAnchor === anchor) return closeMenu();
+      menu.innerHTML = '';
+      items.forEach(function (it) {
+        if (!it) { menu.appendChild(el('div', 'wtc-sep')); return; }
+        var b = el('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.textContent = it[0];
+        b.addEventListener('click', function () {
+          if (it[2] && !b.dataset.armed) { b.dataset.armed = '1'; b.textContent = it[2]; b.classList.add('wtc-armed'); return; }
+          closeMenu(); it[1]();
+        });
+        menu.appendChild(b);
+      });
+      menuAnchor = anchor; menu.hidden = false;
+      var r = anchor.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight, t = r.bottom + 4;
+      if (t + h > innerHeight - 8) t = Math.max(8, r.top - h - 4);
+      menu.style.left = clamp(r.left, 8, innerWidth - w - 8) + 'px'; menu.style.top = t + 'px';
+      var first = menu.querySelector('button'); if (first) first.focus();
+    }
+    document.addEventListener('pointerdown', function (e) {
+      if (menu.hidden || menu.contains(e.target) || (menuAnchor && menuAnchor.contains(e.target))) return;
+      closeMenu();
+    }, true);
+
+    // ── Pointer: pan; move a card by its header; widen a card by its edge ──
+    view.addEventListener('wheel', function (e) {
+      e.preventDefault(); anim++; closeMenu();
+      var r = view.getBoundingClientRect(), dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? r.height : 1);
+      zoomAt(e.clientX - r.left, e.clientY - r.top, cam.z * Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0015)));
+    }, { passive: false });
+    // a press never starts a text selection, a picture being dragged out, or middle-click scrolling
+    view.addEventListener('mousedown', function (e) {
+      if (e.button === 1 || (e.button === 0 && !e.target.closest('input, textarea, select, [contenteditable="true"], [data-wtc-keep]'))) e.preventDefault();
+    });
+    view.addEventListener('dragstart', function (e) { if (!e.target.closest('[draggable="true"]')) e.preventDefault(); });
+    var KEEP = 'button, a, input, textarea, select, label, [contenteditable="true"], [data-wtc-keep]';
+    view.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0 && e.button !== 1) return;
+      if (e.target.closest(KEEP)) return;          // the tool's own controls inside a card
+      anim++;
+      if (!e.target.closest('input, textarea, select')) view.focus({ preventScroll: true });
+      var sel = document.getSelection(); if (sel && !sel.isCollapsed && !e.target.closest('input, textarea')) sel.removeAllRanges();
+      var cardEl = e.target.closest('.wtc-card'), c = cardEl ? cards[cardEl.dataset.id] : null;
+      var mode = 'pan';
+      if (e.button === 0 && c && e.target.closest('.wtc-grip')) mode = 'resize';
+      else if (e.button === 0 && c && e.target.closest('.wtc-hdr')) mode = 'move';
+      var sx = e.clientX, sy = e.clientY, start = c ? { x: c.pos.x, y: c.pos.y, w: c.el.offsetWidth } : { x: cam.x, y: cam.y };
+      var moved = false;
+      function onMove(ev) {
+        var dx = ev.clientX - sx, dy = ev.clientY - sy;
+        if (!moved) {
+          if (Math.abs(dx) + Math.abs(dy) < 4) return;
+          moved = true;
+          if (mode === 'pan') view.classList.add('wtc-panning');
+          else { c.moving = true; c.el.classList.add('wtc-moving'); select(c.id); world.appendChild(c.el); }
+        }
+        if (mode === 'pan') { cam.x = start.x + dx; cam.y = start.y + dy; applyCam(); }
+        else if (mode === 'move') { c.pos.x = start.x + dx / cam.z; c.pos.y = start.y + dy / cam.z; placeCard(c); }
+        else { c.pos.w = clamp(start.w + dx / cam.z, MINW, MAXW); placeCard(c); sizeCard(c); }
+      }
+      function onUp() {
+        removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('pointercancel', onUp);
+        view.classList.remove('wtc-panning');
+        if (!moved) { if (e.button === 0) select(c ? c.id : null); return; }
+        justDragged = true; setTimeout(function () { justDragged = false; }, 0);
+        if (c) {
+          c.moving = false; c.el.classList.remove('wtc-moving');
+          if (mode === 'move' && !ev_alt) { c.pos.x = Math.round(c.pos.x / GRID) * GRID; c.pos.y = Math.round(c.pos.y / GRID) * GRID; placeCard(c); }
+          c.z = ++top;
+          keep(c);
+          if (mode === 'resize' && o.redrawOnResize) { c.drawnRev = null; queueDraw(); }
+          scheduleSettle();
+        } else saveCam();
+      }
+      var ev_alt = e.altKey;   // Alt: off the grid
+      addEventListener('pointermove', onMove); addEventListener('pointerup', onUp); addEventListener('pointercancel', onUp);
+    });
+    view.addEventListener('click', function (e) {
+      if (justDragged) { e.preventDefault(); e.stopPropagation(); return; }
+      var cardEl = e.target.closest('.wtc-card'); if (!cardEl) return;
+      var id = cardEl.dataset.id, c = cards[id];
+      if (e.target.closest('.wtc-open')) { o.open(id); return; }
+      if (e.target.closest('.wtc-menu-btn') && o.menu) { openMenu(e.target.closest('.wtc-menu-btn'), o.menu(id)); return; }
+      if (e.target.closest('.wtc-whole') && c) {
+        if (whole[id]) delete whole[id]; else whole[id] = true;
+        writeJSON(K_WHOLE, whole); sizeCard(c); scheduleSettle();
+      }
+    }, true);
+    view.addEventListener('dblclick', function (e) {
+      if (e.target.closest(KEEP)) return;
+      var cardEl = e.target.closest('.wtc-card');
+      if (cardEl) { if (o.open) o.open(cardEl.dataset.id); return; }
+      if (o.addAt && project) o.addAt(toWorld(e.clientX, e.clientY));
+    });
+    function toWorld(cx, cy) { var r = view.getBoundingClientRect(); return { x: Math.round((cx - r.left - cam.x) / cam.z), y: Math.round((cy - r.top - cam.y) / cam.z) }; }
+
+    // ── Toolbar ──
+    fitBtn.addEventListener('click', function () { fit(true); });
+    outBtn.addEventListener('click', function () { zoomCentre(cam.z / 1.25); });
+    inBtn.addEventListener('click', function () { zoomCentre(cam.z * 1.25); });
+    pctBtn.addEventListener('click', function () { zoomCentre(1); });
+    tidyBtn.addEventListener('click', function () {
+      if (!shown().length) return;
+      var ask = o.confirm ? o.confirm('Lay the ' + noun[1] + ' out in rows? This replaces the current layout.', 'Tidy')
+        : Promise.resolve(window.confirm('Lay the ' + noun[1] + ' out in rows? This replaces the current layout.'));
+      Promise.resolve(ask).then(function (yes) { if (yes) { tidy(); fit(true); } });
+    });
+    q.addEventListener('input', findNow);
+    q.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { var hit = order.filter(function (id) { return cards[id] && cards[id].el.classList.contains('wtc-hit'); })[0]; if (hit) { select(hit); reveal(hit); } }
+      if (e.key === 'Escape') { q.value = ''; findNow(); view.focus(); }
+    });
+    function markPages() {
+      if (!pagesSeg) return;
+      pagesSeg.querySelectorAll('button').forEach(function (b) {
+        var on = (b.dataset.pages === 'whole') === wholeAll;
+        b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+    if (pagesSeg) pagesSeg.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-pages]'); if (!b) return;
+      wholeAll = b.dataset.pages === 'whole'; whole = {};
+      writeJSON(K_PAGES, wholeAll ? 'whole' : 'first'); writeJSON(K_WHOLE, whole);
+      markPages(); drawAll();
+      Object.keys(cards).forEach(function (id) { sizeCard(cards[id]); });
+      settle();
+    });
+    markPages();
+
+    // ── Keys on the canvas ──
+    view.addEventListener('keydown', function (e) {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.target !== view) return;
+      var k = e.key;
+      if (k === 'Enter' && selected && o.open) { e.preventDefault(); o.open(selected); }
+      else if (k === 'Escape' && !menu.hidden) { e.stopPropagation(); closeMenu(); }
+      else if (k === 'Escape') select(null);
+      else if (k === 'f' || k === 'F') fit(true);
+      else if (k === '1' || k === '0') zoomCentre(1);
+      else if (k === '+' || k === '=') zoomCentre(cam.z * 1.25);
+      else if (k === '-' || k === '_') zoomCentre(cam.z / 1.25);
+    });
+    menu.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.stopPropagation(); closeMenu(); view.focus(); }
+    });
+    addEventListener('pagehide', saveCam);
+    addEventListener('resize', queueDraw);
+
+    return {
+      show: show, select: select, reveal: reveal, fit: fit, toWorld: toWorld,
+      redraw: function (id) { if (cards[id]) { cards[id].drawnRev = null; queueDraw(); } },
+      drawNow: function (id) { var c = cards[id]; if (c && c.pos && needsDraw(c)) { drawOne(c); scheduleSettle(); } },
+      focus: function () { view.focus({ preventScroll: true }); },
+      selected: function () { return selected; },
+      saveCam: saveCam
+    };
+  }
+
+  // The way back from editing to the canvas: a title-bar button, Esc, and a hint
+  function back(o) {
+    var editing = false;
+    function set(on, name) {
+      editing = on;
+      if (o.button) {
+        o.button.hidden = !on;
+        o.button.textContent = '‹ ' + (name || 'Canvas');
+        o.button.title = 'Back to the canvas' + (name ? ' of ' + name : '') + ' (Esc)';
+      }
+      if (o.hint) o.hint.textContent = on ? 'Esc: back to the canvas' : '';
+    }
+    if (o.button) {
+      o.button.classList.add('wtc-back');
+      o.button.addEventListener('click', function () { o.go(); });
+    }
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || !editing || e.defaultPrevented) return;
+      if (o.busy && o.busy()) return;
+      if (o.ignore && e.target.closest && e.target.closest(o.ignore)) return;
+      e.preventDefault(); e.stopPropagation();
+      o.go();
+    }, true);
+    set(false);
+    return { editing: function (name) { set(true, name); }, canvas: function () { set(false); } };
+  }
+
+  style();
+  window.WorkToolsCanvas = { create: create, back: back };
 })();
 </script>
 
@@ -2726,33 +3256,18 @@ button {
 
 /* ==========================================================================
    CANVAS-ONLY MODE (todo_list.html?canvas)
-   The sidebars, the view switcher and the edit/delete strip are put away; the
-   canvas does all of that itself. The sidebar is shrunk rather than removed
-   because the project dialog lives inside it.
+   The view switcher, the phase column and the edit/delete strip are put away;
+   the canvas does all of that itself. The sidebar stays: it is where the
+   project is picked.
    ========================================================================== */
-.canvas-only #sidebar-toggle,
 .canvas-only #view-switch-wrap,
 .canvas-only #secondary-nav,
 .canvas-only #secondary-resizer,
 .canvas-only #proj-delete-zone,
 .canvas-only .sub-proj-delete-zone { display: none !important; }
-.canvas-only .panel-left {
-  width: 0 !important;
-  padding: 0;
-  border-right: 0;
-  box-shadow: none;
-  transition: none;
-  visibility: hidden;
-}
-.canvas-only #proj-popover { visibility: visible; }
-.canvas-only .panel-main-resizer { display: none; }
-
-/* One toolbar: the list header's filters, the canvas tools and "New task"
-   are moved up into the title bar at startup (see setUpCanvasOnly), so the
-   two bars they came from are not needed. The tips go to the status bar. */
+/* The list header's filters and "New task" are moved up into the title bar
+   at startup (see setUpCanvasOnly), so the bar they came from is not needed. */
 .canvas-only .panel-right-top,
-.canvas-only .cv-bar,
-.canvas-only #cv-back,
 .canvas-only #show-filter-wrap > .ctl-label { display: none !important; }
 
 .cv-tools {
@@ -2763,191 +3278,32 @@ button {
   gap: 6px;
 }
 .cv-tools .filter-sort-group { margin-right: 8px; }
-.cv-tools #cv-new { margin-left: 8px; }
 .cv-tools .seg button,
 .cv-tools .btn {
   min-height: 26px;
   padding-top: 2px;
   padding-bottom: 2px;
 }
-.status .cv-hint { flex: 1; padding: 0 16px; text-align: center; }
-
-/* Breadcrumb: "All projects › A9 Footbridge". The first part is the way back. */
-.cv-crumbs {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  padding-left: 14px;
-  border-left: 1px solid var(--sp-line);
-  font-size: var(--sp-size);
-  white-space: nowrap;
-}
-.cv-crumbs[hidden] { display: none; }
-.cv-crumb-here {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.cv-crumb-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; }
-.cv-crumb-sep { color: var(--sp-text-muted); }
-.cv-crumbs button {
-  padding: 2px 6px;
-  margin: 0 -6px;
-  font: inherit;
-  color: var(--sp-accent-text, var(--sp-accent));
-  background: none;
-  border: 0;
-  border-radius: 4px;
-  cursor: pointer;
-}
-.cv-crumbs button:hover,
-.cv-crumbs button:focus-visible { text-decoration: underline; background: color-mix(in srgb, var(--sp-text) 8%, transparent); }
 
 /* ==========================================================================
    CANVAS VIEW
-   Projects as frames, phases as cards, on a zoomable, pannable canvas.
-   Tasks are the ordinary task rows, dragged between cards to move them.
+   One project, its phases as cards, on the shared Work Tools canvas. Tasks are
+   the ordinary task rows, dragged by their handle to another card.
    ========================================================================== */
 
 #canvas-view {
   flex: 1;
   min-height: 0;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.cv-bar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-.cv-hint {
-  flex: 1;
-  min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--sp-size-tiny);
-  color: var(--sp-text-muted);
-}
-#cv-zoom-pct { min-width: 52px; font-variant-numeric: tabular-nums; }
-#cv-zoom-out, #cv-zoom-in { min-width: 28px; }
-
-.cv-viewport {
-  flex: 1;
-  min-height: 0;
-  position: relative;
-  overflow: hidden;
-  outline: none;
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  background-color: var(--sp-chrome);
-  background-image: radial-gradient(circle, var(--sp-line) 1px, transparent 1.6px);
-  background-size: 24px 24px;
   border: 1px solid var(--sp-line);
   border-radius: var(--sp-r-ctrl);
-  box-shadow: var(--sp-sunken);
 }
-.cv-viewport.tinted { background-color: color-mix(in srgb, var(--cv-pc) 9%, var(--sp-chrome)); }
-.cv-viewport.cv-panning { cursor: grabbing; }
-.cv-viewport.cv-moving  { cursor: move; }
-.cv-viewport.cv-sizing  { cursor: ew-resize; }
-
-/* --cv-ts grows as the canvas shrinks, so project names stay readable */
-.cv-world {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 0;
-  height: 0;
-  transform-origin: 0 0;
-  --cv-ts: 1;
-}
-
-.cv-frame { position: absolute; width: 0; height: 0; }
-.cv-frame-box,
-.cv-frame-title { display: none; position: absolute; }
-.cv-world.cv-all .cv-frame-box {
-  display: block;
-  border: 1px solid color-mix(in srgb, var(--cv-pc) 45%, var(--sp-line-ctrl));
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--cv-pc) 12%, var(--sp-panel));
-}
-.cv-world.cv-all .cv-frame-title {
-  display: flex;
-  align-items: center;
-  gap: calc(8px * var(--cv-ts));
-  transform: translateY(-100%);
-  padding: 0 8px calc(6px * var(--cv-ts)) 4px;
-  font-size: calc(15px * var(--cv-ts));
-  font-weight: 600;
-  line-height: 1.25;
-  white-space: nowrap;
-  color: var(--sp-text);
-  cursor: move;
-}
-/* A title is never wider than its frame: a long name is cut short with "…"
-   rather than running over the next project. Zoomed right out, the buttons
-   and count step aside so the name has the whole width. */
-.cv-world.cv-all .cv-frame-title { box-sizing: border-box; }
-.cv-frame-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.cv-world.cv-far .cv-frame-title .cv-btn,
-.cv-world.cv-far .cv-frame-count { display: none; }
-.cv-frame-dot {
-  flex: none;
-  width: calc(10px * var(--cv-ts));
-  height: calc(10px * var(--cv-ts));
-  border-radius: 50%;
-  background: var(--cv-pc);
-}
-.cv-frame-count { font-weight: 400; color: var(--sp-text-muted); }
-
-.cv-card {
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: var(--sp-well);
-  border: 1px solid var(--sp-line-ctrl);
-  border-radius: var(--sp-r-ctrl);
-  box-shadow: 0 1px 3px rgba(20, 30, 40, 0.12), 0 6px 16px rgba(20, 30, 40, 0.08);
-  cursor: default;
-}
-.cv-card.cv-drop { outline: 2px solid var(--sp-accent); outline-offset: 1px; }
-
-.cv-card-hdr {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  font-size: var(--sp-size-small);
-  font-weight: 600;
-  color: var(--sp-text);
-  background: var(--sp-chrome);
-  border-bottom: 1px solid var(--sp-line);
-  cursor: move;
-}
-.cv-card-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cv-card-name.muted { color: var(--sp-text-muted); }
-.cv-card-count { font-size: var(--sp-size-tiny); font-weight: 400; color: var(--sp-text-muted); }
-
-.cv-card-resize {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 7px;
-  cursor: ew-resize;
-}
-.cv-card-resize:hover { background: var(--sp-selection, rgba(9, 105, 218, 0.18)); }
+#canvas-view .wtc-view { background-color: var(--sp-chrome); }
+#canvas-view .wtc-view.tinted { background-color: color-mix(in srgb, var(--cv-pc) 9%, var(--sp-chrome)); }
+.wtc-card.cv-card { overflow: visible; }
+.wtc-card.cv-muted .wtc-name { color: var(--sp-text-muted); }
+.wtc-card.cv-drop { outline: 2px solid var(--sp-accent); outline-offset: 1px; }
+.wtc-card.cv-card .wtc-body { border-radius: 0 0 8px 8px; }
 
 /* Task rows inside a card: the card already says which project and phase */
 .cv-card .todo-list {
@@ -2964,6 +3320,7 @@ button {
 .cv-card .todo-text,
 .cv-card textarea,
 .cv-card input { user-select: text; -webkit-user-select: text; }
+.cv-card .wtc-inner { width: 100%; }
 /* One compact line per task: the date slot is narrower, and an unset date
    only shows while the pointer is on its row */
 .cv-card .todo-item-row { flex-wrap: nowrap; gap: 8px; padding: 6px 10px 6px 6px; }
@@ -2976,7 +3333,7 @@ button {
 .cv-card .todo-item.dated .task-drag-handle { visibility: visible; cursor: grab; }
 .cv-card .todo-item-row:hover .task-drag-handle { color: var(--sp-line-ctrl); }
 
-/* Small quiet buttons in frame titles and card headers ("+ Phase", "⋯") */
+/* A small quiet button: the project's "⋯" in the canvas toolbar */
 .cv-btn {
   flex: none;
   padding: 0 6px;
@@ -2992,7 +3349,8 @@ button {
 }
 .cv-btn:hover,
 .cv-btn:focus-visible { color: var(--sp-text); background: color-mix(in srgb, var(--sp-text) 10%, transparent); }
-.cv-card-hdr .cv-btn { margin: -2px -6px -2px 0; font-size: 1em; }
+.cv-proj-menu { font-size: 15px; font-weight: 700; padding: 2px 6px; }
+.cv-proj-menu[hidden] { display: none; }
 
 .cv-menu { position: fixed; z-index: 600; }
 /* A filter is on: the Filter button says so */
@@ -3015,7 +3373,7 @@ button {
   border-top: 1px solid var(--sp-line-row);
   outline: none;
 }
-.cv-card-hdr + .cv-add { border-top: 0; }
+.wtc-inner > .cv-add:first-child { border-top: 0; }
 .cv-add::placeholder { color: var(--sp-text-muted); opacity: 0.7; }
 .cv-add:focus { background: var(--sp-chrome); }
 
@@ -3660,7 +4018,6 @@ button {
     </button>
 
     <div class="brand"><a href="index.html">Todo</a><span class="ver" id="app-version"></span></div>
-    <nav class="cv-crumbs" id="cv-crumbs" aria-label="Where you are" hidden></nav>
     <div class="spacer"></div>
 
     <div class="settings" id="settings">
@@ -3766,7 +4123,7 @@ button {
                 <button class="view-btn on" data-view="list" aria-pressed="true">List</button>
                 <button class="view-btn" id="grouped-view-btn" data-view="grouped" aria-pressed="false" style="display:none;">Grouped</button>
                 <button class="view-btn" data-view="calendar" aria-pressed="false">Calendar</button>
-                <button class="view-btn" id="canvas-view-btn" data-view="canvas" aria-pressed="false" title="Canvas: projects and phases laid out as cards to arrange">Canvas</button>
+                <button class="view-btn" id="canvas-view-btn" data-view="canvas" aria-pressed="false" title="Canvas: the project's phases laid out as cards to arrange">Canvas</button>
               </div>
             </div>
 
@@ -3824,22 +4181,7 @@ button {
           <div class="todo-list" id="list"></div>
           <div id="grouped-view" style="display:none;"></div>
           <div id="cal-view" style="display:none;"></div>
-          <div id="canvas-view" style="display:none;">
-            <div class="cv-bar">
-              <span class="cv-hint">Scroll to zoom &middot; drag to pan &middot; drag a title to move (Alt: off the grid) &middot; drag a task by its handle to another card &middot; &#8943; for more</span>
-              <button class="btn sm" id="cv-back" title="Back to the canvas of every project" style="display:none;">&larr; All projects</button>
-              <button class="btn sm" id="cv-filter" title="Choose what the canvas shows" aria-haspopup="menu">Filter &#9662;</button>
-              <button class="btn sm" id="cv-new">New project</button>
-              <button class="btn sm" id="cv-arrange" title="Lay everything out again" aria-haspopup="menu">Arrange &#9662;</button>
-              <button class="btn sm" id="cv-fit" title="Fit everything in view (F)">Fit all</button>
-              <button class="btn sm" id="cv-zoom-out" title="Zoom out (-)" aria-label="Zoom out">&minus;</button>
-              <button class="btn sm" id="cv-zoom-pct" title="Zoom to 100% (1)">100%</button>
-              <button class="btn sm" id="cv-zoom-in" title="Zoom in (+)" aria-label="Zoom in">+</button>
-            </div>
-            <div class="cv-viewport" id="cv-viewport" tabindex="0" aria-label="Task canvas">
-              <div class="cv-world" id="cv-world"></div>
-            </div>
-          </div>
+          <section id="canvas-view" aria-label="Canvas" style="display:none;"></section>
         </div>
       </div>
 
@@ -4041,28 +4383,12 @@ function syncSharedProjects() {
   return changed;
 }
 // Tell the Projects page which jobs Todo uses, and which projects have no job
-// A short fingerprint of some data: changes whenever the data does
-function revOf(v) {
-  const t = JSON.stringify(v);
-  let h = 5381;
-  for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
-  return h.toString(36) + t.length.toString(36);
-}
-// and what each project holds (one card per project on the canvas there)
 function reportUsage() {
   const used = {};
   projects.forEach(p => { if (p.pid) used[p.pid] = (used[p.pid] || 0) + items.filter(i => i.projectId === p.id).length; });
   WTP.setUsage('todo_list', { label: 'Todo', noun: ['task', 'tasks'], used,
     unlinked: projects.filter(p => !p.pid).map(p => p.name),
-    open: 'todo_list.html?project={id}',
-    docs: projects.map(p => {
-      const mine = items.filter(i => i.projectId === p.id);
-      const open = mine.filter(i => !i.done).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
-      const done = mine.length - open.length;
-      return { id: p.id, title: 'Tasks', ...(p.pid ? { pid: p.pid } : { local: p.name }), rev: revOf([mine, p.subProjects || [], !!p.phasesEnabled]),
-        sub: mine.length ? open.length + ' open' + (done ? ' · ' + done + ' done' : '') : 'No tasks yet',
-        lines: open.slice(0, 5).map(i => i.text) };
-    }) });
+    openJob: 'todo_list.html?job={id}' });
 }
 function prepareProjects() {
   const changed = linkExistingProjects() | syncSharedProjects();
@@ -4934,211 +5260,72 @@ function initCalView() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// CANVAS VIEW — projects as frames, phases as cards, on a zoomable canvas
+// CANVAS VIEW — one project, its phases as cards
 // ─────────────────────────────────────────────────────────────────────────────
-// Scope follows the sidebar: "All tasks" shows every project in its own frame
-// (plus the Inbox); a selected project shows that project's cards on their own.
-// Screen = world * z + (x, y). world > .cv-frame (at the frame's origin) > cards.
-//   Card places:   sub.canvas = {x, y, w} inside its project's frame;
-//                  proj.canvasNone for the project's "No phase" / "Tasks" card
-//   Frame places:  proj.canvas = {x, y}
-//   Inbox + cameras: localStorage "todo_canvas" = { inbox, inboxCard, cams }
+// The project is the one chosen in the sidebar (which lists projects only while
+// the canvas is open). Each phase is a card holding its tasks, plus a "No phase"
+// card ("Tasks" in a project without phases). Tasks are the ordinary task rows,
+// edited in place and dragged by their handle to another card. Pan and zoom,
+// placing and sizing cards, Tidy, Fit and find come from the shared Work Tools
+// canvas block; this part supplies the cards and draws them.
+//   Card places:   sub.canvas = {x, y, w, z}; proj.canvasNone for the "No phase" card
+//   Filters:       localStorage "todo_canvas" = { filter: {week, active}, last }
 const CanvasView = (() => {
-  // GRID is the spacing of the canvas dots. Cards and frames snap to it when
-  // moved or sized by hand (hold Alt to place freely), and Arrange lays out
-  // on it, so the sizes and gaps here are whole numbers of grid squares.
-  const GRID = 24;
-  const CARD_W = 336, MIN_W = 216, MAX_W = 720, GAP = 48, FP = 32, FGAP = 104, PAD = 32;
-  const snap = v => Math.round(v / GRID) * GRID;
-  const snapUp = v => Math.ceil(v / GRID) * GRID;
-  const ZMIN = 0.1, ZMAX = 2, STATE_KEY = 'todo_canvas', ALL_KEY = '*all';
-
+  const CARD_W = 336, STATE_KEY = 'todo_canvas';
   let st = {};
-  try { st = JSON.parse(localStorage.getItem(STATE_KEY) || '{}') || {}; } catch { st = {}; }
-  if (!st.cams || typeof st.cams !== 'object') st.cams = {};
-  // Canvas filters (the sidebar's "Due this week" and "active / all", on the canvas)
-  if (!st.filter || typeof st.filter !== 'object') st.filter = {};
+  const loadState = () => {
+    try { st = JSON.parse(localStorage.getItem(STATE_KEY) || '{}') || {}; } catch { st = {}; }
+    if (!st.filter || typeof st.filter !== 'object') st.filter = {};
+  };
+  loadState();
   const saveState = () => { try { localStorage.setItem(STATE_KEY, JSON.stringify(st)); } catch {} };
 
-  let viewport = null, world = null, pctBtn = null;
-  let cam = { x: PAD, y: PAD, z: 1 };
-  let camKey = null;
-  let groups = [];        // what is on the canvas now
-  let wantFit = false;
-  let focusAddKey = null; // card whose "Add task" box takes the focus after a render
-  let shownKeys = null;   // frames on the canvas last time, to spot a new project
+  let cv = null, pane = null, filterBtn = null, projMenuBtn = null;
+  let shownProj = null, cards = [], byKey = new Map(), drawRev = 0;
+  let focusAddKey = null;   // card whose "Add task" box takes the focus after a render
   let menuEl = null;
-  let arrangeMode = 'tiled';  // how frames are laid out when none has a place
-  let pendingCards = null;    // Arrange on a single project: lay its cards out this way
 
-  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-  const okXY  = p => !!p && isFinite(p.x) && isFinite(p.y);
-  const okPos = p => okXY(p) && isFinite(p.w);
-  const round = p => { const o = {}; for (const k in p) o[k] = Math.round(p[k]); return o; };
+  const okXY = p => !!p && isFinite(p.x) && isFinite(p.y);
+  const cardEl = key => pane.querySelector('.wtc-card[data-id="' + CSS.escape(key) + '"]');
 
   // ── What goes on the canvas ──
-  function buildGroups(vis, activeProj) {
+  function buildCards(vis, p) {
     const weekOnly = !!st.filter.week, activeOnly = !!st.filter.active;
     if (weekOnly) vis = vis.filter(i => isThisWeek(i.deadline));
-    const open = items.filter(i => !i.done);
-    const projGroup = p => {
-      const tasks = vis.filter(i => i.projectId === p.id);
-      const allSubs = p.phasesEnabled ? (p.subProjects || []) : [];
-      const subIds = new Set(allSubs.map(s => s.id));
-      // "active only" leaves out phases with no open tasks, as the sidebar does
-      const openSubs = new Set(open.filter(i => i.projectId === p.id).map(i => i.subProjectId));
-      const subs = activeOnly ? allSubs.filter(s => openSubs.has(s.id)) : allSubs;
-      const rest = { key: p.id + '|', name: allSubs.length ? 'No phase' : 'Tasks', muted: allSubs.length > 0,
-        projectId: p.id, subId: null, tasks: tasks.filter(i => !subIds.has(i.subProjectId)),
-        get pos() { return p.canvasNone; }, set pos(v) { p.canvasNone = v; }, store: 'projects' };
-      const cards = [rest, ...subs.map(s => ({ key: p.id + '|' + s.id, name: s.name,
-        projectId: p.id, subId: s.id, tasks: tasks.filter(i => i.subProjectId === s.id),
-        get pos() { return s.canvas; }, set pos(v) { s.canvas = v; }, store: 'projects' }))];
-      return { key: p.id, name: p.name, color: p.color, count: tasks.length, cards, proj: p,
-        get origin() { return p.canvas; }, set origin(v) { p.canvas = v; }, store: 'projects' };
-    };
-    const dim = g => { if (weekOnly) g.cards.forEach(c => { c.dim = !c.tasks.length; }); return g; };
-    if (activeProj) return [dim(projGroup(activeProj))];
-    const inboxTasks = vis.filter(i => !i.projectId || !projects.some(p => p.id === i.projectId));
-    const inbox = { key: 'inbox', name: 'Inbox', color: '#59636e', count: inboxTasks.length,
-      cards: [{ key: 'inbox|', name: 'Tasks', projectId: null, subId: null, tasks: inboxTasks,
-        get pos() { return st.inboxCard; }, set pos(v) { st.inboxCard = v; }, store: 'state' }],
-      get origin() { return st.inbox; }, set origin(v) { st.inbox = v; }, store: 'state' };
-    const openProjs = new Set(open.map(i => i.projectId));
-    const shown = activeOnly ? projects.filter(p => openProjs.has(p.id)) : projects;
-    return [inbox, ...shown.map(projGroup)].map(dim);
+    const tasks = vis.filter(i => i.projectId === p.id);
+    const allSubs = p.phasesEnabled ? (p.subProjects || []) : [];
+    const subIds = new Set(allSubs.map(s => s.id));
+    // "active only" leaves out phases with no open tasks, as the sidebar does
+    const openSubs = new Set(items.filter(i => !i.done && i.projectId === p.id).map(i => i.subProjectId));
+    const subs = activeOnly ? allSubs.filter(s => openSubs.has(s.id)) : allSubs;
+    const list = [
+      { key: p.id + '|', name: allSubs.length ? 'No phase' : 'Tasks', muted: allSubs.length > 0, projectId: p.id, subId: null,
+        tasks: tasks.filter(i => !subIds.has(i.subProjectId)),
+        get pos() { return p.canvasNone; }, set pos(v) { p.canvasNone = v; } },
+      ...subs.map(s => ({ key: p.id + '|' + s.id, name: s.name, projectId: p.id, subId: s.id,
+        tasks: tasks.filter(i => i.subProjectId === s.id),
+        get pos() { return s.canvas; }, set pos(v) { s.canvas = v; } })),
+    ];
+    if (weekOnly) list.forEach(c => { c.dim = !c.tasks.length; });
+    return list;
   }
 
-  // ── Camera ──
-  function applyCam() {
-    world.style.transform = 'translate(' + cam.x + 'px,' + cam.y + 'px) scale(' + cam.z + ')';
-    world.style.setProperty('--cv-ts', clamp(0.8 / cam.z, 1, 4));
-    world.classList.toggle('cv-far', cam.z < 0.55);
-    let grid = GRID * cam.z;              // keep the dots from crowding when zoomed out
-    while (grid < 14) grid *= 2;
-    viewport.style.backgroundSize = grid + 'px ' + grid + 'px';
-    viewport.style.backgroundPosition = (cam.x - grid / 2) + 'px ' + (cam.y - grid / 2) + 'px';
-    pctBtn.textContent = Math.round(cam.z * 100) + '%';
-  }
-  function saveCam() {
-    if (!camKey) return;
-    st.cams[camKey] = { x: Math.round(cam.x), y: Math.round(cam.y), z: +cam.z.toFixed(4) };
-    saveState();
-  }
-  function zoomAt(cx, cy, z) {
-    z = clamp(z, ZMIN, ZMAX);
-    const wx = (cx - cam.x) / cam.z, wy = (cy - cam.y) / cam.z;
-    cam = { x: cx - wx * z, y: cy - wy * z, z };
-    applyCam(); saveCam();
-  }
-  function zoomBy(f) { zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, cam.z * f); }
-  function fit() {
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    groups.forEach(g => {
-      const o = g.at, b = g.b;
-      x0 = Math.min(x0, o.x + b.x0 - FP); y0 = Math.min(y0, o.y + b.y0 - FP - 34);
-      x1 = Math.max(x1, o.x + b.x1 + FP); y1 = Math.max(y1, o.y + b.y1 + FP);
-    });
-    if (!isFinite(x0)) return;
-    const vw = viewport.clientWidth, vh = viewport.clientHeight;
-    const z = clamp(Math.min((vw - 2 * PAD) / (x1 - x0), (vh - 2 * PAD) / (y1 - y0)), ZMIN, 1);
-    cam = { z, x: Math.max(PAD, (vw - (x1 - x0) * z) / 2) - x0 * z, y: PAD - y0 * z };
-    applyCam(); saveCam();
-  }
-
-  // ── Layout ──
-  // A frame's box wraps its cards; b is the cards' bounding box in frame coordinates
-  function layoutBox(g) {
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    g.cards.forEach(c => {
-      x0 = Math.min(x0, c.at.x); y0 = Math.min(y0, c.at.y);
-      x1 = Math.max(x1, c.at.x + c.at.w); y1 = Math.max(y1, c.at.y + c.el.offsetHeight);
-    });
-    g.b = { x0, y0, x1, y1 };
-    g.boxEl.style.cssText = 'left:' + (x0 - FP) + 'px;top:' + (y0 - FP) + 'px;width:' + (x1 - x0 + 2 * FP) + 'px;height:' + (y1 - y0 + 2 * FP) + 'px;';
-    g.titleEl.style.width = (x1 - x0 + 2 * FP) + 'px';
-    g.titleEl.style.left = (x0 - FP) + 'px';
-    g.titleEl.style.top  = (y0 - FP) + 'px';
-  }
-  // Lay rectangles (frames, or one project's cards) out in rows; returns a
-  // place for each. Each one, in order, joins the first row it fits on.
-  //   tall  — one column        wide — one row
-  //   tiled — the row width that lets everything be shown largest in the
-  //           window, so small ones fill the space beside large ones
-  // `gap` goes between neighbours; `head` is the extra height above each row
-  // that a title needs.
-  function flowRects(sz, mode, gap, head) {
-    sz = sz.map(s => ({ w: snapUp(s.w), h: snapUp(s.h) }));
-    const flow = wrap => {
-      const rows = [], at = [];
-      sz.forEach((s, i) => {
-        let row = rows.find(r => r.x + s.w <= wrap);
-        if (!row) { row = { x: 0, h: 0 }; rows.push(row); }
-        at[i] = { x: row.x, row };
-        row.x += s.w + gap; row.h = Math.max(row.h, s.h);
-      });
-      let y = 0, W = 0;
-      rows.forEach(r => { r.y = y; y += r.h + gap + head; W = Math.max(W, r.x - gap); });
-      return { at: at.map(a => ({ x: a.x, y: a.row.y })), W, H: y - gap };
-    };
-    if (mode === 'tall') return flow(0).at;
-    if (mode === 'wide') return flow(Infinity).at;
-    const vw = Math.max(viewport.clientWidth - 2 * PAD, 200), vh = Math.max(viewport.clientHeight - 2 * PAD, 200);
-    // every width a run of neighbours can add up to is a candidate
-    let best = null;
-    for (let i = 0; i < sz.length; i++) {
-      let w = -gap;
-      for (let j = i; j < sz.length; j++) {
-        w += sz[j].w + gap;
-        const f = flow(w);
-        const scale = Math.min(vw / f.W, vh / f.H);
-        if (!best || scale > best.scale + 1e-9) best = { scale, at: f.at };
-      }
-    }
-    return best ? best.at : [];
-  }
-
-  function persist(store) { if (store === 'projects') save(); else saveState(); }
-
-  function buildCard(g, c) {
-    const el = document.createElement('div');
-    el.className = 'cv-card' + (c.dim ? ' cv-dim' : '');
-    el.dataset.key = c.key;
-
-    const hdr = document.createElement('div');
-    hdr.className = 'cv-card-hdr';
-    const name = document.createElement('span');
-    name.className = 'cv-card-name' + (c.muted ? ' muted' : '');
-    name.textContent = c.name;
-    const cnt = document.createElement('span');
-    cnt.className = 'cv-card-count';
-    cnt.textContent = c.tasks.length || '';
-    hdr.append(name, cnt);
-    if (c.subId) {
-      name.title = 'Double-click to rename';
-      name.addEventListener('dblclick', () => renamePhase(c.projectId, c.subId));
-      hdr.appendChild(menuButton('Phase actions', () => [
-        { text: 'Rename phase…', run: () => renamePhase(c.projectId, c.subId) },
-        { text: 'Move earlier in lists', run: () => movePhase(c.projectId, c.subId, -1) },
-        { text: 'Move later in lists', run: () => movePhase(c.projectId, c.subId, 1) },
-        'sep',
-        { text: 'Delete phase', danger: true, confirm: 'Confirm: tasks move to “No phase”',
-          run: () => deleteSubProject(c.projectId, c.subId) },
-      ]));
-    }
-    el.appendChild(hdr);
-
+  // ── A card's body: its tasks, then a box to add one ──
+  function draw(key, body) {
+    const c = byKey.get(key);
+    if (!c) return;
+    body.innerHTML = '';
     if (c.tasks.length) {
       const list = document.createElement('div');
       list.className = 'todo-list';
+      list.dataset.wtcKeep = '';         // the rows are the tasks' own: no panning from here
       c.tasks.forEach((item, idx) => {
         const row = buildTaskRow(item, idx);
         if (idx === c.tasks.length - 1) row.classList.add('is-last');
         list.appendChild(row);
       });
-      el.appendChild(list);
+      body.appendChild(list);
     }
-
     const add = document.createElement('input');
     add.className = 'cv-add';
     add.placeholder = 'Add task…';
@@ -5148,248 +5335,26 @@ const CanvasView = (() => {
         focusAddKey = c.key;
         addItem(add.value, c.projectId, null, c.subId, null);
       } else if (e.key === 'Escape') {
-        add.value = ''; viewport.focus();
+        e.stopPropagation();
+        add.value = ''; cv.focus();
       }
     });
-    el.appendChild(add);
-
-    const grip = document.createElement('div');
-    grip.className = 'cv-card-resize';
-    grip.title = 'Drag to change width';
-    el.appendChild(grip);
-
-    c.el = el;
-    return el;
+    body.appendChild(add);
   }
 
-  function render(vis, activeProj) {
-    init();
-    const key = activeProj ? activeProj.id : ALL_KEY;
-    if (key !== camKey) {
-      camKey = key;
-      const c = st.cams[key];
-      if (okXY(c) && isFinite(c.z)) cam = { x: c.x, y: c.y, z: clamp(c.z, ZMIN, ZMAX) };
-      else wantFit = true;
-    }
-    const all = !activeProj;
-    const arrangeCards = pendingCards;
-    pendingCards = null;
-    groups = buildGroups(vis, activeProj);
-    const dirty = new Set();
-
-    world.innerHTML = '';
-    world.classList.toggle('cv-all', all);
-    viewport.classList.toggle('tinted', !all);
-    viewport.style.setProperty('--cv-pc', all ? 'transparent' : activeProj.color);
-
-    groups.forEach(g => {
-      const frame = document.createElement('div');
-      frame.className = 'cv-frame';
-      frame.dataset.key = g.key;
-      frame.style.setProperty('--cv-pc', g.color);
-      g.boxEl = document.createElement('div');
-      g.boxEl.className = 'cv-frame-box';
-      g.titleEl = document.createElement('div');
-      g.titleEl.className = 'cv-frame-title';
-      g.titleEl.title = 'Drag to move this project';
-      const dot = document.createElement('span');
-      dot.className = 'cv-frame-dot';
-      const nm = document.createElement('span');
-      nm.className = 'cv-frame-name';
-      nm.textContent = g.name;
-      nm.title = g.name;
-      if (isLinked(g.proj)) { nm.textContent = ''; nm.append(jobNoEl(g.proj), document.createTextNode(g.name)); nm.title = g.proj.number + ' · ' + g.name; }
-      const cnt = document.createElement('span');
-      cnt.className = 'cv-frame-count';
-      cnt.textContent = g.count || '';
-      g.titleEl.append(dot, nm, cnt);
-      if (g.proj) {
-        const p = g.proj;
-        nm.title = g.name + ' — double-click to open on its own canvas';
-        nm.addEventListener('dblclick', () => setProjectFilter(p.id));
-        const addPhase = document.createElement('button');
-        addPhase.className = 'cv-btn';
-        addPhase.textContent = '+ Phase';
-        addPhase.title = 'Add a phase to this project';
-        addPhase.addEventListener('click', e => { e.stopPropagation(); newPhase(p.id); });
-        g.titleEl.append(addPhase, menuButton('Project actions', () => [
-          { text: 'Edit project…', run: () => editProject(p.id) },
-          { text: 'New phase', run: () => newPhase(p.id) },
-          { text: 'Open on its own canvas', run: () => setProjectFilter(p.id) },
-          ...((p.subProjects || []).length ? [{ text: p.phasesEnabled ? 'Disable phases' : 'Enable phases',
-            run: () => { p.phasesEnabled = !p.phasesEnabled; save(); window.render(); } }] : []),
-          { text: 'Move up in lists', run: () => moveInOrder(projects, p.id, -1) },
-          { text: 'Move down in lists', run: () => moveInOrder(projects, p.id, 1) },
-          'sep',
-          ...(isLinked(p) ? [] : [{ text: 'Link to job…', run: () => linkProjectFlow(p.id) }]),
-          { text: isLinked(p) ? 'Remove from Todo' : 'Delete project', danger: true,
-            confirm: isLinked(p) ? 'Confirm: tasks move to Inbox, the job stays' : 'Confirm: tasks move to Inbox',
-            run: () => deleteProject(p.id) },
-        ]));
-      }
-      frame.append(g.boxEl, g.titleEl);
-
-      // Cards that have never been placed join the end of the frame's top row
-      let right = null, top = 0;
-      g.cards.forEach(c => {
-        if (!okPos(c.pos)) return;
-        right = right === null ? c.pos.x + c.pos.w : Math.max(right, c.pos.x + c.pos.w);
-        top = Math.min(top, c.pos.y);
-      });
-      g.cards.forEach(c => {
-        if (okPos(c.pos)) {
-          c.at = { x: c.pos.x, y: c.pos.y, w: clamp(c.pos.w, MIN_W, MAX_W) };
-        } else {
-          c.at = { x: right === null ? 0 : right + GAP, y: top, w: CARD_W };
-          right = c.at.x + c.at.w;
-          c.pos = { ...c.at };
-          dirty.add(c.store);
-        }
-        const el = buildCard(g, c);
-        el.style.left = c.at.x + 'px';
-        el.style.top = c.at.y + 'px';
-        el.style.width = c.at.w + 'px';
-        frame.appendChild(el);
-      });
-      g.el = frame;
-      world.appendChild(frame);
-      if (!all && arrangeCards) {
-        const sz = g.cards.map(c => ({ w: c.at.w, h: c.el.offsetHeight }));
-        flowRects(sz, arrangeCards, GAP, 0).forEach((at, i) => {
-          const c = g.cards[i];
-          c.at = { x: Math.round(at.x), y: Math.round(at.y), w: c.at.w };
-          c.pos = { ...c.at };
-          c.el.style.left = c.at.x + 'px';
-          c.el.style.top = c.at.y + 'px';
-        });
-        dirty.add('projects');
-      }
-      layoutBox(g);
-    });
-
-    // Frames: a project on its own sits at the origin. On the all-projects
-    // canvas, when nothing has been placed (first use, or Arrange) the frames
-    // are laid out afresh; otherwise frames never placed stack below the ones
-    // that have been.
-    if (all && !groups.some(g => okXY(g.origin))) {
-      const sz = groups.map(g => ({ w: g.b.x1 - g.b.x0 + 2 * FP, h: g.b.y1 - g.b.y0 + 2 * FP }));
-      flowRects(sz, arrangeMode, 72, 24).forEach((at, i) => {
-        const g = groups[i];
-        g.origin = { x: snap(at.x - (g.b.x0 - FP)), y: snap(at.y - (g.b.y0 - FP)) };
-      });
-      dirty.add('projects'); dirty.add('state');
-    }
-    let nextY = null, left = 0;
-    if (all) groups.forEach(g => {
-      if (!okXY(g.origin)) return;
-      const bottom = g.origin.y + g.b.y1 + FP;
-      nextY = nextY === null ? bottom : Math.max(nextY, bottom);
-      left = Math.min(left, g.origin.x + g.b.x0 - FP);
-    });
-    groups.forEach(g => {
-      if (!all) g.at = { x: 0, y: 0 };
-      else if (okXY(g.origin)) g.at = { x: g.origin.x, y: g.origin.y };
-      else {
-        const y = nextY === null ? 0 : nextY + FGAP;
-        g.at = { x: snap(left - (g.b.x0 - FP)), y: snapUp(y - (g.b.y0 - FP)) };
-        nextY = g.at.y + g.b.y1 + FP;
-        g.origin = { ...g.at };
-        dirty.add(g.store);
-      }
-    });
-
-    // A frame that has grown (more tasks, or its cards re-arranged) may now
-    // sit on top of a neighbour: move the lower one down until it is clear.
-    if (all) {
-      const rect = g => ({ x0: g.at.x + g.b.x0 - FP, x1: g.at.x + g.b.x1 + FP,
-                           y0: g.at.y + g.b.y0 - FP - 34, y1: g.at.y + g.b.y1 + FP });
-      const done = [];
-      [...groups].sort((a, b) => rect(a).y0 - rect(b).y0 || rect(a).x0 - rect(b).x0).forEach(g => {
-        for (let hit = true; hit;) {
-          const r = rect(g);
-          const o = done.find(d => r.x0 < d.x1 && d.x0 < r.x1 && r.y0 < d.y1 && d.y0 < r.y1);
-          hit = !!o;
-          if (o) {
-            g.at.y = snapUp(g.at.y + o.y1 - r.y0 + FGAP - 34);
-            g.origin = { ...g.at };
-            dirty.add(g.store);
-          }
-        }
-        done.push(rect(g));
-      });
-    }
-    groups.forEach(g => {
-      g.el.style.left = g.at.x + 'px';
-      g.el.style.top = g.at.y + 'px';
-    });
-
-    if (dirty.has('projects')) { try { localStorage.setItem(STORE_PROJECTS, JSON.stringify(projects)); } catch {} }
-    if (dirty.has('state')) saveState();
-
-    document.getElementById('cv-new').textContent = all ? 'New project' : 'New phase';
-    document.getElementById('cv-back').style.display = all ? 'none' : '';
-    if (CANVAS_ONLY) renderCrumbs(activeProj);
-    document.getElementById('cv-filter').classList.toggle('cv-on', !!(st.filter.week || st.filter.active));
-
-    if (wantFit) { wantFit = false; fit(); } else applyCam();
-
-    // A project that has just been added is brought into view
-    const keys = groups.map(g => g.key);
-    if (all && shownKeys && shownKeys.scope === key) {
-      const fresh = groups.find(g => !shownKeys.keys.includes(g.key));
-      if (fresh) reveal(fresh.boxEl);
-    }
-    shownKeys = { scope: key, keys };
-
-    if (focusAddKey) {
-      const card = groups.flatMap(g => g.cards).find(c => c.key === focusAddKey);
-      focusAddKey = null;
-      if (card) card.el.querySelector('.cv-add').focus({ preventScroll: true });
-    }
+  // ── Menus: a phase's (on its card) and the project's and the filters (in the toolbar) ──
+  function phaseItems(key) {
+    const c = byKey.get(key);
+    if (!c) return [];
+    if (!c.subId) return [['New phase', () => newPhase(c.projectId)]];
+    return [
+      ['Rename phase…', () => renamePhase(c.projectId, c.subId)],
+      ['Move earlier in lists', () => movePhase(c.projectId, c.subId, -1)],
+      ['Move later in lists', () => movePhase(c.projectId, c.subId, 1)],
+      null,
+      ['Delete phase', () => deleteSubProject(c.projectId, c.subId), 'Confirm: tasks move to “No phase”'],
+    ];
   }
-
-  // Canvas-only window: where you are, in the title bar
-  function renderCrumbs(activeProj) {
-    const nav = document.getElementById('cv-crumbs');
-    nav.innerHTML = '';
-    const here = document.createElement('span');
-    here.className = 'cv-crumb-here';
-    here.setAttribute('aria-current', 'page');
-    if (!activeProj) {
-      here.textContent = 'All projects';
-      nav.appendChild(here);
-      return;
-    }
-    const back = document.createElement('button');
-    back.textContent = 'All projects';
-    back.title = 'Back to the canvas of every project';
-    back.addEventListener('click', () => setProjectFilter(null));
-    const sep = document.createElement('span');
-    sep.className = 'cv-crumb-sep';
-    sep.textContent = '›';
-    sep.setAttribute('aria-hidden', 'true');
-    const dot = document.createElement('span');
-    dot.className = 'cv-crumb-dot';
-    dot.style.background = activeProj.color;
-    here.append(dot, document.createTextNode(activeProj.name));
-    here.title = activeProj.name;
-    nav.append(back, sep, here);
-  }
-
-  // Pan just far enough that `el` is inside the viewport
-  function reveal(el) {
-    const v = viewport.getBoundingClientRect(), r = el.getBoundingClientRect(), m = 24;
-    let dx = 0, dy = 0;
-    if (r.right > v.right - m) dx = v.right - m - r.right;
-    if (r.left + dx < v.left + m) dx = v.left + m - r.left;
-    if (r.bottom > v.bottom - m) dy = v.bottom - m - r.bottom;
-    if (r.top + dy < v.top + m + 30) dy = v.top + m + 30 - r.top;
-    if (!dx && !dy) return;
-    cam.x += dx; cam.y += dy;
-    applyCam(); saveCam();
-  }
-
-  // ── Menus and the project / phase actions behind them ──
   function closeMenu() {
     if (!menuEl) return;
     menuEl.remove(); menuEl = null;
@@ -5399,10 +5364,13 @@ const CanvasView = (() => {
   function menuOutside(e) { if (menuEl && !menuEl.contains(e.target)) closeMenu(); }
   function menuKey(e) { if (e.key === 'Escape') { e.stopPropagation(); closeMenu(); } }
   function openMenu(anchor, entries) {
+    const again = menuEl && menuEl.anchor === anchor;
     closeMenu();
+    if (again) return;
     menuEl = document.createElement('div');
     menuEl.className = 'menu cv-menu';
     menuEl.setAttribute('role', 'menu');
+    menuEl.anchor = anchor;
     entries.forEach(en => {
       if (en === 'sep') {
         const sep = document.createElement('div');
@@ -5424,25 +5392,29 @@ const CanvasView = (() => {
     });
     document.body.appendChild(menuEl);
     const r = anchor.getBoundingClientRect();
-    menuEl.style.left = clamp(r.left, 8, window.innerWidth - menuEl.offsetWidth - 8) + 'px';
-    menuEl.style.top  = clamp(r.bottom + 4, 8, window.innerHeight - menuEl.offsetHeight - 8) + 'px';
+    menuEl.style.left = Math.min(Math.max(r.left, 8), window.innerWidth - menuEl.offsetWidth - 8) + 'px';
+    menuEl.style.top  = Math.min(Math.max(r.bottom + 4, 8), window.innerHeight - menuEl.offsetHeight - 8) + 'px';
     document.addEventListener('pointerdown', menuOutside, true);
     document.addEventListener('keydown', menuKey, true);
     menuEl.querySelector('button').focus();
   }
-  function menuButton(label, entries) {
-    const b = document.createElement('button');
-    b.className = 'cv-btn';
-    b.textContent = '⋯';
-    b.title = label;
-    b.setAttribute('aria-label', label);
-    b.setAttribute('aria-haspopup', 'menu');
-    b.addEventListener('click', e => { e.stopPropagation(); openMenu(b, entries()); });
-    return b;
+  function projectEntries(p) {
+    return [
+      { text: 'Edit project…', run: () => editProject(p.id) },
+      { text: 'New phase', run: () => newPhase(p.id) },
+      ...((p.subProjects || []).length ? [{ text: p.phasesEnabled ? 'Disable phases' : 'Enable phases',
+        run: () => { p.phasesEnabled = !p.phasesEnabled; save(); window.render(); } }] : []),
+      { text: 'Move up in lists', run: () => moveInOrder(projects, p.id, -1) },
+      { text: 'Move down in lists', run: () => moveInOrder(projects, p.id, 1) },
+      'sep',
+      ...(isLinked(p) ? [] : [{ text: 'Link to job…', run: () => linkProjectFlow(p.id) }]),
+      { text: isLinked(p) ? 'Remove from Todo' : 'Delete project', danger: true,
+        confirm: isLinked(p) ? 'Confirm: tasks move to Inbox, the job stays' : 'Confirm: tasks move to Inbox',
+        run: () => deleteProject(p.id) },
+    ];
   }
 
   // The order of projects and phases in the sidebar, the lists and the pickers
-  // (not their places on the canvas, which Arrange takes from this order)
   function moveInOrder(list, id, step) {
     const i = list.findIndex(x => x.id === id), j = i + step;
     if (i < 0 || j < 0 || j >= list.length) return;
@@ -5457,195 +5429,143 @@ const CanvasView = (() => {
   function toggleFilter(name) {
     st.filter[name] = !st.filter[name];
     saveState();
-    shownKeys = null;               // frames coming back are not "new projects"
     window.render();
   }
-
-  const cardHdr = (projId, subId) =>
-    world.querySelector('.cv-card[data-key="' + CSS.escape(projId + '|' + subId) + '"] .cv-card-hdr');
+  const cardHdr = (projId, subId) => { const el = cardEl(projId + '|' + subId); return el ? el.querySelector('.wtc-hdr') : null; };
   function renamePhase(projId, subId) {
     const hdr = cardHdr(projId, subId);
     if (hdr) openSubProjEditPopover(projId, subId, hdr);
   }
-  function editProject(projId) {
-    const g = groups.find(x => x.key === projId);
-    openProjPopover(projId, g && camKey === ALL_KEY ? g.titleEl : document.getElementById('cv-new'));
-  }
-  // A new phase gets its card straight away, with the name ready to type over
-  function newPhase(projId) {
+  function editProject(projId) { openProjPopover(projId, projMenuBtn); }
+  // A new phase gets its card straight away (where asked, or at the end of the
+  // top row), with the name ready to type over
+  function newPhase(projId, at) {
     const p = projects.find(x => x.id === projId);
     if (!p) return;
     if (!p.subProjects) p.subProjects = [];
     p.phasesEnabled = true;
     const sub = { id: uid(), name: 'New phase' };
+    if (at) sub.canvas = { x: at.x, y: at.y, w: CARD_W };
     p.subProjects.push(sub);
     save();
     window.render();
     const hdr = cardHdr(projId, sub.id);
     if (!hdr) return;
-    reveal(hdr.parentElement);
+    cv.select(projId + '|' + sub.id);
+    cv.reveal(projId + '|' + sub.id);
     openSubProjEditPopover(projId, sub.id, hdr);
   }
 
-  function arrange(mode) {
-    arrangeMode = mode;
-    if (camKey !== ALL_KEY) pendingCards = mode;
-    groups.forEach(g => {
-      g.cards.forEach(c => { c.pos = null; });
-      if (camKey === ALL_KEY) g.origin = null;
+  function init() {
+    if (cv) return;
+    pane = document.getElementById('canvas-view');
+    cv = WorkToolsCanvas.create({
+      host: pane,
+      store: 'todo.canvas',
+      noun: ['card', 'cards'],
+      resize: true,
+      width: CARD_W,
+      draw,
+      place: (key, pos) => {
+        const c = byKey.get(key);
+        if (!c) return;
+        c.pos = { x: pos.x, y: pos.y, w: pos.w || CARD_W, ...(pos.z ? { z: pos.z } : {}) };
+        save();
+      },
+      open: key => { const c = byKey.get(key); if (c && c.subId) renamePhase(c.projectId, c.subId); },
+      openLabel: '',
+      menu: phaseItems,
+      addAt: pos => { if (shownProj) newPhase(shownProj.id, { x: pos.x - 20, y: pos.y - 14 }); },
+      extra(bar) {
+        filterBtn = document.createElement('button');
+        filterBtn.type = 'button';
+        filterBtn.className = 'btn sm';
+        filterBtn.id = 'cv-filter';
+        filterBtn.title = 'Choose what the canvas shows';
+        filterBtn.setAttribute('aria-haspopup', 'menu');
+        filterBtn.textContent = 'Filter ▾';
+        filterBtn.addEventListener('click', e => {
+          e.stopPropagation();
+          const tick = on => (on ? '✓ ' : '  ');
+          openMenu(filterBtn, [
+            { text: tick(st.filter.week) + 'Due this week only', run: () => toggleFilter('week') },
+            { text: tick(st.filter.active) + 'Hide phases with no open tasks', run: () => toggleFilter('active') },
+          ]);
+        });
+        const add = document.createElement('button');
+        add.type = 'button';
+        add.className = 'btn sm';
+        add.id = 'cv-new';
+        add.textContent = 'New phase';
+        add.title = 'A new phase in this project (or double-click empty space)';
+        add.addEventListener('click', e => { e.stopPropagation(); if (shownProj) newPhase(shownProj.id); });
+        projMenuBtn = document.createElement('button');
+        projMenuBtn.type = 'button';
+        projMenuBtn.className = 'cv-btn cv-proj-menu';
+        projMenuBtn.textContent = '⋯';
+        projMenuBtn.title = 'Project actions';
+        projMenuBtn.setAttribute('aria-label', 'Project actions');
+        projMenuBtn.setAttribute('aria-haspopup', 'menu');
+        projMenuBtn.addEventListener('click', e => { e.stopPropagation(); if (shownProj) openMenu(projMenuBtn, projectEntries(shownProj)); });
+        bar.append(filterBtn, add, projMenuBtn);
+      }
     });
-    save(); saveState();
-    wantFit = true;
-    window.render();
+    // Drag a task by its handle (the task list's own reorder drag must not also start)
+    pane.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      const handle = e.target.closest('.task-drag-handle');
+      if (!handle || !handle.closest('.wtc-card')) return;
+      e.stopPropagation();
+      startTaskDrag(e, handle.closest('.todo-item').dataset.id);
+    }, true);
   }
 
-  // ── Pointer: pan, move a card or frame, size a card, drag a task ──
-  function init() {
-    if (viewport) return;
-    viewport = document.getElementById('cv-viewport');
-    world    = document.getElementById('cv-world');
-    pctBtn   = document.getElementById('cv-zoom-pct');
-
-    document.getElementById('cv-back').addEventListener('click', () => setProjectFilter(null));
-    document.getElementById('cv-filter').addEventListener('click', e => {
-      e.stopPropagation();
-      const tick = on => (on ? '✓ ' : '\u2003 ');
-      openMenu(e.currentTarget, [
-        { text: tick(st.filter.week) + 'Due this week only', run: () => toggleFilter('week') },
-        { text: tick(st.filter.active) + 'Hide projects and phases with no open tasks', run: () => toggleFilter('active') },
-      ]);
-    });
-    document.getElementById('cv-new').addEventListener('click', e => {
-      e.stopPropagation();
-      if (camKey === ALL_KEY) newProjectFlow();
-      else newPhase(camKey);
-    });
-    document.getElementById('cv-arrange').addEventListener('click', e => {
-      e.stopPropagation();
-      openMenu(e.currentTarget, [
-        { text: 'Tall — one column', run: () => arrange('tall') },
-        { text: 'Wide — one row', run: () => arrange('wide') },
-        { text: 'Tiled — fill the window', run: () => arrange('tiled') },
-      ]);
-    });
-    document.getElementById('cv-fit').addEventListener('click', fit);
-    document.getElementById('cv-zoom-out').addEventListener('click', () => zoomBy(1 / 1.25));
-    document.getElementById('cv-zoom-in').addEventListener('click', () => zoomBy(1.25));
-    pctBtn.addEventListener('click', () => zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 1));
-
-    viewport.addEventListener('wheel', e => {
-      e.preventDefault();
-      const r = viewport.getBoundingClientRect();
-      const d = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-      zoomAt(e.clientX - r.left, e.clientY - r.top, cam.z * Math.exp(-d * 0.0015));
-    }, { passive: false });
-
-    viewport.addEventListener('keydown', e => {
-      if (e.target !== viewport || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === 'f' || e.key === 'F') fit();
-      else if (e.key === '1') zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 1);
-      else if (e.key === '+' || e.key === '=') zoomBy(1.25);
-      else if (e.key === '-') zoomBy(1 / 1.25);
-      else return;
-      e.preventDefault();
-    });
-
-    viewport.addEventListener('pointerdown', e => {
-      if (e.button !== 0) return;
-      const t = e.target;
-      if (t.closest('.cv-btn')) return;     // "+ Phase" and menu buttons
-      const handle  = t.closest('.task-drag-handle');
-      const cardEl  = t.closest('.cv-card');
-      const frameEl = t.closest('.cv-frame');
-      const cardKey = cardEl ? cardEl.dataset.key : null;
-      const frameKey = frameEl ? frameEl.dataset.key : null;
-      let mode = null;
-      if (handle) mode = 'task';
-      else if (t.closest('.cv-card-resize')) mode = 'size';
-      else if (t.closest('.cv-card-hdr')) mode = 'card';
-      else if (t.closest('.cv-frame-title')) mode = 'frame';
-      else if (!cardEl) mode = 'pan';
-      if (!mode) return;                    // inside a card: leave the task row to it
-
-      // The task list's own reorder drag (on an ancestor) must not also start
-      e.stopPropagation();
-      const taskId = handle ? handle.closest('.todo-item').dataset.id : null;
-
-      // Finish any edit in progress first: saving it can redraw the canvas,
-      // so everything below is looked up again afterwards by key.
-      const ae = document.activeElement;
-      if (ae && ae !== document.body && ae !== viewport) ae.blur();
-      if (mode !== 'task') { e.preventDefault(); viewport.focus({ preventScroll: true }); }
-
-      const g = groups.find(x => x.key === frameKey);
-      const c = g ? g.cards.find(x => x.key === cardKey) : null;
-      const sx = e.clientX, sy = e.clientY;
-
-      if (mode === 'task') return startTaskDrag(e, taskId);
-      if ((mode === 'card' || mode === 'size') && !c) return;
-      if (mode === 'frame' && !g) return;
-
-      const start = mode === 'pan' ? { x: cam.x, y: cam.y } : mode === 'frame' ? { ...g.at } : { ...c.at };
-      let moved = false;
-      viewport.classList.add(mode === 'pan' ? 'cv-panning' : mode === 'size' ? 'cv-sizing' : 'cv-moving');
-
-      const onMove = ev => {
-        const dx = ev.clientX - sx, dy = ev.clientY - sy;
-        if (!moved && Math.abs(dx) + Math.abs(dy) < 3) return;
-        moved = true;
-        // Snap to the dots, unless Alt is held. A card is snapped by where it
-        // is on the canvas, not within its frame, so it meets the dots even in
-        // a frame that was placed before snapping existed.
-        const sn = ev.altKey ? v => v : snap;
-        if (mode === 'pan') {
-          cam.x = start.x + dx; cam.y = start.y + dy; applyCam();
-        } else if (mode === 'frame') {
-          g.at = { x: sn(start.x + dx / cam.z), y: sn(start.y + dy / cam.z) };
-          g.el.style.left = g.at.x + 'px'; g.el.style.top = g.at.y + 'px';
-        } else if (mode === 'card') {
-          c.at.x = sn(g.at.x + start.x + dx / cam.z) - g.at.x;
-          c.at.y = sn(g.at.y + start.y + dy / cam.z) - g.at.y;
-          c.el.style.left = c.at.x + 'px'; c.el.style.top = c.at.y + 'px';
-          layoutBox(g);
-        } else {
-          const left = g.at.x + c.at.x;
-          c.at.w = clamp(sn(left + start.w + dx / cam.z) - left, MIN_W, MAX_W);
-          c.el.style.width = c.at.w + 'px';
-          layoutBox(g);
-        }
-      };
-      const onUp = () => {
-        document.removeEventListener('pointermove', onMove);
-        document.removeEventListener('pointerup', onUp);
-        document.removeEventListener('pointercancel', onUp);
-        viewport.classList.remove('cv-panning', 'cv-moving', 'cv-sizing');
-        if (!moved) return;
-        if (mode === 'pan') saveCam();
-        else if (mode === 'frame') { g.origin = round(g.at); persist(g.store); }
-        else { c.at = round(c.at); c.pos = { ...c.at }; persist(c.store); }
-      };
-      document.addEventListener('pointermove', onMove);
-      document.addEventListener('pointerup', onUp);
-      document.addEventListener('pointercancel', onUp);
-    });
+  // ── Drawing the project ──
+  function render(vis, activeProj) {
+    init();
+    shownProj = activeProj || null;
+    if (shownProj) { st.last = shownProj.id; saveState(); }
+    cards = shownProj ? buildCards(vis, shownProj) : [];
+    byKey = new Map(cards.map(c => [c.key, c]));
+    drawRev++;                                    // every card is drawn again, as the tasks may have changed
+    cv.show(shownProj ? { id: shownProj.id, name: shownProj.name } : null, cards.map(c => ({
+      id: c.key,
+      name: c.name,
+      sub: c.tasks.length ? String(c.tasks.length) : '',
+      pos: okXY(c.pos) ? c.pos : null,
+      rev: drawRev,
+      cls: 'cv-card' + (c.muted ? ' cv-muted' : '') + (c.dim ? ' cv-dim' : ''),
+    })));
+    const view = pane.querySelector('.wtc-view');
+    view.classList.toggle('tinted', !!shownProj);
+    if (shownProj) view.style.setProperty('--cv-pc', shownProj.color); else view.style.removeProperty('--cv-pc');
+    filterBtn.classList.toggle('cv-on', !!(st.filter.week || st.filter.active));
+    projMenuBtn.hidden = !shownProj;
+    if (focusAddKey) {
+      const key = focusAddKey;
+      focusAddKey = null;
+      cv.drawNow(key);
+      const el = cardEl(key);
+      const box = el && el.querySelector('.cv-add');
+      if (box) box.focus({ preventScroll: true });
+    }
   }
 
   // Drag a task: onto another card to move it there, and (for undated tasks)
   // to a place among that card's undated tasks.
   function startTaskDrag(e, taskId) {
     const item = items.find(i => i.id === taskId);
-    const rowEl = world.querySelector('.todo-item[data-id="' + CSS.escape(taskId) + '"]');
+    const rowEl = pane.querySelector('.todo-item[data-id="' + CSS.escape(taskId) + '"]');
     if (!item || !rowEl) return;
     e.preventDefault();
-    const allCards = () => groups.flatMap(g => g.cards);
-    const fromCard = allCards().find(c => c.el.contains(rowEl));
+    const fromEl = rowEl.closest('.wtc-card');
     let target = null, line = null, beforeId = null, afterId = null, moved = false;
     const sx = e.clientX, sy = e.clientY;
     rowEl.classList.add('dragging');
 
     const clear = () => {
       if (line) { line.remove(); line = null; }
-      allCards().forEach(c => c.el.classList.remove('cv-drop'));
+      pane.querySelectorAll('.wtc-card.cv-drop').forEach(el => el.classList.remove('cv-drop'));
       beforeId = afterId = null;
     };
     const onMove = ev => {
@@ -5653,18 +5573,18 @@ const CanvasView = (() => {
       moved = true;
       clear();
       const under = document.elementFromPoint(ev.clientX, ev.clientY);
-      const cardEl = under ? under.closest('.cv-card') : null;
-      target = cardEl ? allCards().find(c => c.el === cardEl) : null;
+      const el = under ? under.closest('.wtc-card') : null;
+      target = el && byKey.has(el.dataset.id) ? el : null;
       if (!target) return;
-      if (target !== fromCard) target.el.classList.add('cv-drop');
+      if (target !== fromEl) target.classList.add('cv-drop');
       if (item.deadline) return;            // dated tasks sort by date
-      const undated = [...target.el.querySelectorAll('.todo-item:not(.dated)')].filter(el => el.dataset.id !== taskId);
+      const undated = [...target.querySelectorAll('.todo-item:not(.dated)')].filter(r => r.dataset.id !== taskId);
       if (!undated.length) return;
       let ref = null, pos = 'after';
-      for (const el of undated) {
-        const r = el.getBoundingClientRect();
-        if (ev.clientY < r.top + r.height / 2) { ref = el; pos = 'before'; break; }
-        ref = el; pos = 'after';
+      for (const r of undated) {
+        const b = r.getBoundingClientRect();
+        if (ev.clientY < b.top + b.height / 2) { ref = r; pos = 'before'; break; }
+        ref = r; pos = 'after';
       }
       line = document.createElement('div');
       line.className = 'task-drop-line';
@@ -5682,12 +5602,13 @@ const CanvasView = (() => {
       clear();
       rowEl.classList.remove('dragging');
       if (!moved || !t) return;
-      if (t !== fromCard) {
-        item.projectId = t.projectId;
-        item.subProjectId = t.subId;
+      const c = byKey.get(t.dataset.id);
+      if (t !== fromEl) {
+        item.projectId = c.projectId;
+        item.subProjectId = c.subId;
       }
       if (!item.deadline && (b || a)) reorderItem(taskId, b, a);
-      else if (t === fromCard) return;
+      else if (t === fromEl) return;
       else if (!item.deadline) {
         item.sortOrder = items.filter(i => !i.deadline && i !== item).reduce((m, i) => Math.max(m, i.sortOrder || 0), 0) + 1000;
       }
@@ -5700,19 +5621,14 @@ const CanvasView = (() => {
     document.addEventListener('pointercancel', onCancel);
   }
 
-  // Another window changed the saved canvas state: take its places and
-  // filters, but keep looking where this window is looking.
-  function reloadState() {
-    try { st = JSON.parse(localStorage.getItem(STATE_KEY) || '{}') || {}; } catch { st = {}; }
-    if (!st.cams || typeof st.cams !== 'object') st.cams = {};
-    if (!st.filter || typeof st.filter !== 'object') st.filter = {};
-    if (camKey) st.cams[camKey] = { x: Math.round(cam.x), y: Math.round(cam.y), z: +cam.z.toFixed(4) };
-  }
-
+  // Another window changed the saved canvas filters
+  function reloadState() { loadState(); }
+  // The project the canvas shows when it is opened from somewhere that isn't a project
+  const lastProject = () => st.last;
   // The tasks drawn on the canvas just now (after its own filters)
-  const shownTasks = () => groups.flatMap(g => g.cards.flatMap(c => c.tasks));
+  const shownTasks = () => cards.flatMap(c => c.tasks);
 
-  return { render, reloadState, shownTasks };
+  return { render, reloadState, shownTasks, lastProject };
 })();
 
 function renderGroupedView(visItems, activeProj) {
@@ -6304,11 +6220,16 @@ function makePillToggle(value, opts, onChange) {
   }
 
 function render() {
-  // Canvas-only: always the canvas, of every project or of one
-  if (CANVAS_ONLY) {
-    view = 'canvas';
+  // Canvas-only: always the canvas
+  if (CANVAS_ONLY) view = 'canvas';
+  // The canvas shows one project, whole. Opened from somewhere that isn't a project
+  // (All tasks, Inbox, Due this week) it shows the project it showed last, or the first.
+  if (view === 'canvas') {
     subProjectFilter = null;
-    if (projectFilter && !projects.some(p => p.id === projectFilter)) projectFilter = null;
+    if (!projects.some(p => p.id === projectFilter)) {
+      const last = CanvasView.lastProject();
+      projectFilter = projects.some(p => p.id === last) ? last : (projects[0] ? projects[0].id : null);
+    }
   }
 
   // ── Derived filter state (used throughout render) ──
@@ -6329,11 +6250,7 @@ function render() {
   groupedBtn.style.display = canGroup ? '' : 'none';
   if (!canGroup && view === 'grouped') { view = 'list'; }
 
-  // canvas: all tasks (every project in a frame) or one project on its own
-  const canCanvas = !projectFilter || (!!activeProj && !subProjectFilter);
   const canvasViewEl = document.getElementById('canvas-view');
-  document.getElementById('canvas-view-btn').style.display = canCanvas ? '' : 'none';
-  if (!canCanvas && view === 'canvas') { view = 'list'; }
   canvasViewEl.style.display = view === 'canvas' ? 'flex' : 'none';
   setSegState(document.querySelectorAll('.view-btn'), b => b.dataset.view === view);
 
@@ -6420,8 +6337,12 @@ function render() {
   inboxCnt.textContent = items.filter(i => !i.projectId && !i.done).length;
   inboxRow.append(inboxSw, inboxNm, inboxCnt);
 
-  projListEl.appendChild(inboxRow);
-  projListEl.appendChild(allRow);
+  // While the canvas is open the sidebar lists projects only
+  const projectsOnly = view === 'canvas';
+  if (!projectsOnly) {
+    projListEl.appendChild(inboxRow);
+    projListEl.appendChild(allRow);
+  }
 
   // "Due This Week"
   const weekRow = document.createElement('div');
@@ -6445,13 +6366,15 @@ function render() {
     weekRow.appendChild(makeOverdueBadge(overdueCount));
   }
   weekRow.appendChild(weekCnt);
-  projListEl.appendChild(weekRow);
+  if (!projectsOnly) projListEl.appendChild(weekRow);
 
   // ── Divider + Projects header ──
   if (projects.length) {
-    const div = document.createElement('div');
-    div.className = 'sep';
-    projListEl.appendChild(div);
+    if (!projectsOnly) {
+      const div = document.createElement('div');
+      div.className = 'sep';
+      projListEl.appendChild(div);
+    }
     const hdr = document.createElement('div');
     hdr.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;min-height:22px;';
     const lbl = document.createElement('div');
@@ -6536,7 +6459,7 @@ function render() {
 
   // ── Secondary nav (phases — only when project has phases enabled) ──
   const secNav = document.getElementById('secondary-nav');
-  if (activeProj && activeProj.phasesEnabled) {
+  if (activeProj && activeProj.phasesEnabled && view !== 'canvas') {   // on the canvas the phases are cards
     const subs = activeProj.subProjects || [];
     secNav.innerHTML = '';
     secNav.style.display = 'flex';
@@ -7359,20 +7282,16 @@ function markSaved() {
 showVersion();
 
 // ── Canvas-only window: one toolbar ──────────────────────────────────────────
-// The filters, the canvas tools and "New task" move up into the title bar, so
-// the canvas gets the height the two bars below it used to take.
+// The filters and "New task" move up into the title bar, so the canvas gets the
+// height the bar below it used to take.
 function setUpCanvasOnly() {
   const tools = document.createElement('div');
   tools.className = 'cv-tools';
   tools.append(
     document.getElementById('filter-sort-group'),
-    ...document.querySelectorAll('.cv-bar > button:not(#cv-new)'),
-    document.getElementById('cv-new'),            // the two "New" buttons sit together
     document.getElementById('task-trigger-wrap'),
   );
   document.getElementById('settings').before(tools);
-  document.getElementById('cv-crumbs').hidden = false;
-  document.getElementById('status-counts').after(document.querySelector('.cv-hint'));
 }
 if (CANVAS_ONLY) setUpCanvasOnly();
 
@@ -7381,27 +7300,21 @@ initCal();
 initCalView();
 render();
 
-// A link from the canvas on the Projects page names the project to show: ?project=<id>
+// A link can name a project to show: ?project=<Todo's id>, or ?job=<shared project id> from
+// the Projects page
 (function () {
-  const params = new URLSearchParams(location.search), id = params.get('project');
-  if (!id) return;
-  params.delete('project');
+  const params = new URLSearchParams(location.search), id = params.get('project'), job = params.get('job');
+  if (!id && !job) return;
+  params.delete('project'); params.delete('job');
   history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash);
-  if (projects.some(p => p.id === id)) setProjectFilter(id);
+  const p = id ? projects.find(x => x.id === id)
+    : projects.find(x => x.pid && WTP.resolve(x.pid) === WTP.resolve(job));
+  if (!p) return;
+  if (job) view = 'canvas';         // from the Projects page: the job's canvas
+  projectFilter = null;
+  setProjectFilter(p.id);
 })();
 
-// The Projects page's preview helper (todo_list.html?render, in a hidden frame): draws one
-// project's whole task list, open and done, as the list view does. The projects block makes
-// sure nothing here can be written.
-window.WorkToolsProjects.serveRenders('todo_list', id => {
-  load();
-  if (!projects.some(p => p.id === id)) return { html: '<p>This project is no longer in Todo.</p>', width: 640 };
-  projectFilter = id; subProjectFilter = null; personFilter = null;
-  filter = 'all'; view = 'list'; projectsView = 'all';
-  render();
-  const list = document.getElementById('list');
-  return { html: list ? list.outerHTML : '', width: 640 };
-});
 
 // ── Keep windows in step ─────────────────────────────────────────────────────
 // The full app and the canvas-only window (or any two tabs) share one set of
