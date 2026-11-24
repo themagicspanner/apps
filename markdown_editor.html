@@ -88,19 +88,6 @@
    Keep this block byte-for-byte the same in every tool. */
 (function () {
   var PREFIX = 'worktools.project.', USAGE = 'worktools.usage.', EVT = 'worktools-projects';
-
-  /* ?render: the tool is projects.html's hidden helper, drawing previews of its items
-     for the canvas there. Storage writes are switched off in this window before the
-     tool's own code runs, so nothing the tool does on the way up (opening an item, an
-     edit lock, its layout, its usage report) can reach the real tool. */
-  var RENDER = /[?&]render(=|&|$)/.test(location.search) && window.parent !== window;
-  if (RENDER) {
-    try {
-      Storage.prototype.setItem = function () {};
-      Storage.prototype.removeItem = function () {};
-      Storage.prototype.clear = function () {};
-    } catch (e) {}
-  }
   var listeners = [];
 
   function readJSON(k) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
@@ -214,31 +201,16 @@
     return { added: added, updated: updated, skipped: skipped };
   }
 
-  /* Each tool reports which projects it uses, and a catalogue of its work
-     for the canvas on projects.html:
-     setUsage('calc_pad', { label: 'Calc pad', noun: ['calc', 'calcs'],
-       used: { <project id>: <count> },
-       unlinked: ['Project with no job number', …],
-       open: 'calc_pad.html?doc={id}',          how to open one item
-       docs: [{ id, title, sub, pid,            pid: the job, or
-                local, updated, lines, rev }] })  local: the tool's own project name
-     sub is one summary line, lines a few short lines (Todo's open tasks),
-     updated a time in ms, rev anything that changes when the item's preview
-     would (for items with no updated time). Keep entries short: everything
-     shares one store. */
+  /* Each tool reports which projects it uses:
+     setUsage('calcpad', { label: 'Calc pad', noun: ['calc', 'calcs'],
+                           used: { <project id>: <count> },
+                           unlinked: ['Project with no job number', …],
+                           openJob: 'calc_pad.html?job={id}' })
+     openJob opens the tool on that job's canvas; projects.html links to it. */
   function setUsage(tool, u) {
-    var docs = (u.docs || []).slice(0, 400).map(function (d) {
-      var o = { id: String(d.id), title: clean(d.title).slice(0, 120) || 'Untitled' };
-      if (d.sub) o.sub = clean(d.sub).slice(0, 160);
-      if (d.pid) o.pid = String(d.pid); else o.local = clean(d.local).slice(0, 120) || 'No project';
-      if (d.updated) o.updated = +d.updated || 0;
-      if (d.lines && d.lines.length) o.lines = d.lines.slice(0, 6).map(function (l) { return clean(l).slice(0, 100); });
-      if (d.rev) o.rev = String(d.rev).slice(0, 40);
-      return o;
-    });
     var rec = { label: u.label || tool, noun: u.noun || ['item', 'items'], used: u.used || {}, unlinked: u.unlinked || [],
-                open: u.open || '', docs: docs, updated: now() };
-    var key = function (r) { return JSON.stringify([r.label, r.noun, r.used, r.unlinked, r.open || '', r.docs || []]); };
+                openJob: u.openJob || '', updated: now() };
+    var key = function (r) { return JSON.stringify([r.label, r.noun, r.used, r.unlinked, r.openJob || '']); };
     var old = readJSON(USAGE + tool);
     if (old && key(old) === key(rec)) return;
     try { writeJSON(USAGE + tool, rec); } catch (e) {}
@@ -252,34 +224,6 @@
       }
     } catch (e) {}
     return out;
-  }
-
-  /* serveRenders('calcpad', function (id) { return { html, width, cls, style, bodyClass }; })
-     In ?render mode, answers the canvas's requests for previews: html is the item
-     drawn as the tool draws it, inside <div class="cls" style="style"> at width px
-     (or the content's own width). bodyClass: classes the tool's styles expect on
-     <body> for this item (the canvas puts them on a wrapper). It may return a
-     promise. The tool's styles go to the canvas once, when the helper is ready.
-     Returns false outside ?render. */
-  function serveRenders(tool, render) {
-    if (!RENDER) return false;
-    var css = '', links = [];
-    document.querySelectorAll('style').forEach(function (s) { css += s.textContent + '\n'; });
-    document.querySelectorAll('link[rel="stylesheet"][href]').forEach(function (l) { links.push(l.href); });
-    window.addEventListener('message', function (e) {
-      var m = e.data;
-      if (e.source !== window.parent || !m || m.type !== 'wt-render') return;
-      var reply = function (r) {
-        r = r || {};
-        window.parent.postMessage({ type: 'wt-rendered', tool: tool, id: m.id, seq: m.seq, html: String(r.html || ''),
-          width: +r.width || 0, cls: r.cls || '', style: r.style || '', bodyClass: r.bodyClass || '' }, '*');
-      };
-      Promise.resolve().then(function () { return render(m.id); }).then(reply, function () {
-        reply({ html: '<p>This item couldn\u2019t be drawn here. Open it to see why.</p>' });
-      });
-    });
-    window.parent.postMessage({ type: 'wt-render-ready', tool: tool, css: css, links: links }, '*');
-    return true;
   }
 
   function onChange(fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; }
@@ -471,7 +415,6 @@
     list: list, get: get, resolve: resolve, findByJobNo: findByJobNo, validate: validate,
     create: create, update: update, merge: merge, remove: remove, importProjects: importProjects,
     setUsage: setUsage, usage: usage, onChange: onChange, pick: pick,
-    renderMode: RENDER, serveRenders: serveRenders,
     all: all, isJobNo: function (s) { return /^\d{6}$/.test(jobNo(s)); }
   };
 })();
@@ -5949,7 +5892,6 @@ var FHSidebar = (function() {
   // edited only on projects.html.
   var WTP = window.WorkToolsProjects;
   function isLinked(p) { return !!(p && p.pid); }
-  var _usageTimer = null;
   function _nameKey(n) { return String(n || '').trim().toLowerCase(); }
   // The shared project for a job number, added to the list if it isn't there
   function _jobFor(no, name) {
@@ -5991,38 +5933,16 @@ var FHSidebar = (function() {
       if (activeProjectId === p.id) { activeProjectId = keep.id; _saveWin(); }
     });
   }
-  // Tells the Projects page which jobs this tool uses, which projects have no job, and
-  // what each document is (for the canvas there)
+  // Tells the Projects page which jobs this tool uses, and which projects have no job
   function reportUsage() {
     var used = {};
     projects.forEach(function(p) {
       if (p.pid) used[p.pid] = (used[p.pid] || 0) + docs.filter(function(d){ return d.projectId === p.id; }).length;
     });
-    // A document's summary: its first line of body text without Markdown marks, or
-    // failing that its first heading that isn't just the document's name
-    function firstLine(d) {
-      var lines = String((d.data && d.data.content) || '').split('\n'), heading = '';
-      var plain = function(t) { return t.replace(/^\s*(#{1,6}\s+|>\s*|[-*+]\s+(\[[ xX]\]\s+)?|\d+[.)]\s+)/, '').replace(/[*_`~]|\]\([^)]*\)|\[/g, '').replace(/\]/g, '').trim(); };
-      for (var i = 0; i < lines.length; i++) {
-        var raw = lines[i];
-        if (/^\s*(```|~~~|\||-{3,}|\*{3,}|<)/.test(raw)) continue;   // fences, tables, rules, html
-        var t = plain(raw);
-        if (!t) continue;
-        if (/^\s*#{1,6}\s/.test(raw)) { if (!heading && t.toLowerCase() !== String(d.name).trim().toLowerCase()) heading = t; continue; }
-        return t;
-      }
-      return heading;
-    }
     WTP.setUsage(cfg.storageKey, {
       label: cfg.toolName || 'Markdown', noun: cfg.docNoun || ['doc', 'docs'], used: used,
       unlinked: projects.filter(function(p){ return !p.pid; }).map(function(p){ return p.name; }),
-      open: cfg.openUrl || '',
-      docs: docs.map(function(d) {
-        var p = projects.find(function(x){ return x.id === d.projectId; });
-        var o = { id: d.id, title: d.name, sub: firstLine(d), updated: Date.parse(d.savedAt || d.createdAt || '') || 0 };
-        if (isLinked(p)) o.pid = p.pid; else o.local = p ? p.name : '';
-        return o;
-      })
+      openJob: cfg.openJob || ''
     });
   }
   // Adds a project: a job from the shared list (or a new one), or one kept only here.
@@ -6966,9 +6886,6 @@ var FHSidebar = (function() {
         cur.savedAt = new Date().toISOString();
         return cur;
       });
-      // keep the Projects page's canvas up to date, without re-reporting on every keystroke
-      clearTimeout(_usageTimer);
-      _usageTimer = setTimeout(reportUsage, 1500);
     },
     getActiveDoc: function() {
       return docs.find(function(x){ return x.id===activeDocId; }) || null;
@@ -7126,7 +7043,7 @@ var FHSidebar = (function() {
   FHSidebar.init({
     storageKey: 'md_editor',
     toolName: 'Markdown',
-    openUrl: 'markdown_editor.html?doc={id}',
+    openJob: 'markdown_editor.html?job={id}',
     docNoun: ['doc', 'docs'],
     editorEl: editor,
     // Called when the active doc's content is updated in another window and
@@ -7230,7 +7147,7 @@ var FHSidebar = (function() {
 
   // Auto backup check: 3 seconds after boot so the UI has settled and any
   // first-time download prompt isn't competing with the initial paint.
-  if (!window.WorkToolsProjects.renderMode) setTimeout(_checkAutoBackup, 3000);
+  setTimeout(_checkAutoBackup, 3000);
 })();
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -8291,22 +8208,6 @@ setView('canvas');
   history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash);
   if (FHSidebar.docs.some(function (d) { return d.id === id; })) CanvasView.openForEdit(id);
 })();
-
-// The Projects page's preview helper (markdown_editor.html?render, in a hidden frame): draws a
-// document as the preview pane does, read straight from storage. It opens nothing and (the
-// projects block sees to it) can't write.
-window.WorkToolsProjects.serveRenders('md_editor', function (id) {
-  var rec = null;
-  try { rec = JSON.parse(localStorage.getItem('md_editor_d_' + id) || 'null'); } catch (e) {}
-  if (!rec) return { html: '<div id="preview"><p>This document is no longer in Markdown.</p></div>', width: 760 };
-  var box = document.createElement('div');
-  box.innerHTML = marked.parse(String((rec.data && rec.data.content) || ''));
-  if (typeof hljs !== 'undefined') box.querySelectorAll('pre code').forEach(function (b) { hljs.highlightElement(b); });
-  // the preview settings that hang off <body>
-  var bodyClass = ['heading-numbers', 'paragraph-numbers', 'full-width-tables']
-    .filter(function (c) { return document.body.classList.contains(c); }).join(' ');
-  return { html: '<div id="preview">' + box.innerHTML + '</div>', width: 760, bodyClass: bodyClass };
-});
 </script>
 </body>
 </html>
