@@ -445,6 +445,8 @@
      addAt(pos),      double-click on empty space (optional)
      confirm(msg, ok) a promise of true/false (optional; window.confirm otherwise)
    });
+   A card's body is white paper; a tool whose cards follow the theme sets
+   --wtc-paper on the host (the fade at a cut page uses it).
    cv.show(project, items)   project: { id, name } or null; items: [{ id, name, sub
                              (html), pos, rev, active, cls }]. Call whenever they change.
    cv.select(id) · cv.reveal(id) · cv.fit() · cv.toWorld(clientX, clientY)
@@ -469,6 +471,7 @@
     '.wtc-find:focus-within{border-color:var(--sp-accent);box-shadow:var(--sp-sunken),var(--sp-focus)}' +
     '.wtc-find input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:var(--sp-size-small);color:inherit;padding:3px 0}' +
     '.wtc-pages button{min-height:26px;padding:2px 9px;font-size:var(--sp-size-small)}' +
+    '.wtc-bar .btn{min-height:26px;padding:2px 10px;font-size:var(--sp-size-small)}' +
     '.wtc-pct{min-width:52px}' +
     '.wtc-view{position:relative;flex:1;min-height:0;overflow:hidden;cursor:grab;touch-action:none;outline:none;user-select:none;-webkit-user-select:none;' +
       'background-color:var(--sp-ground);background-image:radial-gradient(circle,#c3cad2 1px,transparent 1.2px)}' +
@@ -495,7 +498,7 @@
     '.wtc-hdr .wtc-open{color:var(--sp-text);border-color:var(--sp-line-ctrl);background:var(--sp-face)}' +
     '.wtc-whole[hidden]{display:none}' +
     '.wtc-body{position:relative;overflow:hidden;border-radius:0 0 8px 8px;min-height:40px}' +
-    '.wtc-fade{position:absolute;left:0;right:0;bottom:0;height:40px;background:linear-gradient(rgba(255,255,255,0),#fff);pointer-events:none}' +
+    '.wtc-fade{position:absolute;left:0;right:0;bottom:0;height:40px;background:linear-gradient(color-mix(in srgb,var(--wtc-paper,#fff) 0%,transparent),var(--wtc-paper,#fff));pointer-events:none}' +
     '.wtc-fade[hidden]{display:none}' +
     '.wtc-grip{position:absolute;top:0;right:-5px;width:10px;height:100%;cursor:ew-resize}' +
     '.wtc-far .wtc-sub,.wtc-far .wtc-hdr button{display:none}' +

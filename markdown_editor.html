@@ -419,6 +419,584 @@
   };
 })();
 </script>
+<script>
+/* Work Tools canvas — v1  (Nov 2026)
+   One project's work laid out on a canvas, the same in every tool. The tool picks
+   the project (in its sidebar), lists that project's items and draws each card's
+   body; this block does the rest: the toolbar, pan and zoom, placing and moving
+   cards, Tidy and Fit, First page | Whole, find, and the way back from editing.
+
+   const cv = WorkToolsCanvas.create({
+     host,            element the canvas is built in (toolbar, view, cards)
+     store,           key prefix for this tool's canvas settings, e.g. 'calcpad.canvas'
+     noun,            ['calc', 'calcs']
+     pages,           true: offer First page | Whole (long cards are cut at a page)
+     resize,          true: cards can be made wider or narrower (pos.w)
+     placeholder,     { w, h }: the size a card's body takes until it is drawn
+     width,           a card's width when the tool doesn't size it (with resize)
+     extra(bar),      add tool buttons to the toolbar (optional)
+     draw(id, body),  draw an item's card body (called when it comes into view, and
+                      again whenever the item's rev changes)
+     place(id, pos),  keep a card's place: { x, y, z } (and w with resize); z puts
+                      the card moved last on top
+     open(id),        edit the item (double-click, its Edit button, or Enter)
+     openLabel,       the Edit button's text ('Edit'); '' for none
+     menu(id),        a card's menu: [[label, fn], null (a divider), …] (optional)
+     addAt(pos),      double-click on empty space (optional)
+     confirm(msg, ok) a promise of true/false (optional; window.confirm otherwise)
+   });
+   A card's body is white paper; a tool whose cards follow the theme sets
+   --wtc-paper on the host (the fade at a cut page uses it).
+   cv.show(project, items)   project: { id, name } or null; items: [{ id, name, sub
+                             (html), pos, rev, active, cls }]. Call whenever they change.
+   cv.select(id) · cv.reveal(id) · cv.fit() · cv.toWorld(clientX, clientY)
+   cv.redraw(id)             draw a card's body again (e.g. pictures arrived)
+
+   The way back from editing (one per tool):
+   WorkToolsCanvas.back({ button, hint, busy, ignore, go })
+     button  a title-bar button; shows "‹ <project>" while editing
+     hint    an element that says "Esc: back to the canvas" while editing
+     busy()  true while something is open that Esc should close first
+     ignore  a selector for places where Esc is left alone (e.g. the sidebar)
+     go()    show the canvas
+   …and returns { editing(projectName) , canvas() } for the tool to call.
+   Keep this block byte-for-byte the same in every tool. */
+(function () {
+  var CSS =
+    '.wtc{display:flex;flex-direction:column;min-height:0;flex:1}' +
+    '.wtc-bar{flex:none;display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:5px 8px;background:var(--sp-chrome);border-bottom:1px solid var(--sp-line)}' +
+    '.wtc-title{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:32ch}' +
+    '.wtc-sp{flex:1}' +
+    '.wtc-find{display:flex;align-items:center;min-height:26px;padding:0 6px;width:200px;background:var(--sp-well);border:1px solid var(--sp-line-field);border-radius:var(--sp-r-field);box-shadow:var(--sp-sunken)}' +
+    '.wtc-find:focus-within{border-color:var(--sp-accent);box-shadow:var(--sp-sunken),var(--sp-focus)}' +
+    '.wtc-find input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:var(--sp-size-small);color:inherit;padding:3px 0}' +
+    '.wtc-pages button{min-height:26px;padding:2px 9px;font-size:var(--sp-size-small)}' +
+    '.wtc-bar .btn{min-height:26px;padding:2px 10px;font-size:var(--sp-size-small)}' +
+    '.wtc-pct{min-width:52px}' +
+    '.wtc-view{position:relative;flex:1;min-height:0;overflow:hidden;cursor:grab;touch-action:none;outline:none;user-select:none;-webkit-user-select:none;' +
+      'background-color:var(--sp-ground);background-image:radial-gradient(circle,#c3cad2 1px,transparent 1.2px)}' +
+    ':root[data-theme="github-dark"] .wtc-view{background-image:radial-gradient(circle,#2a313c 1px,transparent 1.2px)}' +
+    '.wtc-view.wtc-panning{cursor:grabbing}' +
+    '.wtc-world{position:absolute;left:0;top:0;transform-origin:0 0}' +
+    '.wtc-empty{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--sp-text-muted);pointer-events:none}' +
+    '.wtc-empty[hidden]{display:none}' +
+    '.wtc-card{position:absolute;display:flex;flex-direction:column;min-width:0;background:var(--sp-well);color:var(--sp-text);border:1px solid var(--sp-line);border-radius:8px;' +
+      'box-shadow:0 1px 3px rgba(31,35,40,.1)}' +
+    '.wtc-card[hidden]{display:none}' +
+    '.wtc-card.wtc-sel{border-color:var(--sp-accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--sp-accent) 35%,transparent)}' +
+    '.wtc-card.wtc-active .wtc-name{color:var(--sp-accent-text)}' +
+    '.wtc-card.wtc-hit{border-color:var(--sp-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--sp-accent) 40%,transparent)}' +
+    '.wtc-card.wtc-dim{opacity:.3}' +
+    '.wtc-card.wtc-moving{box-shadow:var(--sp-float-shadow)}' +
+    '.wtc-hdr{flex:none;width:0;min-width:100%;box-sizing:border-box;display:flex;align-items:center;gap:6px;padding:6px 8px 6px 10px;border-bottom:1px solid var(--sp-line-soft);cursor:move;' +
+      'font-size:calc(var(--sp-size) * var(--wtc-ts,1));border-radius:8px 8px 0 0;background:var(--sp-panel)}' +
+    '.wtc-name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}' +
+    '.wtc-sub{color:var(--sp-text-muted);font-size:.85em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}' +
+    '.wtc-hdr button{flex:none;font:inherit;font-size:.85em;padding:1px 7px;min-height:0;line-height:1.5;border-radius:4px;cursor:pointer;' +
+      'color:var(--sp-text-muted);background:transparent;border:1px solid transparent}' +
+    '.wtc-hdr button:hover{color:var(--sp-text);border-color:var(--sp-line-ctrl);background:var(--sp-face)}' +
+    '.wtc-hdr .wtc-open{color:var(--sp-text);border-color:var(--sp-line-ctrl);background:var(--sp-face)}' +
+    '.wtc-whole[hidden]{display:none}' +
+    '.wtc-body{position:relative;overflow:hidden;border-radius:0 0 8px 8px;min-height:40px}' +
+    '.wtc-fade{position:absolute;left:0;right:0;bottom:0;height:40px;background:linear-gradient(color-mix(in srgb,var(--wtc-paper,#fff) 0%,transparent),var(--wtc-paper,#fff));pointer-events:none}' +
+    '.wtc-fade[hidden]{display:none}' +
+    '.wtc-grip{position:absolute;top:0;right:-5px;width:10px;height:100%;cursor:ew-resize}' +
+    '.wtc-far .wtc-sub,.wtc-far .wtc-hdr button{display:none}' +
+    '.wtc-menu{position:fixed;z-index:200;min-width:170px;padding:4px;background:var(--sp-panel);border:1px solid var(--sp-line-ctrl);border-radius:var(--sp-r-ctrl);box-shadow:var(--sp-float-shadow)}' +
+    '.wtc-menu[hidden]{display:none}' +
+    '.wtc-menu button{display:block;width:100%;text-align:left;padding:5px 10px;border:0;border-radius:4px;background:transparent;font:inherit;color:var(--sp-text);cursor:pointer}' +
+    '.wtc-menu button:hover,.wtc-menu button:focus-visible{background:var(--sp-selection-hov);outline:none}' +
+    '.wtc-menu .wtc-sep{height:1px;margin:4px 6px;background:var(--sp-line-soft)}' +
+    '.wtc-back[hidden]{display:none}' +
+    '.wtc-back{max-width:28ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}';
+
+  function style() {
+    if (document.getElementById('wtc-style')) return;
+    var s = document.createElement('style'); s.id = 'wtc-style'; s.textContent = CSS;
+    document.head.appendChild(s);
+  }
+  function readJSON(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+  function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function ok(p) { return !!p && isFinite(p.x) && isFinite(p.y); }
+
+  function create(o) {
+    style();
+    var GRID = 20, GAP = 48, PAD = 48, ZMIN = 0.03, ZMAX = 4, ZFAR = 0.3, PER_ROW = 3, MINW = 240, MAXW = 1600;
+    var K_CAMS = o.store + '.cams', K_PAGES = o.store + '.pages', K_WHOLE = o.store + '.whole';
+    var noun = o.noun || ['item', 'items'];
+
+    // ── Building ──
+    o.host.classList.add('wtc');
+    o.host.innerHTML = '';
+    var bar = el('div', 'wtc-bar');
+    var title = el('span', 'wtc-title');
+    var find = el('div', 'wtc-find', '<input type="search" placeholder="Find in this project" aria-label="Find in this project" autocomplete="off">');
+    var q = find.querySelector('input');
+    var pagesSeg = null;
+    if (o.pages) {
+      pagesSeg = el('div', 'seg wtc-pages',
+        '<button type="button" data-pages="first" title="Show the first page of every ' + noun[0] + '">First page</button>' +
+        '<button type="button" data-pages="whole" title="Show every ' + noun[0] + ' in full">Whole</button>');
+      pagesSeg.setAttribute('role', 'group'); pagesSeg.setAttribute('aria-label', 'How much of each ' + noun[0] + ' to show');
+    }
+    var tidyBtn = el('button', 'btn sm', 'Tidy'); tidyBtn.type = 'button'; tidyBtn.title = 'Lay the ' + noun[1] + ' out in rows';
+    var fitBtn = el('button', 'btn sm', 'Fit'); fitBtn.type = 'button'; fitBtn.title = 'Show everything (F)';
+    var outBtn = el('button', 'btn sm', '−'); outBtn.type = 'button'; outBtn.title = 'Zoom out (−)'; outBtn.setAttribute('aria-label', 'Zoom out');
+    var pctBtn = el('button', 'btn sm wtc-pct', '100%'); pctBtn.type = 'button'; pctBtn.title = 'Zoom to 100% (1)';
+    var inBtn = el('button', 'btn sm', '+'); inBtn.type = 'button'; inBtn.title = 'Zoom in (+)'; inBtn.setAttribute('aria-label', 'Zoom in');
+    bar.append(title, find);
+    var extra = el('span', 'wtc-extra'); extra.style.display = 'contents';
+    bar.appendChild(extra);
+    bar.appendChild(el('span', 'wtc-sp'));
+    if (pagesSeg) bar.appendChild(pagesSeg);
+    bar.append(tidyBtn, fitBtn, outBtn, pctBtn, inBtn);
+    var view = el('div', 'wtc-view'); view.tabIndex = 0; view.setAttribute('aria-label', 'Canvas of ' + noun[1]);
+    var world = el('div', 'wtc-world');
+    var empty = el('div', 'wtc-empty');
+    view.append(world, empty);
+    o.host.append(bar, view);
+    var menu = el('div', 'wtc-menu'); menu.hidden = true; menu.setAttribute('role', 'menu');
+    document.body.appendChild(menu);
+    if (o.extra) o.extra(extra);
+
+    // ── State ──
+    var cams = readJSON(K_CAMS, {}), whole = readJSON(K_WHOLE, {});
+    var wholeAll = readJSON(K_PAGES, 'first') === 'whole';
+    var cam = { x: PAD, y: PAD, z: 1 }, project = null, shownKey = null;
+    var cards = {}, order = [], selected = null, top = 0;
+    var anim = 0, camTimer = 0, settleTimer = 0, justDragged = false;
+
+    // ── Camera ──
+    function applyCam() {
+      world.style.transform = 'translate(' + Math.round(cam.x) + 'px,' + Math.round(cam.y) + 'px) scale(' + cam.z + ')';
+      world.style.setProperty('--wtc-ts', clamp(0.85 / cam.z, 1, 12).toFixed(3));
+      world.classList.toggle('wtc-far', cam.z < ZFAR);
+      var step = 24 * cam.z; while (step < 14) step *= 2; while (step > 56) step /= 2;
+      view.style.backgroundSize = step + 'px ' + step + 'px';
+      view.style.backgroundPosition = Math.round(cam.x) + 'px ' + Math.round(cam.y) + 'px';
+      pctBtn.textContent = Math.round(cam.z * 100) + '%';
+      clearTimeout(camTimer); camTimer = setTimeout(saveCam, 400);
+      queueDraw();
+    }
+    function saveCam() {
+      clearTimeout(camTimer);
+      if (!shownKey) return;
+      cams[shownKey] = { x: Math.round(cam.x), y: Math.round(cam.y), z: +cam.z.toFixed(4) };
+      writeJSON(K_CAMS, cams);
+    }
+    function zoomAt(sx, sy, z) {
+      z = clamp(z, ZMIN, ZMAX);
+      var wx = (sx - cam.x) / cam.z, wy = (sy - cam.y) / cam.z;
+      cam = { x: sx - wx * z, y: sy - wy * z, z: z };
+      applyCam();
+    }
+    function zoomCentre(z) { anim++; zoomAt(view.clientWidth / 2, view.clientHeight / 2, z); }
+    function moveCam(t, animate) {
+      var token = ++anim;
+      if (!animate || matchMedia('(prefers-reduced-motion: reduce)').matches) { cam = { x: t.x, y: t.y, z: t.z }; applyCam(); return; }
+      var from = { x: cam.x, y: cam.y, z: cam.z }, t0 = performance.now(), ms = 260;
+      requestAnimationFrame(function frame(now) {
+        if (token !== anim) return;
+        var u = clamp((now - t0) / ms, 0, 1), k = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+        cam = { z: from.z * Math.pow(t.z / from.z, k), x: from.x + (t.x - from.x) * k, y: from.y + (t.y - from.y) * k };
+        applyCam();
+        if (u < 1) requestAnimationFrame(frame);
+      });
+    }
+    function rectOf(c) { return { x: c.pos.x, y: c.pos.y, w: c.el.offsetWidth, h: c.el.offsetHeight }; }
+    function bounds(list) {
+      var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      list.forEach(function (c) { var r = rectOf(c); x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.x + r.w); y1 = Math.max(y1, r.y + r.h); });
+      return list.length ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
+    }
+    function shown() { return order.map(function (id) { return cards[id]; }).filter(function (c) { return c && !c.el.hidden && c.pos; }); }
+    function fitRect(b, animate, zmax) {
+      var vw = view.clientWidth, vh = view.clientHeight;
+      if (!b || !vw || !vh) return;
+      var z = clamp(Math.min((vw - 2 * PAD) / b.w, (vh - 2 * PAD) / b.h, zmax || 1), ZMIN, ZMAX);
+      moveCam({ z: z, x: (vw - b.w * z) / 2 - b.x * z, y: PAD + (vh - 2 * PAD - b.h * z) / 2 - b.y * z }, animate);
+    }
+    // A first look: the tops of the cards across the width, at a readable size where possible
+    function fitWidth(animate) {
+      var b = bounds(shown()), vw = view.clientWidth;
+      if (!b || !vw) return;
+      var z = clamp((vw - 2 * PAD) / b.w, 0.3, 1);
+      moveCam({ z: z, x: b.w * z <= vw - 2 * PAD ? (vw - b.w * z) / 2 - b.x * z : PAD - b.x * z, y: PAD - b.y * z }, animate);
+    }
+    function outOfSight(r) {
+      var vw = view.clientWidth, vh = view.clientHeight, w = r.w * cam.z, h = r.h * cam.z, l = r.x * cam.z + cam.x, t = r.y * cam.z + cam.y;
+      var ix = Math.min(l + w, vw) - Math.max(l, 0), iy = Math.min(t + h, vh) - Math.max(t, 0);
+      return !(ix > Math.min(120, w) && iy > Math.min(120, h));
+    }
+    function reveal(id) {
+      var c = cards[id], vw = view.clientWidth;
+      if (!c || !c.pos || c.el.hidden || !vw) return;
+      var r = rectOf(c);
+      if (!outOfSight(r)) return;
+      var z = cam.z < 0.35 || cam.z > 2 ? 1 : cam.z;
+      z = clamp(Math.min(z, (vw - 2 * PAD) / r.w), ZMIN, ZMAX);
+      moveCam({ z: z, x: (vw - r.w * z) / 2 - r.x * z, y: PAD - r.y * z }, true);
+    }
+
+    // ── Cards ──
+    function makeCard(it) {
+      var e = el('div', 'wtc-card');
+      e.dataset.id = it.id;
+      e.tabIndex = -1;
+      var hdr = el('div', 'wtc-hdr');
+      hdr.title = 'Drag to move' + (o.open ? ' · double-click to ' + (o.openLabel || 'open').toLowerCase() : '');
+      var name = el('span', 'wtc-name'), sub = el('span', 'wtc-sub');
+      hdr.append(name, sub);
+      var wholeBtn = null;
+      if (o.pages) { wholeBtn = el('button', 'wtc-whole'); wholeBtn.type = 'button'; wholeBtn.hidden = true; hdr.appendChild(wholeBtn); }
+      if (o.menu) { var mb = el('button', 'wtc-menu-btn', '⋯'); mb.type = 'button'; mb.title = 'Actions'; mb.setAttribute('aria-label', 'Actions'); hdr.appendChild(mb); }
+      if (o.open && o.openLabel !== '') { var ob = el('button', 'wtc-open', o.openLabel || 'Open'); ob.type = 'button'; ob.title = (o.openLabel || 'Open') + ' (double-click, or Enter)'; hdr.appendChild(ob); }
+      var body = el('div', 'wtc-body'), fade = el('div', 'wtc-fade');
+      fade.hidden = true;
+      body.appendChild(fade);
+      var inner = el('div', 'wtc-inner');
+      if (o.placeholder) { inner.style.width = o.placeholder.w + 'px'; inner.style.minHeight = o.placeholder.h + 'px'; }
+      body.insertBefore(inner, fade);
+      if (o.width) e.style.width = o.width + 'px';
+      e.append(hdr, body);
+      if (o.resize) { var g = el('div', 'wtc-grip'); g.title = 'Drag to make it wider or narrower'; e.appendChild(g); }
+      world.appendChild(e);
+      return { id: it.id, el: e, name: name, sub: sub, body: body, inner: inner, fade: fade, wholeBtn: wholeBtn, rev: null, drawnRev: null, pos: null };
+    }
+    function isWhole(c) { return wholeAll !== !!whole[c.id]; }
+    // First page: a card's body is cut at a page (its width × √2) unless it is shown whole
+    function sizeCard(c) {
+      if (!o.pages) return;
+      var w = c.inner.offsetWidth || c.el.offsetWidth, full = c.inner.scrollHeight, cap = Math.round(w * 1.414);
+      var cut = !isWhole(c) && full > cap + 8;
+      c.body.style.maxHeight = cut ? cap + 'px' : '';
+      c.fade.hidden = !cut;
+      c.wholeBtn.hidden = full <= cap + 8;
+      c.wholeBtn.textContent = isWhole(c) ? 'First page' : 'Whole';
+      c.wholeBtn.title = isWhole(c) ? 'Show only the first page' : 'Show all of it';
+    }
+    function placeCard(c) { c.el.style.left = c.pos.x + 'px'; c.el.style.top = c.pos.y + 'px'; if (c.pos.w) c.el.style.width = c.pos.w + 'px'; }
+    function keep(c) {
+      var p = { x: Math.round(c.pos.x), y: Math.round(c.pos.y) };
+      if (c.pos.w) p.w = Math.round(c.pos.w);
+      if (c.z) p.z = c.z;
+      c.pos = p; o.place(c.id, p);
+    }
+    function mark() {
+      Object.keys(cards).forEach(function (id) { cards[id].el.classList.toggle('wtc-sel', id === selected); });
+    }
+    function select(id) { selected = id && cards[id] ? id : null; mark(); }
+
+    // Draws bodies for cards in (or near) view, nearest the middle first, a few per frame
+    var drawQueued = false;
+    function queueDraw() { if (drawQueued) return; drawQueued = true; requestAnimationFrame(pump); }
+    function needsDraw(c) { return c.drawnRev !== c.rev; }
+    function inReach(c) {
+      if (!c.pos) return false;
+      var vw = view.clientWidth, vh = view.clientHeight, mx = vw, my = vh;
+      var l = c.pos.x * cam.z + cam.x, t = c.pos.y * cam.z + cam.y, w = c.el.offsetWidth * cam.z, h = c.el.offsetHeight * cam.z;
+      return l < vw + mx && t < vh + my && l + w > -mx && t + h > -my;
+    }
+    function drawOne(c) {
+      c.drawnRev = c.rev;
+      c.inner.style.width = ''; c.inner.style.minHeight = '';
+      try { o.draw(c.id, c.inner); } catch (e) { c.inner.textContent = 'This ' + noun[0] + ' couldn’t be drawn here.'; }
+      sizeCard(c);
+    }
+    function pump() {
+      drawQueued = false;
+      var t0 = performance.now(), mx = (view.clientWidth / 2 - cam.x) / cam.z, my = (view.clientHeight / 2 - cam.y) / cam.z;
+      var todo = shown().filter(function (c) { return needsDraw(c) && inReach(c); });
+      todo.sort(function (a, b) {
+        var da = Math.pow(a.pos.x + 200 - mx, 2) + Math.pow(a.pos.y + 150 - my, 2), db = Math.pow(b.pos.x + 200 - mx, 2) + Math.pow(b.pos.y + 150 - my, 2);
+        return da - db;
+      });
+      var any = false;
+      while (todo.length && performance.now() - t0 < 24) { drawOne(todo.shift()); any = true; }
+      if (any) scheduleSettle();
+      if (todo.length) queueDraw();
+    }
+    function drawAll() { shown().forEach(function (c) { if (needsDraw(c)) drawOne(c); }); }
+
+    // When cards grow, whatever they now overlap is moved down just enough; Tidy closes gaps
+    function scheduleSettle() { clearTimeout(settleTimer); settleTimer = setTimeout(settle, 60); }
+    function settle() {
+      var cs = shown().slice().sort(function (a, b) { return a.pos.y - b.pos.y || a.pos.x - b.pos.x; });
+      cs.forEach(function (c, i) {
+        for (var j = 0; j < i; j++) {
+          var p = cs[j], pb = p.pos.y + p.el.offsetHeight;
+          var ox = c.pos.x < p.pos.x + p.el.offsetWidth && p.pos.x < c.pos.x + c.el.offsetWidth;
+          if (ox && c.pos.y < pb + GAP / 2 && c.pos.y + c.el.offsetHeight > p.pos.y) {
+            c.pos.y = Math.ceil((pb + GAP) / GRID) * GRID;
+            placeCard(c); keep(c);
+          }
+        }
+      });
+    }
+    // Tidy: rows of up to three, each row as tall as its tallest card as shown
+    function tidy() {
+      drawAll();
+      var cs = shown().slice().sort(function (a, b) { return a.pos.y - b.pos.y || a.pos.x - b.pos.x; });
+      var x = 0, y = 0, n = 0, rowH = 0;
+      cs.forEach(function (c) {
+        if (n === PER_ROW) { n = 0; x = 0; y += rowH + GAP; rowH = 0; }
+        c.pos.x = x; c.pos.y = y; placeCard(c); keep(c);
+        x += c.el.offsetWidth + GAP; rowH = Math.max(rowH, c.el.offsetHeight); n++;
+      });
+    }
+    function fit(animate) { drawAll(); settle(); fitRect(bounds(shown()), animate !== false); }
+
+    // Find: matching cards stand out, the rest fade; Enter brings the first into view
+    function findNow() {
+      var s = q.value.trim().toLowerCase();
+      order.forEach(function (id) {
+        var c = cards[id]; if (!c) return;
+        var hit = !!s && c.el.textContent.toLowerCase().indexOf(s) >= 0;
+        c.el.classList.toggle('wtc-hit', hit);
+        c.el.classList.toggle('wtc-dim', !!s && !hit);
+      });
+    }
+
+    // ── Showing a project ──
+    function show(proj, items) {
+      project = proj;
+      var key = proj ? proj.id : null, changed = key !== shownKey;
+      if (changed) {
+        saveCam();
+        shownKey = key;
+        Object.keys(cards).forEach(function (id) { cards[id].el.remove(); });
+        cards = {}; selected = null; q.value = '';
+      }
+      title.textContent = proj ? proj.name : '';
+      var seen = {};
+      order = items.map(function (it) { return it.id; });
+      items.forEach(function (it) {
+        seen[it.id] = 1;
+        var c = cards[it.id] || (cards[it.id] = makeCard(it));
+        if (c.name.textContent !== it.name) c.name.textContent = it.name;
+        if (c.subHtml !== (it.sub || '')) { c.subHtml = it.sub || ''; c.sub.innerHTML = c.subHtml; }
+        c.el.className = 'wtc-card' + (it.cls ? ' ' + it.cls : '') + (it.active ? ' wtc-active' : '') + (it.id === selected ? ' wtc-sel' : '');
+        c.rev = it.rev == null ? '' : String(it.rev);
+        if (!c.moving) {
+          if (ok(it.pos)) c.pos = { x: it.pos.x, y: it.pos.y, w: o.resize && isFinite(it.pos.w) ? clamp(it.pos.w, MINW, MAXW) : undefined };
+          else c.pos = null;
+          c.z = it.pos && isFinite(it.pos.z) ? it.pos.z : 0;
+          top = Math.max(top, c.z);
+        }
+      });
+      Object.keys(cards).forEach(function (id) { if (!seen[id]) { cards[id].el.remove(); delete cards[id]; } });
+      // items never placed join the end of the top row
+      var placed = order.map(function (id) { return cards[id]; }).filter(function (c) { return c.pos; });
+      var right = null, y0 = 0;
+      placed.forEach(function (c) { placeCard(c); var r = c.pos.x + c.el.offsetWidth; right = right == null ? r : Math.max(right, r); y0 = Math.min(y0, c.pos.y); });
+      var nx = right == null ? 0 : right + GAP;
+      order.forEach(function (id) {
+        var c = cards[id];
+        if (c.pos) return;
+        c.pos = { x: nx, y: y0 }; placeCard(c); keep(c);
+        nx += c.el.offsetWidth + GAP;
+      });
+      // the card moved last draws on top
+      order.slice().sort(function (a, b) { return (cards[a].z || 0) - (cards[b].z || 0); }).forEach(function (id) { world.appendChild(cards[id].el); });
+      empty.hidden = !!items.length;
+      empty.textContent = !proj ? 'Choose a project in the sidebar.' : 'This project has no ' + noun[1] + ' yet.' + (o.addAt ? ' Double-click here to add one.' : '');
+      findNow();
+      if (changed) {
+        var saved = key && cams[key];
+        if (saved && isFinite(saved.x) && isFinite(saved.y) && saved.z > 0) moveCam({ x: saved.x, y: saved.y, z: clamp(saved.z, ZMIN, ZMAX) }, false);
+        else { drawAll(); fitWidth(false); }
+      }
+      queueDraw();
+    }
+
+    // ── Menu ──
+    var menuAnchor = null;
+    function closeMenu() { menu.hidden = true; menuAnchor = null; }
+    function openMenu(anchor, items) {
+      if (!menu.hidden && menuAnchor === anchor) return closeMenu();
+      menu.innerHTML = '';
+      items.forEach(function (it) {
+        if (!it) { menu.appendChild(el('div', 'wtc-sep')); return; }
+        var b = el('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.textContent = it[0];
+        b.addEventListener('click', function () { closeMenu(); it[1](); });
+        menu.appendChild(b);
+      });
+      menuAnchor = anchor; menu.hidden = false;
+      var r = anchor.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight, t = r.bottom + 4;
+      if (t + h > innerHeight - 8) t = Math.max(8, r.top - h - 4);
+      menu.style.left = clamp(r.left, 8, innerWidth - w - 8) + 'px'; menu.style.top = t + 'px';
+      var first = menu.querySelector('button'); if (first) first.focus();
+    }
+    document.addEventListener('pointerdown', function (e) {
+      if (menu.hidden || menu.contains(e.target) || (menuAnchor && menuAnchor.contains(e.target))) return;
+      closeMenu();
+    }, true);
+
+    // ── Pointer: pan; move a card by its header; widen a card by its edge ──
+    view.addEventListener('wheel', function (e) {
+      e.preventDefault(); anim++; closeMenu();
+      var r = view.getBoundingClientRect(), dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? r.height : 1);
+      zoomAt(e.clientX - r.left, e.clientY - r.top, cam.z * Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0015)));
+    }, { passive: false });
+    // a press never starts a text selection, a picture being dragged out, or middle-click scrolling
+    view.addEventListener('mousedown', function (e) {
+      if (e.button === 1 || (e.button === 0 && !e.target.closest('input, textarea, select, [contenteditable="true"]'))) e.preventDefault();
+    });
+    view.addEventListener('dragstart', function (e) { if (!e.target.closest('[draggable="true"]')) e.preventDefault(); });
+    var KEEP = 'button, a, input, textarea, select, label, [contenteditable="true"], [data-wtc-keep]';
+    view.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0 && e.button !== 1) return;
+      if (e.target.closest(KEEP)) return;          // the tool's own controls inside a card
+      anim++;
+      if (!e.target.closest('input, textarea, select')) view.focus({ preventScroll: true });
+      var sel = document.getSelection(); if (sel && !sel.isCollapsed && !e.target.closest('input, textarea')) sel.removeAllRanges();
+      var cardEl = e.target.closest('.wtc-card'), c = cardEl ? cards[cardEl.dataset.id] : null;
+      var mode = 'pan';
+      if (e.button === 0 && c && e.target.closest('.wtc-grip')) mode = 'resize';
+      else if (e.button === 0 && c && e.target.closest('.wtc-hdr')) mode = 'move';
+      var sx = e.clientX, sy = e.clientY, start = c ? { x: c.pos.x, y: c.pos.y, w: c.el.offsetWidth } : { x: cam.x, y: cam.y };
+      var moved = false;
+      function onMove(ev) {
+        var dx = ev.clientX - sx, dy = ev.clientY - sy;
+        if (!moved) {
+          if (Math.abs(dx) + Math.abs(dy) < 4) return;
+          moved = true;
+          if (mode === 'pan') view.classList.add('wtc-panning');
+          else { c.moving = true; c.el.classList.add('wtc-moving'); select(c.id); world.appendChild(c.el); }
+        }
+        if (mode === 'pan') { cam.x = start.x + dx; cam.y = start.y + dy; applyCam(); }
+        else if (mode === 'move') { c.pos.x = start.x + dx / cam.z; c.pos.y = start.y + dy / cam.z; placeCard(c); }
+        else { c.pos.w = clamp(start.w + dx / cam.z, MINW, MAXW); placeCard(c); sizeCard(c); }
+      }
+      function onUp() {
+        removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('pointercancel', onUp);
+        view.classList.remove('wtc-panning');
+        if (!moved) { if (e.button === 0) select(c ? c.id : null); return; }
+        justDragged = true; setTimeout(function () { justDragged = false; }, 0);
+        if (c) {
+          c.moving = false; c.el.classList.remove('wtc-moving');
+          if (mode === 'move' && !ev_alt) { c.pos.x = Math.round(c.pos.x / GRID) * GRID; c.pos.y = Math.round(c.pos.y / GRID) * GRID; placeCard(c); }
+          c.z = ++top;
+          keep(c);
+          if (mode === 'resize' && o.redrawOnResize) { c.drawnRev = null; queueDraw(); }
+          scheduleSettle();
+        } else saveCam();
+      }
+      var ev_alt = e.altKey;   // Alt: off the grid
+      addEventListener('pointermove', onMove); addEventListener('pointerup', onUp); addEventListener('pointercancel', onUp);
+    });
+    view.addEventListener('click', function (e) {
+      if (justDragged) { e.preventDefault(); e.stopPropagation(); return; }
+      var cardEl = e.target.closest('.wtc-card'); if (!cardEl) return;
+      var id = cardEl.dataset.id, c = cards[id];
+      if (e.target.closest('.wtc-open')) { o.open(id); return; }
+      if (e.target.closest('.wtc-menu-btn') && o.menu) { openMenu(e.target.closest('.wtc-menu-btn'), o.menu(id)); return; }
+      if (e.target.closest('.wtc-whole') && c) {
+        if (whole[id]) delete whole[id]; else whole[id] = true;
+        writeJSON(K_WHOLE, whole); sizeCard(c); scheduleSettle();
+      }
+    }, true);
+    view.addEventListener('dblclick', function (e) {
+      if (e.target.closest(KEEP)) return;
+      var cardEl = e.target.closest('.wtc-card');
+      if (cardEl) { if (o.open) o.open(cardEl.dataset.id); return; }
+      if (o.addAt && project) o.addAt(toWorld(e.clientX, e.clientY));
+    });
+    function toWorld(cx, cy) { var r = view.getBoundingClientRect(); return { x: Math.round((cx - r.left - cam.x) / cam.z), y: Math.round((cy - r.top - cam.y) / cam.z) }; }
+
+    // ── Toolbar ──
+    fitBtn.addEventListener('click', function () { fit(true); });
+    outBtn.addEventListener('click', function () { zoomCentre(cam.z / 1.25); });
+    inBtn.addEventListener('click', function () { zoomCentre(cam.z * 1.25); });
+    pctBtn.addEventListener('click', function () { zoomCentre(1); });
+    tidyBtn.addEventListener('click', function () {
+      if (!shown().length) return;
+      var ask = o.confirm ? o.confirm('Lay the ' + noun[1] + ' out in rows? This replaces the current layout.', 'Tidy')
+        : Promise.resolve(window.confirm('Lay the ' + noun[1] + ' out in rows? This replaces the current layout.'));
+      Promise.resolve(ask).then(function (yes) { if (yes) { tidy(); fit(true); } });
+    });
+    q.addEventListener('input', findNow);
+    q.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { var hit = order.filter(function (id) { return cards[id] && cards[id].el.classList.contains('wtc-hit'); })[0]; if (hit) { select(hit); reveal(hit); } }
+      if (e.key === 'Escape') { q.value = ''; findNow(); view.focus(); }
+    });
+    function markPages() {
+      if (!pagesSeg) return;
+      pagesSeg.querySelectorAll('button').forEach(function (b) {
+        var on = (b.dataset.pages === 'whole') === wholeAll;
+        b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+    if (pagesSeg) pagesSeg.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-pages]'); if (!b) return;
+      wholeAll = b.dataset.pages === 'whole'; whole = {};
+      writeJSON(K_PAGES, wholeAll ? 'whole' : 'first'); writeJSON(K_WHOLE, whole);
+      markPages(); drawAll();
+      Object.keys(cards).forEach(function (id) { sizeCard(cards[id]); });
+      settle();
+    });
+    markPages();
+
+    // ── Keys on the canvas ──
+    view.addEventListener('keydown', function (e) {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.target !== view) return;
+      var k = e.key;
+      if (k === 'Enter' && selected && o.open) { e.preventDefault(); o.open(selected); }
+      else if (k === 'Escape' && !menu.hidden) { e.stopPropagation(); closeMenu(); }
+      else if (k === 'Escape') select(null);
+      else if (k === 'f' || k === 'F') fit(true);
+      else if (k === '1' || k === '0') zoomCentre(1);
+      else if (k === '+' || k === '=') zoomCentre(cam.z * 1.25);
+      else if (k === '-' || k === '_') zoomCentre(cam.z / 1.25);
+    });
+    menu.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.stopPropagation(); closeMenu(); view.focus(); }
+    });
+    addEventListener('pagehide', saveCam);
+    addEventListener('resize', queueDraw);
+
+    return {
+      show: show, select: select, reveal: reveal, fit: fit, toWorld: toWorld,
+      redraw: function (id) { if (cards[id]) { cards[id].drawnRev = null; queueDraw(); } },
+      focus: function () { view.focus({ preventScroll: true }); },
+      selected: function () { return selected; },
+      saveCam: saveCam
+    };
+  }
+
+  // The way back from editing to the canvas: a title-bar button, Esc, and a hint
+  function back(o) {
+    var editing = false;
+    function set(on, name) {
+      editing = on;
+      if (o.button) {
+        o.button.hidden = !on;
+        o.button.textContent = '‹ ' + (name || 'Canvas');
+        o.button.title = 'Back to the canvas' + (name ? ' of ' + name : '') + ' (Esc)';
+      }
+      if (o.hint) o.hint.textContent = on ? 'Esc: back to the canvas' : '';
+    }
+    if (o.button) {
+      o.button.classList.add('wtc-back');
+      o.button.addEventListener('click', function () { o.go(); });
+    }
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || !editing || e.defaultPrevented) return;
+      if (o.busy && o.busy()) return;
+      if (o.ignore && e.target.closest && e.target.closest(o.ignore)) return;
+      e.preventDefault(); e.stopPropagation();
+      o.go();
+    }, true);
+    set(false);
+    return { editing: function (name) { set(true, name); }, canvas: function () { set(false); } };
+  }
+
+  style();
+  window.WorkToolsCanvas = { create: create, back: back };
+})();
+</script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
@@ -2840,10 +3418,10 @@
 :root[data-theme="github-dark"] #fh-readonly-banner .fh-readonly-take:hover { color: #0d1117; }
 
 /* ==========================================================================
-   CANVAS VIEW (v6)
-   A fourth view beside Edit / Split / Read: every document of the current
-   project laid out as a card on a zoomable, pannable canvas. Each card shows
-   the whole rendered document. Double-click a card to edit it; Esc comes back.
+   CANVAS VIEW (v11)
+   The project chosen in the sidebar, its documents laid out as cards. The canvas
+   itself (toolbar, pan and zoom, placing, Tidy, Fit, First page | Whole, find)
+   is the shared Work Tools canvas block; these rules fit it into this page.
    The Markdown look of the cards (.cv-md) is copied from the #preview rules
    at run time, so the Styles panel, heading numbers and the dark theme all
    carry over without a second copy of the rules here.
@@ -2861,6 +3439,7 @@
   border-radius: var(--sp-r-dialog);
   box-shadow: var(--sp-card-shadow);
   margin: var(--sp-frame-gap) var(--sp-frame-gap) var(--sp-frame-gap) calc(var(--sp-frame-gap) - 5px);
+  --wtc-paper: var(--sp-well);
 }
 body.sidebar-collapsed #cv-pane { margin-left: var(--sp-frame-gap); }
 body.canvas-mode #cv-pane { display: flex; }
@@ -2868,187 +3447,47 @@ body.canvas-mode .main > .pane,
 body.canvas-mode .main > .divider,
 body.canvas-mode .main > #toc,
 body.canvas-mode #no-doc-placeholder { display: none !important; }
-body.canvas-mode #click-sync-pill { display: none; }
+body.canvas-mode #click-sync-pill,
+body.canvas-mode #view-switcher { display: none; }
 @media print { #cv-pane { display: none !important; } }
 
-#cv-pane .pane-toolbar { flex: 1 0 auto; flex-wrap: nowrap; }
-.cv-hint {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--sp-text-muted);
-}
-#cv-zoom-pct { min-width: 56px; font-variant-numeric: tabular-nums; }
-#cv-zoom-out, #cv-zoom-in { min-width: 28px; font-size: 14px; line-height: 1; }
-
-.cv-viewport {
-  flex: 1;
-  position: relative;
-  overflow: hidden;
-  outline: none;
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  background-color: var(--sp-chrome);
-  background-image: radial-gradient(circle, var(--sp-line) 1px, transparent 1.6px);
-  background-size: 24px 24px;
-  box-shadow: var(--sp-sunken);
-}
-.cv-viewport.cv-panning { cursor: grabbing; }
-.cv-viewport.cv-moving  { cursor: move; }
-.cv-viewport.cv-sizing  { cursor: ew-resize; }
-
-/* --cv-ts is set from the zoom: card titles and outlines grow as the canvas
-   shrinks, so document names stay readable when zoomed right out. */
-.cv-world {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 0;
-  height: 0;
-  transform-origin: 0 0;
-  --cv-ts: 1;
-}
-
-.cv-card {
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: var(--p-bg, #ffffff);
-  border: 1px solid var(--sp-line-ctrl);
-  border-radius: var(--sp-r-card);
-  box-shadow: 0 1px 3px rgba(20, 30, 40, 0.12), 0 8px 22px rgba(20, 30, 40, 0.10);
-}
-.cv-card.active { border-color: var(--sp-accent); }
-.cv-card.selected {
-  outline: calc(2px * var(--cv-ts)) solid var(--sp-accent);
-  outline-offset: 0;
-}
-
-.cv-card-hdr {
-  display: flex;
-  align-items: center;
-  gap: calc(8px * var(--cv-ts));
-  padding: calc(6px * var(--cv-ts)) calc(8px * var(--cv-ts)) calc(6px * var(--cv-ts)) calc(12px * var(--cv-ts));
-  font-family: var(--sp-font);
-  font-size: calc(13px * var(--cv-ts));
-  font-weight: 600;
-  line-height: 1.3;
-  color: var(--sp-text-label);
-  background: var(--sp-chrome);
-  border-bottom: 1px solid var(--sp-line);
-  cursor: move;
-  flex-shrink: 0;
-}
-.cv-card.active .cv-card-hdr { color: var(--sp-accent-text); }
-.cv-card-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cv-card-lock { display: none; color: var(--warn); font-size: 0.75em; }
-.cv-card.locked .cv-card-lock { display: inline; }
-.cv-card-edit {
-  flex-shrink: 0;
-  font: inherit;
-  font-size: calc(12px * var(--cv-ts));
-  font-weight: 500;
-  color: var(--sp-text);
-  background: var(--sp-face);
-  border: 1px solid var(--sp-line-ctrl);
-  border-radius: calc(var(--sp-r-ctrl) * var(--cv-ts));
-  padding: calc(1px * var(--cv-ts)) calc(9px * var(--cv-ts));
-  cursor: pointer;
-}
-.cv-card-edit:hover { background: var(--sp-face-hover); color: var(--sp-accent-text); }
+/* The way back from editing, in the title bar */
+#cv-back { min-height: 26px; padding: 2px 10px; margin-right: 8px; }
+.back-hint { margin-left: auto; color: var(--sp-text-muted); }
+.back-hint:empty { display: none; }
 
 /* Two classes, so these beat the copied #preview base rule (one class) */
-.cv-card .cv-md {
+.wtc-inner > .cv-md {
   flex: none;
   overflow: visible;
   min-height: 72px;
   padding: 22px 28px 26px;
   cursor: inherit;
 }
-.cv-card .cv-md > :first-child { margin-top: 0; }
-.cv-card .cv-md img { -webkit-user-drag: none; }
-.cv-card .cv-md .cv-blank { margin: 0; color: var(--sp-text-muted); font-style: italic; }
+.wtc-inner > .cv-md > :first-child { margin-top: 0; }
+.wtc-inner > .cv-md img { -webkit-user-drag: none; }
+.wtc-inner > .cv-md .cv-blank { margin: 0; color: var(--sp-text-muted); font-style: italic; }
+.wtc-sub .elsewhere { color: var(--warn); }
 
-.cv-card-resize {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: calc(8px * var(--cv-ts));
-  cursor: ew-resize;
-}
-.cv-card-resize:hover,
-.cv-viewport.cv-sizing .cv-card.selected .cv-card-resize { background: var(--sp-selection); }
-
-/* ----- All projects (v7): each project is a frame around its documents ----- */
-#cv-scope button { min-height: 26px; padding: 3px 10px; font-size: 12px; white-space: nowrap; }
-
-.cv-frame { position: absolute; left: 0; top: 0; width: 0; height: 0; }
-.cv-frame-box,
-.cv-frame-title { display: none; position: absolute; }
-.cv-world.cv-all .cv-frame-box {
-  display: block;
-  border: calc(1px * var(--cv-ts)) solid var(--sp-line-ctrl);
-  border-radius: calc(10px * var(--cv-ts));
-  background: color-mix(in srgb, var(--sp-panel) 60%, transparent);
-}
-.cv-world.cv-all .cv-frame.active .cv-frame-box { border-color: var(--sp-accent); }
-.cv-world.cv-all .cv-frame-title {
-  display: flex;
-  align-items: center;
-  gap: calc(8px * var(--cv-ts));
-  transform: translateY(-100%);
-  padding: 0 calc(8px * var(--cv-ts)) calc(6px * var(--cv-ts)) calc(4px * var(--cv-ts));
-  font-family: var(--sp-font);
-  font-size: calc(17px * var(--cv-ts));
-  font-weight: 600;
-  line-height: 1.25;
-  white-space: nowrap;
-  color: var(--sp-text-label);
-  cursor: move;
-}
-.cv-world.cv-all .cv-frame.active .cv-frame-title { color: var(--sp-accent-text); }
-.cv-world.cv-all .cv-frame.empty .cv-frame-box::after {
-  content: 'No documents';
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  font-family: var(--sp-font);
-  font-size: calc(13px * var(--cv-ts));
-  color: var(--sp-text-muted);
-}
-
-/* ----- Project colour (v8): a soft tint chosen per project -----
-   --cv-pc is the chosen colour; it is only ever mixed in lightly. */
-.cv-world.cv-all .cv-frame.tinted .cv-frame-box {
-  background: color-mix(in srgb, var(--cv-pc) 14%, var(--sp-panel));
-  border-color: color-mix(in srgb, var(--cv-pc) 45%, var(--sp-line-ctrl));
-}
-.cv-viewport.tinted { background-color: color-mix(in srgb, var(--cv-pc) 9%, var(--sp-chrome)); }
-
-.cv-frame-color, #cv-proj-color {
+/* A project's colour, chosen on the canvas, tints the canvas lightly */
+.wtc-view.tinted { background-color: color-mix(in srgb, var(--cv-pc) 9%, var(--sp-ground)); }
+#cv-proj-color {
   flex: none;
-  width: calc(14px * var(--cv-ts, 1));
-  height: calc(14px * var(--cv-ts, 1));
+  width: 16px;
+  height: 16px;
   padding: 0;
   border-radius: 50%;
-  border: calc(1px * var(--cv-ts, 1)) solid var(--sp-line-ctrl);
+  border: 1px solid var(--sp-line-ctrl);
   background: var(--cv-pc, var(--sp-well));
   cursor: pointer;
 }
-.cv-frame.tinted .cv-frame-color, #cv-proj-color.tinted { border-color: color-mix(in srgb, var(--cv-pc) 70%, #000); }
-.cv-frame-color:hover, #cv-proj-color:hover { box-shadow: 0 0 0 calc(2px * var(--cv-ts, 1)) var(--sp-selection); }
-#cv-proj-color[hidden] { display: none; }
+#cv-proj-color.tinted { border-color: color-mix(in srgb, var(--cv-pc) 70%, #000); }
+#cv-proj-color:hover { box-shadow: 0 0 0 2px var(--sp-selection); }
+#cv-proj-color[hidden], #cv-proj-menu[hidden] { display: none; }
 
 .fh-proj-dot { flex: none; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; }
+/* While the canvas is open the sidebar lists projects only; the one shown is marked */
+.fh-proj-hdr-row.shown { background: var(--sp-selection); }
 
 #cv-color-pop {
   position: fixed;
@@ -3081,31 +3520,22 @@ body.canvas-mode #click-sync-pill { display: none; }
 .cv-pop-custom input { width: 44px; height: 26px; padding: 0; border: 1px solid var(--sp-line-ctrl); border-radius: var(--sp-r-ctrl); background: none; cursor: pointer; }
 #cv-color-pop .btn { min-height: 26px; }
 
-/* ----- Canvas actions (v9): menus, drop target, quick switcher ----- */
-.cv-frame-menu, .cv-card-menu, #cv-proj-menu {
+#cv-proj-menu {
   flex: none;
   font: inherit;
-  font-size: calc(15px * var(--cv-ts, 1));
+  font-size: 15px;
   font-weight: 700;
   line-height: 1;
-  padding: calc(2px * var(--cv-ts, 1)) calc(6px * var(--cv-ts, 1));
+  padding: 2px 6px;
   color: var(--sp-text-muted);
   background: none;
   border: 0;
-  border-radius: calc(var(--sp-r-ctrl) * var(--cv-ts, 1));
+  border-radius: var(--sp-r-ctrl);
   cursor: pointer;
 }
-.cv-frame-menu:hover, .cv-card-menu:hover, #cv-proj-menu:hover { color: var(--sp-text); background: var(--sp-pressed); }
-#cv-proj-menu[hidden] { display: none; }
-
+#cv-proj-menu:hover { color: var(--sp-text); background: var(--sp-pressed); }
 #cv-menu { position: fixed; z-index: 520; }
 #cv-menu[hidden] { display: none; }
-
-/* A card dragged over another project's frame will move into that project */
-.cv-world.cv-all .cv-frame.drop .cv-frame-box {
-  border-color: var(--sp-accent);
-  box-shadow: 0 0 0 calc(3px * var(--cv-ts)) var(--sp-selection);
-}
 
 #qs-backdrop { align-items: flex-start; padding-top: 12vh; }
 
@@ -3178,20 +3608,6 @@ body.canvas-mode #click-sync-pill { display: none; }
 .qs-none, .qs-foot { padding: 8px 14px; font-size: 12px; color: var(--sp-text-muted); }
 .qs-foot { border-top: 1px solid var(--sp-line); background: var(--sp-chrome); }
 
-.cv-empty {
-  position: absolute;
-  inset: 0;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  padding: 40px;
-  text-align: center;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--sp-text-muted);
-  pointer-events: none;
-}
-.cv-empty.show { display: flex; }
 
 </style>
 </head>
@@ -3213,11 +3629,11 @@ body.canvas-mode #click-sync-pill { display: none; }
   <button id="toc-toggle" onclick="toggleTOC()" title="Show/hide contents">Contents</button>
   <button id="view-all" onclick="expandAll()" title="Expand all sections">View all</button>
   <button class="icon-btn" id="qs-btn" title="Go to document (Ctrl+P)" aria-label="Go to document"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4"/><path d="M10 10l3.5 3.5"/></svg></button>
+  <button type="button" class="btn" id="cv-back" hidden></button>
   <div id="view-switcher">
     <button class="view-btn" data-view="editor" onclick="setView('editor')" title="Editor only">Edit</button>
     <button class="view-btn active" data-view="split" onclick="setView('split')" title="Split view">Split</button>
     <button class="view-btn" data-view="read" onclick="setView('read')" title="Reading mode">Read</button>
-    <button class="view-btn" data-view="canvas" onclick="setView('canvas')" title="Canvas: every document in the project, laid out to arrange">Canvas</button>
   </div>
 
   <!-- ── SETTINGS MENU (theme, and app-wide data actions) ── -->
@@ -3393,37 +3809,14 @@ body.canvas-mode #click-sync-pill { display: none; }
     </div>
 
     <!-- ── CANVAS VIEW: the project's documents as cards on a zoomable canvas ── -->
-    <div id="cv-pane">
-      <div class="pane-header pane-header-editor">
-        <span class="pane-header-label" id="cv-title">Canvas</span>
-        <button type="button" id="cv-proj-color" title="Project colour" aria-label="Project colour" hidden></button>
-        <button type="button" id="cv-proj-menu" title="Project actions" aria-label="Project actions" hidden>&#8943;</button>
-        <span class="cv-hint">Scroll to zoom &middot; drag to pan &middot; drag a title to move &middot; double-click a document to edit, or empty space to add &middot; drop in .md files</span>
-        <div class="pane-toolbar">
-          <div class="seg" id="cv-scope" role="group" aria-label="What the canvas shows">
-            <button type="button" data-scope="project" title="Only the documents of the current project">This project</button>
-            <button type="button" data-scope="all" title="Every project, each in its own frame">All projects</button>
-          </div>
-          <div class="tb-sep"></div>
-          <button class="tb-btn" id="cv-arrange" title="Line everything up in one row">Arrange</button>
-          <button class="tb-btn" id="cv-fit" title="Fit every document in view (F)">Fit all</button>
-          <div class="tb-sep"></div>
-          <button class="tb-btn" id="cv-zoom-out" title="Zoom out (-)" aria-label="Zoom out">&minus;</button>
-          <button class="tb-btn" id="cv-zoom-pct" title="Zoom to 100% (1)">100%</button>
-          <button class="tb-btn" id="cv-zoom-in" title="Zoom in (+)" aria-label="Zoom in">+</button>
-        </div>
-      </div>
-      <div class="cv-viewport" id="cv-viewport" tabindex="0" aria-label="Document canvas">
-        <div class="cv-world" id="cv-world"></div>
-        <div class="cv-empty" id="cv-empty"></div>
-      </div>
-    </div>
+    <section id="cv-pane" aria-label="Canvas"></section>
   </div>
 
 </div>
 
 <footer class="status">
   <span id="status-left">No document open</span>
+  <span class="back-hint" id="back-hint"></span>
   <span id="status-right">Saved in this browser</span>
 </footer>
 
@@ -6140,6 +6533,8 @@ var FHSidebar = (function() {
     if (_resolve) { _resolve(result); _resolve = null; }
   }
 
+  // While the canvas is open the sidebar lists projects only (cfg.projectsOnly)
+  function projectsOnly() { return !!(cfg.projectsOnly && cfg.projectsOnly()); }
   function showProjectsView() {
     document.getElementById('fh-view-projects').classList.add('active');
     document.getElementById('fh-view-docs').classList.remove('active');
@@ -6152,6 +6547,7 @@ var FHSidebar = (function() {
       activeDocId = null;
       if (cfg.onDocumentClose) cfg.onDocumentClose();
     }
+    if (projectsOnly()) { save(); renderProjectList(); return; }
     document.getElementById('fh-view-projects').classList.remove('active');
     document.getElementById('fh-view-docs').classList.add('active');
     renderDocList();
@@ -6174,7 +6570,8 @@ var FHSidebar = (function() {
       var hasActive = projDocs.some(function(d){ return d.id===activeDocId; });
       var row  = document.createElement('div'); row.className='fh-proj-row';
       var hdr  = document.createElement('div');
-      hdr.className = 'fh-proj-hdr-row' + (hasActive ? ' has-active' : '');
+      hdr.className = 'fh-proj-hdr-row' + (hasActive ? ' has-active' : '') +
+        (projectsOnly() && proj.id === activeProjectId ? ' shown' : '');
       var info = document.createElement('div'); info.className='fh-proj-info';
       var nm   = document.createElement('div'); nm.className='fh-proj-name'; nm.textContent=proj.name;
       var mt   = document.createElement('div'); mt.className='fh-proj-meta';
@@ -6754,9 +7151,8 @@ var FHSidebar = (function() {
       _wireMultiWindow();
       var sidebar  = document.getElementById('fh-sidebar');
       var toggleBtn= document.getElementById('fh-toggle-btn');
-      // v10: the canvas is the way in, so the sidebar always starts hidden
-      // (the title-bar toggle still shows it for the session)
-      var collapsed = true;
+      // The sidebar is where a project is picked, so it starts as it was left (open at first)
+      var collapsed = localStorage.getItem('fh_sidebar_collapsed') === 'true';
       // Remember the user-set width across collapse/expand. We stash it when
       // collapsing (clearing the inline style so the .collapsed CSS rule can
       // actually apply width: 0 — inline styles beat class selectors) and
@@ -6875,7 +7271,12 @@ var FHSidebar = (function() {
       // Render initial tab strip
       if (typeof cfg.onTabsChange === 'function') cfg.onTabsChange();
     },
-    refresh: function() { renderProjectList(); renderDocList(); },
+    refresh: function() {
+      if (projectsOnly()) showProjectsView();
+      else if (activeProjectId && projects.some(function(p){ return p.id === activeProjectId; })) showDocsView(activeProjectId);
+      else showProjectsView();
+      renderDocList();
+    },
     // saveDoc — persists content only if we hold the lock; skips no-op writes.
     saveDoc: function(data) {
       if (!activeDocId) return;
@@ -6970,6 +7371,7 @@ var FHSidebar = (function() {
     setDocCanvas: function(id, pos) {
       return updateDoc(id, function(cur) {
         cur.canvas = { x: Math.round(pos.x), y: Math.round(pos.y), w: Math.round(pos.w) };
+        if (isFinite(pos.z) && pos.z) cur.canvas.z = Math.round(pos.z);
         return cur;
       });
     },
@@ -7044,6 +7446,7 @@ var FHSidebar = (function() {
     storageKey: 'md_editor',
     toolName: 'Markdown',
     openJob: 'markdown_editor.html?job={id}',
+    projectsOnly: function() { return document.body.classList.contains('canvas-mode'); },
     docNoun: ['doc', 'docs'],
     editorEl: editor,
     // Called when the active doc's content is updated in another window and
@@ -7151,58 +7554,28 @@ var FHSidebar = (function() {
 })();
 
 // ════════════════════════════════════════════════════════════════════════════
-// CANVAS VIEW — documents as cards on a zoomable canvas
+// CANVAS VIEW — the project's documents as cards on a canvas
 // ════════════════════════════════════════════════════════════════════════════
-// Two scopes: "This project" (the current project's documents) and "All
-// projects" (every project, each in a frame around its documents).
-// Screen = world * z + (x, y). The world is one absolutely positioned div with
-// a CSS transform (no will-change, so text is re-drawn sharp at every zoom).
-// world > .cv-frame (one per project, at the frame's origin) > cards.
-// Each card is the whole rendered document at its natural height.
-//   Card places:   doc.canvas  = {x, y, w}  inside its project  (FHSidebar.setDocCanvas)
-//   Frame places:  proj.canvas = {x, y}     all-projects scope  (FHSidebar.setProjectCanvas)
-//   Cameras:       localStorage "md_editor_canvas_cam" = { projectId | "*all": {x, y, z} }
-//   Scope:         localStorage "md_editor_canvas_scope" = "project" | "all"
-//   Colour:        proj.color = "#rrggbb" (optional): tints the project's frame, or
-//                  the whole canvas when the project is shown on its own
+// The project is the one chosen in the sidebar (which lists projects only while
+// the canvas is open). Pan and zoom, placing cards, Tidy, Fit, First page | Whole
+// and find come from the shared Work Tools canvas block; this part supplies the
+// documents, draws each one, and adds the project's colour, its menu and files
+// dropped in from the desktop.
+//   Card places:   doc.canvas = {x, y, w, z}  (FHSidebar.setDocCanvas)
+//   Colour:        proj.color = "#rrggbb" (optional): tints the canvas
 var CanvasView = (function () {
-  var viewport = document.getElementById('cv-viewport');
-  var world    = document.getElementById('cv-world');
-  var emptyEl  = document.getElementById('cv-empty');
-  var titleEl  = document.getElementById('cv-title');
-  var pctBtn   = document.getElementById('cv-zoom-pct');
-  var scopeEl  = document.getElementById('cv-scope');
-  var statusR  = document.getElementById('status-right');
-  var projColorBtn = document.getElementById('cv-proj-color');
-  var projMenuBtn  = document.getElementById('cv-proj-menu');
-  var menuEl   = document.getElementById('cv-menu');
-  var pop      = document.getElementById('cv-color-pop');
+  var pane    = document.getElementById('cv-pane');
+  var menuEl  = document.getElementById('cv-menu');
+  var pop     = document.getElementById('cv-color-pop');
+  var CARD_W = 640, GAP = 48;
 
-  var CAM_KEY = 'md_editor_canvas_cam', SCOPE_KEY = 'md_editor_canvas_scope', ALL_KEY = '*all';
-  var CARD_W = 640, MIN_W = 320, MAX_W = 1600, GAP = 48, PAD = 48;
-  var FP = 40, FGAP = 140;     // frame padding around its cards; gap between frames
-  var ZMIN = 0.03, ZMAX = 4;
-
-  var cam = { x: PAD, y: PAD, z: 1 };
-  var cams = {};
-  try { cams = JSON.parse(localStorage.getItem(CAM_KEY) || '{}') || {}; } catch (e) { cams = {}; }
-  var scope = 'all';            // v10: every start is on the all-projects canvas
-
-  var frames = {};             // projectId -> { el, boxEl, titleEl, origin:{x,y}, b }
-  var cards = {};              // docId -> { el, nameEl, mdEl, pid, pos:{x,y,w}, content }
-  var shownKey = null;         // project id, or ALL_KEY: whose camera is in use
-  var selectedId = null;
-  var lastActiveId = null, lastPid = null;
-  var draggingId = null;       // card being moved or resized (its place is ours until released)
-  var draggingFrame = null;    // likewise a project frame
-  var fromCanvas = false;      // an edit view was reached from the canvas: Esc goes back
+  var shownPid = null, lastActiveId = null, syncQueued = false, cssReady = false;
   var lastEditView = 'split';
-  var syncQueued = false, boxesQueued = false, camTimer = null, animToken = 0, justDragged = false, cssReady = false;
+  var docsById = {};
 
   function isOn() { return document.body.classList.contains('canvas-mode'); }
-  function isAll() { return scope === 'all'; }
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
-  function padTop() { return isAll() ? PAD + 34 : PAD; }   // room for the frame titles
+  function projectById(pid) { return FHSidebar.projects.find(function (p) { return p.id === pid; }) || null; }
 
   // ── Markdown look: copy every #preview rule onto .cv-md ───────────────────
   function ensureCss() {
@@ -7224,7 +7597,6 @@ var CanvasView = (function () {
     st.textContent = out.join('\n');
     document.head.appendChild(st);
   }
-
   function renderMarkdown(el, md) {
     if (!md.trim()) { el.innerHTML = '<p class="cv-blank">Empty document</p>'; return; }
     el.innerHTML = marked.parse(md);
@@ -7237,554 +7609,141 @@ var CanvasView = (function () {
     });
     el.querySelectorAll('a[href]').forEach(function (a) { a.target = '_blank'; a.rel = 'noopener'; });
   }
-
-  // ── Camera ────────────────────────────────────────────────────────────────
-  function applyCam() {
-    world.style.transform = 'translate(' + Math.round(cam.x) + 'px,' + Math.round(cam.y) + 'px) scale(' + cam.z + ')';
-    world.style.setProperty('--cv-ts', clamp(0.85 / cam.z, 1, 20).toFixed(3));
-    var step = 24 * cam.z;
-    while (step < 14) step *= 2;
-    while (step > 56) step /= 2;
-    viewport.style.backgroundSize = step + 'px ' + step + 'px';
-    viewport.style.backgroundPosition = Math.round(cam.x) + 'px ' + Math.round(cam.y) + 'px';
-    pctBtn.textContent = Math.round(cam.z * 100) + '%';
-    clearTimeout(camTimer);
-    camTimer = setTimeout(saveCam, 400);
-    queueBoxes();   // card title bars change height with the zoom, so the frames do too
-  }
-  function saveCam() {
-    clearTimeout(camTimer);
-    if (!shownKey) return;
-    cams[shownKey] = { x: Math.round(cam.x), y: Math.round(cam.y), z: +cam.z.toFixed(4) };
-    // Forget cameras of projects that no longer exist
-    Object.keys(cams).forEach(function (k) {
-      if (k !== ALL_KEY && !FHSidebar.projects.some(function (p) { return p.id === k; })) delete cams[k];
-    });
-    try { localStorage.setItem(CAM_KEY, JSON.stringify(cams)); } catch (e) {}
-  }
-  function zoomAt(sx, sy, z) {
-    z = clamp(z, ZMIN, ZMAX);
-    var wx = (sx - cam.x) / cam.z, wy = (sy - cam.y) / cam.z;
-    cam.x = sx - wx * z; cam.y = sy - wy * z; cam.z = z;
-    applyCam();
-  }
-  function zoomCentre(z) {
-    animToken++;
-    zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, z);
-  }
-  function moveCam(target, animate) {
-    var token = ++animToken;
-    var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!animate || still) { cam = { x: target.x, y: target.y, z: target.z }; applyCam(); return; }
-    var from = { x: cam.x, y: cam.y, z: cam.z }, t0 = performance.now(), ms = 260;
-    (function frame(now) {
-      if (token !== animToken) return;
-      var t = clamp((now - t0) / ms, 0, 1);
-      var k = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-      cam.z = from.z * Math.pow(target.z / from.z, k);
-      cam.x = from.x + (target.x - from.x) * k;
-      cam.y = from.y + (target.y - from.y) * k;
-      applyCam();
-      if (t < 1) requestAnimationFrame(frame);
-    })(t0);
+  function draw(id, body) {
+    var d = docsById[id];
+    if (!d) return;
+    ensureCss();
+    var md = document.createElement('div');
+    md.className = 'cv-md';
+    renderMarkdown(md, (d.data && d.data.content) || '');
+    body.innerHTML = '';
+    body.appendChild(md);
   }
 
-  // ── Geometry ──────────────────────────────────────────────────────────────
-  // A project's cards, in the project's own coordinates. An empty project
-  // still gets a card-sized frame so there is something to see and move.
-  function localBounds(pid) {
-    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, any = false;
-    Object.keys(cards).forEach(function (id) {
-      var c = cards[id];
-      if (c.pid !== pid) return;
-      any = true;
-      x0 = Math.min(x0, c.pos.x); y0 = Math.min(y0, c.pos.y);
-      x1 = Math.max(x1, c.pos.x + c.el.offsetWidth);
-      y1 = Math.max(y1, c.pos.y + c.el.offsetHeight);
-    });
-    return any ? { x0: x0, y0: y0, x1: x1, y1: y1 } : { x0: 0, y0: 0, x1: CARD_W, y1: 160 };
-  }
-  // World rectangle of one project: its frame in all-projects scope, else just its cards
-  function frameRect(pid) {
-    var f = frames[pid];
-    if (!f) return null;
-    var b = localBounds(pid), m = isAll() ? FP : 0;
-    return { x: f.origin.x + b.x0 - m, y: f.origin.y + b.y0 - m, w: b.x1 - b.x0 + 2 * m, h: b.y1 - b.y0 + 2 * m };
-  }
-  function bounds() {
-    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, any = false;
-    Object.keys(frames).forEach(function (pid) {
-      if (!isAll() && !Object.keys(cards).some(function (id) { return cards[id].pid === pid; })) return;
-      var r = frameRect(pid);
-      any = true;
-      x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y);
-      x1 = Math.max(x1, r.x + r.w); y1 = Math.max(y1, r.y + r.h);
-    });
-    return any ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
-  }
-  function layoutBoxes() {
-    boxesQueued = false;
-    if (!isAll() || !isOn()) return;
-    Object.keys(frames).forEach(function (pid) {
-      var f = frames[pid], b = localBounds(pid);
-      f.b = b;
-      f.boxEl.style.left = (b.x0 - FP) + 'px';
-      f.boxEl.style.top = (b.y0 - FP) + 'px';
-      f.boxEl.style.width = (b.x1 - b.x0 + 2 * FP) + 'px';
-      f.boxEl.style.height = (b.y1 - b.y0 + 2 * FP) + 'px';
-      f.titleEl.style.left = (b.x0 - FP) + 'px';
-      f.titleEl.style.top = (b.y0 - FP) + 'px';
-    });
-  }
-  function queueBoxes() {
-    if (boxesQueued || !isAll()) return;
-    boxesQueued = true;
-    requestAnimationFrame(layoutBoxes);
-  }
+  // ── The canvas ────────────────────────────────────────────────────────────
+  var projColorBtn, projMenuBtn;
+  var cv = WorkToolsCanvas.create({
+    host: pane,
+    store: 'md_editor.canvas',
+    noun: ['document', 'documents'],
+    pages: true,
+    resize: true,
+    width: CARD_W,
+    draw: draw,
+    place: function (id, pos) { FHSidebar.setDocCanvas(id, { x: pos.x, y: pos.y, w: pos.w || CARD_W, z: pos.z }); },
+    open: function (id) { edit(id); },
+    openLabel: 'Edit',
+    menu: function (id) { return cardItems(id); },
+    addAt: function (pos) { if (shownPid) newDoc(shownPid, { x: pos.x - 20, y: pos.y - 14 }); },
+    extra: function (bar) {
+      var add = document.createElement('button');
+      add.type = 'button';
+      add.className = 'btn';
+      add.textContent = 'New document';
+      add.title = 'A new document in this project (or double-click empty space)';
+      add.addEventListener('click', function () { if (shownPid) newDoc(shownPid, null); });
+      projColorBtn = document.createElement('button');
+      projColorBtn.type = 'button';
+      projColorBtn.id = 'cv-proj-color';
+      projColorBtn.title = 'Project colour';
+      projColorBtn.setAttribute('aria-label', 'Project colour');
+      projMenuBtn = document.createElement('button');
+      projMenuBtn.type = 'button';
+      projMenuBtn.id = 'cv-proj-menu';
+      projMenuBtn.title = 'Project actions';
+      projMenuBtn.setAttribute('aria-label', 'Project actions');
+      projMenuBtn.textContent = '\u22ef';
+      bar.appendChild(add);
+      bar.appendChild(projColorBtn);
+      bar.appendChild(projMenuBtn);
+    }
+  });
+  var view = pane.querySelector('.wtc-view');
 
-  // Everything in view, however long the documents are
-  function fitAll(animate) {
-    var b = bounds(), vw = viewport.clientWidth, vh = viewport.clientHeight, pt = padTop();
-    if (!b || !vw || !vh) return;
-    var z = clamp(Math.min((vw - 2 * PAD) / b.w, (vh - PAD - pt) / b.h, 1), ZMIN, ZMAX);
-    moveCam({ z: z, x: (vw - b.w * z) / 2 - b.x * z, y: pt + (vh - PAD - pt - b.h * z) / 2 - b.y * z }, animate);
+  // Anything open over the page that Esc should close first
+  function somethingOpen() {
+    return !!document.querySelector('.tb-dd.open, .modal-backdrop.open, .fh-modal-backdrop.open, #fh-modal.open, #styles-backdrop.open, .wtc-menu:not([hidden])') ||
+           !document.getElementById('settingsMenu').hidden || !pop.hidden || !menuEl.hidden;
   }
-  // First look: the tops of the documents, at a readable size where possible
-  function fitWidth(animate, rect) {
-    var b = rect || bounds(), vw = viewport.clientWidth;
-    if (!b || !vw) return;
-    var z = clamp((vw - 2 * PAD) / b.w, isAll() ? 0.12 : 0.3, 1);
-    var x = b.w * z <= vw - 2 * PAD ? (vw - b.w * z) / 2 - b.x * z : PAD - b.x * z;
-    moveCam({ z: z, x: x, y: padTop() - b.y * z }, animate);
-  }
-  function outOfSight(r) {
-    var vw = viewport.clientWidth, vh = viewport.clientHeight;
-    var w = r.w * cam.z, h = r.h * cam.z, l = r.x * cam.z + cam.x, t = r.y * cam.z + cam.y;
-    var ix = Math.min(l + w, vw) - Math.max(l, 0), iy = Math.min(t + h, vh) - Math.max(t, 0);
-    return !(ix > Math.min(120, w) && iy > Math.min(120, h));
-  }
-  // Bring one card into view, but only if it is (nearly) out of sight
-  function reveal(id) {
-    var c = cards[id], f = c && frames[c.pid], vw = viewport.clientWidth;
-    if (!c || !f || !vw) return;
-    var r = { x: f.origin.x + c.pos.x, y: f.origin.y + c.pos.y, w: c.el.offsetWidth, h: c.el.offsetHeight };
-    if (!outOfSight(r)) return;
-    var z = (cam.z < 0.35 || cam.z > 2) ? 1 : cam.z;
-    z = clamp(Math.min(z, (vw - 2 * PAD) / r.w), ZMIN, ZMAX);
-    moveCam({ z: z, x: (vw - r.w * z) / 2 - r.x * z, y: PAD - r.y * z }, true);
-  }
-  function revealFrame(pid) {
-    var r = frameRect(pid);
-    if (r && outOfSight(r)) fitWidth(true, r);
-  }
+  var back = WorkToolsCanvas.back({
+    button: document.getElementById('cv-back'),
+    hint: document.getElementById('back-hint'),
+    busy: somethingOpen,
+    ignore: '.fh-sidebar',
+    go: function () { setView('canvas'); }
+  });
 
-  // ── Frames and cards ──────────────────────────────────────────────────────
   function validColor(c) { return /^#[0-9a-f]{6}$/i.test(c || '') ? c : null; }
   function tint(el, color) {
     color = validColor(color);
     el.classList.toggle('tinted', !!color);
     if (color) el.style.setProperty('--cv-pc', color); else el.style.removeProperty('--cv-pc');
   }
-  function validXY(p) { return !!p && isFinite(p.x) && isFinite(p.y); }
-  function validPos(p) { return validXY(p) && isFinite(p.w); }
-  function placeCard(c) {
-    c.el.style.left = c.pos.x + 'px';
-    c.el.style.top = c.pos.y + 'px';
-    c.el.style.width = c.pos.w + 'px';
-  }
-  function placeFrame(f) {
-    f.el.style.left = f.origin.x + 'px';
-    f.el.style.top = f.origin.y + 'px';
-  }
-  function makeFrame(proj) {
-    var el = document.createElement('div');
-    el.className = 'cv-frame';
-    el.dataset.pid = proj.id;
-    el.innerHTML = '<div class="cv-frame-box"></div>' +
-      '<div class="cv-frame-title" title="Drag to move the project · double-click to open it on its own">' +
-        '<span class="cv-frame-name"></span>' +
-        '<button type="button" class="cv-frame-color" title="Project colour" aria-label="Project colour"></button>' +
-        '<button type="button" class="cv-frame-menu" title="Project actions" aria-label="Project actions">\u22ef</button>' +
-      '</div>';
-    world.appendChild(el);
-    return { el: el, boxEl: el.firstChild, titleEl: el.lastChild, nameEl: el.querySelector('.cv-frame-name'), origin: { x: 0, y: 0 }, b: null };
-  }
-  function makeCard(doc, frame) {
-    var el = document.createElement('div');
-    el.className = 'cv-card';
-    el.dataset.id = doc.id;
-    el.innerHTML =
-      '<div class="cv-card-hdr">' +
-        '<span class="cv-card-name"></span>' +
-        '<span class="cv-card-lock" title="Open for editing in another window">●</span>' +
-        '<button type="button" class="cv-card-menu" title="Document actions" aria-label="Document actions">\u22ef</button>' +
-        '<button type="button" class="cv-card-edit" title="Edit this document (double-click, or Enter)">Edit</button>' +
-      '</div>' +
-      '<div class="cv-md"></div>' +
-      '<div class="cv-card-resize" title="Drag to change the width"></div>';
-    frame.el.appendChild(el);
-    return { el: el, nameEl: el.querySelector('.cv-card-name'), mdEl: el.querySelector('.cv-md'), pid: doc.projectId, pos: null, content: null };
-  }
-  function markCards() {
-    var active = FHSidebar.getActiveDoc(), pid = FHSidebar.getActiveProjectId();
-    Object.keys(cards).forEach(function (id) {
-      cards[id].el.classList.toggle('active', !!active && active.id === id);
-      cards[id].el.classList.toggle('selected', selectedId === id);
-    });
-    Object.keys(frames).forEach(function (id) { frames[id].el.classList.toggle('active', id === pid); });
-  }
-  function select(id) { selectedId = id && cards[id] ? id : null; markCards(); }
-  function clearWorld() {
-    Object.keys(frames).forEach(function (pid) { frames[pid].el.remove(); });
-    frames = {}; cards = {};
-  }
 
   function sync() {
     syncQueued = false;
     if (!isOn()) return;
-    ensureCss();
-
-    var all = isAll();
-    var pid = FHSidebar.getActiveProjectId();
-    var proj = FHSidebar.projects.find(function (p) { return p.id === pid; }) || null;
-    if (!proj) pid = null;
-    var key = all ? ALL_KEY : pid;
-    var keyChanged = key !== shownKey;
-    if (keyChanged) {
-      saveCam();
-      shownKey = key;
-      selectedId = null;
-      clearWorld();
-    }
-    world.classList.toggle('cv-all', all);
-    Array.prototype.forEach.call(scopeEl.querySelectorAll('button'), function (b) {
-      var on = b.dataset.scope === scope;
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
-    titleEl.textContent = all ? 'Canvas · All projects' : proj ? 'Canvas · ' + proj.name : 'Canvas';
-    // On its own, a project's colour tints the whole canvas; its swatch sits by the title
-    projColorBtn.hidden = all || !proj;
-    projMenuBtn.hidden = all || !proj;
-    tint(projColorBtn, proj && proj.color);
-    tint(viewport, !all && proj && proj.color);
-
-    var projs = all ? FHSidebar.projects.slice() : (proj ? [proj] : []);
-    var keepFrame = {}, keepCard = {}, docCount = 0;
-    projs.forEach(function (p) { keepFrame[p.id] = true; });
-    FHSidebar.docs.forEach(function (d) { if (keepFrame[d.projectId]) keepCard[d.id] = true; });
-    Object.keys(cards).forEach(function (id) {
-      if (!keepCard[id]) { cards[id].el.remove(); delete cards[id]; if (selectedId === id) selectedId = null; }
-    });
-    Object.keys(frames).forEach(function (id) {
-      if (!keepFrame[id]) { frames[id].el.remove(); delete frames[id]; }
-    });
-
-    projs.forEach(function (p) {
-      var f = frames[p.id] || (frames[p.id] = makeFrame(p));
-      if (f.nameEl.textContent !== p.name) f.nameEl.textContent = p.name;
-      tint(f.el, p.color);
-      var list = FHSidebar.docs.filter(function (d) { return d.projectId === p.id; });
-      docCount += list.length;
-      f.el.classList.toggle('empty', !list.length);
-
-      // Documents that have never been on the canvas join the end of the project's top row
-      var right = null, top = 0;
-      list.forEach(function (d) {
-        if (!validPos(d.canvas)) return;
-        right = right === null ? d.canvas.x + d.canvas.w : Math.max(right, d.canvas.x + d.canvas.w);
-        top = Math.min(top, d.canvas.y);
-      });
-      var nextX = right === null ? 0 : right + GAP;
-
-      list.forEach(function (d) {
-        var c = cards[d.id] || (cards[d.id] = makeCard(d, f));
-        if (c.pid !== p.id) { c.pid = p.id; f.el.appendChild(c.el); }
-        if (d.id !== draggingId) {
-          if (validPos(d.canvas)) {
-            c.pos = { x: d.canvas.x, y: d.canvas.y, w: clamp(d.canvas.w, MIN_W, MAX_W) };
-          } else {
-            c.pos = { x: nextX, y: top, w: CARD_W };
-            nextX += CARD_W + GAP;
-            FHSidebar.setDocCanvas(d.id, c.pos);
-          }
-          placeCard(c);
-        }
-        if (c.nameEl.textContent !== d.name) c.nameEl.textContent = d.name;
-        var content = (d.data && d.data.content) || '';
-        if (c.content !== content) { c.content = content; renderMarkdown(c.mdEl, content); }
-        c.el.classList.toggle('locked', FHSidebar.isLockedElsewhere(d.id));
-      });
-    });
-
-    // Where each project's frame sits. Projects that have never been on the
-    // all-projects canvas join the end of the row of frames.
-    if (all) {
-      var fRight = null;
-      projs.forEach(function (p) {
-        frames[p.id].b = localBounds(p.id);
-        if (validXY(p.canvas)) {
-          var r = p.canvas.x + frames[p.id].b.x1 + FP;
-          fRight = fRight === null ? r : Math.max(fRight, r);
-        }
-      });
-      var fNext = fRight === null ? 0 : fRight + FGAP;
-      projs.forEach(function (p) {
-        var f = frames[p.id];
-        if (p.id === draggingFrame) return;
-        if (validXY(p.canvas)) {
-          f.origin = { x: p.canvas.x, y: p.canvas.y };
-        } else {
-          f.origin = { x: fNext - (f.b.x0 - FP), y: -(f.b.y0 - FP) };
-          fNext += (f.b.x1 - f.b.x0 + 2 * FP) + FGAP;
-          FHSidebar.setProjectCanvas(p.id, f.origin);
-        }
-        placeFrame(f);
-      });
-      layoutBoxes();
-    } else {
-      projs.forEach(function (p) { frames[p.id].origin = { x: 0, y: 0 }; placeFrame(frames[p.id]); });
-    }
-
-    var nothing = all ? !projs.length : !docCount;
-    emptyEl.classList.toggle('show', nothing);
-    if (nothing) {
-      emptyEl.textContent = all ? 'No projects yet. Double-click here to add one.'
-        : proj ? 'This project has no documents yet. Double-click here to add one.'
-        : 'No project chosen. Switch to All projects, or double-click here to add a project.';
-    }
-
+    var proj = projectById(FHSidebar.getActiveProjectId());
+    shownPid = proj ? proj.id : null;
+    docsById = {};
     var active = FHSidebar.getActiveDoc();
-    var activeId = active && cards[active.id] ? active.id : null;
-    var activeChanged = activeId !== lastActiveId;
-    var pidChanged = pid !== lastPid;
+    var items = !proj ? [] : FHSidebar.docs.filter(function (d) { return d.projectId === proj.id; }).map(function (d) {
+      docsById[d.id] = d;
+      var elsewhere = FHSidebar.isLockedElsewhere(d.id);
+      return {
+        id: d.id,
+        name: d.name,
+        sub: elsewhere ? '<span class="elsewhere" title="Open for editing in another window">\u25cf open in another window</span>' : '',
+        pos: d.canvas,
+        rev: (d.data && d.data.content) || '',
+        active: !!active && active.id === d.id
+      };
+    });
+    projColorBtn.hidden = !proj;
+    projMenuBtn.hidden = !proj;
+    tint(projColorBtn, proj && proj.color);
+    tint(view, proj && proj.color);
+    cv.show(proj ? { id: proj.id, name: proj.name } : null, items);
+    // Just back from editing a document: make sure its card is in sight
+    var activeId = active && docsById[active.id] ? active.id : null;
+    if (activeId && activeId !== lastActiveId) { cv.select(activeId); cv.reveal(activeId); }
     lastActiveId = activeId;
-    lastPid = pid;
-    if (activeChanged && activeId) selectedId = activeId;
-    markCards();
-
-    if (keyChanged) {
-      var saved = key ? cams[key] : null;
-      if (saved && isFinite(saved.x) && isFinite(saved.y) && saved.z > 0) {
-        moveCam({ x: saved.x, y: saved.y, z: clamp(saved.z, ZMIN, ZMAX) }, false);
-      } else {
-        fitWidth(false);
-      }
-    } else if (activeChanged && activeId) {
-      reveal(activeId);
-    } else if (all && pidChanged && pid) {
-      revealFrame(pid);     // a project was picked in the sidebar
-    }
   }
   function refresh() {
     if (!isOn() || syncQueued) return;
     syncQueued = true;
     requestAnimationFrame(sync);
   }
-  function setScope(s) {
-    scope = s === 'all' ? 'all' : 'project';
-    try { localStorage.setItem(SCOPE_KEY, scope); } catch (e) {}
-    refresh();
-  }
 
   // ── In and out of editing ─────────────────────────────────────────────────
-  function showHint() {
-    statusR.textContent = (fromCanvas && !isOn())
-      ? 'Esc returns to the canvas · Saved in this browser'
-      : 'Saved in this browser';
-  }
   function edit(id) {
     if (!FHSidebar.docs.some(function (d) { return d.id === id; })) return;
-    selectedId = id;
     var active = FHSidebar.getActiveDoc();
     if (!active || active.id !== id) FHSidebar.openDoc(id);
-    setView(lastEditView === 'editor' ? 'editor' : 'split');
-    editor.focus();
+    setView(lastEditView);
+    if (currentView !== 'read') editor.focus();
   }
   function onViewChange(view, was) {
     if (view === 'canvas') {
       // Write any typing that is still waiting on the autosave timer, so the card is current
       clearTimeout(saveTimer);
       if (FHSidebar.getActiveDoc() && !FHSidebar.isReadOnly()) persistContent(editor.value);
-      fromCanvas = false;
       editor.blur();
-      if (was !== 'canvas' && FHSidebar.getActiveDoc()) lastActiveId = null;   // look for the document just edited
+      back.canvas();
+      if (was !== 'canvas') lastActiveId = null;   // look for the document just edited
+      FHSidebar.refresh();                         // projects only while the canvas is open
       refresh();
-      viewport.focus({ preventScroll: true });
+      cv.focus();
     } else {
       lastEditView = view;
-      if (was === 'canvas') {
-        saveCam();
-        fromCanvas = true;
-        // Leaving by the switcher with a different card selected: that is the one wanted
-        var active = FHSidebar.getActiveDoc();
-        if (selectedId && cards[selectedId] && (!active || active.id !== selectedId)) FHSidebar.openDoc(selectedId);
-      }
+      if (was === 'canvas') { cv.saveCam(); closeMenu(); closeColorPop(); FHSidebar.refresh(); }
+      var d = FHSidebar.getActiveDoc();
+      var p = projectById(d ? d.projectId : FHSidebar.getActiveProjectId());
+      back.editing(p ? p.name : '');
     }
-    showHint();
   }
 
-  // ── Mouse / pointer ───────────────────────────────────────────────────────
-  viewport.addEventListener('wheel', function (e) {
-    e.preventDefault();
-    animToken++;
-    closeColorPop();
-    closeMenu();
-    var r = viewport.getBoundingClientRect();
-    var dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? r.height : 1);
-    zoomAt(e.clientX - r.left, e.clientY - r.top, cam.z * Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0015)));
-  }, { passive: false });
-
-  viewport.addEventListener('mousedown', function (e) { if (e.button === 1) e.preventDefault(); });  // no middle-click autoscroll
-  viewport.addEventListener('dragstart', function (e) { e.preventDefault(); });
-
-  viewport.addEventListener('pointerdown', function (e) {
-    if (e.button !== 0 && e.button !== 1) return;
-    if (e.target.closest('button')) return;
-    animToken++;
-    viewport.focus({ preventScroll: true });
-    var cardEl = e.target.closest('.cv-card');
-    var id = cardEl ? cardEl.dataset.id : null;
-    var frameTitle = e.target.closest('.cv-frame-title');
-    var fid = frameTitle ? frameTitle.parentNode.dataset.pid : null;
-    var mode = 'pan';
-    if (e.button === 0 && id && cards[id]) {
-      if (e.target.closest('.cv-card-resize')) mode = 'size';
-      else if (e.target.closest('.cv-card-hdr')) mode = 'move';
-    } else if (e.button === 0 && fid && frames[fid]) {
-      mode = 'frame';
-    }
-    var c = (mode === 'move' || mode === 'size') ? cards[id] : null;
-    var f = mode === 'frame' ? frames[fid] : null;
-    var sx = e.clientX, sy = e.clientY, moved = false;
-    var start = c ? { x: c.pos.x, y: c.pos.y, w: c.pos.w } : f ? { x: f.origin.x, y: f.origin.y } : { x: cam.x, y: cam.y };
-    var cls = mode === 'pan' ? 'cv-panning' : mode === 'size' ? 'cv-sizing' : 'cv-moving';
-
-    function onMove(ev) {
-      var dx = ev.clientX - sx, dy = ev.clientY - sy;
-      if (!moved) {
-        if (Math.abs(dx) + Math.abs(dy) < 4) return;
-        moved = true;
-        viewport.classList.add(cls);
-        if (c) { draggingId = id; select(id); }
-        if (mode === 'move' && isAll() && frames[c.pid]) frames[c.pid].el.style.zIndex = 5;   // above the other frames
-        if (f) draggingFrame = fid;
-      }
-      if (mode === 'pan') { cam.x = start.x + dx; cam.y = start.y + dy; applyCam(); }
-      else if (mode === 'frame') { f.origin.x = start.x + dx / cam.z; f.origin.y = start.y + dy / cam.z; placeFrame(f); }
-      else {
-        if (mode === 'move') { c.pos.x = start.x + dx / cam.z; c.pos.y = start.y + dy / cam.z; }
-        else c.pos.w = clamp(start.w + dx / cam.z, MIN_W, MAX_W);
-        placeCard(c);
-        queueBoxes();
-        if (mode === 'move') markDrop(dropTarget(c));
-      }
-    }
-    function onUp() {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onUp);
-      viewport.classList.remove(cls);
-      if (!moved) { if (e.button === 0 && !f) select(id); return; }
-      justDragged = true;
-      setTimeout(function () { justDragged = false; }, 0);
-      if (c) {
-        draggingId = null;
-        c.pos = { x: Math.round(c.pos.x), y: Math.round(c.pos.y), w: Math.round(c.pos.w) };
-        placeCard(c);
-        var from = frames[c.pid], target = mode === 'move' ? dropTarget(c) : null;
-        markDrop(null);
-        if (from) from.el.style.zIndex = '';
-        if (target && from) {
-          // Dropped on another project's frame: the document moves to that project
-          var to = frames[target];
-          FHSidebar.moveDoc(id, target, { x: from.origin.x + c.pos.x - to.origin.x, y: from.origin.y + c.pos.y - to.origin.y, w: c.pos.w });
-          var tp = FHSidebar.projects.find(function (p) { return p.id === target; });
-          showToast('\u2713 Moved to ' + (tp ? tp.name : 'project'));
-        } else {
-          FHSidebar.setDocCanvas(id, c.pos);
-        }
-        queueBoxes();
-      }
-      if (f) {
-        draggingFrame = null;
-        f.origin = { x: Math.round(f.origin.x), y: Math.round(f.origin.y) };
-        placeFrame(f);
-        FHSidebar.setProjectCanvas(fid, f.origin);
-      }
-    }
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onUp);
-  });
-
-  // A drag that ends on a link or a button is not a click on it
-  viewport.addEventListener('click', function (e) {
-    if (justDragged) { e.preventDefault(); e.stopPropagation(); return; }
-    var btn = e.target.closest('.cv-card-edit');
-    if (btn) edit(btn.closest('.cv-card').dataset.id);
-    var sw = e.target.closest('.cv-frame-color');
-    if (sw) openColorPop(sw.closest('.cv-frame').dataset.pid, sw);
-    var fm = e.target.closest('.cv-frame-menu');
-    if (fm) openMenu(fm, projectItems(fm.closest('.cv-frame').dataset.pid, fm));
-    var cm = e.target.closest('.cv-card-menu');
-    if (cm) openMenu(cm, cardItems(cm.closest('.cv-card').dataset.id));
-  }, true);
-
-  viewport.addEventListener('dblclick', function (e) {
-    // A project's title: open that project on its own canvas
-    var ft = e.target.closest('.cv-frame-title');
-    if (ft) {
-      if (!e.target.closest('button')) { FHSidebar.showProject(ft.parentNode.dataset.pid); setScope('project'); }
-      return;
-    }
-    if (e.target.closest('button, a, .cv-card-resize')) return;
-    var cardEl = e.target.closest('.cv-card');
-    if (cardEl) { edit(cardEl.dataset.id); return; }
-    addAt(e);   // empty space: a new document, or a new project
-  });
-
-  // ── Toolbar ───────────────────────────────────────────────────────────────
-  scopeEl.addEventListener('click', function (e) {
-    var b = e.target.closest('button[data-scope]');
-    if (b && b.dataset.scope !== scope) setScope(b.dataset.scope);
-  });
-  document.getElementById('cv-fit').addEventListener('click', function () { fitAll(true); });
-  document.getElementById('cv-zoom-in').addEventListener('click', function () { zoomCentre(cam.z * 1.25); });
-  document.getElementById('cv-zoom-out').addEventListener('click', function () { zoomCentre(cam.z / 1.25); });
-  pctBtn.addEventListener('click', function () { zoomCentre(1); });
-  document.getElementById('cv-arrange').addEventListener('click', function () {
-    var x = 0, ids;
-    if (isAll()) {
-      // Line the project frames up; the documents inside each keep their layout
-      ids = Object.keys(frames);
-      if (!ids.length) return;
-      if (!confirm('Line every project up in one row? Documents keep their places inside each project.')) return;
-      ids.sort(function (a, b) { return (frames[a].origin.x - frames[b].origin.x) || (frames[a].origin.y - frames[b].origin.y); });
-      ids.forEach(function (pid) {
-        var f = frames[pid], b = localBounds(pid);
-        f.origin = { x: x - (b.x0 - FP), y: -(b.y0 - FP) };
-        x += (b.x1 - b.x0 + 2 * FP) + FGAP;
-        placeFrame(f);
-        FHSidebar.setProjectCanvas(pid, f.origin);
-      });
-    } else {
-      ids = Object.keys(cards);
-      if (!ids.length) return;
-      if (!confirm('Line every document up in one row? This replaces the current layout.')) return;
-      ids.sort(function (a, b) { return (cards[a].pos.x - cards[b].pos.x) || (cards[a].pos.y - cards[b].pos.y); });
-      ids.forEach(function (id) {
-        var c = cards[id];
-        c.pos = { x: x, y: 0, w: c.pos.w };
-        x += c.pos.w + GAP;
-        placeCard(c);
-        FHSidebar.setDocCanvas(id, c.pos);
-      });
-    }
-    fitWidth(true);
-  });
-
-  // ── Menus, and adding things by double-clicking empty space ───────────────
+  // ── The project's menu, and new documents ─────────────────────────────────
   var menuAnchor = null;
   function closeMenu() { menuEl.hidden = true; menuAnchor = null; }
   // items: [label, fn] pairs; null draws a divider
@@ -7813,30 +7772,24 @@ var CanvasView = (function () {
     var n = FHSidebar.docs.filter(function (d) { return d.projectId === pid; }).length + 1;
     FHSidebar.promptName('New document', 'Document name', 'Document ' + n, 'Create').then(function (name) {
       if (!name) return;
-      // A project's first document fills the empty frame exactly, so the frame does not jump
-      if (pos && !FHSidebar.docs.some(function (x) { return x.projectId === pid; })) pos = { x: 0, y: 0 };
+      // A project's first document goes at the start
+      if (!FHSidebar.docs.some(function (x) { return x.projectId === pid; })) pos = { x: 0, y: 0 };
       var d = FHSidebar.createDoc(pid, name, pos ? { x: pos.x, y: pos.y, w: CARD_W } : null);
       if (d) edit(d.id);     // straight into writing; Esc comes back to the canvas
     });
   }
-  function newProject(origin) {
-    FHSidebar.addProject(origin).then(function (p) {
-      if (p && !isAll()) FHSidebar.showProject(p.id);
-    });
-  }
   function projectItems(pid, anchor) {
-    var items = [
+    return [
       ['New document', function () { newDoc(pid, null); }],
     ].concat(FHSidebar.isLinked(pid) ? [] : [
       ['Link to job\u2026', function () { FHSidebar.linkProject(pid); }],
       ['Rename\u2026', function () { FHSidebar.renameProject(pid); }]
     ]).concat([
       ['Colour\u2026', function () { openColorPop(pid, anchor); }],
-      ['Export', function () { var f = FHSidebar.exportProject(pid); if (f) showToast('\u2713 Exported ' + f); }]
+      ['Export', function () { var f = FHSidebar.exportProject(pid); if (f) showToast('\u2713 Exported ' + f); }],
+      null,
+      ['Delete\u2026', function () { FHSidebar.deleteProject(pid); }]
     ]);
-    if (isAll()) items.push(['Open on its own', function () { FHSidebar.showProject(pid); setScope('project'); }]);
-    items.push(null, ['Delete\u2026', function () { FHSidebar.deleteProject(pid); }]);
-    return items;
   }
   function cardItems(id) {
     return [
@@ -7846,42 +7799,8 @@ var CanvasView = (function () {
       ['Delete\u2026', function () { FHSidebar.deleteDoc(id); }]
     ];
   }
-  // Double-click on empty space. Inside a project's frame: a new document
-  // there. Outside every frame: a new project there.
-  function addAt(e) {
-    var r = viewport.getBoundingClientRect();
-    var wx = (e.clientX - r.left - cam.x) / cam.z, wy = (e.clientY - r.top - cam.y) / cam.z;
-    if (isAll()) {
-      var box = e.target.closest('.cv-frame-box');
-      var pid = box ? box.parentNode.dataset.pid : null;
-      if (pid && frames[pid]) newDoc(pid, { x: wx - frames[pid].origin.x - 20, y: wy - frames[pid].origin.y - 14 });
-      else newProject({ x: wx + FP, y: wy + FP });
-    } else if (shownKey && frames[shownKey]) {
-      newDoc(shownKey, { x: wx - 20, y: wy - 14 });
-    } else {
-      newProject(null);
-    }
-  }
-  // Which other project's frame a dragged card is over (all-projects scope)
-  function dropTarget(c) {
-    var from = frames[c.pid];
-    if (!isAll() || !from) return null;
-    var wx = from.origin.x + c.pos.x + c.el.offsetWidth / 2, wy = from.origin.y + c.pos.y + 20;
-    var hit = null;
-    Object.keys(frames).forEach(function (pid) {
-      var f = frames[pid];
-      if (pid === c.pid || !f.b) return;
-      if (wx >= f.origin.x + f.b.x0 - FP && wx <= f.origin.x + f.b.x1 + FP &&
-          wy >= f.origin.y + f.b.y0 - FP && wy <= f.origin.y + f.b.y1 + FP) hit = pid;
-    });
-    return hit;
-  }
-  function markDrop(pid) {
-    Object.keys(frames).forEach(function (id) { frames[id].el.classList.toggle('drop', id === pid); });
-  }
   projMenuBtn.addEventListener('click', function () {
-    var pid = FHSidebar.getActiveProjectId();
-    if (pid) openMenu(projMenuBtn, projectItems(pid, projMenuBtn));
+    if (shownPid) openMenu(projMenuBtn, projectItems(shownPid, projMenuBtn));
   });
   document.addEventListener('pointerdown', function (e) {
     if (menuEl.hidden || menuEl.contains(e.target) || (menuAnchor && menuAnchor.contains(e.target))) return;
@@ -7906,7 +7825,7 @@ var CanvasView = (function () {
   }
   function openColorPop(pid, anchor) {
     if (!pop.hidden && popPid === pid) { closeColorPop(); return; }
-    var proj = FHSidebar.projects.find(function (p) { return p.id === pid; });
+    var proj = projectById(pid);
     if (!proj) return;
     popPid = pid; popAnchor = anchor;
     var cur = validColor(proj.color);
@@ -7931,10 +7850,7 @@ var CanvasView = (function () {
   });
   customIn.addEventListener('input', function () { setColor(customIn.value); });
   document.getElementById('cv-pop-none').addEventListener('click', function () { setColor(null); closeColorPop(); });
-  projColorBtn.addEventListener('click', function () {
-    var pid = FHSidebar.getActiveProjectId();
-    if (pid) openColorPop(pid, projColorBtn);
-  });
+  projColorBtn.addEventListener('click', function () { if (shownPid) openColorPop(shownPid, projColorBtn); });
   document.addEventListener('pointerdown', function (e) {
     if (pop.hidden || pop.contains(e.target) || (popAnchor && popAnchor.contains(e.target))) return;
     closeColorPop();
@@ -7943,62 +7859,23 @@ var CanvasView = (function () {
     if (e.key === 'Escape' && !pop.hidden) { e.stopPropagation(); closeColorPop(); }
   }, true);
 
-  // ── Keyboard ──────────────────────────────────────────────────────────────
-  function somethingOpen() {
-    return !!document.querySelector('.tb-dd.open, .modal-backdrop.open, .fh-modal-backdrop.open, #styles-backdrop.open') ||
-           !document.getElementById('settingsMenu').hidden || !pop.hidden || !menuEl.hidden;
-  }
-  // Esc in an edit view reached from the canvas goes back to it. Capture phase,
-  // so an open menu or dialog is seen (and left to close itself) first.
-  document.addEventListener('keydown', function (e) {
-    if (e.key !== 'Escape' || !fromCanvas || isOn() || somethingOpen()) return;
-    if (e.target.closest && e.target.closest('.fh-sidebar')) return;   // renaming in the sidebar
-    e.preventDefault();
-    setView('canvas');
-  }, true);
-
-  document.addEventListener('keydown', function (e) {
-    if (!isOn() || e.ctrlKey || e.metaKey || e.altKey || somethingOpen()) return;
-    if (/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target.tagName)) return;
-    var k = e.key;
-    if (k === 'Enter' && selectedId) { e.preventDefault(); edit(selectedId); }
-    else if (k === 'Escape') select(null);
-    else if (k === 'f' || k === 'F') fitAll(true);
-    else if (k === '1' || k === '0') zoomCentre(1);
-    else if (k === '+' || k === '=') zoomCentre(cam.z * 1.25);
-    else if (k === '-' || k === '_') zoomCentre(cam.z / 1.25);
-    else if (k === 'a' || k === 'A') setScope(isAll() ? 'project' : 'all');
-  });
-
-  window.addEventListener('pagehide', saveCam);
+  window.addEventListener('pagehide', function () { cv.saveCam(); });
 
   // ── Files dragged in from the desktop ─────────────────────────────────────
-  // A .md or .txt file becomes a new document (never replaces one): in the
-  // project it is dropped on, or in a new project when dropped on empty canvas.
-  // A project or backup .json goes through the usual import.
+  // A .md or .txt file becomes a new document (never replaces one) in the project
+  // shown, or in a new project when none is. A project or backup .json goes
+  // through the usual import.
   var dropHint = document.getElementById('drop-hint');
   var TEXT_FILE = /\.(md|markdown|mdown|mkd|txt)$/i, JSON_FILE = /\.json$/i;
   function hasFiles(e) {
     var t = e.dataTransfer && e.dataTransfer.types;
     return !!t && Array.prototype.indexOf.call(t, 'Files') !== -1;
   }
-  function projectById(pid) { return FHSidebar.projects.find(function (p) { return p.id === pid; }) || null; }
-  function overCanvas(e) { return isOn() && viewport.contains(e.target); }
+  function overCanvas(e) { return isOn() && view.contains(e.target); }
   // The project a file dropped here joins; null means a new project
-  function fileTarget(e) {
-    var pid;
-    if (!isOn()) pid = FHSidebar.getActiveProjectId();
-    else if (!isAll()) pid = shownKey;
-    else {
-      var t = e.target.nodeType === 1 ? e.target : e.target.parentNode;
-      var fr = overCanvas(e) && t && t.closest ? t.closest('.cv-frame') : null;
-      pid = fr ? fr.dataset.pid : null;
-    }
+  function fileTarget() {
+    var pid = isOn() ? shownPid : FHSidebar.getActiveProjectId();
     return pid && projectById(pid) ? pid : null;
-  }
-  function endFileDrag() {
-    dropHint.classList.remove('show');
-    markDrop(null);
   }
   function fileTitle(file) { return file.name.replace(/\.[^.]+$/, '').trim() || 'Untitled'; }
   function freeName(pid, name) {
@@ -8014,25 +7891,20 @@ var CanvasView = (function () {
     if (!hasFiles(e)) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'copy';
-    var pid = fileTarget(e), proj = pid ? projectById(pid) : null;
-    markDrop(isOn() && isAll() ? pid : null);
+    var proj = projectById(fileTarget());
     dropHint.textContent = proj ? 'Drop to add to ' + proj.name : 'Drop to add as a new project';
     dropHint.classList.add('show');
   });
-  document.addEventListener('dragleave', function (e) { if (!e.relatedTarget) endFileDrag(); });
-  document.addEventListener('dragend', endFileDrag);
+  document.addEventListener('dragleave', function (e) { if (!e.relatedTarget) dropHint.classList.remove('show'); });
+  document.addEventListener('dragend', function () { dropHint.classList.remove('show'); });
   document.addEventListener('drop', function (e) {
     if (!hasFiles(e)) return;
     e.preventDefault();       // never let the browser open the file in place of the editor
-    endFileDrag();
-    var pid = fileTarget(e), at = null;
+    dropHint.classList.remove('show');
+    var pid = fileTarget(), at = null;
     var el = e.target.nodeType === 1 ? e.target : e.target.parentNode;
-    // Dropped on a card: no place of its own, so it joins the end of the project's row
-    // (beside the documents already there, never on top of one)
-    if (overCanvas(e) && !(el && el.closest && el.closest('.cv-card'))) {
-      var r = viewport.getBoundingClientRect();
-      at = { x: (e.clientX - r.left - cam.x) / cam.z, y: (e.clientY - r.top - cam.y) / cam.z };
-    }
+    // Dropped on a card: no place of its own, so it joins the end of the row
+    if (overCanvas(e) && !(el && el.closest && el.closest('.wtc-card'))) at = cv.toWorld(e.clientX, e.clientY);
     var wanted = [], skipped = 0;
     Array.prototype.forEach.call(e.dataTransfer.files || [], function (f) {
       if (TEXT_FILE.test(f.name) || JSON_FILE.test(f.name)) wanted.push(f); else skipped++;
@@ -8053,18 +7925,16 @@ var CanvasView = (function () {
       var pos = null;
       proj = pid ? projectById(pid) : null;
       if (!proj) {
-        proj = FHSidebar.createProject(texts.length === 1 ? fileTitle(texts[0].file) : 'Dropped files',
-          at && isAll() ? { x: at.x + FP, y: at.y + FP } : null);
-        if (!isOn() || !isAll()) FHSidebar.showProject(proj.id);
+        proj = FHSidebar.createProject(texts.length === 1 ? fileTitle(texts[0].file) : 'Dropped files', null);
+        FHSidebar.showProject(proj.id);
         if (isOn()) pos = { x: 0, y: 0 };
-      } else if (at && frames[proj.id]) {
-        // A project's first document fills the empty frame exactly, so the frame does not jump
-        var o = frames[proj.id].origin;
+      } else if (at) {
+        // A project's first document goes at the start
         pos = FHSidebar.docs.some(function (d) { return d.projectId === proj.id; })
-          ? { x: at.x - o.x - 20, y: at.y - o.y - 14 } : { x: 0, y: 0 };
+          ? { x: at.x - 20, y: at.y - 14 } : { x: 0, y: 0 };
       }
       texts.forEach(function (it, i) {
-        var text = it.text.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+        var text = it.text.replace(/^\ufeff/, '').replace(/\r\n?/g, '\n');
         var d = FHSidebar.createDoc(proj.id, freeName(proj.id, fileTitle(it.file)),
           pos ? { x: pos.x + i * (CARD_W + GAP), y: pos.y, w: CARD_W } : null, text);
         if (d) made.push(d); else full = true;
@@ -8072,9 +7942,8 @@ var CanvasView = (function () {
       if (made.length) {
         if (isOn()) {
           var firstId = made[0].id;
-          selectedId = firstId;
           refresh();
-          requestAnimationFrame(function () { requestAnimationFrame(function () { if (isOn()) reveal(firstId); }); });
+          requestAnimationFrame(function () { requestAnimationFrame(function () { if (isOn()) { cv.select(firstId); cv.reveal(firstId); } }); });
         }
         else FHSidebar.openDoc(made[0].id);      // in an edit view: straight into the new document
       }
@@ -8087,8 +7956,8 @@ var CanvasView = (function () {
     if (bad) parts.push(plural(bad, 'file') + ' could not be read');
     if (skipped) parts.push('skipped ' + plural(skipped, 'file') + ' (not .md, .txt or .json)');
     if (!parts.length) return;
-    var msg = parts.join(' · ');
-    showToast((ok ? '✓ ' : '✗ ') + msg.charAt(0).toUpperCase() + msg.slice(1));
+    var msg = parts.join(' \u00b7 ');
+    showToast((ok ? '\u2713 ' : '\u2717 ') + msg.charAt(0).toUpperCase() + msg.slice(1));
   }
 
   // Open a document for editing from anywhere (the quick switcher uses this)
@@ -8099,7 +7968,7 @@ var CanvasView = (function () {
     if (currentView !== 'read') editor.focus();
   }
 
-  return { refresh: refresh, onViewChange: onViewChange, openForEdit: openForEdit };
+  return { refresh: refresh, onViewChange: onViewChange, openForEdit: openForEdit, isOn: isOn };
 })();
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -8197,7 +8066,7 @@ var QuickSwitch = (function () {
   return { open: open, close: close };
 })();
 
-// v10: start on the canvas (all projects) rather than the split editor
+// Start on the canvas of the project picked in the sidebar
 setView('canvas');
 
 // A link can name a document to open (?doc=<id>) or a job to show (?job=<shared project id>,
