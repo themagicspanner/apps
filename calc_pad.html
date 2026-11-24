@@ -441,7 +441,8 @@
                       the card moved last on top
      open(id),        edit the item (double-click, its Edit button, or Enter)
      openLabel,       the Edit button's text ('Edit'); '' for none
-     menu(id),        a card's menu: [[label, fn], null (a divider), …] (optional)
+     menu(id),        a card's menu: [[label, fn], null (a divider), …] (optional);
+                      [label, fn, 'Confirm: …'] asks for a second click first
      addAt(pos),      double-click on empty space (optional)
      confirm(msg, ok) a promise of true/false (optional; window.confirm otherwise)
    });
@@ -451,6 +452,9 @@
                              (html), pos, rev, active, cls }]. Call whenever they change.
    cv.select(id) · cv.reveal(id) · cv.fit() · cv.toWorld(clientX, clientY)
    cv.redraw(id)             draw a card's body again (e.g. pictures arrived)
+   cv.drawNow(id)            draw a card's body now, if it is due (e.g. to focus in it)
+   Inside a card, [data-wtc-keep] marks the tool's own controls: pressing there
+   neither pans nor moves the card, and text can be selected.
 
    The way back from editing (one per tool):
    WorkToolsCanvas.back({ button, hint, busy, ignore, go })
@@ -507,6 +511,7 @@
     '.wtc-menu button{display:block;width:100%;text-align:left;padding:5px 10px;border:0;border-radius:4px;background:transparent;font:inherit;color:var(--sp-text);cursor:pointer}' +
     '.wtc-menu button:hover,.wtc-menu button:focus-visible{background:var(--sp-selection-hov);outline:none}' +
     '.wtc-menu .wtc-sep{height:1px;margin:4px 6px;background:var(--sp-line-soft)}' +
+    '.wtc-menu button.wtc-armed{color:#fff;background:var(--sp-red-text,#d1242f)}' +
     '.wtc-back[hidden]{display:none}' +
     '.wtc-back{max-width:28ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}';
 
@@ -820,7 +825,10 @@
       items.forEach(function (it) {
         if (!it) { menu.appendChild(el('div', 'wtc-sep')); return; }
         var b = el('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.textContent = it[0];
-        b.addEventListener('click', function () { closeMenu(); it[1](); });
+        b.addEventListener('click', function () {
+          if (it[2] && !b.dataset.armed) { b.dataset.armed = '1'; b.textContent = it[2]; b.classList.add('wtc-armed'); return; }
+          closeMenu(); it[1]();
+        });
         menu.appendChild(b);
       });
       menuAnchor = anchor; menu.hidden = false;
@@ -842,7 +850,7 @@
     }, { passive: false });
     // a press never starts a text selection, a picture being dragged out, or middle-click scrolling
     view.addEventListener('mousedown', function (e) {
-      if (e.button === 1 || (e.button === 0 && !e.target.closest('input, textarea, select, [contenteditable="true"]'))) e.preventDefault();
+      if (e.button === 1 || (e.button === 0 && !e.target.closest('input, textarea, select, [contenteditable="true"], [data-wtc-keep]'))) e.preventDefault();
     });
     view.addEventListener('dragstart', function (e) { if (!e.target.closest('[draggable="true"]')) e.preventDefault(); });
     var KEEP = 'button, a, input, textarea, select, label, [contenteditable="true"], [data-wtc-keep]';
@@ -960,6 +968,7 @@
     return {
       show: show, select: select, reveal: reveal, fit: fit, toWorld: toWorld,
       redraw: function (id) { if (cards[id]) { cards[id].drawnRev = null; queueDraw(); } },
+      drawNow: function (id) { var c = cards[id]; if (c && c.pos && needsDraw(c)) { drawOne(c); scheduleSettle(); } },
       focus: function () { view.focus({ preventScroll: true }); },
       selected: function () { return selected; },
       saveCam: saveCam
