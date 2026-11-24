@@ -1622,6 +1622,7 @@ html, body { height: 100%; }
 .cv-zoom { min-width: 52px; }
 .cv-viewport {
   position: relative; flex: 1; min-height: 0; overflow: hidden; cursor: grab; touch-action: none;
+  user-select: none; -webkit-user-select: none;   /* dragging pans and moves, it never selects text */
   background-color: var(--sp-ground);
   background-image: radial-gradient(circle, #c3cad2 1px, transparent 1.2px);
   outline: none;
@@ -2934,8 +2935,14 @@ const Canvas = (() => {
 
   // ── Pointer: pan the canvas, move a job by its title, or move a card ──
   let drag = null, moved = false;
+  // A press on the canvas starts a drag, never a text selection or a picture being dragged out
+  viewport.addEventListener('mousedown', (e) => { if (e.button === 0) e.preventDefault(); });
+  viewport.addEventListener('dragstart', (e) => e.preventDefault());
   viewport.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || e.target.closest('.cvc-whole')) return;
+    const sel = document.getSelection();
+    if (sel && !sel.isCollapsed) sel.removeAllRanges();
+    viewport.focus({ preventScroll: true });   // the press doesn't move focus itself any more
     moved = false;
     const title = e.target.closest('.cvg-title'), cardEl = e.target.closest('.cvc');
     if (title) {
