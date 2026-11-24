@@ -11225,15 +11225,15 @@ const FHSidebar = (() => {
      work with no job number. Shared projects are edited only on projects.html. */
   const WTP = window.WorkToolsProjects;
   const linked = p => !!(p && p.pid);
-  const nameKey = n => String(n || '').trim().toLowerCase();
   // Finds the shared project for a job number, adding it to the list if it isn't there
   function jobFor(no, name) {
     let sh = WTP.findByJobNo(no);
     if (!sh) try { sh = WTP.create({ jobNo: no, name: name || 'Project ' + no }); } catch { sh = null; }
     return sh;
   }
-  // Links projects seen for the first time (by job number, then by name), follows
-  // renames and merges, and folds two projects that now point at the same job.
+  // Links projects seen for the first time by the job number their calcs agree on, and
+  // follows renames and merges. Never links by name alone, and never folds two projects
+  // together: two projects on the same job stay separate.
   function syncShared() {
     for (const p of projects.slice()) {
       let pid = p.pid || null, sh = null;
@@ -11242,10 +11242,9 @@ const FHSidebar = (() => {
         sh = r ? WTP.get(r) : null;
         if (!sh && WTP.isJobNo(p.jobNo)) sh = jobFor(p.jobNo, p.name);   // e.g. restored from a backup made elsewhere
       } else if (!p.linkChecked) {
-        // the same name first; then the job number the calcs agree on, which only makes a
-        // new job when no job has a similar name (a mistyped @job mustn't add a duplicate)
-        sh = WTP.list().find(x => nameKey(x.name) === nameKey(p.name)) || null;
-        const hint = sh || !cfg.jobHint ? '' : cfg.jobHint(docs.filter(d => d.projectId === p.id));
+        // the job number the calcs agree on, which only makes a new job when no job has
+        // a similar name (a mistyped @job mustn't add a duplicate)
+        const hint = !cfg.jobHint ? '' : cfg.jobHint(docs.filter(d => d.projectId === p.id));
         if (WTP.isJobNo(hint))
           sh = WTP.findByJobNo(hint) || (WTP.validate({ jobNo: hint, name: p.name }).similar.length ? null : jobFor(hint, p.name));
       }
@@ -11255,16 +11254,6 @@ const FHSidebar = (() => {
           x.linkChecked = true;
           if (want) Object.assign(x, want);
         });
-    }
-    const first = {};
-    for (const p of [...projects].sort((a, b) => a.created - b.created)) {
-      if (!p.pid) continue;
-      const keep = first[p.pid];
-      if (!keep) { first[p.pid] = p; continue; }
-      docs.filter(d => d.projectId === p.id).forEach(d => updateDoc(d.id, x => { x.projectId = keep.id; }));
-      ls.del(pKey(p.id));
-      projects = projects.filter(x => x.id !== p.id);
-      if (state.proj === p.id) state.proj = keep.id;
     }
   }
   // Tells the Projects page which jobs this tool uses, and which projects have no job
@@ -11752,6 +11741,9 @@ const FHSidebar = (() => {
     if (!r || r.local) return;
     const sh = WTP.get(r.id);
     if (!sh) return;
+    const other = projects.find(x => x.id !== id && linked(x) && WTP.resolve(x.pid) === sh.id);
+    if (other && !confirm('\u201c' + other.name + '\u201d is already linked to job ' + sh.jobNo +
+        '. Link \u201c' + p.name + '\u201d to it as well? The two projects stay separate.')) return;
     updateProject(id, x => {
       Object.assign(x, { pid: sh.id, jobNo: sh.jobNo, name: sh.name, linkChecked: true, updated: Date.now() });
     });
@@ -12275,7 +12267,8 @@ const FHSidebar = (() => {
         params.delete('job');
         history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash);
       }
-      const jobProj = linkJob ? projects.find(x => linked(x) && WTP.resolve(x.pid) === WTP.resolve(linkJob)) : null;
+      const linkJobId = linkJob ? WTP.resolve(linkJob) : null;      // null: no such job, so nothing to open
+      const jobProj = linkJobId ? projects.find(x => linked(x) && WTP.resolve(x.pid) === linkJobId) : null;
       if (jobProj) {
         state.proj = jobProj.id;
         openedForJob = true; // the canvas shows it
