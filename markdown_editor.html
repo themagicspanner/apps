@@ -868,7 +868,8 @@
       var mode = 'pan';
       if (e.button === 0 && c && e.target.closest('.wtc-grip')) mode = 'resize';
       else if (e.button === 0 && c && e.target.closest('.wtc-hdr')) mode = 'move';
-      var sx = e.clientX, sy = e.clientY, start = c ? { x: c.pos.x, y: c.pos.y, w: c.el.offsetWidth } : { x: cam.x, y: cam.y };
+      // a press on a card's body pans the canvas, the same as on empty space
+      var sx = e.clientX, sy = e.clientY, start = mode === 'pan' ? { x: cam.x, y: cam.y } : { x: c.pos.x, y: c.pos.y, w: c.el.offsetWidth };
       var moved = false;
       function onMove(ev) {
         var dx = ev.clientX - sx, dy = ev.clientY - sy;
@@ -887,7 +888,7 @@
         view.classList.remove('wtc-panning');
         if (!moved) { if (e.button === 0) select(c ? c.id : null); return; }
         justDragged = true; setTimeout(function () { justDragged = false; }, 0);
-        if (c) {
+        if (mode !== 'pan') {
           c.moving = false; c.el.classList.remove('wtc-moving');
           if (mode === 'move' && !ev_alt) { c.pos.x = Math.round(c.pos.x / GRID) * GRID; c.pos.y = Math.round(c.pos.y / GRID) * GRID; placeCard(c); }
           c.z = ++top;
