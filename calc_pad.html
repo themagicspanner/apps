@@ -11210,15 +11210,15 @@ const FHSidebar = (() => {
      work with no job number. Shared projects are edited only on projects.html. */
   const WTP = window.WorkToolsProjects;
   const linked = p => !!(p && p.pid);
-  const nameKey = n => String(n || '').trim().toLowerCase();
   // Finds the shared project for a job number, adding it to the list if it isn't there
   function jobFor(no, name) {
     let sh = WTP.findByJobNo(no);
     if (!sh) try { sh = WTP.create({ jobNo: no, name: name || 'Project ' + no }); } catch { sh = null; }
     return sh;
   }
-  // Links projects seen for the first time (by job number, then by name), follows
-  // renames and merges, and folds two projects that now point at the same job.
+  // Links projects seen for the first time by the job number their calcs agree on, and
+  // follows renames and merges. Never links by name alone, and never puts two projects
+  // together: two projects on the same job stay separate.
   function syncShared() {
     for (const p of projects.slice()) {
       let pid = p.pid || null, sh = null;
@@ -11227,10 +11227,9 @@ const FHSidebar = (() => {
         sh = r ? WTP.get(r) : null;
         if (!sh && WTP.isJobNo(p.jobNo)) sh = jobFor(p.jobNo, p.name);   // e.g. restored from a backup made elsewhere
       } else if (!p.linkChecked) {
-        // the same name first; then the job number the calcs agree on, which only makes a
-        // new job when no job has a similar name (a mistyped @job mustn't add a duplicate)
-        sh = WTP.list().find(x => nameKey(x.name) === nameKey(p.name)) || null;
-        const hint = sh || !cfg.jobHint ? '' : cfg.jobHint(docs.filter(d => d.projectId === p.id));
+        // the job number the calcs agree on, which only makes a new job when no job has
+        // a similar name (a mistyped @job mustn't add a duplicate)
+        const hint = !cfg.jobHint ? '' : cfg.jobHint(docs.filter(d => d.projectId === p.id));
         if (WTP.isJobNo(hint))
           sh = WTP.findByJobNo(hint) || (WTP.validate({ jobNo: hint, name: p.name }).similar.length ? null : jobFor(hint, p.name));
       }
@@ -11241,35 +11240,6 @@ const FHSidebar = (() => {
           if (want) Object.assign(x, want);
         });
     }
-    const first = {};
-    for (const p of [...projects].sort((a, b) => a.created - b.created)) {
-      if (!p.pid) continue;
-      const keep = first[p.pid];
-      if (!keep) { first[p.pid] = p; continue; }
-      foldInto(p, keep, `Two projects here were job ${keep.jobNo} ${keep.name}, so their calcs are now in one`);
-    }
-  }
-  // Puts one project's calcs into another and moves the emptied project to Recently deleted,
-  // so Undo (or Restore) puts it back with its calcs in it. Used when two projects here turn out
-  // to be the same job. The copy kept there has no job link, so restoring it doesn't fold it
-  // straight back in.
-  function foldInto(p, keep, msg) {
-    const ds = docs.filter(d => d.projectId === p.id);
-    const kept = binAdd({
-      id: uid(),
-      kind: 'project',
-      merged: true,
-      deleted: Date.now(),
-      name: p.name,
-      project: { ...(ls.get(pKey(p.id)) || p), pid: undefined, jobNo: undefined, linkChecked: true },
-      docs: ds.map(d => ls.get(dKey(d.id)) || d)
-    });
-    ds.forEach(d => updateDoc(d.id, x => { x.projectId = keep.id; }));
-    ls.del(pKey(p.id));
-    projects = projects.filter(x => x.id !== p.id);
-    if (state.proj === p.id) state.proj = keep.id;
-    persistState();
-    afterDelete(msg, kept);
   }
   // Tells the Projects page which jobs this tool uses, and which projects have no job
   function reportUsage() {
@@ -11634,19 +11604,14 @@ const FHSidebar = (() => {
     if (!r || r.local) return;
     const sh = WTP.get(r.id);
     if (!sh) return;
-    // The job may already be a project here: then this project's calcs join it, after asking.
+    // The job may already be a project here: ask first. The two projects stay separate.
     const other = projects.find(x => x.id !== id && linked(x) && WTP.resolve(x.pid) === sh.id);
     if (other) {
       const ok = await confirmDialog(
-        `${sh.jobNo} ${sh.name} is already a project in ${cfg.toolName}. Put the calcs of ${p.name} into it? ${p.name} moves to Recently deleted, where you can restore it.`,
-        'Merge'
+        `${sh.jobNo} ${sh.name} is already a project in ${cfg.toolName}. Link ${p.name} to it as well? The two projects stay separate.`,
+        'Link'
       );
       if (!ok) return;
-      foldInto(p, other, `Put the calcs of ${p.name} into ${sh.jobNo} ${sh.name}`);
-      state.proj = other.id;
-      persistState();
-      render();
-      return;
     }
     updateProject(id, x => {
       Object.assign(x, { pid: sh.id, jobNo: sh.jobNo, name: sh.name, linkChecked: true, updated: Date.now() });
@@ -12149,7 +12114,8 @@ const FHSidebar = (() => {
         params.delete('job');
         history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash);
       }
-      const jobProj = linkJob ? projects.find(x => linked(x) && WTP.resolve(x.pid) === WTP.resolve(linkJob)) : null;
+      const linkJobId = linkJob ? WTP.resolve(linkJob) : null; // null: no such job, so nothing to open
+      const jobProj = linkJobId ? projects.find(x => linked(x) && WTP.resolve(x.pid) === linkJobId) : null;
       if (jobProj) {
         state.proj = jobProj.id; // the canvas shows it
       }
@@ -12345,7 +12311,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 49;
+const APP_VERSION = 50;
 $('#appVersion').textContent = 'v' + APP_VERSION;
 $('#appVersion').title = 'Calc pad version ' + APP_VERSION;
 
@@ -13335,7 +13301,7 @@ const REF_SECTIONS = [
       UL([
         '**New project** opens the job list: pick a job, add a new one with **New project…**, or choose **No job number…** for a project kept only in Calc pad. A job already in Calc pad is tagged “in Calc pad”, and picking it opens that project.',
         'A job’s project shows its number in the sidebar and takes its name from the job list, so a rename on the Projects page shows here straight away. It is renamed there, not here.',
-        '**Link to job** on a project with no job number gives it one. If that job is already a project here, Calc pad asks before putting the calcs together; the emptied project goes to Recently deleted, and Undo or Restore takes its calcs back.',
+        '**Link to job** on a project with no job number gives it one. If that job is already a project here, Calc pad asks first; the two projects stay separate, each with its own calcs.',
         'A new calc in a job’s project starts with ~@job~ filled in. A calc whose ~@job~ differs from its project’s job number says “@job is not N” in the sidebar and when it is opened. Its text is never changed for you.',
         'Deleting a project here leaves the job on the Projects page. A job used by any app can’t be deleted there.',
         'Projects from before the job list are linked once: to the job with the same name, or else to the ~@job~ all their calcs agree on. That number becomes a new job only when no job has a similar name, so a mistyped ~@job~ doesn’t add a duplicate.'
