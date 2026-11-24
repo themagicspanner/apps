@@ -4259,7 +4259,7 @@ function renderTabs() {
     }
     el.addEventListener('click', function(){
       closeAllDropdowns();
-      if (!isActive) FHSidebar.openDoc(docId);
+      CanvasView.openForEdit(docId);   // as if from its project's canvas
     });
     // Middle-click closes (browser convention)
     el.addEventListener('mousedown', function(e){
@@ -7487,6 +7487,7 @@ var FHSidebar = (function() {
     // Projects or documents were added, renamed, removed or changed (here or in another window)
     onListChange: function() { if (window.CanvasView) CanvasView.refresh(); },
     onDocumentOpen: function(doc, proj) {
+      if (window.CanvasView) CanvasView.docChanged();
       // Flush any pending snapshot for the previously-open doc before we switch
       if (_typingDebounce) { clearTimeout(_typingDebounce); _typingDebounce = null; pushHistory(); }
       var content = (doc.data && doc.data.content) || '';
@@ -7732,7 +7733,7 @@ var CanvasView = (function () {
     if (!FHSidebar.docs.some(function (d) { return d.id === id; })) return;
     var active = FHSidebar.getActiveDoc();
     if (!active || active.id !== id) FHSidebar.openDoc(id);
-    setView(lastEditView);
+    if (isOn()) setView(lastEditView); else docChanged();
     if (currentView !== 'read') editor.focus();
   }
   function onViewChange(view, was) {
@@ -7973,14 +7974,18 @@ var CanvasView = (function () {
   }
 
   // Open a document for editing from anywhere (the quick switcher uses this)
-  function openForEdit(id) {
-    if (isOn()) { edit(id); return; }
-    var active = FHSidebar.getActiveDoc();
-    if (!active || active.id !== id) FHSidebar.openDoc(id);
-    if (currentView !== 'read') editor.focus();
+  // Going to a document from anywhere (the open-documents menu, Ctrl+P, a link) is the
+  // same as picking its project in the sidebar and double-clicking its card
+  function openForEdit(id) { edit(id); }
+  // The open document changed while editing: the way back names its project
+  function docChanged() {
+    if (isOn()) return;
+    var d = FHSidebar.getActiveDoc();
+    var p = projectById(d ? d.projectId : FHSidebar.getActiveProjectId());
+    back.editing(p ? p.name : '');
   }
 
-  return { refresh: refresh, onViewChange: onViewChange, openForEdit: openForEdit, isOn: isOn };
+  return { refresh: refresh, onViewChange: onViewChange, openForEdit: openForEdit, docChanged: docChanged, isOn: isOn };
 })();
 
 // ════════════════════════════════════════════════════════════════════════════

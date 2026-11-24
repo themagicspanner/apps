@@ -10993,6 +10993,7 @@ summary // Design summary
 //   calcpad_prefs      sidebar width and the last layout (seeds new windows)
 //   sessionStorage calcpad_win   this window's open calcs and current calc
 let openedForJob = false; // a ?job= link opened Calc pad: start on that project's canvas
+let openedForCalc = false; // a ?doc= link opened Calc pad: start in that calc
 const FHSidebar = (() => {
   const ICONS = {
     edit: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11.2 2.6l2.2 2.2L6 12.2l-3 .8.8-3z"/></svg>',
@@ -11453,10 +11454,15 @@ const FHSidebar = (() => {
   // Draws the sidebar: the projects list, or one project's calcs.
   // While the canvas shows, the sidebar lists the projects and the canvas shows the chosen one
   const projectsOnly = () => !!(cfg.projectsOnly && cfg.projectsOnly());
+  let wasProjectsOnly = false;
   function render() {
     syncShared();
     const p = proj(state.proj);
-    if (view === 'docs' && (!p || projectsOnly())) view = 'projects';
+    // Leaving the canvas for a calc: the sidebar lists that project's calcs again
+    const po = projectsOnly();
+    if (wasProjectsOnly && !po && p && view === 'projects') view = 'docs';
+    wasProjectsOnly = po;
+    if (view === 'docs' && (!p || po)) view = 'projects';
     if (view === 'bin' && !bin.length) view = 'projects';
     const binBtn = $('#btnBin');
     binBtn.hidden = !bin.length;
@@ -11597,7 +11603,8 @@ const FHSidebar = (() => {
     if (!b || b.disabled) return;
     showMenu(false);
     if (b.dataset.id) {
-      if (b.dataset.id !== state.doc) open(b.dataset.id);
+      if (cfg.goTo) cfg.goTo(b.dataset.id);
+      else if (b.dataset.id !== state.doc) open(b.dataset.id);
       return;
     }
     if (b.dataset.act === 'close') closeTab(state.doc);
@@ -12279,6 +12286,7 @@ const FHSidebar = (() => {
         state.proj = jobProj.id;
         openedForJob = true; // the canvas shows it
       }
+      if (docOf(linkDoc)) openedForCalc = true;
       const d =
         docOf(linkDoc) ||
         (jobProj ? docs.filter(x => x.projectId === jobProj.id).sort((a, b) => b.updated - a.updated)[0] || { none: true } : null) ||
@@ -15356,13 +15364,24 @@ const CanvasView = (() => {
       });
     }
   }
+  // Going to a calc, from anywhere (its card, the open-calcs menu, a link): the same as
+  // picking its project in the sidebar and double-clicking its card. Its project is the
+  // current one, the calc is open in the editor, and "‹ Project" leads back to that canvas.
   function edit(id) {
-    if (!docsById.has(id)) return;
+    if (!FHSidebar.list().docs.some(d => d.id === id)) return;
     const active = FHSidebar.getActiveDoc();
     if (!active || active.id !== id) FHSidebar.openDoc(id);
     setOn(false);
+    docChanged();
     if (narrow()) setPane('view');
     else ta.focus();
+  }
+  // The open calc changed while editing: the way back names its project
+  function docChanged() {
+    if (on || narrow()) return;
+    const d = FHSidebar.getActiveDoc(),
+      p = d && FHSidebar.list().projects.find(x => x.id === d.projectId);
+    back.editing(p ? p.name : '');
   }
   // A new calc goes straight into the editor; Esc comes back to the canvas
   function newCalc(pid, pos) {
@@ -15392,9 +15411,12 @@ const CanvasView = (() => {
     refresh,
     isOn,
     show: () => setOn(true),
-    // Starts on the canvas if that is where this browser was last, or a job link asked for it
-    start(wantCanvas) {
-      if (wantCanvas || store.get(ON_KEY) === '1') setOn(true);
+    goTo: id => edit(id),
+    docChanged,
+    // Starts on the canvas if that is where this browser was last, or a job link asked for
+    // it; a link to a calc starts in the editor
+    start(wantCanvas, wantCalc) {
+      if (!wantCalc && (wantCanvas || store.get(ON_KEY) === '1')) setOn(true);
       else if (!narrow()) {
         const p = FHSidebar.list().projects.find(x => x.id === FHSidebar.activeProjectId());
         back.editing(p ? p.name : '');
@@ -15410,6 +15432,7 @@ else FHSidebar.init({
   storageKey: 'calcpad',
   toolName: 'Calc pad',
   projectsOnly: () => CanvasView.isOn(),
+  goTo: id => CanvasView.goTo(id),     // the open-calcs menu
   openJob: 'calc_pad.html?job={id}',
   docNoun: ['calc', 'calcs'],
   // A project's job number when first linking it: the @job its calcs agree on
@@ -15430,6 +15453,7 @@ else FHSidebar.init({
     FHSidebar.createDoc(old ?? EXAMPLE, { autoName: true, pristine: old == null });
   },
   onDocumentOpen(d, p) {
+    CanvasView.docChanged();
     showNoDoc(false);
     loadText(d.data?.text || '');
     FHSidebar.saveDoc({}, docInfo(), true);
@@ -15479,7 +15503,7 @@ else FHSidebar.init({
     return `@project ${p?.name || ''}\n@title \n${job}@calc \n@by \n@checked\n@date ${new Date().toLocaleDateString('en-GB')}\n@rev P01\n\n# `;
   }
 });
-if (!LIVE) CanvasView.start(openedForJob);
+if (!LIVE) CanvasView.start(openedForJob, openedForCalc);
 $('#btnTakeOver').addEventListener('click', () => FHSidebar.takeOver());
 main.addEventListener('pointerdown', () => {
   if (narrow() && !$('#shell').classList.contains('collapsed')) $('#btnSide').click();
