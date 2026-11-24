@@ -64,6 +64,418 @@
   });
 })();
 </script>
+<script>
+/* Work Tools projects — v1  (Nov 2026)
+   One list of projects shared by every tool, so a job is set up once and
+   every tool shows the same job number, name and client.
+
+   A shared project:  { id, jobNo, name, client, created, updated }
+     id      internal, never shown; tools link to this, not to the number
+     jobNo   exactly 6 digits, unique
+     name    required
+     client  optional
+   Each project is stored under localStorage "worktools.project.<id>".
+   A merged project keeps its record with mergedInto = <id of the survivor>;
+   get() and resolve() follow that, so a tool's old link still works.
+
+   Rules for tools:
+   - Store the project's id. Show jobNo / name / client from get(id).
+   - Create and pick projects with pick(). Never edit a shared project:
+     editing, merging and deleting happen only on projects.html.
+   - Work with no job number stays in the tool as its own local project.
+   - Call setUsage() after saving, so projects.html can say where a
+     project is used and knows when it is safe to delete.
+   Keep this block byte-for-byte the same in every tool. */
+(function () {
+  var PREFIX = 'worktools.project.', USAGE = 'worktools.usage.', EVT = 'worktools-projects';
+
+  /* ?render: the tool is projects.html's hidden helper, drawing previews of its items
+     for the canvas there. Storage writes are switched off in this window before the
+     tool's own code runs, so nothing the tool does on the way up (opening an item, an
+     edit lock, its layout, its usage report) can reach the real tool. */
+  var RENDER = /[?&]render(=|&|$)/.test(location.search) && window.parent !== window;
+  if (RENDER) {
+    try {
+      Storage.prototype.setItem = function () {};
+      Storage.prototype.removeItem = function () {};
+      Storage.prototype.clear = function () {};
+    } catch (e) {}
+  }
+  var listeners = [];
+
+  function readJSON(k) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+  function writeJSON(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
+  function now() { return new Date().toISOString(); }
+  function newId() { return 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function clean(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
+  function jobNo(s) { return String(s == null ? '' : s).replace(/\s+/g, ''); }
+  function nameKey(s) { return clean(s).toLowerCase().replace(/[^a-z0-9]+/g, ''); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  function all() {
+    var out = [];
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf(PREFIX) === 0) { var p = readJSON(k); if (p && p.id) out.push(p); }
+      }
+    } catch (e) {}
+    return out;
+  }
+  function byJob(a, b) { return String(a.jobNo).localeCompare(String(b.jobNo)) || String(a.name).localeCompare(String(b.name)); }
+  function list() { return all().filter(function (p) { return !p.mergedInto; }).sort(byJob); }
+  function resolve(id) {
+    var seen = {};
+    while (id && !seen[id]) {
+      seen[id] = 1;
+      var p = readJSON(PREFIX + id);
+      if (!p) return null;
+      if (!p.mergedInto) return id;
+      id = p.mergedInto;
+    }
+    return null;
+  }
+  function get(id) { var r = resolve(id); return r ? readJSON(PREFIX + r) : null; }
+  function findByJobNo(no, exceptId) {
+    no = jobNo(no);
+    return list().filter(function (p) { return p.jobNo === no && p.id !== exceptId; })[0] || null;
+  }
+  function similar(name, exceptId) {
+    var k = nameKey(name);
+    if (k.length < 3) return [];
+    return list().filter(function (p) {
+      if (p.id === exceptId) return false;
+      var q = nameKey(p.name);
+      return q === k || (Math.min(q.length, k.length) >= 5 && (q.indexOf(k) >= 0 || k.indexOf(q) >= 0));
+    });
+  }
+
+  /* { ok, errors: {jobNo, name}, existing (same job no.), similar [] } */
+  function validate(f, exceptId) {
+    var no = jobNo(f.jobNo), name = clean(f.name), errors = {};
+    if (!no) errors.jobNo = 'Enter the job number.';
+    else if (!/^\d{6}$/.test(no)) errors.jobNo = 'A job number is 6 digits.';
+    var existing = errors.jobNo ? null : findByJobNo(no, exceptId);
+    if (existing) errors.jobNo = no + ' is already ' + existing.name + '.';
+    if (!name) errors.name = 'Enter the project name.';
+    return { ok: !errors.jobNo && !errors.name, errors: errors, existing: existing, similar: name ? similar(name, exceptId) : [] };
+  }
+
+  function notify(kind, id) {
+    var detail = { kind: kind, id: id };
+    listeners.forEach(function (fn) { try { fn(detail); } catch (e) {} });
+    try { window.dispatchEvent(new CustomEvent(EVT, { detail: detail })); } catch (e) {}
+  }
+  function create(f) {
+    var v = validate(f);
+    if (!v.ok) { var err = new Error(v.errors.jobNo || v.errors.name); err.validation = v; throw err; }
+    var t = now();
+    var p = { id: newId(), jobNo: jobNo(f.jobNo), name: clean(f.name), client: clean(f.client), created: t, updated: t };
+    writeJSON(PREFIX + p.id, p);
+    notify('create', p.id);
+    return p;
+  }
+  /* Only projects.html edits, merges and removes */
+  function update(id, f) {
+    var p = get(id);
+    if (!p) throw new Error('That project no longer exists.');
+    var next = { jobNo: 'jobNo' in f ? f.jobNo : p.jobNo, name: 'name' in f ? f.name : p.name, client: 'client' in f ? f.client : p.client };
+    var v = validate(next, p.id);
+    if (!v.ok) { var err = new Error(v.errors.jobNo || v.errors.name); err.validation = v; throw err; }
+    p.jobNo = jobNo(next.jobNo); p.name = clean(next.name); p.client = clean(next.client); p.updated = now();
+    writeJSON(PREFIX + p.id, p);
+    notify('update', p.id);
+    return p;
+  }
+  function merge(fromId, intoId) {
+    var from = get(fromId), into = get(intoId);
+    if (!from || !into || from.id === into.id) throw new Error('Choose two different projects.');
+    from.mergedInto = into.id; from.updated = now();
+    writeJSON(PREFIX + from.id, from);
+    notify('merge', from.id);
+    return into;
+  }
+  function remove(id) {
+    var r = resolve(id);
+    if (r) { localStorage.removeItem(PREFIX + r); notify('remove', r); }
+  }
+  /* Bring in records from an export. Same id: the newer one wins.
+     A different project with the same job number is skipped. */
+  function importProjects(arr) {
+    var added = 0, updated = 0, skipped = [];
+    (arr || []).forEach(function (p) {
+      if (!p || !p.id || !/^\d{6}$/.test(jobNo(p.jobNo)) || !clean(p.name)) { skipped.push(p); return; }
+      var cur = readJSON(PREFIX + p.id);
+      if (!cur && !p.mergedInto && findByJobNo(p.jobNo)) { skipped.push(p); return; }
+      if (cur && String(cur.updated) >= String(p.updated)) return;
+      writeJSON(PREFIX + p.id, p); cur ? updated++ : added++;
+    });
+    if (added || updated) notify('import');
+    return { added: added, updated: updated, skipped: skipped };
+  }
+
+  /* Each tool reports which projects it uses, and a catalogue of its work
+     for the canvas on projects.html:
+     setUsage('calc_pad', { label: 'Calc pad', noun: ['calc', 'calcs'],
+       used: { <project id>: <count> },
+       unlinked: ['Project with no job number', …],
+       open: 'calc_pad.html?doc={id}',          how to open one item
+       docs: [{ id, title, sub, pid,            pid: the job, or
+                local, updated, lines, rev }] })  local: the tool's own project name
+     sub is one summary line, lines a few short lines (Todo's open tasks),
+     updated a time in ms, rev anything that changes when the item's preview
+     would (for items with no updated time). Keep entries short: everything
+     shares one store. */
+  function setUsage(tool, u) {
+    var docs = (u.docs || []).slice(0, 400).map(function (d) {
+      var o = { id: String(d.id), title: clean(d.title).slice(0, 120) || 'Untitled' };
+      if (d.sub) o.sub = clean(d.sub).slice(0, 160);
+      if (d.pid) o.pid = String(d.pid); else o.local = clean(d.local).slice(0, 120) || 'No project';
+      if (d.updated) o.updated = +d.updated || 0;
+      if (d.lines && d.lines.length) o.lines = d.lines.slice(0, 6).map(function (l) { return clean(l).slice(0, 100); });
+      if (d.rev) o.rev = String(d.rev).slice(0, 40);
+      return o;
+    });
+    var rec = { label: u.label || tool, noun: u.noun || ['item', 'items'], used: u.used || {}, unlinked: u.unlinked || [],
+                open: u.open || '', docs: docs, updated: now() };
+    var key = function (r) { return JSON.stringify([r.label, r.noun, r.used, r.unlinked, r.open || '', r.docs || []]); };
+    var old = readJSON(USAGE + tool);
+    if (old && key(old) === key(rec)) return;
+    try { writeJSON(USAGE + tool, rec); } catch (e) {}
+  }
+  function usage() {
+    var out = {};
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf(USAGE) === 0) { var u = readJSON(k); if (u) out[k.slice(USAGE.length)] = u; }
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  /* serveRenders('calcpad', function (id) { return { html, width, cls, style, bodyClass }; })
+     In ?render mode, answers the canvas's requests for previews: html is the item
+     drawn as the tool draws it, inside <div class="cls" style="style"> at width px
+     (or the content's own width). bodyClass: classes the tool's styles expect on
+     <body> for this item (the canvas puts them on a wrapper). It may return a
+     promise. The tool's styles go to the canvas once, when the helper is ready.
+     Returns false outside ?render. */
+  function serveRenders(tool, render) {
+    if (!RENDER) return false;
+    var css = '', links = [];
+    document.querySelectorAll('style').forEach(function (s) { css += s.textContent + '\n'; });
+    document.querySelectorAll('link[rel="stylesheet"][href]').forEach(function (l) { links.push(l.href); });
+    window.addEventListener('message', function (e) {
+      var m = e.data;
+      if (e.source !== window.parent || !m || m.type !== 'wt-render') return;
+      var reply = function (r) {
+        r = r || {};
+        window.parent.postMessage({ type: 'wt-rendered', tool: tool, id: m.id, seq: m.seq, html: String(r.html || ''),
+          width: +r.width || 0, cls: r.cls || '', style: r.style || '', bodyClass: r.bodyClass || '' }, '*');
+      };
+      Promise.resolve().then(function () { return render(m.id); }).then(reply, function () {
+        reply({ html: '<p>This item couldn\u2019t be drawn here. Open it to see why.</p>' });
+      });
+    });
+    window.parent.postMessage({ type: 'wt-render-ready', tool: tool, css: css, links: links }, '*');
+    return true;
+  }
+
+  function onChange(fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; }
+  window.addEventListener('storage', function (e) {
+    if (e.key === null || (e.key && (e.key.indexOf(PREFIX) === 0 || e.key.indexOf(USAGE) === 0))) {
+      var detail = { kind: 'external', id: e.key && e.key.indexOf(PREFIX) === 0 ? e.key.slice(PREFIX.length) : null };
+      listeners.forEach(function (fn) { try { fn(detail); } catch (x) {} });
+    }
+  });
+
+  /* ---------- the project picker ---------- */
+  var CSS =
+    '.wtp-back [hidden]{display:none!important}' +
+    '.wtp-back{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;padding:16px;background:rgba(20,30,40,.3)}' +
+    '.wtp-dlg{width:min(520px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;background:var(--sp-panel);color:var(--sp-text);border:1px solid var(--sp-line-ctrl);border-radius:var(--sp-r-dialog);box-shadow:var(--sp-dialog-shadow);font-family:var(--sp-font);font-size:var(--sp-size);overflow:hidden}' +
+    '.wtp-head{display:flex;align-items:center;gap:8px;padding:9px 14px;background:var(--sp-chrome);border-bottom:1px solid var(--sp-line)}' +
+    '.wtp-head h2{margin:0;font-size:var(--sp-size);font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.wtp-body{padding:12px 14px;display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto}' +
+    '.wtp-foot{display:flex;align-items:center;gap:8px;padding:10px 14px 12px;border-top:1px solid var(--sp-line)}' +
+    '.wtp-foot .wtp-sp{flex:1}' +
+    '.wtp-in{display:flex;align-items:center;min-height:30px;padding:0 8px;background:var(--sp-well);border:1px solid var(--sp-line-field);border-radius:var(--sp-r-field);box-shadow:var(--sp-sunken)}' +
+    '.wtp-in:focus-within{border-color:var(--sp-accent);box-shadow:var(--sp-sunken),var(--sp-focus)}' +
+    '.wtp-in input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;color:inherit;padding:5px 0}' +
+    '.wtp-list{list-style:none;margin:0;padding:3px;max-height:280px;overflow:auto;background:var(--sp-well);border:1px solid var(--sp-line);border-radius:var(--sp-r-field)}' +
+    '.wtp-list li{display:flex;align-items:baseline;gap:10px;padding:6px 8px;border-radius:5px;cursor:pointer}' +
+    '.wtp-list li:hover{background:var(--sp-selection-hov)}' +
+    '.wtp-list li.on{background:var(--sp-selection)}' +
+    '.wtp-no{font-family:var(--sp-font-mono);font-size:var(--sp-size-small);flex:none}' +
+    '.wtp-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.wtp-cl,.wtp-tag,.wtp-note{color:var(--sp-text-muted);font-size:var(--sp-size-small)}' +
+    '.wtp-cl{flex:none;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.wtp-empty{padding:14px 8px;color:var(--sp-text-muted);text-align:center;cursor:default!important}' +
+    '.wtp-empty:hover{background:none!important}' +
+    '.wtp-grid{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:8px 10px;align-items:center}' +
+    '.wtp-grid label{font-size:var(--sp-size-small);font-weight:600}' +
+    '.wtp-msg{font-size:var(--sp-size-small);min-height:1.2em}' +
+    '.wtp-msg.bad{color:var(--sp-red-text)}' +
+    '.wtp-msg.warn{color:var(--sp-amber-text)}' +
+    '.wtp-link{background:none;border:0;padding:0;font:inherit;font-size:var(--sp-size-small);color:var(--sp-accent);cursor:pointer;text-decoration:underline}' +
+    '.wtp-x{background:none;border:0;padding:2px 6px;font-size:18px;line-height:1;color:var(--sp-text-muted);cursor:pointer;border-radius:4px}' +
+    '.wtp-x:hover{background:var(--sp-face-hover);color:var(--sp-text)}';
+  function style() {
+    if (document.getElementById('wtp-style')) return;
+    var s = document.createElement('style'); s.id = 'wtp-style'; s.textContent = CSS;
+    document.head.appendChild(s);
+  }
+
+  /* pick({ title, toolName, inTool: [ids], allowLocal, search })
+     Resolves to { id } for a shared project, { local: true, name } for work
+     kept only in the tool (when allowLocal), or null if cancelled. */
+  function pick(opts) {
+    opts = opts || {};
+    style();
+    return new Promise(function (resolveP) {
+      var inTool = {};
+      (opts.inTool || []).forEach(function (id) { var r = resolve(id); if (r) inTool[r] = 1; });
+      var toolName = opts.toolName || 'this tool';
+      var back = document.createElement('div');
+      back.className = 'wtp-back';
+      back.innerHTML =
+        '<div class="wtp-dlg" role="dialog" aria-modal="true" aria-labelledby="wtp-title">' +
+          '<div class="wtp-head"><h2 id="wtp-title"></h2><button type="button" class="wtp-x" data-a="cancel" aria-label="Close">&times;</button></div>' +
+          '<div class="wtp-body" data-pane="find">' +
+            '<div class="wtp-in"><input type="search" data-f="q" placeholder="Search job no., name or client" aria-label="Search projects" autocomplete="off"></div>' +
+            '<ul class="wtp-list" role="listbox" aria-label="Projects"></ul>' +
+          '</div>' +
+          '<div class="wtp-body" data-pane="new" hidden>' +
+            '<div class="wtp-grid">' +
+              '<label for="wtp-no">Job no.</label><div class="wtp-in"><input id="wtp-no" data-f="jobNo" inputmode="numeric" maxlength="6" placeholder="6 digits" autocomplete="off"></div>' +
+              '<label for="wtp-nm">Name</label><div class="wtp-in"><input id="wtp-nm" data-f="name" autocomplete="off"></div>' +
+              '<label for="wtp-cl">Client</label><div class="wtp-in"><input id="wtp-cl" data-f="client" placeholder="Optional" autocomplete="off"></div>' +
+            '</div>' +
+            '<div class="wtp-msg" data-msg></div>' +
+            '<div class="wtp-note">The project is added to the shared list, so every tool can use it. Edit it later on the Projects page.</div>' +
+          '</div>' +
+          '<div class="wtp-body" data-pane="local" hidden>' +
+            '<div class="wtp-grid"><label for="wtp-ln">Name</label><div class="wtp-in"><input id="wtp-ln" data-f="local" autocomplete="off"></div></div>' +
+            '<div class="wtp-note">Kept only in ' + esc(toolName) + ', not in the shared list. You can link it to a job later.</div>' +
+          '</div>' +
+          '<div class="wtp-foot">' +
+            '<span data-foot="find"><button type="button" class="btn" data-a="new">New project…</button></span>' +
+            (opts.allowLocal ? '<span data-foot="find"><button type="button" class="wtp-link" data-a="local">No job number…</button></span>' : '') +
+            '<span data-foot="new local" hidden><button type="button" class="btn" data-a="find">Back</button></span>' +
+            '<span class="wtp-sp"></span>' +
+            '<button type="button" class="btn" data-a="cancel">Cancel</button>' +
+            '<button type="button" class="btn primary" data-a="ok">Use project</button>' +
+          '</div>' +
+        '</div>';
+      back.querySelector('#wtp-title').textContent = opts.title || 'Choose a project';
+      document.body.appendChild(back);
+      var $ = function (s) { return back.querySelector(s); };
+      var q = $('[data-f="q"]'), ul = $('.wtp-list'), ok = $('[data-a="ok"]'), msg = $('[data-msg]');
+      var mode = 'find', rows = [], sel = -1, lastFocus = document.activeElement;
+
+      function show(m) {
+        mode = m;
+        back.querySelectorAll('[data-pane]').forEach(function (el) { el.hidden = el.getAttribute('data-pane') !== m; });
+        back.querySelectorAll('[data-foot]').forEach(function (el) { el.hidden = el.getAttribute('data-foot').split(' ').indexOf(m) < 0; });
+        ok.textContent = m === 'find' ? 'Use project' : m === 'new' ? 'Create project' : 'Create';
+        if (m === 'find') { render(); q.focus(); }
+        if (m === 'new') {
+          var s = clean(q.value);
+          if (/^\d{1,6}$/.test(s) && !$('[data-f="jobNo"]').value) $('[data-f="jobNo"]').value = s;
+          else if (s && !/^\d+$/.test(s) && !$('[data-f="name"]').value) $('[data-f="name"]').value = s;
+          check(); ($('[data-f="jobNo"]').value ? $('[data-f="name"]') : $('[data-f="jobNo"]')).focus();
+        }
+        if (m === 'local') { var l = $('[data-f="local"]'); if (!l.value && !/^\d+$/.test(clean(q.value))) l.value = clean(q.value); l.focus(); }
+        refreshOk();
+      }
+      function render() {
+        var s = clean(q.value).toLowerCase();
+        rows = list().filter(function (p) {
+          return !s || (p.jobNo + ' ' + p.name + ' ' + (p.client || '')).toLowerCase().indexOf(s) >= 0;
+        });
+        if (sel >= rows.length) sel = rows.length - 1;
+        if (sel < 0 && rows.length && s) sel = 0;
+        ul.innerHTML = rows.length ? rows.map(function (p, i) {
+          return '<li role="option" data-i="' + i + '"' + (i === sel ? ' class="on" aria-selected="true"' : '') + '>' +
+            '<span class="wtp-no">' + esc(p.jobNo) + '</span><span class="wtp-nm">' + esc(p.name) + '</span>' +
+            (inTool[p.id] ? '<span class="wtp-tag">in ' + esc(toolName) + '</span>' : (p.client ? '<span class="wtp-cl">' + esc(p.client) + '</span>' : '')) +
+            '</li>';
+        }).join('') : '<li class="wtp-empty">' + (s ? 'No project matches. Use New project… to add it.' : 'No projects yet. Use New project… to add the first.') + '</li>';
+        var on = ul.querySelector('li.on'); if (on) on.scrollIntoView({ block: 'nearest' });
+        refreshOk();
+      }
+      function form() { return { jobNo: $('[data-f="jobNo"]').value, name: $('[data-f="name"]').value, client: $('[data-f="client"]').value }; }
+      function check() {
+        var f = form(), v = validate(f), touchedNo = jobNo(f.jobNo).length > 0;
+        msg.className = 'wtp-msg'; msg.innerHTML = '';
+        if (v.existing) {
+          msg.className = 'wtp-msg bad';
+          msg.innerHTML = esc(v.existing.jobNo) + ' is already <b>' + esc(v.existing.name) + '</b>. <button type="button" class="wtp-link" data-a="use-existing">Use it</button>';
+        } else if (touchedNo && v.errors.jobNo && (jobNo(f.jobNo).length >= 6 || /\D/.test(jobNo(f.jobNo)))) {
+          msg.className = 'wtp-msg bad'; msg.textContent = v.errors.jobNo;
+        } else if (v.similar.length) {
+          msg.className = 'wtp-msg warn';
+          msg.innerHTML = 'Similar name: ' + v.similar.slice(0, 2).map(function (p) { return esc(p.jobNo) + ' ' + esc(p.name); }).join(', ') + '. Check it isn’t the same job.';
+        }
+        return v;
+      }
+      function refreshOk() {
+        ok.disabled = mode === 'find' ? !(sel >= 0 && rows[sel]) : mode === 'new' ? !validate(form()).ok : !clean($('[data-f="local"]').value);
+      }
+      function close(result) {
+        document.removeEventListener('keydown', onKey, true);
+        back.remove();
+        if (lastFocus && lastFocus.focus) try { lastFocus.focus(); } catch (e) {}
+        resolveP(result);
+      }
+      function accept() {
+        if (ok.disabled) return;
+        if (mode === 'find') { close({ id: rows[sel].id }); return; }
+        if (mode === 'local') { close({ local: true, name: clean($('[data-f="local"]').value) }); return; }
+        try { close({ id: create(form()).id, created: true }); } catch (e) { check(); refreshOk(); }
+      }
+      function onKey(e) {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(null); return; }
+        if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); accept(); return; }
+        if (mode === 'find' && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && rows.length) {
+          e.preventDefault();
+          sel = Math.max(0, Math.min(rows.length - 1, sel + (e.key === 'ArrowDown' ? 1 : -1)));
+          render();
+        }
+      }
+      document.addEventListener('keydown', onKey, true);
+      back.addEventListener('input', function (e) {
+        var f = e.target.getAttribute('data-f');
+        if (f === 'q') { sel = -1; render(); }
+        else if (f === 'jobNo' || f === 'name' || f === 'client') { check(); refreshOk(); }
+        else refreshOk();
+      });
+      back.addEventListener('click', function (e) {
+        if (e.target === back) { close(null); return; }
+        var li = e.target.closest('li[data-i]');
+        if (li) { sel = +li.getAttribute('data-i'); render(); if (e.detail > 1) accept(); return; }
+        var a = e.target.closest('[data-a]'); if (!a) return;
+        var act = a.getAttribute('data-a');
+        if (act === 'cancel') close(null);
+        else if (act === 'ok') accept();
+        else if (act === 'new' || act === 'find' || act === 'local') show(act);
+        else if (act === 'use-existing') { var v = validate(form()); if (v.existing) close({ id: v.existing.id }); }
+      });
+      if (opts.search) q.value = opts.search;
+      show('find');
+    });
+  }
+
+  window.WorkToolsProjects = {
+    list: list, get: get, resolve: resolve, findByJobNo: findByJobNo, validate: validate,
+    create: create, update: update, merge: merge, remove: remove, importProjects: importProjects,
+    setUsage: setUsage, usage: usage, onChange: onChange, pick: pick,
+    renderMode: RENDER, serveRenders: serveRenders,
+    all: all, isJobNo: function (s) { return /^\d{6}$/.test(jobNo(s)); }
+  };
+})();
+</script>
 
 <style>
 /* ==========================================================================
@@ -1304,6 +1716,17 @@ button {
 
 /* ----- Rows (projects and phases) ----- */
 
+/* A linked project's job number, before its name */
+.job-no {
+  flex: none;
+  margin-right: 6px;
+  font-family: var(--sp-font-mono);
+  font-size: var(--sp-size-tiny);
+  font-weight: 400;
+  color: var(--sp-text-muted);
+}
+.proj-row .job-no { margin-right: 0; }
+
 .proj-row {
   display: flex;
   align-items: center;
@@ -2051,6 +2474,19 @@ button {
   gap: 10px;
   padding: 10px 16px 14px;
 }
+
+/* Edit project: a linked project's job shows read-only (it lives on the Projects page) */
+.proj-popover { width: 300px; }
+.proj-popover [hidden] { display: none !important; }
+.proj-popover .new-proj-input[readonly] { background: var(--sp-chrome); box-shadow: none; }
+.proj-popover-note {
+  margin: 0;
+  padding: 10px 14px 0;
+  font-size: var(--sp-size-small);
+  color: var(--sp-text-muted);
+}
+.proj-popover .popover-actions { gap: 8px; padding-left: 14px; padding-right: 14px; }
+.proj-popover-sp { flex: 1; }
 
 
 /* ----- Mini calendar (in the new-task popover and the deadline editor) ----- */
@@ -3237,6 +3673,9 @@ button {
         <div class="menu-head">Window</div>
         <button id="btn-switch-mode" role="menuitem">Open the canvas on its own</button>
         <div class="menu-sep"></div>
+<div class="menu-head">Jobs</div>
+        <button role="menuitem" type="button" onclick="window.open('projects.html', '_blank')" title="The shared list of jobs that every tool uses">Projects page</button>
+        <div class="menu-sep"></div>
         <div class="menu-head">Data</div>
         <button id="btn-export" role="menuitem">Export all data (JSON)</button>
         <button id="btn-import" role="menuitem">Import from backup…</button>
@@ -3266,13 +3705,16 @@ button {
               <span class="popover-label">Project name</span>
               <input class="new-proj-input" id="proj-name-input" type="text" placeholder="e.g. Bridge Inspection" autocomplete="off"/>
             </div>
-            <div class="proj-popover-section">
-              <span class="popover-label">Project number</span>
-              <input class="new-proj-input" id="proj-num-input" type="text" placeholder="e.g. 24-0312" autocomplete="off"/>
+            <div class="proj-popover-section" id="proj-num-section">
+              <span class="popover-label">Job no.</span>
+              <input class="new-proj-input" id="proj-num-input" type="text" readonly tabindex="-1" autocomplete="off"/>
             </div>
+            <p class="proj-popover-note" id="proj-popover-note"></p>
             <div class="popover-actions">
+              <button class="btn" id="proj-link" type="button">Link to job…</button>
+              <span class="proj-popover-sp"></span>
               <button class="btn" id="proj-cancel">Cancel</button>
-              <span class="ring"><button class="btn primary" id="proj-confirm">Add project</button></span>
+              <span class="ring" id="proj-confirm-ring"><button class="btn primary" id="proj-confirm">Save</button></span>
             </div>
           </div>
         </div>
@@ -3428,7 +3870,7 @@ const ICON_PERSON = svgIcon('<circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.
 // Single source of truth — bump this integer on each published build.
 // Written into the header and the document title at startup.
 // ─────────────────────────────────────────────────────────────────────────────
-const APP_VERSION = 5;
+const APP_VERSION = 6;
 
 // Canvas-only mode: the same app opened as todo_list.html?canvas (which is
 // where todo_canvas.html sends you). Only the canvas is shown — no sidebars,
@@ -3519,6 +3961,7 @@ function load() {
     if (rp) projects = JSON.parse(rp);
     normaliseItems(items);
   } catch {}
+  prepareProjects();
 }
 function save() {
   try {
@@ -3526,8 +3969,138 @@ function save() {
     localStorage.setItem(STORE_PROJECTS, JSON.stringify(projects));
     markSaved();
   } catch {}
+  reportUsage();
 }
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Shared projects (Work Tools projects block)
+// A Todo project linked to a job has pid = the shared project's id. Its job
+// number and name come from the shared list (copied onto number / name so the
+// rest of Todo can keep reading them); colour, phases and order stay Todo's.
+// A project with no pid is local to Todo: work with no job number.
+// ─────────────────────────────────────────────────────────────────────────────
+const WTP = window.WorkToolsProjects;
+const isLinked = p => !!(p && p.pid);
+// The job number shown before a linked project's name
+function jobNoEl(p) {
+  const el = document.createElement('span');
+  el.className = 'job-no';
+  el.textContent = p.number;
+  el.title = 'Job ' + p.number + ' (from the Projects page)';
+  return el;
+}
+
+// First sight of a Todo project: link it by 6-digit job number, then by name
+function linkExistingProjects() {
+  let changed = false;
+  projects.forEach(p => {
+    if (p.pid || p.linkChecked) return;
+    p.linkChecked = true; changed = true;
+    // an existing job with this number, then one with this name; a new job is made from
+    // the number only when no job has a similar name (so a mistyped number can't add a duplicate)
+    const no = String(p.number || '').replace(/\s+/g, '');
+    const key = String(p.name || '').trim().toLowerCase();
+    let shared = WTP.isJobNo(no) ? WTP.findByJobNo(no) : null;
+    if (!shared && key) shared = WTP.list().find(x => x.name.trim().toLowerCase() === key) || null;
+    if (!shared && WTP.isJobNo(no) && !WTP.validate({ jobNo: no, name: p.name }).similar.length) {
+      try { shared = WTP.create({ jobNo: no, name: p.name }); } catch (e) { shared = null; }
+    }
+    if (shared) p.pid = shared.id;
+  });
+  return changed;
+}
+// Copy job number and name from the shared list; follow merges, and fold two
+// Todo projects that now point at the same job into one
+function syncSharedProjects() {
+  let changed = false;
+  projects.forEach(p => {
+    if (!p.pid) return;
+    let r = WTP.resolve(p.pid);
+    if (!r && WTP.isJobNo(p.number)) {      // restored from a backup made elsewhere
+      let found = WTP.findByJobNo(p.number);
+      if (!found) { try { found = WTP.create({ jobNo: p.number, name: p.name }); } catch (e) { found = null; } }
+      r = found ? found.id : null;
+    }
+    if (r && r !== p.pid) { p.pid = r; changed = true; }
+    const sh = r ? WTP.get(r) : null;
+    if (sh && (p.name !== sh.name || p.number !== sh.jobNo)) { p.name = sh.name; p.number = sh.jobNo; changed = true; }
+  });
+  const first = {};
+  projects.slice().forEach(p => {
+    if (!p.pid) return;
+    const keep = first[p.pid];
+    if (!keep) { first[p.pid] = p; return; }
+    items.forEach(it => { if (it.projectId === p.id) it.projectId = keep.id; });
+    keep.subProjects = (keep.subProjects || []).concat(p.subProjects || []);
+    if (p.phasesEnabled) keep.phasesEnabled = true;
+    projects = projects.filter(x => x !== p);
+    if (projectFilter === p.id) projectFilter = keep.id;
+    changed = true;
+  });
+  return changed;
+}
+// Tell the Projects page which jobs Todo uses, and which projects have no job
+// A short fingerprint of some data: changes whenever the data does
+function revOf(v) {
+  const t = JSON.stringify(v);
+  let h = 5381;
+  for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
+  return h.toString(36) + t.length.toString(36);
+}
+// and what each project holds (one card per project on the canvas there)
+function reportUsage() {
+  const used = {};
+  projects.forEach(p => { if (p.pid) used[p.pid] = (used[p.pid] || 0) + items.filter(i => i.projectId === p.id).length; });
+  WTP.setUsage('todo_list', { label: 'Todo', noun: ['task', 'tasks'], used,
+    unlinked: projects.filter(p => !p.pid).map(p => p.name),
+    open: 'todo_list.html?project={id}',
+    docs: projects.map(p => {
+      const mine = items.filter(i => i.projectId === p.id);
+      const open = mine.filter(i => !i.done).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+      const done = mine.length - open.length;
+      return { id: p.id, title: 'Tasks', ...(p.pid ? { pid: p.pid } : { local: p.name }), rev: revOf([mine, p.subProjects || [], !!p.phasesEnabled]),
+        sub: mine.length ? open.length + ' open' + (done ? ' · ' + done + ' done' : '') : 'No tasks yet',
+        lines: open.slice(0, 5).map(i => i.text) };
+    }) });
+}
+function prepareProjects() {
+  const changed = linkExistingProjects() | syncSharedProjects();
+  if (changed) { try { localStorage.setItem(STORE_PROJECTS, JSON.stringify(projects)); localStorage.setItem(STORE_ITEMS, JSON.stringify(items)); } catch {} }
+  reportUsage();
+}
+// Add a project: pick a job from the shared list, create one, or keep it local
+async function newProjectFlow(search) {
+  const r = await WTP.pick({ title: 'Add a project to Todo', toolName: 'Todo', allowLocal: true, search: search || '',
+    inTool: projects.filter(isLinked).map(p => p.pid) });
+  if (!r) return null;
+  let p;
+  if (r.local) {
+    p = { id: uid(), name: r.name, number: '', color: SWATCH_COLORS[projects.length % SWATCH_COLORS.length], linkChecked: true };
+    projects.push(p);
+  } else {
+    p = projects.find(x => x.pid && WTP.resolve(x.pid) === r.id);
+    if (!p) {
+      const sh = WTP.get(r.id);
+      p = { id: uid(), pid: sh.id, name: sh.name, number: sh.jobNo, color: SWATCH_COLORS[projects.length % SWATCH_COLORS.length], linkChecked: true };
+      projects.push(p);
+    }
+  }
+  save();
+  setProjectFilter(p.id);
+  return p;
+}
+// Link a local Todo project to a job
+async function linkProjectFlow(projId) {
+  const p = projects.find(x => x.id === projId);
+  if (!p) return;
+  const r = await WTP.pick({ title: 'Link “' + p.name + '” to a job', toolName: 'Todo', search: p.name,
+    inTool: projects.filter(isLinked).map(x => x.pid) });
+  if (!r || r.local) return;
+  p.pid = r.id; p.linkChecked = true;
+  syncSharedProjects();
+  save(); render();
+}
 
 // Reassign evenly-spaced sortOrders to undated items to keep fractions healthy
 function renormaliseSortOrders() {
@@ -3840,12 +4413,6 @@ function updateTaskSubProject(itemId, subId) {
   const it = items.find(i => i.id === itemId);
   if (it) { it.subProjectId = subId || null; save(); render(); }
 }
-function addProject(name, number) {
-  if (!name.trim()) return;
-  const color = SWATCH_COLORS[projects.length % SWATCH_COLORS.length];
-  projects.push({ id: uid(), name: name.trim(), number: (number||'').trim(), color });
-  save(); render();
-}
 function deleteProject(id) {
   projects = projects.filter(p => p.id !== id);
   items.forEach(it => { if (it.projectId === id) it.projectId = null; });
@@ -3854,7 +4421,7 @@ function deleteProject(id) {
 }
 function renameProject(id, name) {
   const p = projects.find(p => p.id === id);
-  if (p && name.trim()) { p.name = name.trim(); save(); render(); }
+  if (p && !isLinked(p) && name.trim()) { p.name = name.trim(); save(); render(); }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -4327,6 +4894,7 @@ function openProjectPicker(itemId, anchorEl, currentProjectId) {
   check.style.opacity = (item.projectId === p.id ? '1' : '0');
     check.textContent = '✓';
     row.appendChild(dot);
+    if (isLinked(p)) row.appendChild(jobNoEl(p));
     row.appendChild(document.createTextNode(p.name));
     row.appendChild(check);
     row.addEventListener('click', e => {
@@ -4630,6 +5198,7 @@ const CanvasView = (() => {
       nm.className = 'cv-frame-name';
       nm.textContent = g.name;
       nm.title = g.name;
+      if (isLinked(g.proj)) { nm.textContent = ''; nm.append(jobNoEl(g.proj), document.createTextNode(g.name)); nm.title = g.proj.number + ' · ' + g.name; }
       const cnt = document.createElement('span');
       cnt.className = 'cv-frame-count';
       cnt.textContent = g.count || '';
@@ -4652,7 +5221,9 @@ const CanvasView = (() => {
           { text: 'Move up in lists', run: () => moveInOrder(projects, p.id, -1) },
           { text: 'Move down in lists', run: () => moveInOrder(projects, p.id, 1) },
           'sep',
-          { text: 'Delete project', danger: true, confirm: 'Confirm: tasks move to Inbox',
+          ...(isLinked(p) ? [] : [{ text: 'Link to job…', run: () => linkProjectFlow(p.id) }]),
+          { text: isLinked(p) ? 'Remove from Todo' : 'Delete project', danger: true,
+            confirm: isLinked(p) ? 'Confirm: tasks move to Inbox, the job stays' : 'Confirm: tasks move to Inbox',
             run: () => deleteProject(p.id) },
         ]));
       }
@@ -4946,7 +5517,7 @@ const CanvasView = (() => {
     });
     document.getElementById('cv-new').addEventListener('click', e => {
       e.stopPropagation();
-      if (camKey === ALL_KEY) openProjPopover(null, e.currentTarget);
+      if (camKey === ALL_KEY) newProjectFlow();
       else newPhase(camKey);
     });
     document.getElementById('cv-arrange').addEventListener('click', e => {
@@ -5887,7 +6458,7 @@ function render() {
     lbl.className = 'panel-label';
     lbl.textContent = 'Projects';
     const activeOpenIds = new Set(items.filter(i => !i.done).map(i => i.projectId));
-    const hasInactiveProjects = projects.some(p => !activeOpenIds.has(p.id));
+    const hasInactiveProjects = projects.some(p => !activeOpenIds.has(p.id) && items.some(i => i.projectId === p.id));
     if (hasInactiveProjects) {
       hdr.append(lbl, makePillToggle(projectsView, ['active','all'], v => { projectsView = v; render(); }));
     } else {
@@ -5898,8 +6469,11 @@ function render() {
   }
 
   const activeOpenIds = new Set(items.filter(i => !i.done).map(i => i.projectId));
+  // "active" hides projects whose tasks are all done; a project with no tasks yet
+  // (just added) and the one being shown stay in the list
+  const usedIds = new Set(items.map(i => i.projectId));
   const visibleProjects = projectsView === 'active'
-    ? projects.filter(p => activeOpenIds.has(p.id))
+    ? projects.filter(p => activeOpenIds.has(p.id) || !usedIds.has(p.id) || p.id === projectFilter)
     : projects;
 
   visibleProjects.forEach(p => {
@@ -5936,12 +6510,15 @@ function render() {
     const nm = document.createElement('span');
     nm.className = 'proj-row-name';
     nm.textContent = p.name;
+    nm.title = isLinked(p) ? p.number + ' · ' + p.name : p.name + ' (not linked to a job)';
 
     const cnt = document.createElement('span');
     cnt.className = 'proj-row-count';
     cnt.textContent = items.filter(i => i.projectId === p.id && !i.done).length;
 
-    row.append(handle, sw, nm, cnt);
+    row.append(handle, sw);
+    if (isLinked(p)) row.append(jobNoEl(p));
+    row.append(nm, cnt);
     projListEl.appendChild(row);
   });
 
@@ -6206,7 +6783,7 @@ function render() {
     const hint = document.createElement('span');
     hint.className = 'delete-zone-hint';
     hint.textContent = deleteConfirmPending
-      ? 'Tasks will move to inbox. This cannot be undone.'
+      ? (isLinked(activeProj) ? 'Tasks will move to inbox. The job stays on the Projects page.' : 'Tasks will move to inbox. This cannot be undone.')
       : '';
 
     const editBtn = document.createElement('button');
@@ -6217,7 +6794,7 @@ function render() {
 
     const delBtn = document.createElement('button');
     delBtn.className = 'btn sm danger' + (deleteConfirmPending ? ' confirm' : '');
-    delBtn.textContent = deleteConfirmPending ? 'Confirm delete' : 'Delete project';
+    delBtn.textContent = deleteConfirmPending ? (isLinked(activeProj) ? 'Confirm remove' : 'Confirm delete') : (isLinked(activeProj) ? 'Remove from Todo' : 'Delete project');
     delBtn.addEventListener('click', () => {
       if (!deleteConfirmPending) {
         deleteConfirmPending = true;
@@ -6415,6 +6992,8 @@ document.getElementById('import-file').addEventListener('change', e => {
 
       items    = normaliseItems(data.items);
       projects = data.projects;
+      linkExistingProjects();
+      syncSharedProjects();
       save();
       render();
     } catch (err) {
@@ -6490,13 +7069,26 @@ document.getElementById('import-file').addEventListener('change', e => {
 // ── New project popover ──────────────────────────────────────────────────────
 let editingProjectId = null;
 
+// New projects go through the shared picker; this popover edits one project.
+// A linked project shows its job read-only: it is edited on the Projects page.
 function openProjPopover(editId, anchorEl) {
-  editingProjectId = editId || null;
   const p = editId ? projects.find(p => p.id === editId) : null;
-  document.getElementById('proj-name-input').value = p ? p.name : '';
-  document.getElementById('proj-num-input').value  = p ? (p.number || '') : '';
-  document.getElementById('proj-confirm').textContent = p ? 'Update project' : 'Add project';
-  document.getElementById('proj-popover-title').textContent = p ? 'Edit project' : 'New project';
+  if (!p) { closeProjPopover(); newProjectFlow(); return; }
+  editingProjectId = p.id;
+  const linked = isLinked(p);
+  const nameIn = document.getElementById('proj-name-input');
+  nameIn.value = p.name;
+  nameIn.readOnly = linked;
+  document.getElementById('proj-num-input').value = p.number || '';
+  document.getElementById('proj-num-section').hidden = !linked && !p.number;
+  document.querySelector('#proj-num-section .popover-label').textContent = linked ? 'Job no.' : 'Number (not a job)';
+  document.getElementById('proj-popover-note').textContent = linked
+    ? 'The job number and name are shared by every tool. Change them on the Projects page.'
+    : 'Kept only in Todo, with no job number. Link it to a job to share it with the other tools.';
+  document.getElementById('proj-link').hidden = linked;
+  document.getElementById('proj-confirm-ring').hidden = linked;
+  document.getElementById('proj-cancel').textContent = linked ? 'Close' : 'Cancel';
+  document.getElementById('proj-popover-title').textContent = linked ? (p.number ? p.number + ' ' : '') + p.name : 'Edit project';
 
   const pop = document.getElementById('proj-popover');
   pop.classList.add('open');
@@ -6518,7 +7110,7 @@ function openProjPopover(editId, anchorEl) {
     let t = rect2.top - h - 6;
     if (t < 10) t = rect2.bottom + 6;
     pop.style.top = t + 'px';
-    document.getElementById('proj-name-input').focus();
+    document.getElementById(linked ? 'proj-cancel' : 'proj-name-input').focus();
   }, 10);
 }
 function closeProjPopover() {
@@ -6526,31 +7118,33 @@ function closeProjPopover() {
   editingProjectId = null;
 }
 function commitProject() {
-  const name = document.getElementById('proj-name-input').value.trim();
-  const num  = document.getElementById('proj-num-input').value.trim();
-  if (!name) { document.getElementById('proj-name-input').focus(); return; }
-  if (editingProjectId) {
-    const p = projects.find(p => p.id === editingProjectId);
-    if (p) { p.name = name; p.number = num; save(); render(); }
-  } else {
-    addProject(name, num);
+  const p = projects.find(p => p.id === editingProjectId);
+  if (p && !isLinked(p)) {
+    const name = document.getElementById('proj-name-input').value.trim();
+    if (!name) { document.getElementById('proj-name-input').focus(); return; }
+    renameProject(p.id, name);
   }
   closeProjPopover();
 }
 
 document.getElementById('btn-add-proj').addEventListener('click', e => {
   e.stopPropagation();
-  const pop = document.getElementById('proj-popover');
-  pop.classList.contains('open') ? closeProjPopover() : openProjPopover(null, e.currentTarget);
+  closeProjPopover();
+  newProjectFlow();
+});
+document.getElementById('proj-link').addEventListener('click', e => {
+  e.stopPropagation();
+  const id = editingProjectId;
+  closeProjPopover();
+  linkProjectFlow(id);
 });
 document.getElementById('proj-confirm').addEventListener('click', commitProject);
 document.getElementById('proj-cancel').addEventListener('click', closeProjPopover);
 document.getElementById('proj-name-input').addEventListener('keydown', e => {
-  if (e.key === 'Enter') { e.preventDefault(); document.getElementById('proj-num-input').focus(); }
+  if (e.key === 'Enter') { e.preventDefault(); commitProject(); }
   if (e.key === 'Escape') closeProjPopover();
 });
 document.getElementById('proj-num-input').addEventListener('keydown', e => {
-  if (e.key === 'Enter') commitProject();
   if (e.key === 'Escape') closeProjPopover();
 });
 document.addEventListener('click', e => {
@@ -6787,6 +7381,28 @@ initCal();
 initCalView();
 render();
 
+// A link from the canvas on the Projects page names the project to show: ?project=<id>
+(function () {
+  const params = new URLSearchParams(location.search), id = params.get('project');
+  if (!id) return;
+  params.delete('project');
+  history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash);
+  if (projects.some(p => p.id === id)) setProjectFilter(id);
+})();
+
+// The Projects page's preview helper (todo_list.html?render, in a hidden frame): draws one
+// project's whole task list, open and done, as the list view does. The projects block makes
+// sure nothing here can be written.
+window.WorkToolsProjects.serveRenders('todo_list', id => {
+  load();
+  if (!projects.some(p => p.id === id)) return { html: '<p>This project is no longer in Todo.</p>', width: 640 };
+  projectFilter = id; subProjectFilter = null; personFilter = null;
+  filter = 'all'; view = 'list'; projectsView = 'all';
+  render();
+  const list = document.getElementById('list');
+  return { html: list ? list.outerHTML : '', width: 640 };
+});
+
 // ── Keep windows in step ─────────────────────────────────────────────────────
 // The full app and the canvas-only window (or any two tabs) share one set of
 // data. When another window saves, load its changes and redraw. If something
@@ -6811,6 +7427,12 @@ window.addEventListener('storage', e => {
     CanvasView.reloadState();
     if (view === 'canvas') syncRender();
   }
+});
+// The shared project list changed: job numbers and names follow it
+WTP.onChange(() => {
+  if (syncSharedProjects()) { try { localStorage.setItem(STORE_PROJECTS, JSON.stringify(projects)); localStorage.setItem(STORE_ITEMS, JSON.stringify(items)); } catch {} }
+  reportUsage();
+  syncRender();
 });
 document.addEventListener('focusout', () => setTimeout(() => { if (syncPending) syncRender(); }, 0));
 initTaskDrag(document.querySelector('.panel-right-scroll'));
