@@ -2623,10 +2623,7 @@ button {
   .todo-meta .person-chip-icon { margin-right: 4px; }
 }
 
-/* The calendar's columns share the width equally, however long a task name,
-   and its header and the project's footer buttons wrap when space runs out */
-.cv-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
-.cv-header { flex-wrap: wrap; gap: 6px 10px; }
+/* The project's footer buttons wrap when space runs out */
 .proj-delete-zone,
 .sub-proj-delete-zone { flex-wrap: wrap; }
 
@@ -3255,37 +3252,6 @@ button {
 }
 
 /* ==========================================================================
-   CANVAS-ONLY MODE (todo_list.html?canvas)
-   The view switcher, the phase column and the edit/delete strip are put away;
-   the canvas does all of that itself. The sidebar stays: it is where the
-   project is picked.
-   ========================================================================== */
-.canvas-only #view-switch-wrap,
-.canvas-only #secondary-nav,
-.canvas-only #secondary-resizer,
-.canvas-only #proj-delete-zone,
-.canvas-only .sub-proj-delete-zone { display: none !important; }
-/* The list header's filters and "New task" are moved up into the title bar
-   at startup (see setUpCanvasOnly), so the bar they came from is not needed. */
-.canvas-only .panel-right-top,
-.canvas-only #show-filter-wrap > .ctl-label { display: none !important; }
-
-.cv-tools {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 6px;
-}
-.cv-tools .filter-sort-group { margin-right: 8px; }
-.cv-tools .seg button,
-.cv-tools .btn {
-  min-height: 26px;
-  padding-top: 2px;
-  padding-bottom: 2px;
-}
-
-/* ==========================================================================
    CANVAS VIEW
    One project, its phases as cards, on the shared Work Tools canvas. Tasks are
    the ordinary task rows, dragged by their handle to another card.
@@ -3442,115 +3408,6 @@ button {
   color: #ffffff;
   background: linear-gradient(#e5534b, var(--sp-red));
   border-color: var(--sp-red-text);
-}
-
-
-/* ==========================================================================
-   CALENDAR VIEW — flat wells, today wears the ring
-   ========================================================================== */
-
-.cv-header {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 10px;
-}
-
-.cv-title {
-  font-size: var(--sp-size);
-  font-weight: 600;
-}
-
-.cv-nav {
-  display: flex;
-  gap: 6px;
-}
-
-.cv-grid {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  grid-template-rows: auto;
-  grid-auto-rows: 1fr;
-  gap: 4px;
-}
-
-.cv-dow {
-  padding: 4px 0;
-  text-align: center;
-  font-size: var(--sp-size-tiny);
-  font-weight: 600;
-  color: var(--sp-text-label);
-}
-
-.cv-day {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 6px 8px;
-  overflow: hidden;
-  cursor: pointer;
-  background: var(--sp-well);
-  border: 1px solid var(--sp-line);
-  border-radius: 4px;
-  box-shadow: var(--sp-sunken);
-}
-
-.cv-day:hover {
-  background: var(--sp-selection-hov);
-}
-
-.cv-day.other-month {
-  opacity: 0.55;
-  cursor: default;
-  background: var(--sp-chrome);
-  box-shadow: none;
-}
-
-.cv-day.other-month:hover {
-  background: var(--sp-chrome);
-}
-
-.cv-day.is-today {
-  outline: 1.5px solid var(--sp-ring);
-  outline-offset: 1px;
-}
-
-.cv-day-num {
-  flex-shrink: 0;
-  font-size: var(--sp-size-tiny);
-  line-height: 1;
-  color: var(--sp-text-muted);
-}
-
-.cv-day.is-today .cv-day-num {
-  font-weight: 600;
-  color: var(--sp-accent-text);
-}
-
-.cv-tasks {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.cv-task-pill {
-  padding: 1px 5px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-size: 11px;
-  line-height: 1.5;
-  border-radius: 3px;
-}
-
-.cv-more {
-  font-size: 11px;
-  color: var(--sp-text-muted);
 }
 
 
@@ -3998,10 +3855,6 @@ button {
 :root[data-theme="github-dark"] .proj-picker-item:hover .pick-check,
 :root[data-theme="github-dark"] .person-editor-row:hover .ck { color: var(--sp-accent); }
 
-/* Calendar pills: tint and border keep the project colour (set inline by
-   renderCalView); the text takes the page colour so dark project
-   colours stay readable */
-:root[data-theme="github-dark"] .cv-task-pill { color: var(--sp-text) !important; }
 
 </style>
 </head>
@@ -4026,9 +3879,6 @@ button {
       <div class="menu settings-menu" id="settingsMenu" role="menu" hidden>
         <div class="menu-head">Theme</div>
         <div data-theme-choice></div>
-        <div class="menu-sep"></div>
-        <div class="menu-head">Window</div>
-        <button id="btn-switch-mode" role="menuitem">Open the canvas on its own</button>
         <div class="menu-sep"></div>
 <div class="menu-head">Jobs</div>
         <button role="menuitem" type="button" onclick="window.open('projects.html', '_blank')" title="The shared list of jobs that every tool uses">Projects page</button>
@@ -4108,24 +3958,14 @@ button {
 
               <button class="btn sm danger" id="btn-clear-done" style="display:none;"></button>
 
-              <label class="check" id="tags-toggle-wrap" style="display:none;" title="Show or hide the project and phase tags on each task">
-                <input type="checkbox" id="tags-check" checked> Tags
+              <label class="check" id="group-toggle-wrap" style="display:none;" title="Split the list by project, and by phase within a project">
+                <input type="checkbox" id="group-check"> Group by project
               </label>
 
             </span>
           </div>
 
           <div class="new-task-trigger" id="task-trigger-wrap">
-
-            <div class="ctl" id="view-switch-wrap">
-              <span class="ctl-label">View</span>
-              <div class="seg" role="group" aria-label="View">
-                <button class="view-btn on" data-view="list" aria-pressed="true">List</button>
-                <button class="view-btn" id="grouped-view-btn" data-view="grouped" aria-pressed="false" style="display:none;">Grouped</button>
-                <button class="view-btn" data-view="calendar" aria-pressed="false">Calendar</button>
-                <button class="view-btn" id="canvas-view-btn" data-view="canvas" aria-pressed="false" title="Canvas: the project's phases laid out as cards to arrange">Canvas</button>
-              </div>
-            </div>
 
             <button class="btn primary" id="btn-open-popover" title="Add task">New task</button>
 
@@ -4175,12 +4015,9 @@ button {
       </div>
 
       <div class="panel-right-body">
-        <div class="panel-secondary" id="secondary-nav" style="display:none;"></div>
-        <div class="panel-secondary-resizer" id="secondary-resizer" style="display:none;"></div>
         <div class="panel-right-scroll">
           <div class="todo-list" id="list"></div>
           <div id="grouped-view" style="display:none;"></div>
-          <div id="cal-view" style="display:none;"></div>
           <section id="canvas-view" aria-label="Canvas" style="display:none;"></section>
         </div>
       </div>
@@ -4212,13 +4049,8 @@ const ICON_PERSON = svgIcon('<circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.
 // Single source of truth — bump this integer on each published build.
 // Written into the header and the document title at startup.
 // ─────────────────────────────────────────────────────────────────────────────
-const APP_VERSION = 6;
+const APP_VERSION = 7;
 
-// Canvas-only mode: the same app opened as todo_list.html?canvas (which is
-// where todo_canvas.html sends you). Only the canvas is shown — no sidebars,
-// no other views. Being the same page, it reads and writes the same data.
-const CANVAS_ONLY = new URLSearchParams(location.search).has('canvas');
-if (CANVAS_ONLY) document.documentElement.classList.add('canvas-only');
 
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -4232,14 +4064,13 @@ const SWATCH_COLORS = ['#59636e','#0969da','#1f883d','#9a6700','#8250df','#cf222
 let items    = [];
 let projects = [];
 let filter   = 'open';
-let groupedTags = localStorage.getItem('todo_grouped_tags') !== 'hide'; // project/phase chips in grouped view
-let view     = CANVAS_ONLY ? 'canvas' : 'list';    // 'list' | 'calendar'
+let groupByProject = localStorage.getItem('todo_group_by_project') === 'on'; // the lists, split by project
+let view     = 'list';      // 'list' | 'grouped' | 'canvas': set by render() from the sidebar
 let projectFilter = null;
 let subProjectFilter = null;
 let personFilter = null;     // null or a person name (matched case-insensitive)
 let projectsView = 'active'; // 'active' | 'all'
 let phasesView   = 'active'; // 'active' | 'all'
-let calViewYear, calViewMonth; // for calendar view navigation
 let deleteConfirmPending = false;
 let deleteSubProjConfirmPending = false;
 let pendingDeleteId = null;
@@ -4832,7 +4663,7 @@ function openPopover() {
   renderCal('cal');
   renderProjSelect();
   const sel = document.getElementById('popover-proj-select');
-  sel.value = (projectFilter && !['inbox','this-week'].includes(projectFilter) && !projectFilter.startsWith('date:')) ? projectFilter : '';
+  sel.value = (projectFilter && !['inbox','this-week'].includes(projectFilter)) ? projectFilter : '';
   document.getElementById('popover-task-input').value = '';
   // pre-fill person from active person filter
   const personInput = document.getElementById('popover-person-input');
@@ -5248,28 +5079,15 @@ function openProjectPicker(itemId, anchorEl, currentProjectId) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Calendar view
-// ─────────────────────────────────────────────────────────────────────────────
-const CV_MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-const CV_DOWS   = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-
-function initCalView() {
-  const now = new Date();
-  calViewYear  = now.getFullYear();
-  calViewMonth = now.getMonth();
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
 // CANVAS VIEW — one project, its phases as cards
 // ─────────────────────────────────────────────────────────────────────────────
-// The project is the one chosen in the sidebar (which lists projects only while
-// the canvas is open). Each phase is a card holding its tasks, plus a "No phase"
+// Picking a project in the sidebar shows its canvas. Each phase is a card holding its tasks, plus a "No phase"
 // card ("Tasks" in a project without phases). Tasks are the ordinary task rows,
 // edited in place and dragged by their handle to another card. Pan and zoom,
 // placing and sizing cards, Tidy, Fit and find come from the shared Work Tools
 // canvas block; this part supplies the cards and draws them.
 //   Card places:   sub.canvas = {x, y, w, z}; proj.canvasNone for the "No phase" card
-//   Filters:       localStorage "todo_canvas" = { filter: {week, active}, last }
+//   Filters:       localStorage "todo_canvas" = { filter: {week, active} }
 const CanvasView = (() => {
   const CARD_W = 336, STATE_KEY = 'todo_canvas';
   let st = {};
@@ -5524,7 +5342,6 @@ const CanvasView = (() => {
   function render(vis, activeProj) {
     init();
     shownProj = activeProj || null;
-    if (shownProj) { st.last = shownProj.id; saveState(); }
     cards = shownProj ? buildCards(vis, shownProj) : [];
     byKey = new Map(cards.map(c => [c.key, c]));
     drawRev++;                                    // every card is drawn again, as the tasks may have changed
@@ -5623,12 +5440,10 @@ const CanvasView = (() => {
 
   // Another window changed the saved canvas filters
   function reloadState() { loadState(); }
-  // The project the canvas shows when it is opened from somewhere that isn't a project
-  const lastProject = () => st.last;
   // The tasks drawn on the canvas just now (after its own filters)
   const shownTasks = () => cards.flatMap(c => c.tasks);
 
-  return { render, reloadState, shownTasks, lastProject };
+  return { render, reloadState, shownTasks };
 })();
 
 function renderGroupedView(visItems, activeProj) {
@@ -5730,164 +5545,6 @@ function renderGroupedView(visItems, activeProj) {
   }
 }
 
-function renderCalView() {
-  const wrap = document.getElementById('cal-view');
-  if (!wrap) return;
-
-  const today = todayStr();
-  const firstDay = new Date(calViewYear, calViewMonth, 1);
-  let startDow = firstDay.getDay(); // 0=Sun
-  startDow = (startDow + 6) % 7;   // Mon=0
-  const daysInMonth = new Date(calViewYear, calViewMonth + 1, 0).getDate();
-  const prevDays    = new Date(calViewYear, calViewMonth, 0).getDate();
-
-  // Build date→tasks map — apply same filters as list view
-  let calItems = filter === 'open' ? items.filter(i => !i.done)
-    : filter === 'done' ? items.filter(i => i.done)
-    : items;
-  if (projectFilter === 'inbox')          calItems = calItems.filter(i => !i.projectId);
-  else if (projectFilter === 'this-week') calItems = calItems.filter(i => isThisWeek(i.deadline));
-  else if (projectFilter && !projectFilter.startsWith('date:')) calItems = calItems.filter(i => i.projectId === projectFilter);
-
-  // Phase filter — same rules as the list view
-  if (subProjectFilter === '__inbox__')     calItems = calItems.filter(i => !i.subProjectId);
-  else if (subProjectFilter === '__week__') calItems = calItems.filter(i => isThisWeek(i.deadline));
-  else if (subProjectFilter)                calItems = calItems.filter(i => i.subProjectId === subProjectFilter);
-
-  if (personFilter) {
-    const pf = personFilter.toLowerCase();
-    calItems = calItems.filter(i => (i.person || '').toLowerCase() === pf);
-  }
-
-  const dateMap = {};
-  calItems.forEach(item => {
-    if (!item.deadline) return;
-    if (!dateMap[item.deadline]) dateMap[item.deadline] = [];
-    dateMap[item.deadline].push(item);
-  });
-
-  // Header
-  const hdr = document.createElement('div');
-  hdr.className = 'cv-header';
-  const title = document.createElement('span');
-  title.className = 'cv-title';
-  title.textContent = `${CV_MONTHS[calViewMonth]} ${calViewYear}`;
-  const nav = document.createElement('div');
-  nav.className = 'cv-nav';
-  const prev = document.createElement('button');
-  prev.className = 'btn sm cal-arrow';
-  prev.innerHTML = ICON_PREV;
-  prev.setAttribute('aria-label', 'Previous month');
-  prev.title = 'Previous month';
-  prev.addEventListener('click', () => {
-    calViewMonth--; if (calViewMonth < 0) { calViewMonth = 11; calViewYear--; }
-    renderCalView();
-  });
-  const next = document.createElement('button');
-  next.className = 'btn sm cal-arrow';
-  next.innerHTML = ICON_NEXT;
-  next.setAttribute('aria-label', 'Next month');
-  next.title = 'Next month';
-  next.addEventListener('click', () => {
-    calViewMonth++; if (calViewMonth > 11) { calViewMonth = 0; calViewYear++; }
-    renderCalView();
-  });
-  const todayBtn = document.createElement('button');
-  todayBtn.className = 'btn sm';
-  todayBtn.textContent = 'Today';
-  todayBtn.addEventListener('click', () => {
-    initCalView(); renderCalView();
-  });
-  nav.append(prev, todayBtn, next);
-  hdr.append(title, nav);
-
-  // Grid
-  const grid = document.createElement('div');
-  grid.className = 'cv-grid';
-
-  // Day-of-week headers
-  CV_DOWS.forEach(d => {
-    const dow = document.createElement('div');
-    dow.className = 'cv-dow';
-    dow.textContent = d;
-    grid.appendChild(dow);
-  });
-
-  // Prev month padding
-  for (let i = startDow - 1; i >= 0; i--) {
-    const cell = document.createElement('div');
-    cell.className = 'cv-day other-month';
-    const num = document.createElement('span');
-    num.className = 'cv-day-num';
-    num.textContent = prevDays - i;
-    cell.appendChild(num);
-    grid.appendChild(cell);
-  }
-
-  // Current month days
-  for (let d = 1; d <= daysInMonth; d++) {
-    const ds = `${calViewYear}-${String(calViewMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
-    const dayTasks = (dateMap[ds] || []);
-
-    const cell = document.createElement('div');
-    cell.className = 'cv-day' + (ds === today ? ' is-today' : '');
-    cell.addEventListener('click', () => {
-      view = 'list';
-      projectFilter = 'date:' + ds;
-      setSegState(document.querySelectorAll('.view-btn'), b => b.dataset.view === 'list');
-      document.getElementById('filter-sort-group').style.display = 'flex';
-      render();
-    });
-
-    const num = document.createElement('span');
-    num.className = 'cv-day-num';
-    num.textContent = d;
-    cell.appendChild(num);
-
-    const taskWrap = document.createElement('div');
-    taskWrap.className = 'cv-tasks';
-
-    const maxShow = 3;
-    dayTasks.slice(0, maxShow).forEach(item => {
-      const proj = projects.find(p => p.id === item.projectId);
-      const pill = document.createElement('div');
-      pill.className = 'cv-task-pill';
-      const bg = proj ? proj.color + '22' : '#59636e22';
-      const border = proj ? proj.color + '66' : '#59636e66';
-      const txt = proj ? proj.color : '#59636e';
-      pill.style.cssText = `background:${bg};border:1px solid ${border};color:${txt};` + (item.done ? 'opacity:0.4;text-decoration:line-through;' : '');
-      pill.textContent = item.text;
-      pill.title = item.text;
-      taskWrap.appendChild(pill);
-    });
-    if (dayTasks.length > maxShow) {
-      const more = document.createElement('span');
-      more.className = 'cv-more';
-      more.textContent = `+${dayTasks.length - maxShow} more`;
-      taskWrap.appendChild(more);
-    }
-
-    cell.appendChild(taskWrap);
-    grid.appendChild(cell);
-  }
-
-  // Next month padding
-  const total = startDow + daysInMonth;
-  const rem   = total % 7 === 0 ? 0 : 7 - (total % 7);
-  for (let d = 1; d <= rem; d++) {
-    const cell = document.createElement('div');
-    cell.className = 'cv-day other-month';
-    const num = document.createElement('span');
-    num.className = 'cv-day-num';
-    num.textContent = d;
-    cell.appendChild(num);
-    grid.appendChild(cell);
-  }
-
-  wrap.innerHTML = '';
-  wrap.appendChild(hdr);
-  wrap.appendChild(grid);
-}
 
 function openSubProjEditPopover(projId, subId, anchorEl) {
   document.querySelectorAll('.sub-proj-edit-pop').forEach(el => el.remove());
@@ -6220,82 +5877,28 @@ function makePillToggle(value, opts, onChange) {
   }
 
 function render() {
-  // Canvas-only: always the canvas
-  if (CANVAS_ONLY) view = 'canvas';
-  // The canvas shows one project, whole. Opened from somewhere that isn't a project
-  // (All tasks, Inbox, Due this week) it shows the project it showed last, or the first.
-  if (view === 'canvas') {
-    subProjectFilter = null;
-    if (!projects.some(p => p.id === projectFilter)) {
-      const last = CanvasView.lastProject();
-      projectFilter = projects.some(p => p.id === last) ? last : (projects[0] ? projects[0].id : null);
-    }
-  }
-
-  // ── Derived filter state (used throughout render) ──
-  const dateFilter = projectFilter && projectFilter.startsWith('date:') ? projectFilter.slice(5) : null;
-  const activeProj = projectFilter && !['inbox','this-week'].includes(projectFilter) && !dateFilter
+  // The view follows the sidebar: a project is its canvas; Inbox, All tasks and
+  // Due this week are lists, split by project when "Group by project" is on.
+  if (projectFilter && !['inbox', 'this-week'].includes(projectFilter) && !projects.some(p => p.id === projectFilter)) projectFilter = null;
+  subProjectFilter = null;
+  const activeProj = projectFilter && !['inbox', 'this-week'].includes(projectFilter)
     ? projects.find(p => p.id === projectFilter) : null;
+  const canGroup = !activeProj && projectFilter !== 'inbox';
+  view = activeProj ? 'canvas' : canGroup && groupByProject ? 'grouped' : 'list';
 
-  // ── View switching ──
   const listEl2 = document.getElementById('list');
-  const calViewEl = document.getElementById('cal-view');
   const groupedViewEl = document.getElementById('grouped-view');
-  const filterSortGroup = document.getElementById('filter-sort-group');
-  const scrollEl = document.querySelector('.panel-right-scroll');
-
-  // show grouped button when: in all-tasks view, in Due This Week, OR in a phase-enabled project (not a specific phase)
-  const canGroup = !projectFilter || projectFilter === 'this-week' || (activeProj?.phasesEnabled && !subProjectFilter);
-  const groupedBtn = document.getElementById('grouped-view-btn');
-  groupedBtn.style.display = canGroup ? '' : 'none';
-  if (!canGroup && view === 'grouped') { view = 'list'; }
-
   const canvasViewEl = document.getElementById('canvas-view');
+  const scrollEl = document.querySelector('.panel-right-scroll');
+  document.getElementById('group-toggle-wrap').style.display = canGroup ? 'inline-flex' : 'none';
+  document.getElementById('group-check').checked = groupByProject;
+  groupedViewEl.classList.add('hide-tags');      // the headings name the project and phase
+  listEl2.style.display = view === 'list' ? 'flex' : 'none';
+  groupedViewEl.style.display = view === 'grouped' ? 'block' : 'none';
   canvasViewEl.style.display = view === 'canvas' ? 'flex' : 'none';
-  setSegState(document.querySelectorAll('.view-btn'), b => b.dataset.view === view);
-
-  const showFilterWrap = document.getElementById('show-filter-wrap');
-  document.getElementById('tags-toggle-wrap').style.display = view === 'grouped' ? 'inline-flex' : 'none';
-  document.getElementById('tags-check').checked = groupedTags;
-  groupedViewEl.classList.toggle('hide-tags', !groupedTags);
-  if (view === 'calendar') {
-    listEl2.style.display = 'none';
-    calViewEl.style.display = 'flex';
-    calViewEl.style.flexDirection = 'column';
-    calViewEl.style.height = '100%';
-    groupedViewEl.style.display = 'none';
-    filterSortGroup.style.display = 'flex';
-    if (showFilterWrap) showFilterWrap.style.display = 'none';
-    scrollEl.style.overflow = 'hidden';
-    scrollEl.style.display = 'flex';
-    scrollEl.style.flexDirection = 'column';
-    renderCalView();
-  } else if (view === 'canvas') {
-    listEl2.style.display = 'none';
-    calViewEl.style.display = 'none';
-    groupedViewEl.style.display = 'none';
-    filterSortGroup.style.display = 'flex';
-    if (showFilterWrap) showFilterWrap.style.display = 'flex';
-    scrollEl.style.overflow = 'hidden';
-    scrollEl.style.display = 'flex';
-    scrollEl.style.flexDirection = 'column';
-  } else if (view === 'grouped') {
-    listEl2.style.display = 'none';
-    calViewEl.style.display = 'none';
-    groupedViewEl.style.display = 'block';
-    filterSortGroup.style.display = 'flex';
-    if (showFilterWrap) showFilterWrap.style.display = 'flex';
-    scrollEl.style.overflow = 'auto';
-    scrollEl.style.display = 'block';
-  } else {
-    listEl2.style.display = 'flex';
-    calViewEl.style.display = 'none';
-    groupedViewEl.style.display = 'none';
-    filterSortGroup.style.display = 'flex';
-    if (showFilterWrap) showFilterWrap.style.display = 'flex';
-    scrollEl.style.overflow = 'auto';
-    scrollEl.style.display = 'block';
-  }
+  scrollEl.style.overflow = view === 'canvas' ? 'hidden' : 'auto';
+  scrollEl.style.display = view === 'canvas' ? 'flex' : 'block';
+  scrollEl.style.flexDirection = 'column';
 
   updateStatus();
 
@@ -6337,12 +5940,8 @@ function render() {
   inboxCnt.textContent = items.filter(i => !i.projectId && !i.done).length;
   inboxRow.append(inboxSw, inboxNm, inboxCnt);
 
-  // While the canvas is open the sidebar lists projects only
-  const projectsOnly = view === 'canvas';
-  if (!projectsOnly) {
-    projListEl.appendChild(inboxRow);
-    projListEl.appendChild(allRow);
-  }
+  projListEl.appendChild(inboxRow);
+  projListEl.appendChild(allRow);
 
   // "Due This Week"
   const weekRow = document.createElement('div');
@@ -6366,15 +5965,13 @@ function render() {
     weekRow.appendChild(makeOverdueBadge(overdueCount));
   }
   weekRow.appendChild(weekCnt);
-  if (!projectsOnly) projListEl.appendChild(weekRow);
+  projListEl.appendChild(weekRow);
 
   // ── Divider + Projects header ──
   if (projects.length) {
-    if (!projectsOnly) {
-      const div = document.createElement('div');
-      div.className = 'sep';
-      projListEl.appendChild(div);
-    }
+    const div = document.createElement('div');
+    div.className = 'sep';
+    projListEl.appendChild(div);
     const hdr = document.createElement('div');
     hdr.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;min-height:22px;';
     const lbl = document.createElement('div');
@@ -6449,180 +6046,10 @@ function render() {
   const projLabel =
     projectFilter === 'inbox'       ? 'Inbox'
     : projectFilter === 'this-week' ? 'Due this week'
-    : dateFilter ? (() => { const d = new Date(dateFilter+'T00:00:00'); return d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}); })()
     : activeProj ? (activeProj.number ? activeProj.name + ' — ' + activeProj.number : activeProj.name)
     : statusLabel;
   const personSuffix = personFilter ? ' — ' + personFilter : '';
-  document.getElementById('list-label').textContent = view === 'calendar'
-    ? (activeProj ? (activeProj.number ? activeProj.name + ' — ' + activeProj.number : activeProj.name) + ' — ' : '') + CV_MONTHS[calViewMonth] + ' ' + calViewYear + personSuffix
-    : projLabel + personSuffix;
-
-  // ── Secondary nav (phases — only when project has phases enabled) ──
-  const secNav = document.getElementById('secondary-nav');
-  if (activeProj && activeProj.phasesEnabled && view !== 'canvas') {   // on the canvas the phases are cards
-    const subs = activeProj.subProjects || [];
-    secNav.innerHTML = '';
-    secNav.style.display = 'flex';
-    secNav.style.width = secNavWidth + 'px';
-    document.getElementById('secondary-resizer').style.display = '';
-
-    // ── Inbox row (no phase assigned) ──
-    const inboxRow = document.createElement('div');
-    inboxRow.className = 'proj-row' + (subProjectFilter === '__inbox__' ? ' active' : '');
-    inboxRow.style.cursor = 'pointer';
-    inboxRow.addEventListener('click', () => { subProjectFilter = '__inbox__'; render(); });
-    const inboxSw = document.createElement('div');
-    inboxSw.className = 'proj-swatch';
-    inboxSw.classList.add('grey');
-    const inboxNm = document.createElement('span');
-    inboxNm.className = 'proj-row-name';
-    inboxNm.textContent = 'Inbox';
-    const inboxCnt = document.createElement('span');
-    inboxCnt.className = 'proj-row-count';
-    inboxCnt.textContent = items.filter(i => i.projectId === activeProj.id && !i.subProjectId && !i.done).length;
-    inboxRow.append(inboxSw, inboxNm, inboxCnt);
-    secNav.appendChild(inboxRow);
-
-    // ── All Tasks row ──
-    const allRow = document.createElement('div');
-    allRow.className = 'proj-row' + (!subProjectFilter ? ' active' : '');
-    allRow.style.cursor = 'pointer';
-    allRow.addEventListener('click', () => { subProjectFilter = null; render(); });
-    const allSw = document.createElement('div');
-    allSw.className = 'proj-swatch';
-    allSw.classList.add('hollow');
-    const allNm = document.createElement('span');
-    allNm.className = 'proj-row-name';
-    allNm.textContent = 'All tasks';
-    const allCnt = document.createElement('span');
-    allCnt.className = 'proj-row-count';
-    allCnt.textContent = items.filter(i => i.projectId === activeProj.id && !i.done).length;
-    allRow.append(allSw, allNm, allCnt);
-    secNav.appendChild(allRow);
-
-    // ── Due This Week row ──
-    const projWeekItems = items.filter(i => i.projectId === activeProj.id && !i.done && isThisWeek(i.deadline));
-    const projOverdue   = items.filter(i => i.projectId === activeProj.id && !i.done && isOverdue(i.deadline)).length;
-    const weekRow = document.createElement('div');
-    weekRow.className = 'proj-row' + (subProjectFilter === '__week__' ? ' active' : '');
-    weekRow.style.cursor = 'pointer';
-    weekRow.addEventListener('click', () => { subProjectFilter = '__week__'; render(); });
-    const weekSw = document.createElement('div');
-    weekSw.className = 'proj-swatch';
-    weekSw.classList.add('amber');
-    const weekNm = document.createElement('span');
-    weekNm.className = 'proj-row-name';
-    weekNm.textContent = 'Due this week';
-    const weekCnt = document.createElement('span');
-    weekCnt.className = 'proj-row-count';
-    weekCnt.textContent = projWeekItems.length;
-    weekRow.append(weekSw, weekNm);
-    if (projOverdue > 0) {
-      weekRow.appendChild(makeOverdueBadge(projOverdue));
-    }
-    weekRow.appendChild(weekCnt);
-    secNav.appendChild(weekRow);
-
-    // ── Phases divider + header ──
-    const phaseDiv = document.createElement('div');
-    phaseDiv.className = 'sep';
-    secNav.appendChild(phaseDiv);
-
-    const phaseHdr = document.createElement('div');
-    phaseHdr.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;min-height:22px;';
-    const phaseLbl = document.createElement('div');
-    phaseLbl.className = 'panel-label';
-    phaseLbl.textContent = 'Phases';
-    const activeSubIds = new Set(items.filter(i => !i.done && i.projectId === activeProj.id).map(i => i.subProjectId));
-    const hasInactivePhases = subs.some(s => !activeSubIds.has(s.id));
-    if (hasInactivePhases) {
-      phaseHdr.append(phaseLbl, makePillToggle(phasesView, ['active','all'], v => { phasesView = v; render(); }));
-    } else {
-      phasesView = 'active';
-      phaseHdr.appendChild(phaseLbl);
-    }
-    secNav.appendChild(phaseHdr);
-
-    // ── Phase rows ──
-    const visibleSubs = phasesView === 'active'
-      ? subs.filter(s => activeSubIds.has(s.id))
-      : subs;
-
-    visibleSubs.forEach(sub => {
-      const row = document.createElement('div');
-      row.className = 'proj-row' + (subProjectFilter === sub.id ? ' active' : '');
-      row.style.cursor = 'pointer';
-      row.dataset.subId = sub.id;
-
-      row.addEventListener('click', e => {
-        if (e.target.classList.contains('proj-drag-handle')) return;
-        subProjectFilter = subProjectFilter === sub.id ? null : sub.id;
-        render();
-      });
-
-      makeRowDraggable(
-        row,
-        () => [...secNav.querySelectorAll('.proj-row[data-sub-id]')],
-        (targetRow, before) => {
-          moveInList(activeProj.subProjects, sub.id, targetRow.dataset.subId, before);
-          save(); render();
-        }
-      );
-
-      const handle = document.createElement('span');
-      handle.className = 'proj-drag-handle';
-      handle.textContent = '⠿';
-      handle.title = 'Drag to reorder';
-
-      const nm = document.createElement('span');
-      nm.className = 'proj-row-name';
-      nm.textContent = sub.name;
-      const cnt = document.createElement('span');
-      cnt.className = 'proj-row-count';
-      cnt.textContent = items.filter(i => i.subProjectId === sub.id && !i.done).length;
-      row.append(handle, nm, cnt);
-      secNav.appendChild(row);
-    });
-
-    // Divider + add input
-    const divEl = document.createElement('div');
-    divEl.className = 'sep';
-    secNav.appendChild(divEl);
-
-    const addWrap = document.createElement('div');
-    addWrap.style.cssText = 'display:flex;justify-content:flex-end;margin-top:2px;';
-
-    const addBtn = document.createElement('button');
-    addBtn.className = 'btn sm';
-    addBtn.textContent = 'New phase';
-    addBtn.addEventListener('click', () => {
-      addBtn.style.display = 'none';
-      const inp = document.createElement('input');
-      inp.className = 'sub-proj-input';
-      inp.style.cssText = 'width:100%;font-size:11px;padding:4px 6px;';
-      inp.placeholder = 'Phase name…';
-      inp.autocomplete = 'off';
-      addWrap.appendChild(inp);
-      inp.focus();
-      const commit = () => {
-        if (inp.value.trim()) addSubProject(activeProj.id, inp.value);
-        else render();
-      };
-      inp.addEventListener('keydown', e => {
-        if (e.key === 'Enter') commit();
-        if (e.key === 'Escape') render();
-      });
-      inp.addEventListener('blur', () => setTimeout(() => { if (document.contains(inp)) commit(); }, 150));
-    });
-
-    addWrap.appendChild(addBtn);
-    secNav.appendChild(addWrap);
-  } else {
-    secNav.style.display = 'none';
-    secNav.innerHTML = '';
-    document.getElementById('secondary-resizer').style.display = 'none';
-    if (!activeProj) subProjectFilter = null;
-  }
+  document.getElementById('list-label').textContent = projLabel + personSuffix;
 
   // ── Task list ──
   let vis = filter === 'all'  ? items
@@ -6630,11 +6057,7 @@ function render() {
     : items.filter(i => i.done);
   if (projectFilter === 'inbox')          vis = vis.filter(i => !i.projectId);
   else if (projectFilter === 'this-week') vis = vis.filter(i => isThisWeek(i.deadline));
-  else if (dateFilter)                    vis = vis.filter(i => i.deadline === dateFilter);
   else if (projectFilter)                 vis = vis.filter(i => i.projectId === projectFilter);
-  if (subProjectFilter === '__inbox__')  vis = vis.filter(i => !i.subProjectId);
-  else if (subProjectFilter === '__week__') vis = vis.filter(i => isThisWeek(i.deadline));
-  else if (subProjectFilter)             vis = vis.filter(i => i.subProjectId === subProjectFilter);
 
   // ── Populate person-filter dropdown from people who appear in the
   //    current view (before the person filter itself is applied).
@@ -6687,18 +6110,18 @@ function render() {
     listEl.appendChild(row);
   });
 
-  if (view === 'grouped' && canGroup) {
+  if (view === 'grouped') {
     renderGroupedView(vis, activeProj);
   }
   if (view === 'canvas') {
     CanvasView.render(vis, activeProj);
   }
-  updateClearDone(view === 'calendar' ? [] : view === 'canvas' ? CanvasView.shownTasks() : vis);
+  updateClearDone(view === 'canvas' ? CanvasView.shownTasks() : vis);
 
   // ── Delete project zone (only when filtered to a named project) ──
   const scroll = document.querySelector('.panel-right-scroll');
 
-  if (activeProj && (!subProjectFilter || subProjectFilter === '__inbox__' || subProjectFilter === '__week__')) {
+  if (activeProj) {
     const zone = document.createElement('div');
     zone.className = 'proj-delete-zone';
     zone.id = 'proj-delete-zone';
@@ -6856,17 +6279,10 @@ document.addEventListener('keydown', e => {
   openPopover();
 });
 
-document.querySelectorAll('.view-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    view = btn.dataset.view;
-    setSegState(document.querySelectorAll('.view-btn'), b => b.dataset.view === view);
-    render();
-  });
-});
 
-document.getElementById('tags-check').addEventListener('change', e => {
-  groupedTags = e.target.checked;
-  try { localStorage.setItem('todo_grouped_tags', groupedTags ? 'show' : 'hide'); } catch {}
+document.getElementById('group-check').addEventListener('change', e => {
+  groupByProject = e.target.checked;
+  try { localStorage.setItem('todo_group_by_project', groupByProject ? 'on' : 'off'); } catch {}
   render();
 });
 
@@ -7137,42 +6553,11 @@ mainResizer.addEventListener('mousedown', e => {
   document.addEventListener('mouseup', onUp);
 });
 
-// ── Secondary nav resize ─────────────────────────────────────────────────────
-let secNavWidth = parseInt(localStorage.getItem('todo_secnav_width')) || 180;
-const resizer = document.getElementById('secondary-resizer');
-resizer.addEventListener('mousedown', e => {
-  e.preventDefault();
-  resizer.classList.add('dragging');
-  const startX = e.clientX;
-  const startW = document.getElementById('secondary-nav').offsetWidth;
-  const onMove = e => {
-    const w = Math.max(120, Math.min(320, startW + e.clientX - startX));
-    document.getElementById('secondary-nav').style.width = w + 'px';
-    secNavWidth = w;
-  };
-  const onUp = () => {
-    resizer.classList.remove('dragging');
-    localStorage.setItem('todo_secnav_width', secNavWidth);
-    document.removeEventListener('mousemove', onMove);
-    document.removeEventListener('mouseup', onUp);
-  };
-  document.addEventListener('mousemove', onMove);
-  document.addEventListener('mouseup', onUp);
-});
-
 // ── Show the version in the title bar and the browser tab ────────────────────
 function showVersion() {
 
   document.getElementById('app-version').textContent = 'v' + APP_VERSION;
-  document.title = (CANVAS_ONLY ? 'Todo Canvas v' : 'Todo v') + APP_VERSION;
-  if (CANVAS_ONLY) document.querySelector('.brand a').textContent = 'Todo Canvas';
-
-  // Settings menu: hop between the full app and the canvas on its own
-  const sw = document.getElementById('btn-switch-mode');
-  sw.textContent = CANVAS_ONLY ? 'Open the full app' : 'Open the canvas on its own';
-  sw.addEventListener('click', () => {
-    window.open(location.pathname.split('/').pop() + (CANVAS_ONLY ? '' : '?canvas'), '_blank');
-  });
+  document.title = 'Todo v' + APP_VERSION;
 }
 
 
@@ -7281,23 +6666,9 @@ function markSaved() {
 
 showVersion();
 
-// ── Canvas-only window: one toolbar ──────────────────────────────────────────
-// The filters and "New task" move up into the title bar, so the canvas gets the
-// height the bar below it used to take.
-function setUpCanvasOnly() {
-  const tools = document.createElement('div');
-  tools.className = 'cv-tools';
-  tools.append(
-    document.getElementById('filter-sort-group'),
-    document.getElementById('task-trigger-wrap'),
-  );
-  document.getElementById('settings').before(tools);
-}
-if (CANVAS_ONLY) setUpCanvasOnly();
 
 load();
 initCal();
-initCalView();
 render();
 
 // A link can name a project to show: ?project=<Todo's id>, or ?job=<shared project id> from
@@ -7309,15 +6680,12 @@ render();
   history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash);
   const p = id ? projects.find(x => x.id === id)
     : projects.find(x => x.pid && WTP.resolve(x.pid) === WTP.resolve(job));
-  if (!p) return;
-  if (job) view = 'canvas';         // from the Projects page: the job's canvas
-  projectFilter = null;
-  setProjectFilter(p.id);
+  if (p) setProjectFilter(p.id);    // a project opens on its canvas
 })();
 
 
 // ── Keep windows in step ─────────────────────────────────────────────────────
-// The full app and the canvas-only window (or any two tabs) share one set of
+// Two tabs of Todo share one set of
 // data. When another window saves, load its changes and redraw. If something
 // is being typed here, the redraw waits until the typing is finished.
 let syncPending = false;
@@ -7333,8 +6701,8 @@ function syncRender() {
 window.addEventListener('storage', e => {
   if (e.key === STORE_ITEMS || e.key === STORE_PROJECTS) {
     load();
-    if (projectFilter && !['inbox', 'this-week'].includes(projectFilter) && !projectFilter.startsWith('date:')
-        && !projects.some(p => p.id === projectFilter)) { projectFilter = null; subProjectFilter = null; }
+    if (projectFilter && !['inbox', 'this-week'].includes(projectFilter)
+        && !projects.some(p => p.id === projectFilter)) projectFilter = null;
     syncRender();
   } else if (e.key === 'todo_canvas') {
     CanvasView.reloadState();
