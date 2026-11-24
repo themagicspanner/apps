@@ -2287,6 +2287,7 @@ button {
   border-radius: 50%;
   flex-shrink: 0;
 }
+.proj-swatch.people { background: var(--sp-accent); }
 
 .proj-row-name {
   flex: 1;
@@ -3279,10 +3280,21 @@ button {
   border-radius: 0;
   box-shadow: none;
 }
-.cv-card .todo-proj-slot,
-.cv-card .sub-proj-chip,
+.cv-card:not(.cv-people) .todo-proj-slot,
+.cv-card:not(.cv-people) .sub-proj-chip,
 .cv-card .person-chip.empty,
 .cv-card .seq { display: none; }
+/* A person's card: their tasks name the project and phase (on a second line, under
+   the task); the card names the person. An unset phase only shows on hover. */
+.cv-people .person-chip { display: none; }
+.cv-card.cv-people .todo-item-row { flex-wrap: wrap; row-gap: 4px; }
+.cv-card.cv-people .todo-meta { flex: 1 0 100%; flex-wrap: nowrap; justify-content: flex-start; min-width: 0; padding-left: 50px; }
+.cv-card.cv-people .todo-meta > * { flex-shrink: 0; }
+.cv-card.cv-people .todo-meta > .todo-proj-slot { flex-shrink: 1; min-width: 0; overflow: hidden; }
+.cv-people .todo-item-row:not(:hover) .deadline-chip.empty { display: none; }
+.cv-card.cv-people .todo-meta .notes-btn { margin-left: auto; }
+.cv-people .todo-item-row:not(:hover) .sub-proj-chip.empty { display: none; }
+.wtc-card.cv-nomenu .wtc-menu-btn { display: none; }
 .cv-card .todo-text,
 .cv-card textarea,
 .cv-card input { user-select: text; -webkit-user-select: text; }
@@ -3317,6 +3329,7 @@ button {
 .cv-btn:focus-visible { color: var(--sp-text); background: color-mix(in srgb, var(--sp-text) 10%, transparent); }
 .cv-proj-menu { font-size: 15px; font-weight: 700; padding: 2px 6px; }
 .cv-proj-menu[hidden] { display: none; }
+#cv-new[hidden] { display: none; }
 
 .cv-menu { position: fixed; z-index: 600; }
 /* A filter is on: the Filter button says so */
@@ -4065,6 +4078,8 @@ let items    = [];
 let projects = [];
 let filter   = 'open';
 let groupByProject = localStorage.getItem('todo_group_by_project') === 'on'; // the lists, split by project
+// Sidebar picks that aren't projects (projectFilter null is All tasks)
+const SPECIAL_PICKS = ['inbox', 'this-week', 'people'];
 let view     = 'list';      // 'list' | 'grouped' | 'canvas': set by render() from the sidebar
 let projectFilter = null;
 let subProjectFilter = null;
@@ -4663,7 +4678,7 @@ function openPopover() {
   renderCal('cal');
   renderProjSelect();
   const sel = document.getElementById('popover-proj-select');
-  sel.value = (projectFilter && !['inbox','this-week'].includes(projectFilter)) ? projectFilter : '';
+  sel.value = (projectFilter && !SPECIAL_PICKS.includes(projectFilter)) ? projectFilter : '';
   document.getElementById('popover-task-input').value = '';
   // pre-fill person from active person filter
   const personInput = document.getElementById('popover-person-input');
@@ -5087,7 +5102,10 @@ function openProjectPicker(itemId, anchorEl, currentProjectId) {
 // placing and sizing cards, Tidy, Fit and find come from the shared Work Tools
 // canvas block; this part supplies the cards and draws them.
 //   Card places:   sub.canvas = {x, y, w, z}; proj.canvasNone for the "No phase" card
-//   Filters:       localStorage "todo_canvas" = { filter: {week, active} }
+//   Filters:       localStorage "todo_canvas" = { filter: {week, active}, people }
+//   People:        a card per person named on a task (matched ignoring case), plus
+//                  "Unassigned"; places in st.people = { <name in lower case>: {x, y, w, z} }.
+//                  Dragging a task to another person's card gives it to them.
 const CanvasView = (() => {
   const CARD_W = 336, STATE_KEY = 'todo_canvas';
   let st = {};
@@ -5098,8 +5116,8 @@ const CanvasView = (() => {
   loadState();
   const saveState = () => { try { localStorage.setItem(STATE_KEY, JSON.stringify(st)); } catch {} };
 
-  let cv = null, pane = null, filterBtn = null, projMenuBtn = null;
-  let shownProj = null, cards = [], byKey = new Map(), drawRev = 0;
+  let cv = null, pane = null, filterBtn = null, projMenuBtn = null, newBtn = null;
+  let shownProj = null, peopleMode = false, cards = [], byKey = new Map(), drawRev = 0;
   let focusAddKey = null;   // card whose "Add task" box takes the focus after a render
   let menuEl = null;
 
@@ -5127,6 +5145,23 @@ const CanvasView = (() => {
     if (weekOnly) list.forEach(c => { c.dim = !c.tasks.length; });
     return list;
   }
+  // Everyone with a task in view, A to Z, then Unassigned. A task's person is
+  // free text, so a person is a name as written on their tasks.
+  function buildPeopleCards(vis) {
+    if (st.filter.week) vis = vis.filter(i => isThisWeek(i.deadline));
+    if (!st.people || typeof st.people !== 'object') st.people = {};
+    const byName = new Map();
+    vis.forEach(i => {
+      const name = (i.person || '').trim(), k = name.toLowerCase();
+      if (!byName.has(k)) byName.set(k, { name, tasks: [] });
+      byName.get(k).tasks.push(i);
+    });
+    return [...byName.entries()]
+      .sort((a, b) => (!a[0]) - (!b[0]) || a[1].name.localeCompare(b[1].name))
+      .map(([k, g]) => ({ key: 'person|' + k, name: k ? g.name : 'Unassigned', muted: !k, person: g.name,
+        people: true, projectId: null, subId: null, tasks: g.tasks,
+        get pos() { return st.people[k]; }, set pos(v) { st.people[k] = v; } }));
+  }
 
   // ── A card's body: its tasks, then a box to add one ──
   function draw(key, body) {
@@ -5151,7 +5186,7 @@ const CanvasView = (() => {
     add.addEventListener('keydown', e => {
       if (e.key === 'Enter' && add.value.trim()) {
         focusAddKey = c.key;
-        addItem(add.value, c.projectId, null, c.subId, null);
+        addItem(add.value, c.projectId, null, c.subId, c.people ? c.person : null);   // a person's card: Inbox, for them
       } else if (e.key === 'Escape') {
         e.stopPropagation();
         add.value = ''; cv.focus();
@@ -5163,7 +5198,7 @@ const CanvasView = (() => {
   // ── Menus: a phase's (on its card) and the project's and the filters (in the toolbar) ──
   function phaseItems(key) {
     const c = byKey.get(key);
-    if (!c) return [];
+    if (!c || c.people) return [];
     if (!c.subId) return [['New phase', () => newPhase(c.projectId)]];
     return [
       ['Rename phase…', () => renamePhase(c.projectId, c.subId)],
@@ -5288,12 +5323,12 @@ const CanvasView = (() => {
         const c = byKey.get(key);
         if (!c) return;
         c.pos = { x: pos.x, y: pos.y, w: pos.w || CARD_W, ...(pos.z ? { z: pos.z } : {}) };
-        save();
+        if (c.people) saveState(); else save();
       },
       open: key => { const c = byKey.get(key); if (c && c.subId) renamePhase(c.projectId, c.subId); },
       openLabel: '',
       menu: phaseItems,
-      addAt: pos => { if (shownProj) newPhase(shownProj.id, { x: pos.x - 20, y: pos.y - 14 }); },
+      addAt: pos => { if (shownProj && !peopleMode) newPhase(shownProj.id, { x: pos.x - 20, y: pos.y - 14 }); },
       extra(bar) {
         filterBtn = document.createElement('button');
         filterBtn.type = 'button';
@@ -5307,7 +5342,7 @@ const CanvasView = (() => {
           const tick = on => (on ? '✓ ' : '  ');
           openMenu(filterBtn, [
             { text: tick(st.filter.week) + 'Due this week only', run: () => toggleFilter('week') },
-            { text: tick(st.filter.active) + 'Hide phases with no open tasks', run: () => toggleFilter('active') },
+            ...(peopleMode ? [] : [{ text: tick(st.filter.active) + 'Hide phases with no open tasks', run: () => toggleFilter('active') }]),
           ]);
         });
         const add = document.createElement('button');
@@ -5325,6 +5360,7 @@ const CanvasView = (() => {
         projMenuBtn.setAttribute('aria-label', 'Project actions');
         projMenuBtn.setAttribute('aria-haspopup', 'menu');
         projMenuBtn.addEventListener('click', e => { e.stopPropagation(); if (shownProj) openMenu(projMenuBtn, projectEntries(shownProj)); });
+        newBtn = add;
         bar.append(filterBtn, add, projMenuBtn);
       }
     });
@@ -5339,25 +5375,28 @@ const CanvasView = (() => {
   }
 
   // ── Drawing the project ──
-  function render(vis, activeProj) {
+  function render(vis, activeProj, people) {
     init();
-    shownProj = activeProj || null;
-    cards = shownProj ? buildCards(vis, shownProj) : [];
+    peopleMode = !!people;
+    shownProj = peopleMode ? null : activeProj || null;
+    cards = peopleMode ? buildPeopleCards(vis) : shownProj ? buildCards(vis, shownProj) : [];
     byKey = new Map(cards.map(c => [c.key, c]));
     drawRev++;                                    // every card is drawn again, as the tasks may have changed
-    cv.show(shownProj ? { id: shownProj.id, name: shownProj.name } : null, cards.map(c => ({
+    const shown = peopleMode ? { id: '*people', name: 'People' } : shownProj ? { id: shownProj.id, name: shownProj.name } : null;
+    cv.show(shown, cards.map(c => ({
       id: c.key,
       name: c.name,
       sub: c.tasks.length ? String(c.tasks.length) : '',
       pos: okXY(c.pos) ? c.pos : null,
       rev: drawRev,
-      cls: 'cv-card' + (c.muted ? ' cv-muted' : '') + (c.dim ? ' cv-dim' : ''),
+      cls: 'cv-card' + (c.people ? ' cv-people cv-nomenu' : '') + (c.muted ? ' cv-muted' : '') + (c.dim ? ' cv-dim' : ''),
     })));
     const view = pane.querySelector('.wtc-view');
     view.classList.toggle('tinted', !!shownProj);
     if (shownProj) view.style.setProperty('--cv-pc', shownProj.color); else view.style.removeProperty('--cv-pc');
     filterBtn.classList.toggle('cv-on', !!(st.filter.week || st.filter.active));
     projMenuBtn.hidden = !shownProj;
+    newBtn.hidden = !shownProj;
     if (focusAddKey) {
       const key = focusAddKey;
       focusAddKey = null;
@@ -5421,8 +5460,8 @@ const CanvasView = (() => {
       if (!moved || !t) return;
       const c = byKey.get(t.dataset.id);
       if (t !== fromEl) {
-        item.projectId = c.projectId;
-        item.subProjectId = c.subId;
+        if (c.people) item.person = c.person || null;       // given to that person
+        else { item.projectId = c.projectId; item.subProjectId = c.subId; }
       }
       if (!item.deadline && (b || a)) reorderItem(taskId, b, a);
       else if (t === fromEl) return;
@@ -5790,7 +5829,7 @@ function makePillToggle(value, opts, onChange) {
     meta.append(projSlot);
     if (itemSubs.length > 0 && itemProj?.phasesEnabled) {
       const subBadge = document.createElement('span');
-      subBadge.className = 'sub-proj-chip';
+      subBadge.className = 'sub-proj-chip' + (itemSub ? '' : ' empty');
       subBadge.style.cssText = 'opacity:' + (itemSub ? '1' : '0.55') + ';';
       subBadge.title = 'Change phase';
       subBadge.textContent = itemSub ? itemSub.name : '+ phase';
@@ -5879,12 +5918,15 @@ function makePillToggle(value, opts, onChange) {
 function render() {
   // The view follows the sidebar: a project is its canvas; Inbox, All tasks and
   // Due this week are lists, split by project when "Group by project" is on.
-  if (projectFilter && !['inbox', 'this-week'].includes(projectFilter) && !projects.some(p => p.id === projectFilter)) projectFilter = null;
+  // People is a canvas of everyone's tasks, a card per person.
+  if (projectFilter && !SPECIAL_PICKS.includes(projectFilter) && !projects.some(p => p.id === projectFilter)) projectFilter = null;
   subProjectFilter = null;
-  const activeProj = projectFilter && !['inbox', 'this-week'].includes(projectFilter)
+  const activeProj = projectFilter && !SPECIAL_PICKS.includes(projectFilter)
     ? projects.find(p => p.id === projectFilter) : null;
-  const canGroup = !activeProj && projectFilter !== 'inbox';
-  view = activeProj ? 'canvas' : canGroup && groupByProject ? 'grouped' : 'list';
+  const peopleView = projectFilter === 'people';
+  if (peopleView) personFilter = null;          // every person has a card instead
+  const canGroup = !activeProj && !peopleView && projectFilter !== 'inbox';
+  view = activeProj || peopleView ? 'canvas' : canGroup && groupByProject ? 'grouped' : 'list';
 
   const listEl2 = document.getElementById('list');
   const groupedViewEl = document.getElementById('grouped-view');
@@ -5967,6 +6009,24 @@ function render() {
   weekRow.appendChild(weekCnt);
   projListEl.appendChild(weekRow);
 
+  // "People" — everyone's tasks on a canvas, a card per person
+  const peopleRow = document.createElement('div');
+  peopleRow.className = 'proj-row' + (projectFilter === 'people' ? ' active' : '');
+  peopleRow.style.cursor = 'pointer';
+  peopleRow.title = 'Everyone\'s tasks on a canvas, a card per person';
+  peopleRow.addEventListener('click', () => { projectFilter = 'people'; render(); });
+  const peopleSw = document.createElement('div');
+  peopleSw.className = 'proj-swatch people';
+  const peopleNm = document.createElement('span');
+  peopleNm.className = 'proj-row-name';
+  peopleNm.textContent = 'People';
+  const peopleCnt = document.createElement('span');
+  peopleCnt.className = 'proj-row-count';
+  peopleCnt.textContent = new Set(items.filter(i => !i.done && (i.person || '').trim()).map(i => i.person.trim().toLowerCase())).size;
+  peopleCnt.title = 'People with open tasks';
+  peopleRow.append(peopleSw, peopleNm, peopleCnt);
+  projListEl.appendChild(peopleRow);
+
   // ── Divider + Projects header ──
   if (projects.length) {
     const div = document.createElement('div');
@@ -6046,6 +6106,7 @@ function render() {
   const projLabel =
     projectFilter === 'inbox'       ? 'Inbox'
     : projectFilter === 'this-week' ? 'Due this week'
+    : projectFilter === 'people'    ? 'People'
     : activeProj ? (activeProj.number ? activeProj.name + ' — ' + activeProj.number : activeProj.name)
     : statusLabel;
   const personSuffix = personFilter ? ' — ' + personFilter : '';
@@ -6057,7 +6118,7 @@ function render() {
     : items.filter(i => i.done);
   if (projectFilter === 'inbox')          vis = vis.filter(i => !i.projectId);
   else if (projectFilter === 'this-week') vis = vis.filter(i => isThisWeek(i.deadline));
-  else if (projectFilter)                 vis = vis.filter(i => i.projectId === projectFilter);
+  else if (activeProj)                    vis = vis.filter(i => i.projectId === activeProj.id);
 
   // ── Populate person-filter dropdown from people who appear in the
   //    current view (before the person filter itself is applied).
@@ -6073,7 +6134,7 @@ function render() {
   if (personFilter && !peopleInView.has(personFilter.toLowerCase())) {
     personFilter = null;
   }
-  renderPersonSelect([...peopleInView.values()].sort((a, b) => a.localeCompare(b)));
+  renderPersonSelect(peopleView ? [] : [...peopleInView.values()].sort((a, b) => a.localeCompare(b)));
 
   if (personFilter) {
     const pf = personFilter.toLowerCase();
@@ -6114,7 +6175,7 @@ function render() {
     renderGroupedView(vis, activeProj);
   }
   if (view === 'canvas') {
-    CanvasView.render(vis, activeProj);
+    CanvasView.render(vis, activeProj, peopleView);
   }
   updateClearDone(view === 'canvas' ? CanvasView.shownTasks() : vis);
 
@@ -6701,7 +6762,7 @@ function syncRender() {
 window.addEventListener('storage', e => {
   if (e.key === STORE_ITEMS || e.key === STORE_PROJECTS) {
     load();
-    if (projectFilter && !['inbox', 'this-week'].includes(projectFilter)
+    if (projectFilter && !SPECIAL_PICKS.includes(projectFilter)
         && !projects.some(p => p.id === projectFilter)) projectFilter = null;
     syncRender();
   } else if (e.key === 'todo_canvas') {
