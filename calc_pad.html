@@ -11944,20 +11944,26 @@ const FHSidebar = (() => {
       setCollapsed(narrow() ? true : !!state.collapsed);
       if (!projects.length && cfg.onFirstRun) cfg.onFirstRun();
       state.open = state.open.filter(id => docOf(id));
-      // A link from the canvas on the Projects page names the calc to open: ?doc=<id>
+      // A link can name a calc to open (?doc=<id>) or a job to show (?job=<shared project id>,
+      // from the Projects page)
       const params = new URLSearchParams(location.search),
-        linkDoc = params.get('doc');
-      if (linkDoc) {
+        linkDoc = params.get('doc'),
+        linkJob = params.get('job');
+      if (linkDoc || linkJob) {
         params.delete('doc');
+        params.delete('job');
         history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash);
       }
+      const jobProj = linkJob ? projects.find(x => linked(x) && WTP.resolve(x.pid) === WTP.resolve(linkJob)) : null;
+      if (jobProj) state.proj = jobProj.id;
       const d =
         docOf(linkDoc) ||
+        (jobProj ? docs.filter(x => x.projectId === jobProj.id).sort((a, b) => b.updated - a.updated)[0] || { none: true } : null) ||
         docOf(state.doc) ||
         docs.filter(x => x.projectId === state.proj).sort((a, b) => b.updated - a.updated)[0] ||
         [...docs].sort((a, b) => b.updated - a.updated)[0];
-      view = proj(state.proj) || d ? 'docs' : 'projects';
-      if (d) open(d.id);
+      view = proj(state.proj) || (d && !d.none) ? 'docs' : 'projects';
+      if (d && !d.none) open(d.id);
       else closeDoc();
       render();
     },

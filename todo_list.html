@@ -7308,13 +7308,16 @@ initCal();
 initCalView();
 render();
 
-// A link from the canvas on the Projects page names the project to show: ?project=<id>
+// A link can name a project to show: ?project=<Todo's id>, or ?job=<shared project id> from
+// the Projects page
 (function () {
-  const params = new URLSearchParams(location.search), id = params.get('project');
-  if (!id) return;
-  params.delete('project');
+  const params = new URLSearchParams(location.search), id = params.get('project'), job = params.get('job');
+  if (!id && !job) return;
+  params.delete('project'); params.delete('job');
   history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash);
-  if (projects.some(p => p.id === id)) setProjectFilter(id);
+  const p = id ? projects.find(x => x.id === id)
+    : projects.find(x => x.pid && WTP.resolve(x.pid) === WTP.resolve(job));
+  if (p) setProjectFilter(p.id);
 })();
 
 

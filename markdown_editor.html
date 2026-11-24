@@ -8200,13 +8200,19 @@ var QuickSwitch = (function () {
 // v10: start on the canvas (all projects) rather than the split editor
 setView('canvas');
 
-// A link from the canvas on the Projects page names the document to open: ?doc=<id>
+// A link can name a document to open (?doc=<id>) or a job to show (?job=<shared project id>,
+// from the Projects page)
 (function () {
-  var params = new URLSearchParams(location.search), id = params.get('doc');
-  if (!id) return;
-  params.delete('doc');
+  var params = new URLSearchParams(location.search), id = params.get('doc'), job = params.get('job');
+  if (!id && !job) return;
+  params.delete('doc'); params.delete('job');
   history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash);
-  if (FHSidebar.docs.some(function (d) { return d.id === id; })) CanvasView.openForEdit(id);
+  if (id && FHSidebar.docs.some(function (d) { return d.id === id; })) { CanvasView.openForEdit(id); return; }
+  if (job) {
+    var WTP = window.WorkToolsProjects, r = WTP.resolve(job);
+    var p = FHSidebar.projects.find(function (x) { return x.pid && WTP.resolve(x.pid) === r; });
+    if (p) FHSidebar.showProject(p.id);
+  }
 })();
 </script>
 </body>

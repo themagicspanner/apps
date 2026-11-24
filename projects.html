@@ -1523,6 +1523,8 @@ html, body { height: 100%; }
 .proj-table .client { color: var(--sp-text-muted); }
 .proj-table .used { font-size: var(--sp-size-small); color: var(--sp-text-muted); }
 .proj-table .used b { font-weight: 600; color: var(--sp-text); }
+.proj-table .used .tool-link { font-weight: 600; color: var(--sp-accent); text-decoration: none; }
+.proj-table .used .tool-link:hover { text-decoration: underline; }
 .proj-table .acts { width: 1%; white-space: nowrap; text-align: right; }
 .proj-table .empty td { text-align: center; color: var(--sp-text-muted); padding: 22px 8px; }
 .proj-table tbody tr:hover .row-btn, .row-btn:focus-visible { visibility: visible; }
@@ -2104,14 +2106,19 @@ function usageByProject() {
       const n = +rec.used[id] || 0;
       const list = out[r] || (out[r] = []);
       const same = list.find((x) => x.label === rec.label);
-      if (same) same.count += n; else list.push({ label: rec.label, count: n, noun: rec.noun || ['item', 'items'] });
+      if (same) same.count += n;
+      else list.push({ tool, label: rec.label, count: n, noun: rec.noun || ['item', 'items'],
+        href: rec.openJob ? rec.openJob.replace('{id}', encodeURIComponent(r)) : '' });
     });
   });
   return out;
 }
 function usedText(list) {
   if (!list || !list.length) return '<span class="muted">Not used yet</span>';
-  return list.map((x) => '<b>' + esc(x.label) + '</b> ' + x.count + ' ' + esc(x.count === 1 ? x.noun[0] : x.noun[1])).join(' · ');
+  // each tool's name opens this job in that tool, reusing one tab per tool
+  return list.map((x) => (x.href
+    ? '<a class="tool-link" href="' + esc(x.href) + '" target="worktools-' + esc(x.tool) + '" title="Open this job in ' + esc(x.label) + '">' + esc(x.label) + '</a>'
+    : '<b>' + esc(x.label) + '</b>') + ' ' + x.count + ' ' + esc(x.count === 1 ? x.noun[0] : x.noun[1])).join(' · ');
 }
 function highlight(text, q) {
   const s = String(text || '');
