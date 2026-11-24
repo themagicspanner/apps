@@ -88,6 +88,19 @@
    Keep this block byte-for-byte the same in every tool. */
 (function () {
   var PREFIX = 'worktools.project.', USAGE = 'worktools.usage.', EVT = 'worktools-projects';
+
+  /* ?render: the tool is projects.html's hidden helper, drawing previews of its items
+     for the canvas there. Storage writes are switched off in this window before the
+     tool's own code runs, so nothing the tool does on the way up (opening an item, an
+     edit lock, its layout, its usage report) can reach the real tool. */
+  var RENDER = /[?&]render(=|&|$)/.test(location.search) && window.parent !== window;
+  if (RENDER) {
+    try {
+      Storage.prototype.setItem = function () {};
+      Storage.prototype.removeItem = function () {};
+      Storage.prototype.clear = function () {};
+    } catch (e) {}
+  }
   var listeners = [];
 
   function readJSON(k) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
@@ -208,9 +221,11 @@
        unlinked: ['Project with no job number', …],
        open: 'calc_pad.html?doc={id}',          how to open one item
        docs: [{ id, title, sub, pid,            pid: the job, or
-                local, updated, lines }] })     local: the tool's own project name
+                local, updated, lines, rev }] })  local: the tool's own project name
      sub is one summary line, lines a few short lines (Todo's open tasks),
-     updated a time in ms. Keep entries short: everything shares one store. */
+     updated a time in ms, rev anything that changes when the item's preview
+     would (for items with no updated time). Keep entries short: everything
+     shares one store. */
   function setUsage(tool, u) {
     var docs = (u.docs || []).slice(0, 400).map(function (d) {
       var o = { id: String(d.id), title: clean(d.title).slice(0, 120) || 'Untitled' };
@@ -218,6 +233,7 @@
       if (d.pid) o.pid = String(d.pid); else o.local = clean(d.local).slice(0, 120) || 'No project';
       if (d.updated) o.updated = +d.updated || 0;
       if (d.lines && d.lines.length) o.lines = d.lines.slice(0, 6).map(function (l) { return clean(l).slice(0, 100); });
+      if (d.rev) o.rev = String(d.rev).slice(0, 40);
       return o;
     });
     var rec = { label: u.label || tool, noun: u.noun || ['item', 'items'], used: u.used || {}, unlinked: u.unlinked || [],
@@ -236,6 +252,34 @@
       }
     } catch (e) {}
     return out;
+  }
+
+  /* serveRenders('calcpad', function (id) { return { html, width, cls, style, bodyClass }; })
+     In ?render mode, answers the canvas's requests for previews: html is the item
+     drawn as the tool draws it, inside <div class="cls" style="style"> at width px
+     (or the content's own width). bodyClass: classes the tool's styles expect on
+     <body> for this item (the canvas puts them on a wrapper). It may return a
+     promise. The tool's styles go to the canvas once, when the helper is ready.
+     Returns false outside ?render. */
+  function serveRenders(tool, render) {
+    if (!RENDER) return false;
+    var css = '', links = [];
+    document.querySelectorAll('style').forEach(function (s) { css += s.textContent + '\n'; });
+    document.querySelectorAll('link[rel="stylesheet"][href]').forEach(function (l) { links.push(l.href); });
+    window.addEventListener('message', function (e) {
+      var m = e.data;
+      if (e.source !== window.parent || !m || m.type !== 'wt-render') return;
+      var reply = function (r) {
+        r = r || {};
+        window.parent.postMessage({ type: 'wt-rendered', tool: tool, id: m.id, seq: m.seq, html: String(r.html || ''),
+          width: +r.width || 0, cls: r.cls || '', style: r.style || '', bodyClass: r.bodyClass || '' }, '*');
+      };
+      Promise.resolve().then(function () { return render(m.id); }).then(reply, function () {
+        reply({ html: '<p>This item couldn\u2019t be drawn here. Open it to see why.</p>' });
+      });
+    });
+    window.parent.postMessage({ type: 'wt-render-ready', tool: tool, css: css, links: links }, '*');
+    return true;
   }
 
   function onChange(fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; }
@@ -427,6 +471,7 @@
     list: list, get: get, resolve: resolve, findByJobNo: findByJobNo, validate: validate,
     create: create, update: update, merge: merge, remove: remove, importProjects: importProjects,
     setUsage: setUsage, usage: usage, onChange: onChange, pick: pick,
+    renderMode: RENDER, serveRenders: serveRenders,
     all: all, isJobNo: function (s) { return /^\d{6}$/.test(jobNo(s)); }
   };
 })();
@@ -1556,7 +1601,7 @@ html, body { height: 100%; }
 .main.canvas-on .page { display: none; }
 .cv[hidden] { display: none; }
 
-/* ----- Canvas: every job, holding the work each tool keeps for it ----- */
+/* ----- Canvas: every job, holding a live preview of each tool's work for it ----- */
 :root {
   --tool-calcpad: #0969da;
   --tool-md_editor: #8250df;
@@ -1570,7 +1615,6 @@ html, body { height: 100%; }
 }
 .cv-bar .search { width: 240px; }
 .cv-bar .spacer { flex: 1; }
-.cv-bar .muted { font-size: var(--sp-size-small); }
 .tool-chip { display: inline-flex; align-items: center; gap: 6px; }
 .tool-chip .dot, .cvc-tool .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--tc); }
 .tool-chip[aria-pressed="false"] { opacity: .55; }
@@ -1587,45 +1631,72 @@ html, body { height: 100%; }
 .cv-empty[hidden] { display: none; }
 .cv-empty { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--sp-text-muted); pointer-events: none; }
 
-.cvf {
-  position: absolute; width: max-content;
-  background: var(--sp-panel);
-  border: 1px solid var(--sp-line-card); border-radius: 10px;
-  box-shadow: var(--sp-card-shadow);
+/* A job: a box round its cards, with the job's title along the top */
+.cvg { position: absolute; width: 0; height: 0; }
+.cvg[hidden] { display: none; }
+.cvg.dim { opacity: .28; }
+.cvg-box {
+  position: absolute; background: var(--sp-panel);
+  border: 1px solid var(--sp-line-card); border-radius: 12px; box-shadow: var(--sp-card-shadow);
 }
-.cvf.local { border-style: dashed; }
-.cvf.dim { opacity: .28; }
-.cvf.dragging { box-shadow: var(--sp-float-shadow); z-index: 5; }
-.cvf-head {
-  display: flex; align-items: baseline; gap: 8px; padding: 9px 12px 7px; cursor: move;
-  border-bottom: 1px solid var(--sp-line-soft); user-select: none;
+.cvg.local .cvg-box { border-style: dashed; }
+.cvg.dragging .cvg-box { box-shadow: var(--sp-float-shadow); }
+.cvg-title {
+  position: absolute; display: flex; align-items: baseline; gap: 8px; height: 40px; padding: 12px 16px 0;
+  cursor: move; user-select: none; white-space: nowrap; overflow: hidden;
 }
-.cvf-no { font-family: var(--sp-font-mono); font-size: var(--sp-size-small); color: var(--sp-text-muted); flex: none; }
-.cvf-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 520px; }
-.cvf-client, .cvf-count { color: var(--sp-text-muted); font-size: var(--sp-size-small); white-space: nowrap; }
-.cvf-count { margin-left: auto; padding-left: 10px; }
-.cvf-body { display: grid; gap: 8px; padding: 10px; grid-template-columns: repeat(var(--cols), 220px); }
-.cvf-none { padding: 14px 4px; width: 220px; color: var(--sp-text-muted); font-size: var(--sp-size-small); text-align: center; }
+.cvg-no { font-family: var(--sp-font-mono); font-size: var(--sp-size-small); color: var(--sp-text-muted); flex: none; }
+.cvg-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.cvg-client, .cvg-count { color: var(--sp-text-muted); font-size: var(--sp-size-small); }
+.cvg-count { margin-left: auto; padding-left: 10px; }
+.cvg-none { position: absolute; left: 0; top: 0; width: 300px; padding: 18px 0; color: var(--sp-text-muted); font-size: var(--sp-size-small); text-align: center; }
+/* zoomed far out the title grows and sits above the box, so the job can still be read */
+.cv-far .cvg-title {
+  font-size: calc(var(--sp-size) * var(--iz)); height: auto; padding: 0 2px calc(6px * var(--iz));
+  transform: translateY(-100%); overflow: visible;
+}
+.cv-far .cvg-no, .cv-far .cvg-client, .cv-far .cvg-count { font-size: calc(var(--sp-size-small) * var(--iz)); }
 
+/* A card: the tool, the item's name, and a live preview drawn by the tool itself */
 .cvc {
-  position: relative; display: flex; flex-direction: column; gap: 3px; min-width: 0;
-  padding: 8px 10px 9px 12px; background: var(--sp-well); color: var(--sp-text);
-  border: 1px solid var(--sp-line); border-radius: 6px; cursor: pointer; text-align: left;
-  box-shadow: inset 3px 0 0 var(--tc);
+  position: absolute; display: flex; flex-direction: column; min-width: 0;
+  background: var(--sp-well); color: var(--sp-text);
+  border: 1px solid var(--sp-line); border-radius: 8px; cursor: pointer; overflow: hidden;
+  box-shadow: inset 0 3px 0 var(--tc), 0 1px 2px rgba(31, 35, 40, .06);
 }
+.cvc[hidden] { display: none; }
 .cvc:hover { border-color: var(--tc); }
-.cvc:focus-visible { outline: none; box-shadow: inset 3px 0 0 var(--tc), var(--sp-focus); }
-.cvc.hit { border-color: var(--sp-accent); box-shadow: inset 3px 0 0 var(--tc), 0 0 0 2px color-mix(in srgb, var(--sp-accent) 30%, transparent); }
-.cvc-top { display: flex; align-items: center; gap: 6px; font-size: var(--sp-size-tiny); color: var(--sp-text-muted); }
+.cvc:focus-visible { outline: none; box-shadow: inset 0 3px 0 var(--tc), var(--sp-focus); }
+.cvc.hit { border-color: var(--sp-accent); box-shadow: inset 0 3px 0 var(--tc), 0 0 0 3px color-mix(in srgb, var(--sp-accent) 35%, transparent); }
+.cvc.dragging { z-index: 5; box-shadow: inset 0 3px 0 var(--tc), var(--sp-float-shadow); cursor: grabbing; }
+.cvc-head { flex: none; padding: 8px 10px 7px; border-bottom: 1px solid var(--sp-line-soft); }
+.cvc-top { display: flex; align-items: center; gap: 6px; font-size: var(--sp-size-tiny); color: var(--sp-text-muted); min-height: 18px; }
 .cvc-tool { display: inline-flex; align-items: center; gap: 5px; color: var(--tc); font-weight: 600; }
 .cvc-when { margin-left: auto; white-space: nowrap; }
-.cvc-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cvc-whole {
+  padding: 0 6px; height: 18px; font: inherit; font-size: var(--sp-size-tiny); color: var(--sp-text-muted);
+  background: transparent; border: 1px solid var(--sp-line); border-radius: 4px; cursor: pointer;
+}
+.cvc-whole:hover { color: var(--sp-text); border-color: var(--sp-line-ctrl); }
+.cvc-whole[hidden] { display: none; }
+.cvc-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
 .cvc-sub { font-size: var(--sp-size-small); color: var(--sp-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cvc-sub.bad { color: var(--sp-red-text); }
-.cvc-lines { margin: 2px 0 0; padding-left: 16px; font-size: var(--sp-size-small); }
-.cvc-lines li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* zoomed far out, the cards' detail is unreadable anyway */
-.cv-far .cvc-sub, .cv-far .cvc-lines, .cv-far .cvc-top { display: none; }
+.cvc-pv { position: relative; overflow: hidden; background: #ffffff; }
+.cvc-pv.waiting::after {
+  content: attr(data-note); position: absolute; inset: 0; display: grid; place-items: center;
+  color: #8c959f; font-size: var(--sp-size-small);
+}
+.pv-host { display: block; pointer-events: none; }
+.cvc-fade { position: absolute; left: 0; right: 0; bottom: 0; height: 36px; background: linear-gradient(rgba(255,255,255,0), #ffffff); pointer-events: none; }
+.cvc-fade[hidden] { display: none; }
+/* zoomed far out, a card is its name in big type */
+.cvc-far { display: none; }
+.cv-far .cvc-far {
+  display: flex; position: absolute; inset: 0; align-items: center; justify-content: center; text-align: center;
+  padding: 16px; background: var(--sp-well); font-weight: 600; color: var(--sp-text);
+  font-size: calc(var(--sp-size) * var(--iz)); line-height: 1.25; overflow: hidden;
+}
 
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .backdrop[hidden] { display: none; }
@@ -2419,16 +2490,143 @@ $('importFile').addEventListener('change', async () => {
   addEventListener('resize', () => { if (!menu.hidden) place(); });
 })();
 
-// ── Canvas: one frame per job, holding the work each tool keeps for it ──
+// ── Previews: each tool draws its own items, in a hidden copy of itself (tool.html?render) ──
+// The page can't read another file's code, but it can ask a tool to draw something and send
+// the result back. One hidden helper per tool draws every preview of that tool's items; the
+// projects block in the helper switches its storage writes off, so it can't touch real work.
+const Previews = (() => {
+  const helpers = {}; // tool -> { frame, ready, sheet, links, waiting: Map(id -> [resolve]) }
+  const cache = new Map(); // 'tool:id' -> { sig, r }
+  const READY_MS = 20000;
+
+  // The tool's styles, made to work inside a shadow root: :root and html become the host and
+  // body the wrapper round each preview. A preview always shows the tool's own default look,
+  // as the item prints, whatever this page's theme: a rule that needs an attribute on <html>
+  // (a GitHub theme) never applies, and one that needs its absence (:not(...)) always does.
+  function scopeCss(css) {
+    const host = (chain) => (/^(?::not\([^)]*\))*$/.test(chain) ? ':host' : ':host-context(html[data-wt-never])');
+    return css
+      .replace(/:root((?:\[[^\]]*\]|:not\([^)]*\))+)/g, (m, chain) => host(chain))
+      .replace(/:root\b/g, ':host')
+      .replace(/(^|[\s{},>+~(])html((?:\[[^\]]*\]|:not\([^)]*\))+)/g, (m, pre, chain) => pre + host(chain))
+      .replace(/(^|[\s{},>+~(])html\b(?![-\w])/g, '$1:host')
+      .replace(/(^|[\s{},>+~(])body\b(?![-\w])/g, '$1.wt-body');
+  }
+  const BASE = new CSSStyleSheet();
+  BASE.replaceSync(':host { display: block; height: auto !important; } ' +
+    '.wt-body { display: block !important; height: auto !important; min-height: 0 !important; overflow: visible !important; ' +
+    'background: transparent !important; margin: 0 !important; padding: 0 !important; } ' +
+    '.wt-scale { transform-origin: 0 0; }');
+
+  function helper(tool, open) {
+    if (helpers[tool]) return helpers[tool];
+    const h = { waiting: new Map(), links: [] };
+    h.ready = new Promise((res) => { h.resolveReady = res; });
+    h.frame = document.createElement('iframe');
+    h.frame.title = 'Preview helper';
+    h.frame.tabIndex = -1;
+    h.frame.setAttribute('aria-hidden', 'true');
+    h.frame.style.cssText = 'position:fixed;left:-12000px;top:0;width:1100px;height:900px;border:0;visibility:hidden;';
+    h.frame.src = open.split('?')[0] + '?render';
+    document.body.appendChild(h.frame);
+    setTimeout(() => { if (!h.sheet) { h.failed = true; h.resolveReady(false); } }, READY_MS);
+    helpers[tool] = h;
+    return h;
+  }
+  addEventListener('message', (e) => {
+    const m = e.data;
+    if (!m || !m.tool || !helpers[m.tool] || e.source !== helpers[m.tool].frame.contentWindow) return;
+    const h = helpers[m.tool];
+    if (m.type === 'wt-render-ready' && !h.sheet) {
+      h.sheet = new CSSStyleSheet();
+      try { h.sheet.replaceSync(scopeCss(String(m.css || ''))); } catch { h.sheet = new CSSStyleSheet(); }
+      h.links = (m.links || []).filter((u) => /^https:\/\//.test(u));
+      // fonts only work from the page itself, so the tool's font links go in its head too
+      h.links.forEach((u) => {
+        if (![...document.querySelectorAll('link[rel="stylesheet"]')].some((l) => l.href === u)) {
+          const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = u; document.head.appendChild(l);
+        }
+      });
+      h.resolveReady(true);
+    } else if (m.type === 'wt-rendered') {
+      const list = h.waiting.get(m.id) || [];
+      h.waiting.delete(m.id);
+      list.forEach((res) => res(m));
+    }
+  });
+
+  // Strips anything that could run: the html came from the user's own work, but it is put
+  // into this page, so scripts, frames, event handlers and javascript: links don't survive.
+  function clean(html) {
+    const t = document.createElement('template');
+    t.innerHTML = html;
+    t.content.querySelectorAll('script,iframe,object,embed,link,meta,base,form,frame,frameset').forEach((n) => n.remove());
+    t.content.querySelectorAll('*').forEach((el) => {
+      [...el.attributes].forEach((a) => {
+        const n = a.name.toLowerCase();
+        if (n.startsWith('on') || (/^(href|src|xlink:href|action|formaction)$/.test(n) && /^\s*javascript:/i.test(a.value))) el.removeAttribute(a.name);
+      });
+    });
+    return t;
+  }
+
+  // Draws one item into a shadow root. Resolves to { width, height } of the drawn item
+  // (unscaled), or null if the tool couldn't be reached.
+  async function draw(host, tool, open, id, sig) {
+    const h = helper(tool, open);
+    if (!(await h.ready)) return null;
+    const key = tool + ':' + id;
+    let hit = cache.get(key);
+    if (!hit || hit.sig !== sig) {
+      const r = await new Promise((res) => {
+        const list = h.waiting.get(id);
+        if (list) { list.push(res); return; }
+        h.waiting.set(id, [res]);
+        h.frame.contentWindow.postMessage({ type: 'wt-render', id }, '*');
+      });
+      hit = { sig, r };
+      cache.set(key, hit);
+    }
+    const r = hit.r;
+    const root = host.shadowRoot || host.attachShadow({ mode: 'open' });
+    root.adoptedStyleSheets = [h.sheet, BASE];
+    root.innerHTML = '';
+    h.links.forEach((u) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = u; root.appendChild(l); });
+    const scale = document.createElement('div');
+    scale.className = 'wt-scale';
+    const body = document.createElement('div');
+    body.className = ('wt-body ' + (r.bodyClass || '')).trim();
+    const box = document.createElement('div');
+    if (r.cls) box.className = r.cls;
+    if (r.style) box.setAttribute('style', r.style);
+    box.appendChild(clean(r.html).content);
+    body.appendChild(box);
+    scale.appendChild(body);
+    scale.style.width = r.width ? r.width + 'px' : 'max-content';
+    root.appendChild(scale);
+    await new Promise((res) => requestAnimationFrame(res));
+    return { width: r.width || box.offsetWidth || scale.offsetWidth, height: scale.offsetHeight, scale };
+  }
+  return { draw };
+})();
+
+// ── Canvas: one frame per job; inside it a card for each item, placed where you put it ──
 const Canvas = (() => {
   const KEY = 'worktools.canvas';
-  const GRID = 20, GAP = 40, ROW_MAX = 1800, ZMIN = 0.2, ZMAX = 2;
+  const GRID = 20, CW = 340, PW = CW - 2, CAP = Math.round(PW * 1.414), WAIT_H = 160,
+    GAP = 24, FP = 20, TH = 40, FGAP = 80, ROW_MAX = 2600, ZMIN = 0.1, ZMAX = 4, ZPREVIEW = 0.3, ZFAR = 0.42;
+  const FOOT = 58 + CAP;               // the room a card is given when it is placed
   const viewport = $('cvViewport'), world = $('cvWorld');
-  let st = load(), cam = st.cam || { x: 40, y: 40, z: 1 }, frames = [], built = false, wantFit = !st.cam;
+  let st = load(), cam = st.cam || { x: 40, y: 40, z: 1 }, wantFit = !st.cam;
+  const groups = new Map(); // key -> group { key, job, local, label, tool, el, box, title, count, none, cards: Map }
+  let built = false;
 
   function load() {
-    try { const v = JSON.parse(localStorage.getItem(KEY) || '{}'); return { frames: v.frames || {}, cam: v.cam || null, off: v.off || {}, local: v.local !== false, empty: v.empty !== false }; }
-    catch { return { frames: {}, cam: null, off: {}, local: true, empty: true }; }
+    try {
+      const v = JSON.parse(localStorage.getItem(KEY) || '{}');
+      return { frames: v.v === 2 ? v.frames || {} : {}, cards: v.cards || {}, whole: v.whole || {}, cam: v.v === 2 ? v.cam || null : null,
+        off: v.off || {}, local: v.local !== false, empty: v.empty !== false, top: v.top || 0, v: 2 };
+    } catch { return { frames: {}, cards: {}, whole: {}, cam: null, off: {}, local: true, empty: true, v: 2 }; }
   }
   function saveSt() { st.cam = cam; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }
   const snap = (v) => Math.round(v / GRID) * GRID;
@@ -2439,161 +2637,279 @@ const Canvas = (() => {
     const d = new Date(t), now = new Date();
     return d.toLocaleDateString('en-GB', d.getFullYear() === now.getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
   };
+  const ok = (p) => p && Number.isFinite(p.x) && Number.isFinite(p.y);
 
-  // Every job and every tool's work, grouped into frames
+  // Every job and every tool's work, grouped by job (or by the tool's own project)
   function gather() {
-    const u = P.usage(), groups = new Map();
-    P.list().forEach((p) => groups.set('job:' + p.id, { key: 'job:' + p.id, job: p, cards: [] }));
+    const u = P.usage(), list = new Map();
+    P.list().forEach((p) => list.set('job:' + p.id, { key: 'job:' + p.id, job: p, items: [] }));
     Object.keys(u).sort().forEach((tool) => {
       const rec = u[tool];
       (rec.docs || []).forEach((d) => {
         let key;
         if (d.pid) {
           const r = P.resolve(d.pid);
-          key = r && groups.has('job:' + r) ? 'job:' + r : null;
+          key = r && list.has('job:' + r) ? 'job:' + r : null;
           if (!key) return;                       // a job that has been deleted
         } else {
           key = 'local:' + tool + ':' + d.local;
-          if (!groups.has(key)) groups.set(key, { key, local: d.local, tool, label: rec.label, cards: [] });
+          if (!list.has(key)) list.set(key, { key, local: d.local, tool, label: rec.label, items: [] });
         }
-        groups.get(key).cards.push({ tool, label: rec.label, open: rec.open, ...d });
+        list.get(key).items.push({ tool, label: rec.label, open: rec.open, ...d, ckey: tool + ':' + d.id });
       });
     });
     const order = { calcpad: 1, md_editor: 2, todo_list: 3 };
-    groups.forEach((g) => g.cards.sort((a, b) => (order[a.tool] || 9) - (order[b.tool] || 9) || (b.updated || 0) - (a.updated || 0)));
-    const list = [...groups.values()];
-    list.sort((a, b) => (a.job ? 0 : 1) - (b.job ? 0 : 1) || (a.job ? a.job.jobNo.localeCompare(b.job.jobNo) : (a.label + a.local).localeCompare(b.label + b.local)));
-    return { list, tools: Object.keys(u).sort((a, b) => (order[a] || 9) - (order[b] || 9)).map((k) => ({ key: k, label: u[k].label })) };
+    list.forEach((g) => g.items.sort((a, b) => (order[a.tool] || 9) - (order[b.tool] || 9) || (b.updated || 0) - (a.updated || 0)));
+    const sorted = [...list.values()].sort((a, b) => (a.job ? 0 : 1) - (b.job ? 0 : 1) ||
+      (a.job ? a.job.jobNo.localeCompare(b.job.jobNo) : (a.label + a.local).localeCompare(b.label + b.local)));
+    return { sorted, tools: Object.keys(u).sort((a, b) => (order[a] || 9) - (order[b] || 9)).map((k) => ({ key: k, label: u[k].label })) };
   }
 
-  function cardEl(c) {
+  // ── Building and updating the frames and cards (kept, not rebuilt, so previews stay) ──
+  function makeGroup(gd) {
+    const el = document.createElement('div');
+    el.className = 'cvg' + (gd.local ? ' local' : '');
+    const box = document.createElement('div'); box.className = 'cvg-box';
+    const title = document.createElement('div'); title.className = 'cvg-title'; title.title = 'Drag to move this job';
+    const none = document.createElement('div'); none.className = 'cvg-none';
+    none.textContent = 'Nothing here yet. Add this job in Calc pad, Markdown or Todo.';
+    el.append(box, title, none);
+    world.appendChild(el);
+    const g = { key: gd.key, el, box, title, none, cards: new Map() };
+    el.dataset.key = gd.key;
+    return g;
+  }
+  function makeCard(g, c) {
     const el = document.createElement('div');
     el.className = 'cvc';
     el.tabIndex = 0;
     el.setAttribute('role', 'link');
+    el.style.width = CW + 'px';
+    el.innerHTML =
+      '<div class="cvc-head"><div class="cvc-top"><span class="cvc-tool"><span class="dot"></span><span class="lbl"></span></span>' +
+      '<span class="cvc-when"></span><button type="button" class="cvc-whole" hidden></button></div>' +
+      '<div class="cvc-title"></div><div class="cvc-sub"></div></div>' +
+      '<div class="cvc-pv waiting" data-note="Preview appears as you come closer"><div class="pv-host"></div><div class="cvc-fade" hidden></div></div>' +
+      '<div class="cvc-far"></div>';
+    const card = { ckey: c.ckey, g, el, pv: el.querySelector('.cvc-pv'), host: el.querySelector('.pv-host'),
+      fade: el.querySelector('.cvc-fade'), wholeBtn: el.querySelector('.cvc-whole'), drawn: null, drawing: false, h: WAIT_H };
+    card.pv.style.height = WAIT_H + 'px';
+    el.addEventListener('click', (e) => {
+      if (moved) return;
+      if (e.target.closest('.cvc-whole')) { toggleWhole(card); return; }
+      openCard(card.c);
+    });
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); openCard(card.c); } });
+    g.el.appendChild(el);
+    return card;
+  }
+  function fillCard(card, c) {
+    card.c = c;
+    const el = card.el;
     el.style.setProperty('--tc', toolColour(c.tool));
     el.dataset.tool = c.tool;
+    el.querySelector('.lbl').textContent = c.label;
+    el.querySelector('.cvc-when').textContent = when(c.updated);
+    el.querySelector('.cvc-title').textContent = c.title;
+    const sub = el.querySelector('.cvc-sub');
+    sub.textContent = c.sub || '';
+    sub.classList.toggle('bad', c.tool === 'calcpad' && /fail|error/i.test(c.sub || ''));
+    el.querySelector('.cvc-far').textContent = c.title === 'Tasks' ? c.label + ' tasks' : c.title;
     el.dataset.text = (c.title + ' ' + (c.sub || '') + ' ' + (c.lines || []).join(' ')).toLowerCase();
-    const bad = /fail|error/i.test(c.sub || '') && c.tool === 'calcpad';
-    el.innerHTML =
-      '<div class="cvc-top"><span class="cvc-tool"><span class="dot"></span>' + esc(c.label) + '</span><span class="cvc-when">' + esc(when(c.updated)) + '</span></div>' +
-      '<div class="cvc-title">' + esc(c.title) + '</div>' +
-      (c.sub ? '<div class="cvc-sub' + (bad ? ' bad' : '') + '">' + esc(c.sub) + '</div>' : '') +
-      (c.lines && c.lines.length ? '<ul class="cvc-lines">' + c.lines.map((l) => '<li>' + esc(l) + '</li>').join('') + '</ul>' : '');
-    el.title = 'Open in ' + c.label;
+    el.title = 'Click to open in ' + c.label + ' · drag to move';
     el.setAttribute('aria-label', c.label + ': ' + c.title + (c.sub ? ', ' + c.sub : ''));
-    const go = () => openCard(c);
-    el.addEventListener('click', (e) => { if (!moved) go(); });
-    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
-    return el;
-  }
-  // Opens the item in its tool, reusing one tab per tool
-  function openCard(c) {
-    if (!c.open) { setStatus(c.label + ' can\u2019t open items from here yet'); return; }
-    window.open(c.open.replace('{id}', encodeURIComponent(c.id)), 'worktools-' + c.tool);
+    const sig = String(c.updated || '') + '|' + (c.rev || '') + '|' + c.title + '|' + (c.sub || '');
+    if (card.sig !== sig) { card.sig = sig; card.stale = true; }
   }
 
-  function frameEl(g) {
-    const el = document.createElement('div');
-    el.className = 'cvf' + (g.local ? ' local' : '');
-    el.dataset.key = g.key;
-    const head = document.createElement('div');
-    head.className = 'cvf-head';
-    head.title = 'Drag to move';
-    if (g.job) {
-      head.innerHTML = '<span class="cvf-no">' + esc(g.job.jobNo) + '</span><span class="cvf-name">' + esc(g.job.name) + '</span>' +
-        (g.job.client ? '<span class="cvf-client">' + esc(g.job.client) + '</span>' : '');
-      el.dataset.text = (g.job.jobNo + ' ' + g.job.name + ' ' + (g.job.client || '')).toLowerCase();
-    } else {
-      head.innerHTML = '<span class="cvf-name">' + esc(g.local) + '</span><span class="cvf-client">' + esc(g.label) + ' · no job number</span>';
-      el.dataset.text = (g.local + ' ' + g.label).toLowerCase();
-    }
-    const count = document.createElement('span');
-    count.className = 'cvf-count';
-    head.appendChild(count);
-    const body = document.createElement('div');
-    body.className = 'cvf-body';
-    el.append(head, body);
-    return { g, el, head, body, count };
-  }
-
-  // Draws the frames; keeps each frame's place, and finds places for new ones
   function build() {
-    const { list, tools } = gather();
-    // tool filter chips
+    const { sorted, tools } = gather();
     $('cvTools').innerHTML = tools.map((t) =>
-      '<button type="button" class="btn sm tool-chip" data-tool="' + esc(t.key) + '" aria-pressed="' + (st.off[t.key] ? 'false' : 'true') + '" style="--tc:' + toolColour(t.key) + '" title="Show or hide ' + esc(t.label) + '"><span class="dot"></span>' + esc(t.label) + '</button>').join(' ');
-    world.innerHTML = '';
-    frames = list.map(frameEl);
-    frames.forEach((f) => {
-      const shown = f.g.cards.filter((c) => !st.off[c.tool]);
-      f.shown = shown;
-      f.el.hidden = (f.g.local && (!st.local || !shown.length)) || (!f.g.local && !shown.length && !st.empty);
-      f.body.style.setProperty('--cols', Math.max(1, Math.min(3, shown.length)));
-      f.body.innerHTML = '';
-      if (shown.length) shown.forEach((c) => f.body.appendChild(cardEl(c)));
-      else f.body.innerHTML = '<div class="cvf-none">Nothing here yet. Add this job in Calc pad, Markdown or Todo.</div>';
-      const n = shown.length;
-      f.count.textContent = n ? n + (n === 1 ? ' item' : ' items') : '';
-      world.appendChild(f.el);
+      '<button type="button" class="btn sm tool-chip" data-tool="' + esc(t.key) + '" aria-pressed="' + (st.off[t.key] ? 'false' : 'true') +
+      '" style="--tc:' + toolColour(t.key) + '" title="Show or hide ' + esc(t.label) + '"><span class="dot"></span>' + esc(t.label) + '</button>').join(' ');
+    const seen = new Set();
+    sorted.forEach((gd) => {
+      seen.add(gd.key);
+      const g = groups.get(gd.key) || makeGroup(gd);
+      groups.set(gd.key, g);
+      g.job = gd.job; g.local = gd.local; g.label = gd.label; g.tool = gd.tool;
+      g.title.innerHTML = gd.job
+        ? '<span class="cvg-no">' + esc(gd.job.jobNo) + '</span><span class="cvg-name">' + esc(gd.job.name) + '</span>' +
+          (gd.job.client ? '<span class="cvg-client">' + esc(gd.job.client) + '</span>' : '') + '<span class="cvg-count"></span>'
+        : '<span class="cvg-name">' + esc(gd.local) + '</span><span class="cvg-client">' + esc(gd.label) + ' · no job number</span><span class="cvg-count"></span>';
+      g.el.dataset.text = (gd.job ? gd.job.jobNo + ' ' + gd.job.name + ' ' + (gd.job.client || '') : gd.local + ' ' + gd.label).toLowerCase();
+      const keep = new Set();
+      gd.items.forEach((c) => {
+        keep.add(c.ckey);
+        const card = g.cards.get(c.ckey) || makeCard(g, c);
+        g.cards.set(c.ckey, card);
+        fillCard(card, c);
+        card.el.hidden = !!st.off[c.tool];
+      });
+      g.cards.forEach((card, k) => { if (!keep.has(k)) { card.el.remove(); g.cards.delete(k); } });
+      // the card moved last draws on top
+      [...g.cards.values()].sort((a, b) => ((st.cards[a.ckey] || {}).z || 0) - ((st.cards[b.ckey] || {}).z || 0))
+        .forEach((card) => g.el.appendChild(card.el));
+      const shown = [...g.cards.values()].filter((c) => !c.el.hidden).length;
+      g.title.querySelector('.cvg-count').textContent = shown ? shown + (shown === 1 ? ' item' : ' items') : '';
+      g.none.hidden = shown > 0;
+      g.el.hidden = (g.local && (!st.local || !shown)) || (!g.local && !shown && !st.empty);
     });
-    place(false);
-    const visible = frames.filter((f) => !f.el.hidden);
-    const anyTool = Object.keys(P.usage()).length;
-    $('cvEmptyMsg').hidden = visible.length > 0;
-    $('cvEmptyMsg').textContent = anyTool
+    groups.forEach((g, k) => { if (!seen.has(k)) { g.el.remove(); groups.delete(k); } });
+    // keep the DOM in list order, so frames further down the list draw on top
+    sorted.forEach((gd) => world.appendChild(groups.get(gd.key).el));
+    placeAll(false);
+    const vis = [...groups.values()].filter((g) => !g.el.hidden);
+    $('cvEmptyMsg').hidden = vis.length > 0;
+    $('cvEmptyMsg').textContent = Object.keys(P.usage()).length
       ? 'Nothing to show. Add a job with New project, or turn the filters back on.'
       : 'Nothing here yet. Open Calc pad, Markdown or Todo once, so each can list its work here.';
     search();
     built = true;
     if (wantFit) { wantFit = false; fit(); } else applyCam();
-    const items = visible.reduce((a, f) => a + f.shown.length, 0);
-    setStatus(visible.filter((f) => f.g.job).length + ' jobs on the canvas · ' + items + (items === 1 ? ' item' : ' items'));
+    const items = vis.reduce((a, g) => a + [...g.cards.values()].filter((c) => !c.el.hidden).length, 0);
+    setStatus(vis.filter((g) => g.job).length + ' jobs on the canvas · ' + items + (items === 1 ? ' item' : ' items'));
+    schedulePreviews();
   }
-  // Frames with a saved place keep it; the rest are laid out in rows below them
-  function place(all) {
-    const vis = frames.filter((f) => !f.el.hidden);
-    let bottom = 0;
-    vis.forEach((f) => {
-      const p = !all && st.frames[f.g.key];
-      if (p) { f.x = p.x; f.y = p.y; bottom = Math.max(bottom, p.y + f.el.offsetHeight); }
+
+  // ── Places: cards inside their job, jobs on the canvas ──
+  // A card keeps the place you gave it; a new one joins a new row under the others.
+  function placeCards(g, all) {
+    const cards = [...g.cards.values()];
+    let bottom = -1;
+    if (!all) cards.forEach((c) => { const p = st.cards[c.ckey]; if (ok(p)) bottom = Math.max(bottom, p.y + FOOT); });
+    // a row is as tall as its tallest card: its drawn height once the preview is in
+    const height = (c) => (c.drawn ? c.el.offsetHeight : FOOT);
+    let x = 0, y = bottom < 0 ? 0 : snap(bottom + GAP), n = 0, rowH = 0;
+    cards.forEach((c) => {
+      if (!all && ok(st.cards[c.ckey])) return;
+      if (n === 3) { n = 0; x = 0; y = snap(y + rowH + GAP); rowH = 0; }
+      st.cards[c.ckey] = { x, y, z: (st.cards[c.ckey] || {}).z || 0 };
+      x = snap(x + CW + GAP); n++; rowH = Math.max(rowH, height(c));
     });
-    let x = 0, y = all ? 0 : (bottom ? snap(bottom + GAP) : 0), rowH = 0;
-    vis.forEach((f) => {
-      if (!all && st.frames[f.g.key]) return;
-      const w = f.el.offsetWidth, h = f.el.offsetHeight;
-      if (x > 0 && x + w > ROW_MAX) { x = 0; y = snap(y + rowH + GAP); rowH = 0; }
-      f.x = x; f.y = y;
-      st.frames[f.g.key] = { x, y };
-      x = snap(x + w + GAP); rowH = Math.max(rowH, h);
+    cards.forEach((c) => { const p = st.cards[c.ckey]; c.x = p.x; c.y = p.y; c.el.style.left = p.x + 'px'; c.el.style.top = p.y + 'px'; });
+  }
+  // A job's box wraps its cards as they are drawn; b is that box in the job's own coordinates
+  function layoutBox(g) {
+    const shown = [...g.cards.values()].filter((c) => !c.el.hidden);
+    let x0 = 0, y0 = 0, x1 = 300, y1 = 60;
+    if (shown.length) {
+      x0 = Infinity; y0 = Infinity; x1 = -Infinity; y1 = -Infinity;
+      shown.forEach((c) => {
+        x0 = Math.min(x0, c.x); y0 = Math.min(y0, c.y);
+        x1 = Math.max(x1, c.x + CW); y1 = Math.max(y1, c.y + c.el.offsetHeight);
+      });
+    }
+    g.b = { x0: x0 - FP, y0: y0 - FP - TH, x1: x1 + FP, y1: y1 + FP };
+    g.box.style.cssText = 'left:' + g.b.x0 + 'px;top:' + g.b.y0 + 'px;width:' + (g.b.x1 - g.b.x0) + 'px;height:' + (g.b.y1 - g.b.y0) + 'px';
+    g.title.style.cssText = 'left:' + g.b.x0 + 'px;top:' + g.b.y0 + 'px;width:' + (g.b.x1 - g.b.x0) + 'px';
+    g.none.style.cssText = 'left:' + x0 + 'px;top:' + y0 + 'px';
+  }
+  // The room a job takes before its previews are drawn, for laying jobs out
+  function footprint(g) {
+    let x1 = 300, y1 = 60;
+    g.cards.forEach((c) => { if (!c.el.hidden) { x1 = Math.max(x1, c.x + CW); y1 = Math.max(y1, c.y + FOOT); } });
+    return { w: x1 + 2 * FP, h: y1 + 2 * FP + TH };
+  }
+  function placeAll(all) {
+    if (all) { st.frames = {}; st.cards = {}; }
+    groups.forEach((g) => { placeCards(g, all); layoutBox(g); });
+    const vis = [...groups.values()].filter((g) => !g.el.hidden);
+    let bottom = -Infinity;
+    vis.forEach((g) => { const p = st.frames[g.key]; if (ok(p)) bottom = Math.max(bottom, p.y + g.b.y1); });
+    let x = 0, y = bottom === -Infinity ? 0 : snap(bottom + FGAP), rowH = 0;
+    vis.forEach((g) => {
+      if (!ok(st.frames[g.key])) {
+        const f = footprint(g);
+        if (x > 0 && x + f.w > ROW_MAX) { x = 0; y = snap(y + rowH + FGAP); rowH = 0; }
+        st.frames[g.key] = { x: x + FP, y: y + FP + TH };
+        x = snap(x + f.w + FGAP); rowH = Math.max(rowH, f.h);
+      }
+      const p = st.frames[g.key];
+      g.x = p.x; g.y = p.y;
+      g.el.style.left = p.x + 'px'; g.el.style.top = p.y + 'px';
     });
-    vis.forEach((f) => { f.el.style.left = f.x + 'px'; f.el.style.top = f.y + 'px'; });
     saveSt();
   }
 
-  // Search: matching frames and cards stand out, the rest fade
+  // ── Previews: drawn for cards on screen at a readable size, and redrawn when the item changes ──
+  let previewTimer = null;
+  function schedulePreviews() { clearTimeout(previewTimer); previewTimer = setTimeout(previews, 120); }
+  function previews() {
+    if (cam.z < ZPREVIEW) return;
+    const vw = viewport.clientWidth, vh = viewport.clientHeight, mx = vw * 0.5, my = vh * 0.5;
+    groups.forEach((g) => {
+      if (g.el.hidden) return;
+      g.cards.forEach((card) => {
+        if (card.el.hidden || card.drawing || (card.drawn && !card.stale)) return;
+        const sx = cam.x + (g.x + card.x) * cam.z, sy = cam.y + (g.y + card.y) * cam.z;
+        if (sx > vw + mx || sy > vh + my || sx + CW * cam.z < -mx || sy + card.el.offsetHeight * cam.z < -my) return;
+        drawCard(card);
+      });
+    });
+  }
+  async function drawCard(card) {
+    const c = card.c;
+    if (!c.open) { card.pv.dataset.note = c.label + ' can’t show previews yet'; return; }
+    card.drawing = true; card.stale = false;
+    card.pv.dataset.note = 'Drawing the preview…';
+    let res = null;
+    try { res = await Previews.draw(card.host, c.tool, c.open, c.id, card.sig); } catch { res = null; }
+    card.drawing = false;
+    if (!res) { card.pv.dataset.note = 'Preview unavailable: ' + c.label + ' didn’t answer'; return; }
+    card.drawn = res;
+    card.pv.classList.remove('waiting');
+    sizeCard(card);
+    if (card.stale) drawCard(card);          // it changed again while being drawn
+  }
+  function sizeCard(card) {
+    const r = card.drawn;
+    if (!r) return;
+    const s = PW / Math.max(1, r.width);
+    r.scale.style.transform = 'scale(' + s + ')';
+    const full = Math.ceil(r.height * s), whole = !!st.whole[card.ckey];
+    const h = whole ? full : Math.min(full, CAP);
+    card.pv.style.height = h + 'px';
+    card.fade.hidden = whole || full <= CAP;
+    card.wholeBtn.hidden = full <= CAP;
+    card.wholeBtn.textContent = whole ? 'First page' : 'Whole';
+    card.wholeBtn.title = whole ? 'Show only the first page' : 'Show all of it';
+    layoutBox(card.g);
+  }
+  function toggleWhole(card) {
+    if (st.whole[card.ckey]) delete st.whole[card.ckey]; else st.whole[card.ckey] = true;
+    saveSt(); sizeCard(card);
+  }
+  // Opens the item in its tool, reusing one tab per tool
+  function openCard(c) {
+    if (!c.open) { setStatus(c.label + ' can’t open items from here yet'); return; }
+    window.open(c.open.replace('{id}', encodeURIComponent(c.id)), 'worktools-' + c.tool);
+  }
+
+  // Search: matching jobs and cards stand out, the rest fade
   function search() {
     const q = $('cvQ').value.trim().toLowerCase();
-    frames.forEach((f) => {
-      const cards = [...f.body.querySelectorAll('.cvc')];
-      let hit = !q || f.el.dataset.text.includes(q);
-      cards.forEach((c) => {
-        const h = !!q && c.dataset.text.includes(q);
-        c.classList.toggle('hit', h);
+    groups.forEach((g) => {
+      let hit = !q || g.el.dataset.text.includes(q);
+      g.cards.forEach((c) => {
+        const h = !!q && c.el.dataset.text.includes(q);
+        c.el.classList.toggle('hit', h);
         if (h) hit = true;
       });
-      f.el.classList.toggle('dim', !hit);
+      g.el.classList.toggle('dim', !hit);
     });
   }
 
   // ── Camera ──
   function applyCam() {
     world.style.transform = 'translate(' + cam.x + 'px,' + cam.y + 'px) scale(' + cam.z + ')';
-    world.classList.toggle('cv-far', cam.z < 0.5);
-    let g = GRID * cam.z; while (g < 12) g *= 2;
-    viewport.style.backgroundSize = g + 'px ' + g + 'px';
+    world.classList.toggle('cv-far', cam.z < ZFAR);
+    world.style.setProperty('--iz', Math.min(4, 1 / cam.z).toFixed(3));
+    let gs = GRID * cam.z; while (gs < 12) gs *= 2;
+    viewport.style.backgroundSize = gs + 'px ' + gs + 'px';
     viewport.style.backgroundPosition = cam.x + 'px ' + cam.y + 'px';
     $('cvPct').textContent = Math.round(cam.z * 100) + '%';
+    schedulePreviews();
   }
   function zoomAt(cx, cy, z) {
     z = clamp(z, ZMIN, ZMAX);
@@ -2602,61 +2918,85 @@ const Canvas = (() => {
     applyCam(); saveSt();
   }
   const zoomBy = (f) => zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, cam.z * f);
-  function fit() {
-    const vis = frames.filter((f) => !f.el.hidden);
-    if (!vis.length) { cam = { x: 40, y: 40, z: 1 }; applyCam(); return; }
+  function bounds(list) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    vis.forEach((f) => { x0 = Math.min(x0, f.x); y0 = Math.min(y0, f.y); x1 = Math.max(x1, f.x + f.el.offsetWidth); y1 = Math.max(y1, f.y + f.el.offsetHeight); });
-    const pad = 40, vw = viewport.clientWidth, vh = viewport.clientHeight;
-    const z = clamp(Math.min((vw - 2 * pad) / (x1 - x0), (vh - 2 * pad) / (y1 - y0)), ZMIN, 1);
-    cam = { z, x: (vw - (x1 - x0) * z) / 2 - x0 * z, y: pad - y0 * z };
+    list.forEach((g) => { x0 = Math.min(x0, g.x + g.b.x0); y0 = Math.min(y0, g.y + g.b.y0); x1 = Math.max(x1, g.x + g.b.x1); y1 = Math.max(y1, g.y + g.b.y1); });
+    return { x0, y0, x1, y1 };
+  }
+  function show(list, zmax) {
+    if (!list.length) { cam = { x: 40, y: 40, z: 1 }; applyCam(); return; }
+    const b = bounds(list), pad = 40, vw = viewport.clientWidth, vh = viewport.clientHeight;
+    const z = clamp(Math.min((vw - 2 * pad) / (b.x1 - b.x0), (vh - 2 * pad) / (b.y1 - b.y0)), ZMIN, zmax);
+    cam = { z, x: (vw - (b.x1 - b.x0) * z) / 2 - b.x0 * z, y: pad - b.y0 * z };
     applyCam(); saveSt();
   }
+  const fit = () => show([...groups.values()].filter((g) => !g.el.hidden), 1);
 
-  // ── Pointer: pan the canvas, or move a frame by its title ──
+  // ── Pointer: pan the canvas, move a job by its title, or move a card ──
   let drag = null, moved = false;
   viewport.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
-    const head = e.target.closest('.cvf-head');
+    if (e.button !== 0 || e.target.closest('.cvc-whole')) return;
     moved = false;
-    if (head) {
-      const f = frames.find((x) => x.head === head);
-      drag = { kind: 'frame', f, sx: e.clientX, sy: e.clientY, x0: f.x, y0: f.y };
-      f.el.classList.add('dragging');
+    const title = e.target.closest('.cvg-title'), cardEl = e.target.closest('.cvc');
+    if (title) {
+      const g = groups.get(title.parentElement.dataset.key);
+      drag = { kind: 'group', g, x0: g.x, y0: g.y };
+    } else if (cardEl) {
+      const g = groups.get(cardEl.parentElement.dataset.key);
+      const card = [...g.cards.values()].find((c) => c.el === cardEl);
+      drag = { kind: 'card', g, card, x0: card.x, y0: card.y };
     } else {
-      drag = { kind: 'pan', sx: e.clientX, sy: e.clientY, x0: cam.x, y0: cam.y };
+      drag = { kind: 'pan', x0: cam.x, y0: cam.y };
     }
-    drag.pointer = e.pointerId;   // captured once it moves, so a plain click still reaches a card
+    drag.sx = e.clientX; drag.sy = e.clientY; drag.pointer = e.pointerId;   // captured once it moves, so a click still opens a card
   });
   viewport.addEventListener('pointermove', (e) => {
     if (!drag) return;
     const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
     if (!moved && Math.hypot(dx, dy) < 4) return;
-    if (!moved) { try { viewport.setPointerCapture(drag.pointer); } catch {} }
+    if (!moved) {
+      try { viewport.setPointerCapture(drag.pointer); } catch {}
+      if (drag.kind === 'group') drag.g.el.classList.add('dragging');
+      if (drag.kind === 'card') drag.card.el.classList.add('dragging');
+    }
     moved = true;
     if (drag.kind === 'pan') {
       viewport.classList.add('panning');
       cam.x = drag.x0 + dx; cam.y = drag.y0 + dy; applyCam();
+    } else if (drag.kind === 'group') {
+      const g = drag.g;
+      g.x = drag.x0 + dx / cam.z; g.y = drag.y0 + dy / cam.z;
+      g.el.style.left = g.x + 'px'; g.el.style.top = g.y + 'px';
     } else {
-      drag.f.x = drag.x0 + dx / cam.z; drag.f.y = drag.y0 + dy / cam.z;
-      drag.f.el.style.left = drag.f.x + 'px'; drag.f.el.style.top = drag.f.y + 'px';
+      const c = drag.card;
+      c.x = drag.x0 + dx / cam.z; c.y = drag.y0 + dy / cam.z;
+      c.el.style.left = c.x + 'px'; c.el.style.top = c.y + 'px';
+      layoutBox(drag.g);
     }
   });
   const endDrag = () => {
     if (!drag) return;
-    if (drag.kind === 'frame') {
-      const f = drag.f;
-      f.el.classList.remove('dragging');
-      if (moved) {
-        f.x = snap(f.x); f.y = snap(f.y);
-        f.el.style.left = f.x + 'px'; f.el.style.top = f.y + 'px';
-        st.frames[f.g.key] = { x: f.x, y: f.y };
-      }
+    if (moved && drag.kind === 'group') {
+      const g = drag.g;
+      g.x = snap(g.x); g.y = snap(g.y);
+      g.el.style.left = g.x + 'px'; g.el.style.top = g.y + 'px';
+      st.frames[g.key] = { x: g.x, y: g.y };
+      g.el.classList.remove('dragging');
+    } else if (moved && drag.kind === 'card') {
+      const c = drag.card;
+      c.x = snap(c.x); c.y = snap(c.y);
+      c.el.style.left = c.x + 'px'; c.el.style.top = c.y + 'px';
+      st.top = (st.top || 0) + 1;
+      st.cards[c.ckey] = { x: c.x, y: c.y, z: st.top };   // a card you move stays on top
+      c.el.classList.remove('dragging');
+      c.el.parentElement.appendChild(c.el);
+      layoutBox(drag.g);
     }
     viewport.classList.remove('panning');
     saveSt();
     drag = null;
     setTimeout(() => { moved = false; }, 0);
+    schedulePreviews();
   };
   viewport.addEventListener('pointerup', endDrag);
   viewport.addEventListener('pointercancel', endDrag);
@@ -2665,27 +3005,22 @@ const Canvas = (() => {
     const r = viewport.getBoundingClientRect();
     zoomAt(e.clientX - r.left, e.clientY - r.top, cam.z * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
   }, { passive: false });
+  addEventListener('resize', schedulePreviews);
 
   $('cvFit').addEventListener('click', fit);
   $('cvIn').addEventListener('click', () => zoomBy(1.25));
   $('cvOut').addEventListener('click', () => zoomBy(0.8));
   $('cvPct').addEventListener('click', () => zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 1));
-  $('cvTidy').addEventListener('click', () => { st.frames = {}; place(true); fit(); });
+  $('cvTidy').addEventListener('click', () => { placeAll(true); fit(); });
   $('cvQ').addEventListener('input', search);
   $('cvQ').addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
-    const hit = frames.find((f) => !f.el.hidden && !f.el.classList.contains('dim'));
-    if (!hit) return;
-    const vw = viewport.clientWidth, vh = viewport.clientHeight;
-    cam = { z: Math.max(cam.z, 0.8), x: 0, y: 0 };
-    cam.x = vw / 2 - (hit.x + hit.el.offsetWidth / 2) * cam.z;
-    cam.y = vh / 2 - (hit.y + hit.el.offsetHeight / 2) * cam.z;
-    applyCam(); saveSt();
+    const hit = [...groups.values()].find((g) => !g.el.hidden && !g.el.classList.contains('dim'));
+    if (hit) show([hit], 1);
   });
   $('cvTools').addEventListener('click', (e) => {
     const b = e.target.closest('[data-tool]'); if (!b) return;
-    st.off[b.dataset.tool] = !st.off[b.dataset.tool];
-    if (!st.off[b.dataset.tool]) delete st.off[b.dataset.tool];
+    if (st.off[b.dataset.tool]) delete st.off[b.dataset.tool]; else st.off[b.dataset.tool] = true;
     saveSt(); build();
   });
   $('cvLocal').checked = st.local;

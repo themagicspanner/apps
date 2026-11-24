@@ -88,6 +88,19 @@
    Keep this block byte-for-byte the same in every tool. */
 (function () {
   var PREFIX = 'worktools.project.', USAGE = 'worktools.usage.', EVT = 'worktools-projects';
+
+  /* ?render: the tool is projects.html's hidden helper, drawing previews of its items
+     for the canvas there. Storage writes are switched off in this window before the
+     tool's own code runs, so nothing the tool does on the way up (opening an item, an
+     edit lock, its layout, its usage report) can reach the real tool. */
+  var RENDER = /[?&]render(=|&|$)/.test(location.search) && window.parent !== window;
+  if (RENDER) {
+    try {
+      Storage.prototype.setItem = function () {};
+      Storage.prototype.removeItem = function () {};
+      Storage.prototype.clear = function () {};
+    } catch (e) {}
+  }
   var listeners = [];
 
   function readJSON(k) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
@@ -208,9 +221,11 @@
        unlinked: ['Project with no job number', …],
        open: 'calc_pad.html?doc={id}',          how to open one item
        docs: [{ id, title, sub, pid,            pid: the job, or
-                local, updated, lines }] })     local: the tool's own project name
+                local, updated, lines, rev }] })  local: the tool's own project name
      sub is one summary line, lines a few short lines (Todo's open tasks),
-     updated a time in ms. Keep entries short: everything shares one store. */
+     updated a time in ms, rev anything that changes when the item's preview
+     would (for items with no updated time). Keep entries short: everything
+     shares one store. */
   function setUsage(tool, u) {
     var docs = (u.docs || []).slice(0, 400).map(function (d) {
       var o = { id: String(d.id), title: clean(d.title).slice(0, 120) || 'Untitled' };
@@ -218,6 +233,7 @@
       if (d.pid) o.pid = String(d.pid); else o.local = clean(d.local).slice(0, 120) || 'No project';
       if (d.updated) o.updated = +d.updated || 0;
       if (d.lines && d.lines.length) o.lines = d.lines.slice(0, 6).map(function (l) { return clean(l).slice(0, 100); });
+      if (d.rev) o.rev = String(d.rev).slice(0, 40);
       return o;
     });
     var rec = { label: u.label || tool, noun: u.noun || ['item', 'items'], used: u.used || {}, unlinked: u.unlinked || [],
@@ -236,6 +252,34 @@
       }
     } catch (e) {}
     return out;
+  }
+
+  /* serveRenders('calcpad', function (id) { return { html, width, cls, style, bodyClass }; })
+     In ?render mode, answers the canvas's requests for previews: html is the item
+     drawn as the tool draws it, inside <div class="cls" style="style"> at width px
+     (or the content's own width). bodyClass: classes the tool's styles expect on
+     <body> for this item (the canvas puts them on a wrapper). It may return a
+     promise. The tool's styles go to the canvas once, when the helper is ready.
+     Returns false outside ?render. */
+  function serveRenders(tool, render) {
+    if (!RENDER) return false;
+    var css = '', links = [];
+    document.querySelectorAll('style').forEach(function (s) { css += s.textContent + '\n'; });
+    document.querySelectorAll('link[rel="stylesheet"][href]').forEach(function (l) { links.push(l.href); });
+    window.addEventListener('message', function (e) {
+      var m = e.data;
+      if (e.source !== window.parent || !m || m.type !== 'wt-render') return;
+      var reply = function (r) {
+        r = r || {};
+        window.parent.postMessage({ type: 'wt-rendered', tool: tool, id: m.id, seq: m.seq, html: String(r.html || ''),
+          width: +r.width || 0, cls: r.cls || '', style: r.style || '', bodyClass: r.bodyClass || '' }, '*');
+      };
+      Promise.resolve().then(function () { return render(m.id); }).then(reply, function () {
+        reply({ html: '<p>This item couldn\u2019t be drawn here. Open it to see why.</p>' });
+      });
+    });
+    window.parent.postMessage({ type: 'wt-render-ready', tool: tool, css: css, links: links }, '*');
+    return true;
   }
 
   function onChange(fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; }
@@ -427,6 +471,7 @@
     list: list, get: get, resolve: resolve, findByJobNo: findByJobNo, validate: validate,
     create: create, update: update, merge: merge, remove: remove, importProjects: importProjects,
     setUsage: setUsage, usage: usage, onChange: onChange, pick: pick,
+    renderMode: RENDER, serveRenders: serveRenders,
     all: all, isJobNo: function (s) { return /^\d{6}$/.test(jobNo(s)); }
   };
 })();
@@ -7185,7 +7230,7 @@ var FHSidebar = (function() {
 
   // Auto backup check: 3 seconds after boot so the UI has settled and any
   // first-time download prompt isn't competing with the initial paint.
-  setTimeout(_checkAutoBackup, 3000);
+  if (!window.WorkToolsProjects.renderMode) setTimeout(_checkAutoBackup, 3000);
 })();
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -8246,6 +8291,22 @@ setView('canvas');
   history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash);
   if (FHSidebar.docs.some(function (d) { return d.id === id; })) CanvasView.openForEdit(id);
 })();
+
+// The Projects page's preview helper (markdown_editor.html?render, in a hidden frame): draws a
+// document as the preview pane does, read straight from storage. It opens nothing and (the
+// projects block sees to it) can't write.
+window.WorkToolsProjects.serveRenders('md_editor', function (id) {
+  var rec = null;
+  try { rec = JSON.parse(localStorage.getItem('md_editor_d_' + id) || 'null'); } catch (e) {}
+  if (!rec) return { html: '<div id="preview"><p>This document is no longer in Markdown.</p></div>', width: 760 };
+  var box = document.createElement('div');
+  box.innerHTML = marked.parse(String((rec.data && rec.data.content) || ''));
+  if (typeof hljs !== 'undefined') box.querySelectorAll('pre code').forEach(function (b) { hljs.highlightElement(b); });
+  // the preview settings that hang off <body>
+  var bodyClass = ['heading-numbers', 'paragraph-numbers', 'full-width-tables']
+    .filter(function (c) { return document.body.classList.contains(c); }).join(' ');
+  return { html: '<div id="preview">' + box.innerHTML + '</div>', width: 760, bodyClass: bodyClass };
+});
 </script>
 </body>
 </html>

@@ -88,6 +88,19 @@
    Keep this block byte-for-byte the same in every tool. */
 (function () {
   var PREFIX = 'worktools.project.', USAGE = 'worktools.usage.', EVT = 'worktools-projects';
+
+  /* ?render: the tool is projects.html's hidden helper, drawing previews of its items
+     for the canvas there. Storage writes are switched off in this window before the
+     tool's own code runs, so nothing the tool does on the way up (opening an item, an
+     edit lock, its layout, its usage report) can reach the real tool. */
+  var RENDER = /[?&]render(=|&|$)/.test(location.search) && window.parent !== window;
+  if (RENDER) {
+    try {
+      Storage.prototype.setItem = function () {};
+      Storage.prototype.removeItem = function () {};
+      Storage.prototype.clear = function () {};
+    } catch (e) {}
+  }
   var listeners = [];
 
   function readJSON(k) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
@@ -208,9 +221,11 @@
        unlinked: ['Project with no job number', …],
        open: 'calc_pad.html?doc={id}',          how to open one item
        docs: [{ id, title, sub, pid,            pid: the job, or
-                local, updated, lines }] })     local: the tool's own project name
+                local, updated, lines, rev }] })  local: the tool's own project name
      sub is one summary line, lines a few short lines (Todo's open tasks),
-     updated a time in ms. Keep entries short: everything shares one store. */
+     updated a time in ms, rev anything that changes when the item's preview
+     would (for items with no updated time). Keep entries short: everything
+     shares one store. */
   function setUsage(tool, u) {
     var docs = (u.docs || []).slice(0, 400).map(function (d) {
       var o = { id: String(d.id), title: clean(d.title).slice(0, 120) || 'Untitled' };
@@ -218,6 +233,7 @@
       if (d.pid) o.pid = String(d.pid); else o.local = clean(d.local).slice(0, 120) || 'No project';
       if (d.updated) o.updated = +d.updated || 0;
       if (d.lines && d.lines.length) o.lines = d.lines.slice(0, 6).map(function (l) { return clean(l).slice(0, 100); });
+      if (d.rev) o.rev = String(d.rev).slice(0, 40);
       return o;
     });
     var rec = { label: u.label || tool, noun: u.noun || ['item', 'items'], used: u.used || {}, unlinked: u.unlinked || [],
@@ -236,6 +252,34 @@
       }
     } catch (e) {}
     return out;
+  }
+
+  /* serveRenders('calcpad', function (id) { return { html, width, cls, style, bodyClass }; })
+     In ?render mode, answers the canvas's requests for previews: html is the item
+     drawn as the tool draws it, inside <div class="cls" style="style"> at width px
+     (or the content's own width). bodyClass: classes the tool's styles expect on
+     <body> for this item (the canvas puts them on a wrapper). It may return a
+     promise. The tool's styles go to the canvas once, when the helper is ready.
+     Returns false outside ?render. */
+  function serveRenders(tool, render) {
+    if (!RENDER) return false;
+    var css = '', links = [];
+    document.querySelectorAll('style').forEach(function (s) { css += s.textContent + '\n'; });
+    document.querySelectorAll('link[rel="stylesheet"][href]').forEach(function (l) { links.push(l.href); });
+    window.addEventListener('message', function (e) {
+      var m = e.data;
+      if (e.source !== window.parent || !m || m.type !== 'wt-render') return;
+      var reply = function (r) {
+        r = r || {};
+        window.parent.postMessage({ type: 'wt-rendered', tool: tool, id: m.id, seq: m.seq, html: String(r.html || ''),
+          width: +r.width || 0, cls: r.cls || '', style: r.style || '', bodyClass: r.bodyClass || '' }, '*');
+      };
+      Promise.resolve().then(function () { return render(m.id); }).then(reply, function () {
+        reply({ html: '<p>This item couldn\u2019t be drawn here. Open it to see why.</p>' });
+      });
+    });
+    window.parent.postMessage({ type: 'wt-render-ready', tool: tool, css: css, links: links }, '*');
+    return true;
   }
 
   function onChange(fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; }
@@ -427,6 +471,7 @@
     list: list, get: get, resolve: resolve, findByJobNo: findByJobNo, validate: validate,
     create: create, update: update, merge: merge, remove: remove, importProjects: importProjects,
     setUsage: setUsage, usage: usage, onChange: onChange, pick: pick,
+    renderMode: RENDER, serveRenders: serveRenders,
     all: all, isJobNo: function (s) { return /^\d{6}$/.test(jobNo(s)); }
   };
 })();
@@ -9209,6 +9254,47 @@ function sheetFor(text) {
   }
 }
 
+// The Projects page's preview helper (calc_pad.html?render, in a hidden frame): draws a calc's
+// sheet on request, as the canvas here does, and does nothing else. It reads the calc straight
+// from storage, opens nothing, takes no edit lock, and (the projects block sees to it) can't
+// write. Pictures go inline, since the page asking can't see this window's blob: links.
+function startRenderService() {
+  const IMG = /^\s*image\s+(img-[a-z0-9]+)/gm;
+  window.WorkToolsProjects.serveRenders('calcpad', async id => {
+    let rec = null;
+    try {
+      rec = JSON.parse(localStorage.getItem('calcpad_d_' + id) || 'null');
+    } catch {}
+    if (!rec) return { html: '<p class="cv-broken">This calc is no longer in Calc pad.</p>' };
+    const text = rec.data?.text || '';
+    const ids = [...new Set([...text.matchAll(IMG)].map(m => m[1]))];
+    await Promise.all(
+      ids
+        .filter(i => !images.has(i))
+        .map(i =>
+          imgTx('readonly', st => st.get(i)).then(r => {
+            const c = r && r !== true ? cleanImage(r) : null;
+            if (c) rememberImage(c);
+            else images.set(i, { missing: true });
+          })
+        )
+    );
+    const sh = sheetFor(text);
+    let html = sh.html;
+    ids.forEach(i => {
+      const p = images.get(i);
+      if (p && p.url) html = html.split(p.url).join(p.data);
+    });
+    const ps = sh.ps,
+      printable = ps.widthMm - ps.margins[3] - ps.margins[1];
+    return {
+      html,
+      cls: 'paper cv-paper',
+      style: `width:${((54 * printable) / 186).toFixed(2)}rem;max-width:none;font-size:${(15.5 * ps.text).toFixed(2)}px`
+    };
+  });
+}
+
 // Puts the sheet on the page, replacing only the rows whose HTML changed since the last
 // render. Typing in one line then touches one row instead of rebuilding thousands, which
 // is what keeps a long calc responsive. Rows that fitTables() has already split keep
@@ -15825,8 +15911,10 @@ const CanvasView = (() => {
   };
 })();
 
-// A live sheet starts from its built-in calc; otherwise the sidebar is connected to the editor.
+// A live sheet starts from its built-in calc; as the Projects page's preview helper (?render)
+// Calc pad only draws sheets; otherwise the sidebar is connected to the editor.
 if (LIVE) startLive();
+else if (window.WorkToolsProjects.renderMode) startRenderService();
 else FHSidebar.init({
   storageKey: 'calcpad',
   toolName: 'Calc pad',
@@ -15899,7 +15987,7 @@ else FHSidebar.init({
     return `@project ${p?.name || ''}\n@title \n${job}@calc \n@by \n@checked\n@date ${new Date().toLocaleDateString('en-GB')}\n@rev P01\n\n# `;
   }
 });
-if (!LIVE) CanvasView.start();
+if (!LIVE && !window.WorkToolsProjects.renderMode) CanvasView.start();
 $('#btnTakeOver').addEventListener('click', () => FHSidebar.takeOver());
 main.addEventListener('pointerdown', () => {
   if (narrow() && !$('#shell').classList.contains('collapsed')) $('#btnSide').click();
@@ -15941,12 +16029,12 @@ $('#backupIn').addEventListener('change', async e => {
 
 // Save and release the edit lock when the window closes or is hidden.
 window.addEventListener('pagehide', () => {
-  if (LIVE) return;
+  if (LIVE || window.WorkToolsProjects.renderMode) return;
   saveNow();
   FHSidebar.release();
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') saveNow();
+  if (document.visibilityState === 'hidden' && !window.WorkToolsProjects.renderMode) saveNow();
 });
 if (document.fonts && document.fonts.ready)
   document.fonts.ready.then(() => {
