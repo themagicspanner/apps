@@ -6298,15 +6298,14 @@ var FHSidebar = (function() {
   // edited only on projects.html.
   var WTP = window.WorkToolsProjects;
   function isLinked(p) { return !!(p && p.pid); }
-  function _nameKey(n) { return String(n || '').trim().toLowerCase(); }
   // The shared project for a job number, added to the list if it isn't there
   function _jobFor(no, name) {
     var sh = WTP.findByJobNo(no);
     if (!sh) { try { sh = WTP.create({ jobNo: no, name: name || 'Project ' + no }); } catch (e) { sh = null; } }
     return sh;
   }
-  // Links projects seen for the first time (by exact name), follows renames and
-  // merges, and folds two projects that now point at the same job into one.
+  // Follows renames and merges of linked jobs. Projects are never linked by name
+  // or folded together here: linking is always the user's choice.
   function syncShared() {
     projects.slice().forEach(function(p) {
       var sh = null;
@@ -6314,8 +6313,6 @@ var FHSidebar = (function() {
         var r = WTP.resolve(p.pid);
         sh = r ? WTP.get(r) : null;
         if (!sh && WTP.isJobNo(p.jobNo)) sh = _jobFor(p.jobNo, p.name);   // from a backup made elsewhere
-      } else if (!p.linkChecked) {
-        sh = WTP.list().find(function(x){ return _nameKey(x.name) === _nameKey(p.name); }) || null;
       }
       var want = sh ? { pid: sh.id, jobNo: sh.jobNo, name: sh.name } : null;
       if (want ? (p.pid !== want.pid || p.jobNo !== want.jobNo || p.name !== want.name) : !p.linkChecked) {
@@ -6325,18 +6322,6 @@ var FHSidebar = (function() {
           return cur;
         });
       }
-    });
-    var first = {};
-    projects.slice().forEach(function(p) {
-      if (!p.pid) return;
-      var keep = first[p.pid];
-      if (!keep) { first[p.pid] = p; return; }
-      docs.filter(function(d){ return d.projectId === p.id; }).forEach(function(d) {
-        updateDoc(d.id, function(cur) { cur.projectId = keep.id; return cur; });
-      });
-      _removeProjectRecord(p.id);
-      projects = projects.filter(function(x){ return x.id !== p.id; });
-      if (activeProjectId === p.id) { activeProjectId = keep.id; _saveWin(); }
     });
   }
   // Tells the Projects page which jobs this tool uses, and which projects have no job
@@ -6386,6 +6371,9 @@ var FHSidebar = (function() {
       if (!r || r.local) return null;
       var sh = WTP.get(r.id);
       if (!sh) return null;
+      var other = projects.find(function(x){ return x.id !== id && isLinked(x) && WTP.resolve(x.pid) === sh.id; });
+      if (other && !confirm('\u201c' + other.name + '\u201d is already linked to job ' + sh.jobNo +
+          '. Link \u201c' + p.name + '\u201d to it as well? The two projects stay separate.')) return null;
       updateProject(id, function(cur) { cur.pid = sh.id; cur.jobNo = sh.jobNo; cur.name = sh.name; cur.linkChecked = true; return cur; });
       renderProjectList();
       if (activeProjectId) renderDocList();
@@ -6712,6 +6700,9 @@ var FHSidebar = (function() {
     }
     var projId = Date.now().toString() + '-' + Math.random().toString(36).slice(2,7);
     var newProj = { id: projId, name: name };
+    envelope.documents.forEach(function(d, i){
+      if (!d || typeof d.name !== 'string' || typeof d.content !== 'string') throw new Error('Document ' + (i+1) + ' is malformed');
+    });
     // A project exported from a job goes back to that job (added to the shared list if new here)
     var jobNo = String(envelope.project.jobNo || '').replace(/\s+/g, '');
     if (WTP.isJobNo(jobNo)) {
@@ -7361,6 +7352,7 @@ var FHSidebar = (function() {
       var r = updateDoc(id, function(cur) {
         cur.projectId = projectId;
         if (canvas) cur.canvas = { x: Math.round(canvas.x), y: Math.round(canvas.y), w: Math.round(canvas.w) };
+        else delete cur.canvas;   // no place given: it joins the end of the new project's row
         return cur;
       });
       if (r && activeDocId === id) { activeProjectId = projectId; _saveWin(); }
@@ -7733,8 +7725,8 @@ var CanvasView = (function () {
     if (!FHSidebar.docs.some(function (d) { return d.id === id; })) return;
     var active = FHSidebar.getActiveDoc();
     if (!active || active.id !== id) FHSidebar.openDoc(id);
-    setView(lastEditView);
-    if (currentView !== 'read') editor.focus();
+    setView(lastEditView === 'editor' ? 'editor' : 'split');
+    editor.focus();
   }
   function onViewChange(view, was) {
     if (view === 'canvas') {
@@ -7807,10 +7799,22 @@ var CanvasView = (function () {
   function cardItems(id) {
     return [
       ['Edit', function () { edit(id); }],
-      ['Rename\u2026', function () { FHSidebar.renameDoc(id); }],
+      ['Rename\u2026', function () { FHSidebar.renameDoc(id); }]
+    ].concat(FHSidebar.projects.length > 1 ? [['Move to project\u2026', function () { moveMenu(id); }]] : []).concat([
       null,
       ['Delete\u2026', function () { FHSidebar.deleteDoc(id); }]
-    ];
+    ]);
+  }
+  // The other projects, to move a document into (the document goes to the end of its row there)
+  function moveMenu(id) {
+    var d = FHSidebar.docs.find(function (x) { return x.id === id; });
+    var anchor = pane.querySelector('.wtc-card[data-id="' + id + '"] .wtc-menu-btn');
+    if (!d || !anchor) return;
+    openMenu(anchor, FHSidebar.projects.filter(function (p) { return p.id !== d.projectId; }).map(function (p) {
+      return [(p.jobNo ? p.jobNo + ' ' : '') + p.name, function () {
+        if (FHSidebar.moveDoc(id, p.id, null)) showToast('\u2713 Moved \u201c' + d.name + '\u201d to ' + p.name);
+      }];
+    }));
   }
   projMenuBtn.addEventListener('click', function () {
     if (shownPid) openMenu(projMenuBtn, projectItems(shownPid, projMenuBtn));
@@ -8092,8 +8096,9 @@ setView('canvas');
   if (id && FHSidebar.docs.some(function (d) { return d.id === id; })) { CanvasView.openForEdit(id); return; }
   if (job) {
     var WTP = window.WorkToolsProjects, r = WTP.resolve(job);
-    var p = FHSidebar.projects.find(function (x) { return x.pid && WTP.resolve(x.pid) === r; });
+    var p = r ? FHSidebar.projects.find(function (x) { return x.pid && WTP.resolve(x.pid) === r; }) : null;
     if (p) FHSidebar.showProject(p.id);
+    else showToast(r ? 'That job has no documents in Markdown yet' : 'That job is no longer on the Projects page');
   }
 })();
 </script>
