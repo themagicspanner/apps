@@ -1564,7 +1564,7 @@ kbd {
 
 html, body { height: 100%; }
 .app { height: 100vh; min-height: 0; }
-.body { overflow: hidden; }
+.body { flex-wrap: nowrap; overflow: hidden; }   /* nowrap: the list scrolls inside the window */
 .main { overflow: auto; }
 .page { width: 100%; max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--sp-frame-gap); }
 
@@ -1620,6 +1620,7 @@ html, body { height: 100%; }
 .tool-chip[aria-pressed="false"] { opacity: .55; }
 .tool-chip[aria-pressed="false"] .dot { background: transparent; box-shadow: inset 0 0 0 1.5px var(--tc); }
 .cv-zoom { min-width: 52px; }
+#cvPages button { min-height: 26px; padding: 2px 10px; font-size: var(--sp-size-small); }
 .cv-viewport {
   position: relative; flex: 1; min-height: 0; overflow: hidden; cursor: grab; touch-action: none;
   user-select: none; -webkit-user-select: none;   /* dragging pans and moves, it never selects text */
@@ -1654,8 +1655,11 @@ html, body { height: 100%; }
 /* zoomed far out the title grows and sits above the box, so the job can still be read */
 .cv-far .cvg-title {
   font-size: calc(var(--sp-size) * var(--iz)); height: auto; padding: 0 2px calc(6px * var(--iz));
-  transform: translateY(-100%); overflow: visible;
+  transform: translateY(-100%); overflow: hidden;
 }
+.cv-far .cvg-name { min-width: 0; }
+.cv-far .cvg-client, .cv-far .cvg-count { display: none; }
+.cv-far .cvg.local .cvg-client { display: none; }
 .cv-far .cvg-no, .cv-far .cvg-client, .cv-far .cvg-count { font-size: calc(var(--sp-size-small) * var(--iz)); }
 
 /* A card: the tool, the item's name, and a live preview drawn by the tool itself */
@@ -1691,11 +1695,12 @@ html, body { height: 100%; }
 .pv-host { display: block; pointer-events: none; }
 .cvc-fade { position: absolute; left: 0; right: 0; bottom: 0; height: 36px; background: linear-gradient(rgba(255,255,255,0), #ffffff); pointer-events: none; }
 .cvc-fade[hidden] { display: none; }
-/* zoomed far out, a card is its name in big type */
+/* zoomed far out, a card is its name in big type over a faint view of the pages */
 .cvc-far { display: none; }
 .cv-far .cvc-far {
-  display: flex; position: absolute; inset: 0; align-items: center; justify-content: center; text-align: center;
-  padding: 16px; background: var(--sp-well); font-weight: 600; color: var(--sp-text);
+  display: flex; position: absolute; inset: 0; align-items: flex-start; justify-content: center; text-align: center;
+  padding: 16px; font-weight: 600; color: var(--sp-text);
+  background: linear-gradient(var(--sp-well) 0, color-mix(in srgb, var(--sp-well) 82%, transparent) calc(60px * var(--iz)), color-mix(in srgb, var(--sp-well) 35%, transparent));
   font-size: calc(var(--sp-size) * var(--iz)); line-height: 1.25; overflow: hidden;
 }
 
@@ -2193,6 +2198,10 @@ html, body { height: 100%; }
           <label class="check"><input type="checkbox" id="cvLocal" checked> Work with no job</label>
           <label class="check"><input type="checkbox" id="cvEmpty" checked> Empty jobs</label>
           <span class="spacer"></span>
+          <div class="seg" role="group" aria-label="How much of each item to show" id="cvPages">
+            <button type="button" data-pages="first" title="Show the first page of every item">First page</button>
+            <button type="button" data-pages="whole" title="Show every item in full">Whole</button>
+          </div>
           <button class="btn sm" type="button" id="cvTidy" title="Lay every frame out again">Tidy</button>
           <button class="btn sm" type="button" id="cvFit" title="Show everything">Fit</button>
           <button class="btn sm" type="button" id="cvOut" aria-label="Zoom out" title="Zoom out">−</button>
@@ -2626,7 +2635,7 @@ const Canvas = (() => {
     try {
       const v = JSON.parse(localStorage.getItem(KEY) || '{}');
       return { frames: v.v === 2 ? v.frames || {} : {}, cards: v.cards || {}, whole: v.whole || {}, cam: v.v === 2 ? v.cam || null : null,
-        off: v.off || {}, local: v.local !== false, empty: v.empty !== false, top: v.top || 0, v: 2 };
+        off: v.off || {}, local: v.local !== false, empty: v.empty !== false, top: v.top || 0, wholeAll: !!v.wholeAll, v: 2 };
     } catch { return { frames: {}, cards: {}, whole: {}, cam: null, off: {}, local: true, empty: true, v: 2 }; }
   }
   function saveSt() { st.cam = cam; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }
@@ -2768,9 +2777,13 @@ const Canvas = (() => {
     search();
     built = true;
     if (wantFit) { wantFit = false; fit(); } else applyCam();
+    status();
+    schedulePreviews();
+  }
+  function status() {
+    const vis = [...groups.values()].filter((g) => !g.el.hidden);
     const items = vis.reduce((a, g) => a + [...g.cards.values()].filter((c) => !c.el.hidden).length, 0);
     setStatus(vis.filter((g) => g.job).length + ' jobs on the canvas · ' + items + (items === 1 ? ' item' : ' items'));
-    schedulePreviews();
   }
 
   // ── Places: cards inside their job, jobs on the canvas ──
@@ -2809,7 +2822,7 @@ const Canvas = (() => {
   // The room a job takes before its previews are drawn, for laying jobs out
   function footprint(g) {
     let x1 = 300, y1 = 60;
-    g.cards.forEach((c) => { if (!c.el.hidden) { x1 = Math.max(x1, c.x + CW); y1 = Math.max(y1, c.y + FOOT); } });
+    g.cards.forEach((c) => { if (!c.el.hidden) { x1 = Math.max(x1, c.x + CW); y1 = Math.max(y1, c.y + (c.drawn ? c.el.offsetHeight : FOOT)); } });
     return { w: x1 + 2 * FP, h: y1 + 2 * FP + TH };
   }
   function placeAll(all) {
@@ -2849,7 +2862,11 @@ const Canvas = (() => {
       });
     });
   }
-  async function drawCard(card) {
+  function drawCard(card) {
+    if (!card.drawP) card.drawP = drawing(card).finally(() => { card.drawP = null; });
+    return card.drawP;
+  }
+  async function drawing(card) {
     const c = card.c;
     if (!c.open) { card.pv.dataset.note = c.label + ' can’t show previews yet'; return; }
     card.drawing = true; card.stale = false;
@@ -2861,14 +2878,22 @@ const Canvas = (() => {
     card.drawn = res;
     card.pv.classList.remove('waiting');
     sizeCard(card);
-    if (card.stale) drawCard(card);          // it changed again while being drawn
+    if (card.stale) return drawing(card);     // it changed again while being drawn
+  }
+  // Draws every preview not yet drawn (or out of date) among the shown cards, wherever they are
+  async function drawAll() {
+    const todo = [];
+    groups.forEach((g) => { if (!g.el.hidden) g.cards.forEach((c) => { if (!c.el.hidden && (!c.drawn || c.stale || c.drawP)) todo.push(c); }); });
+    if (!todo.length) return;
+    setStatus('Drawing ' + todo.length + (todo.length === 1 ? ' preview' : ' previews') + '…');
+    await Promise.all(todo.map(drawCard));
   }
   function sizeCard(card) {
     const r = card.drawn;
     if (!r) return;
     const s = PW / Math.max(1, r.width);
     r.scale.style.transform = 'scale(' + s + ')';
-    const full = Math.ceil(r.height * s), whole = !!st.whole[card.ckey];
+    const full = Math.ceil(r.height * s), whole = isWhole(card);
     const h = whole ? full : Math.min(full, CAP);
     card.pv.style.height = h + 'px';
     card.fade.hidden = whole || full <= CAP;
@@ -2876,7 +2901,61 @@ const Canvas = (() => {
     card.wholeBtn.textContent = whole ? 'First page' : 'Whole';
     card.wholeBtn.title = whole ? 'Show only the first page' : 'Show all of it';
     layoutBox(card.g);
+    scheduleSettle();
   }
+  // When cards grow (a preview drawn in full, or Whole), whatever they now overlap is moved
+  // down just enough, inside each job and between jobs. Nothing moves up: Tidy closes gaps.
+  let settleTimer = null;
+  function scheduleSettle() { clearTimeout(settleTimer); settleTimer = setTimeout(settle, 60); }
+  const overlapX = (a0, a1, b0, b1) => a0 < b1 && b0 < a1;
+  function settle() {
+    let changed = false;
+    groups.forEach((g) => {
+      const cs = [...g.cards.values()].filter((c) => !c.el.hidden).sort((a, b) => a.y - b.y || a.x - b.x);
+      cs.forEach((c, i) => {
+        for (let j = 0; j < i; j++) {
+          const o = cs[j], ob = o.y + o.el.offsetHeight;
+          if (overlapX(c.x, c.x + CW, o.x, o.x + CW) && c.y < ob + GAP && c.y + c.el.offsetHeight > o.y) {
+            c.y = snap(ob + GAP + GRID / 2);
+            c.el.style.top = c.y + 'px';
+            st.cards[c.ckey] = { ...(st.cards[c.ckey] || {}), x: c.x, y: c.y };
+            changed = true;
+          }
+        }
+      });
+      layoutBox(g);
+    });
+    const gs = [...groups.values()].filter((g) => !g.el.hidden).sort((a, b) => (a.y + a.b.y0) - (b.y + b.b.y0) || a.x - b.x);
+    gs.forEach((g, i) => {
+      for (let j = 0; j < i; j++) {
+        const o = gs[j], ob = o.y + o.b.y1;
+        if (overlapX(g.x + g.b.x0, g.x + g.b.x1, o.x + o.b.x0, o.x + o.b.x1) && g.y + g.b.y0 < ob + FGAP / 2 && g.y + g.b.y1 > o.y + o.b.y0) {
+          g.y = snap(ob + FGAP - g.b.y0);
+          g.el.style.top = g.y + 'px';
+          st.frames[g.key] = { x: g.x, y: g.y };
+          changed = true;
+        }
+      }
+    });
+    if (changed) saveSt();
+  }
+  // The global page view: every card to its first page or in full
+  async function setPages(whole) {
+    st.wholeAll = whole; st.whole = {};
+    saveSt(); markPages();
+    await drawAll();
+    groups.forEach((g) => g.cards.forEach((c) => sizeCard(c)));
+    settle();
+    status();
+  }
+  function markPages() {
+    document.querySelectorAll('#cvPages button').forEach((b) => {
+      const on = (b.dataset.pages === 'whole') === !!st.wholeAll;
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  // The page view for every card, and each card's own choice where it differs
+  const isWhole = (card) => st.wholeAll !== !!st.whole[card.ckey];
   function toggleWhole(card) {
     if (st.whole[card.ckey]) delete st.whole[card.ckey]; else st.whole[card.ckey] = true;
     saveSt(); sizeCard(card);
@@ -2931,7 +3010,13 @@ const Canvas = (() => {
     cam = { z, x: (vw - (b.x1 - b.x0) * z) / 2 - b.x0 * z, y: pad - b.y0 * z };
     applyCam(); saveSt();
   }
-  const fit = () => show([...groups.values()].filter((g) => !g.el.hidden), 1);
+  // Fit measures what is shown: previews not yet drawn are drawn first, at their page view
+  async function fit() {
+    await drawAll();
+    settle();
+    status();
+    show([...groups.values()].filter((g) => !g.el.hidden), 1);
+  }
 
   // ── Pointer: pan the canvas, move a job by its title, or move a card ──
   let drag = null, moved = false;
@@ -3018,7 +3103,9 @@ const Canvas = (() => {
   $('cvIn').addEventListener('click', () => zoomBy(1.25));
   $('cvOut').addEventListener('click', () => zoomBy(0.8));
   $('cvPct').addEventListener('click', () => zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 1));
-  $('cvTidy').addEventListener('click', () => { placeAll(true); fit(); });
+  $('cvTidy').addEventListener('click', async () => { await drawAll(); placeAll(true); groups.forEach(layoutBox); settle(); fit(); });
+  $('cvPages').addEventListener('click', (e) => { const b = e.target.closest('[data-pages]'); if (b) setPages(b.dataset.pages === 'whole'); });
+  markPages();
   $('cvQ').addEventListener('input', search);
   $('cvQ').addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
