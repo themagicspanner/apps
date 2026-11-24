@@ -448,8 +448,9 @@
    });
    A card's body is white paper; a tool whose cards follow the theme sets
    --wtc-paper on the host (the fade at a cut page uses it).
-   cv.show(project, items)   project: { id, name, find } or null (find: the find box's
-                             placeholder, if not "Find in this project"); items: [{ id, name, sub
+   cv.show(project, items)   project: { id, name, find, empty } or null (find: the find box's
+                             placeholder, if not "Find in this project"; empty: what to say
+                             when there are no items, if not the usual); items: [{ id, name, sub
                              (html), pos, rev, active, cls }]. Call whenever they change.
    cv.select(id) · cv.reveal(id) · cv.fit() · cv.toWorld(clientX, clientY)
    cv.redraw(id)             draw a card's body again (e.g. pictures arrived)
@@ -809,7 +810,7 @@
       // the card moved last draws on top
       order.slice().sort(function (a, b) { return (cards[a].z || 0) - (cards[b].z || 0); }).forEach(function (id) { world.appendChild(cards[id].el); });
       empty.hidden = !!items.length;
-      empty.textContent = !proj ? 'Choose a project in the sidebar.' : 'This project has no ' + noun[1] + ' yet.' + (o.addAt ? ' Double-click here to add one.' : '');
+      empty.textContent = !proj ? 'Choose a project in the sidebar.' : proj.empty || 'This project has no ' + noun[1] + ' yet.' + (o.addAt ? ' Double-click here to add one.' : '');
       findNow();
       if (changed) {
         var saved = key && cams[key];
@@ -2628,8 +2629,7 @@ button {
 }
 
 /* The project's footer buttons wrap when space runs out */
-.proj-delete-zone,
-.sub-proj-delete-zone { flex-wrap: wrap; }
+.proj-delete-zone { flex-wrap: wrap; }
 
 /* The list's title and filters wrap rather than running off the edge */
 .list-top,
@@ -3359,10 +3359,11 @@ button {
 .cv-add::placeholder { color: var(--sp-text-muted); opacity: 0.7; }
 .cv-add:focus { background: var(--sp-chrome); }
 
-/* Grouped view with the Tags toggle off: the headings already name the
-   project and phase, so those two chips are dropped from each row */
-#grouped-view.hide-tags .todo-proj-slot,
-#grouped-view.hide-tags .sub-proj-chip { display: none; }
+/* Grouped view: the headings already name the project and phase, so those two
+   chips are left off each row. They come back on the row the pointer (or the
+   keyboard) is on, as they are how a task is moved to another project or phase. */
+#grouped-view.hide-tags .todo-item-row:not(:hover):not(:focus-within) .todo-proj-slot,
+#grouped-view.hide-tags .todo-item-row:not(:hover):not(:focus-within) .sub-proj-chip { display: none; }
 
 /* Phases nested under a project group in the top-level grouped view */
 .phase-subgroup {
@@ -3390,8 +3391,7 @@ button {
   border-radius: 50%;
 }
 
-.proj-delete-zone,
-.sub-proj-delete-zone {
+.proj-delete-zone {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -3850,8 +3850,7 @@ button {
 :root[data-theme="github-dark"] .popover-section,
 :root[data-theme="github-dark"] .proj-popover-section,
 :root[data-theme="github-dark"] .phase-group-header,
-:root[data-theme="github-dark"] .proj-delete-zone,
-:root[data-theme="github-dark"] .sub-proj-delete-zone { box-shadow: none; }
+:root[data-theme="github-dark"] .proj-delete-zone { box-shadow: none; }
 
 /* Deadline chips: overdue / due today get GitHub's dark tints */
 :root[data-theme="github-dark"] .todo-item.overdue .deadline-chip {
@@ -3930,7 +3929,7 @@ button {
             </div>
             <div class="proj-popover-section" id="proj-num-section">
               <span class="popover-label">Job no.</span>
-              <input class="new-proj-input" id="proj-num-input" type="text" readonly tabindex="-1" autocomplete="off"/>
+              <input class="new-proj-input" id="proj-num-input" type="text" autocomplete="off"/>
             </div>
             <p class="proj-popover-note" id="proj-popover-note"></p>
             <div class="popover-actions">
@@ -4065,7 +4064,7 @@ const ICON_PERSON = svgIcon('<circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.
 // Single source of truth — bump this integer on each published build.
 // Written into the header and the document title at startup.
 // ─────────────────────────────────────────────────────────────────────────────
-const APP_VERSION = 7;
+const APP_VERSION = 8;
 
 
 
@@ -4085,12 +4084,9 @@ let groupByProject = localStorage.getItem('todo_group_by_project') === 'on'; // 
 const SPECIAL_PICKS = ['inbox', 'this-week', 'people'];
 let view     = 'list';      // 'list' | 'grouped' | 'canvas': set by render() from the sidebar
 let projectFilter = null;
-let subProjectFilter = null;
 let personFilter = null;     // null or a person name (matched case-insensitive)
 let projectsView = 'active'; // 'active' | 'all'
-let phasesView   = 'active'; // 'active' | 'all'
 let deleteConfirmPending = false;
-let deleteSubProjConfirmPending = false;
 let pendingDeleteId = null;
 const notesOpen = new Set(); // ids of tasks with notes panel open
 
@@ -4565,7 +4561,6 @@ function updateDeadline(id, deadline) {
 function setProjectFilter(id) {
   if (projectFilter === id) return;
   projectFilter = id;
-  subProjectFilter = null;
   render();
 }
 function addSubProject(projId, name) {
@@ -4580,8 +4575,6 @@ function deleteSubProject(projId, subId) {
   const p = projects.find(p => p.id === projId);
   if (p && p.subProjects) p.subProjects = p.subProjects.filter(s => s.id !== subId);
   items.forEach(i => { if (i.subProjectId === subId) i.subProjectId = null; });
-  if (subProjectFilter === subId) subProjectFilter = null;
-  deleteSubProjConfirmPending = false;
   save(); render();
 }
 function updateTaskSubProject(itemId, subId) {
@@ -4718,9 +4711,7 @@ function renderPhaseSelect(projId) {
     o.textContent = s.name;
     sel.appendChild(o);
   });
-  // pre-select active phase filter ('' = inbox)
-  if (subProjectFilter === '__inbox__' || !subProjectFilter) sel.value = '';
-  else sel.value = subs.find(s => s.id === subProjectFilter) ? subProjectFilter : '';
+  sel.value = '';                     // no phase, until one is chosen
   section.style.display = '';
 }
 
@@ -5299,6 +5290,7 @@ const CanvasView = (() => {
     const p = projects.find(x => x.id === projId);
     if (!p) return;
     if (!p.subProjects) p.subProjects = [];
+    const hadPhases = !!p.phasesEnabled;
     p.phasesEnabled = true;
     const sub = { id: uid(), name: 'New phase' };
     if (at) sub.canvas = { x: at.x, y: at.y, w: CARD_W };
@@ -5307,9 +5299,28 @@ const CanvasView = (() => {
     window.render();
     const hdr = cardHdr(projId, sub.id);
     if (!hdr) return;
-    cv.select(projId + '|' + sub.id);
-    cv.reveal(projId + '|' + sub.id);
-    openSubProjEditPopover(projId, sub.id, hdr);
+    const key = projId + '|' + sub.id;
+    cv.select(key);
+    cv.reveal(key);
+    // Given up before it was named (Esc, Cancel, or a click somewhere else): the
+    // phase goes away again and the project is as it was, so a stray double-click
+    // changes nothing. Going straight to the new card to use it keeps it.
+    const giveUp = target => {
+      const card = cardEl(key);
+      if (target && card && card.contains(target)) return;
+      const q = projects.find(x => x.id === projId);
+      if (!q || items.some(i => i.subProjectId === sub.id)) return;
+      q.subProjects = (q.subProjects || []).filter(x => x.id !== sub.id);
+      q.phasesEnabled = hadPhases;
+      save();
+      window.render();
+    };
+    // The name box is placed by the card, so it waits for the canvas to finish
+    // bringing a card that was out of sight into view
+    setTimeout(() => {
+      const h = cardHdr(projId, sub.id);
+      if (h) openSubProjEditPopover(projId, sub.id, h, giveUp);
+    }, 300);
   }
 
   function init() {
@@ -5385,7 +5396,7 @@ const CanvasView = (() => {
     cards = peopleMode ? buildPeopleCards(vis) : shownProj ? buildCards(vis, shownProj) : [];
     byKey = new Map(cards.map(c => [c.key, c]));
     drawRev++;                                    // every card is drawn again, as the tasks may have changed
-    const shown = peopleMode ? { id: '*people', name: 'People', find: 'Find a person or task' } : shownProj ? { id: shownProj.id, name: shownProj.name } : null;
+    const shown = peopleMode ? { id: '*people', name: 'People', find: 'Find a person or task', empty: 'No tasks to show.' } : shownProj ? { id: shownProj.id, name: shownProj.name } : null;
     cv.show(shown, cards.map(c => ({
       id: c.key,
       name: c.name,
@@ -5397,7 +5408,7 @@ const CanvasView = (() => {
     const view = pane.querySelector('.wtc-view');
     view.classList.toggle('tinted', !!shownProj);
     if (shownProj) view.style.setProperty('--cv-pc', shownProj.color); else view.style.removeProperty('--cv-pc');
-    filterBtn.classList.toggle('cv-on', !!(st.filter.week || st.filter.active));
+    filterBtn.classList.toggle('cv-on', !!(st.filter.week || (!peopleMode && st.filter.active)));
     projMenuBtn.hidden = !shownProj;
     newBtn.hidden = !shownProj;
     if (focusAddKey) {
@@ -5488,37 +5499,26 @@ const CanvasView = (() => {
   return { render, reloadState, shownTasks };
 })();
 
-function renderGroupedView(visItems, activeProj) {
+function renderGroupedView(visItems) {
   const el = document.getElementById('grouped-view');
   el.innerHTML = '';
 
-  let groups;
-
-  if (activeProj) {
-    // Within a project — group by phase
-    const subs = activeProj.subProjects || [];
-    groups = [
-      { id: '__inbox__', name: 'Inbox', color: null, tasks: visItems.filter(i => !i.subProjectId) },
-      ...subs.map(s => ({ id: s.id, name: s.name, color: activeProj.color, tasks: visItems.filter(i => i.subProjectId === s.id) })),
-    ].filter(g => g.tasks.length > 0);
-  } else {
-    // Top-level — group by project
-    groups = [
-      { id: '__inbox__', name: 'Inbox', color: '#59636e', tasks: visItems.filter(i => !i.projectId) },
-      ...projects.map(p => {
-        const tasks = visItems.filter(i => i.projectId === p.id);
-        // Secondary grouping by phase, for projects that use phases
-        const subs = p.phasesEnabled ? (p.subProjects || []) : [];
-        const subIds = new Set(subs.map(s => s.id));
-        const phased = tasks.some(i => subIds.has(i.subProjectId));
-        const subgroups = !phased ? null : [
-          { id: '__inbox__', name: 'No phase', tasks: tasks.filter(i => !subIds.has(i.subProjectId)) },
-          ...subs.map(s => ({ id: s.id, name: s.name, tasks: tasks.filter(i => i.subProjectId === s.id) })),
-        ].filter(sg => sg.tasks.length > 0);
-        return { id: p.id, name: p.name, color: p.color, tasks, subgroups };
-      }),
-    ].filter(g => g.tasks.length > 0);
-  }
+  // Every project that has tasks to show, then its phases
+  const groups = [
+    { id: '__inbox__', name: 'Inbox', color: '#59636e', tasks: visItems.filter(i => !i.projectId) },
+    ...projects.map(p => {
+      const tasks = visItems.filter(i => i.projectId === p.id);
+      // Secondary grouping by phase, for projects that use phases
+      const subs = p.phasesEnabled ? (p.subProjects || []) : [];
+      const subIds = new Set(subs.map(s => s.id));
+      const phased = tasks.some(i => subIds.has(i.subProjectId));
+      const subgroups = !phased ? null : [
+        { id: '__inbox__', name: 'No phase', tasks: tasks.filter(i => !subIds.has(i.subProjectId)) },
+        ...subs.map(s => ({ id: s.id, name: s.name, tasks: tasks.filter(i => i.subProjectId === s.id) })),
+      ].filter(sg => sg.tasks.length > 0);
+      return { id: p.id, name: p.name, color: p.color, tasks, subgroups };
+    }),
+  ].filter(g => g.tasks.length > 0);
 
   const buildTaskList = tasks => {
     const taskList = document.createElement('div');
@@ -5588,8 +5588,10 @@ function renderGroupedView(visItems, activeProj) {
 }
 
 
-function openSubProjEditPopover(projId, subId, anchorEl) {
-  document.querySelectorAll('.sub-proj-edit-pop').forEach(el => el.remove());
+// onCancel(target) is called if the popover is closed without saving (Cancel,
+// Esc, or a click elsewhere, whose target is passed)
+function openSubProjEditPopover(projId, subId, anchorEl, onCancel) {
+  document.querySelectorAll('.sub-proj-edit-pop').forEach(el => { if (el.closePop) el.closePop(true); else el.remove(); });
   const p = projects.find(p => p.id === projId);
   const sub = p?.subProjects?.find(s => s.id === subId);
   if (!sub) return;
@@ -5620,7 +5622,17 @@ function openSubProjEditPopover(projId, subId, anchorEl) {
   const cancel = document.createElement('button');
   cancel.className = 'btn';
   cancel.textContent = 'Cancel';
-  cancel.addEventListener('click', () => pop.remove());
+  let closed = false;
+  const outside = e => { if (!pop.contains(e.target)) close(true, e.target); };
+  const close = (cancelled, target) => {
+    if (closed) return;
+    closed = true;
+    pop.remove();
+    document.removeEventListener('click', outside);
+    if (cancelled && onCancel) onCancel(target || null);
+  };
+  pop.closePop = close;
+  cancel.addEventListener('click', () => close(true));
   const confirm = document.createElement('button');
   confirm.className = 'btn primary';
   confirm.textContent = 'Update';
@@ -5628,10 +5640,11 @@ function openSubProjEditPopover(projId, subId, anchorEl) {
     const name = inp.value.trim();
     if (!name) { inp.focus(); return; }
     if (p.subProjects) { const s = p.subProjects.find(s => s.id === subId); if (s) s.name = name; }
-    save(); render(); pop.remove();
+    close(false);
+    save(); render();
   };
   confirm.addEventListener('click', commit);
-  inp.addEventListener('keydown', e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') pop.remove(); });
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') close(true); });
   const ring = document.createElement('span');
   ring.className = 'ring';
   ring.appendChild(confirm);
@@ -5653,11 +5666,7 @@ function openSubProjEditPopover(projId, subId, anchorEl) {
     inp.focus(); inp.select();
   }, 10);
 
-  setTimeout(() => {
-    document.addEventListener('click', function h(e) {
-      if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', h); }
-    });
-  }, 0);
+  setTimeout(() => { if (!closed) document.addEventListener('click', outside); }, 0);
 }
 
 function openSubProjPicker(itemId, projId, anchorEl) {
@@ -5923,7 +5932,6 @@ function render() {
   // Due this week are lists, split by project when "Group by project" is on.
   // People is a canvas of everyone's tasks, a card per person.
   if (projectFilter && !SPECIAL_PICKS.includes(projectFilter) && !projects.some(p => p.id === projectFilter)) projectFilter = null;
-  subProjectFilter = null;
   const activeProj = projectFilter && !SPECIAL_PICKS.includes(projectFilter)
     ? projects.find(p => p.id === projectFilter) : null;
   const peopleView = projectFilter === 'people';
@@ -6175,7 +6183,7 @@ function render() {
   });
 
   if (view === 'grouped') {
-    renderGroupedView(vis, activeProj);
+    renderGroupedView(vis);
   }
   if (view === 'canvas') {
     CanvasView.render(vis, activeProj, peopleView);
@@ -6228,7 +6236,6 @@ function render() {
       const p = projects.find(p => p.id === activeProj.id);
       if (p) {
         p.phasesEnabled = !p.phasesEnabled;
-        if (!p.phasesEnabled) subProjectFilter = null;
         save(); render();
       }
     });
@@ -6238,51 +6245,6 @@ function render() {
     scroll.appendChild(zone);
   } else {
     deleteConfirmPending = false;
-  }
-
-  // ── Sub-project delete zone ──
-  const existingSubZone = document.getElementById('sub-proj-delete-zone');
-  if (existingSubZone) existingSubZone.remove();
-
-  const activeSub = (subProjectFilter && subProjectFilter !== '__inbox__' && subProjectFilter !== '__week__')
-    ? activeProj?.subProjects?.find(s => s.id === subProjectFilter)
-    : null;
-
-  if (activeSub) {
-    const subZone = document.createElement('div');
-    subZone.className = 'sub-proj-delete-zone';
-    subZone.id = 'sub-proj-delete-zone';
-
-    const subHint = document.createElement('span');
-    subHint.className = 'delete-zone-hint';
-    subHint.textContent = deleteSubProjConfirmPending
-      ? 'Tasks will be unassigned. This cannot be undone.'
-      : '';
-
-    const subEditBtn = document.createElement('button');
-    subEditBtn.className = 'btn sm';
-    subEditBtn.textContent = 'Edit phase';
-    subEditBtn.addEventListener('click', e => { e.stopPropagation(); openSubProjEditPopover(activeProj.id, activeSub.id, subEditBtn); });
-
-    const subDelBtn = document.createElement('button');
-    subDelBtn.className = 'btn sm danger' + (deleteSubProjConfirmPending ? ' confirm' : '');
-    subDelBtn.textContent = deleteSubProjConfirmPending ? 'Confirm delete' : 'Delete phase';
-    subDelBtn.addEventListener('click', () => {
-      if (!deleteSubProjConfirmPending) { deleteSubProjConfirmPending = true; render(); }
-      else { deleteSubProjConfirmPending = false; deleteSubProject(activeProj.id, activeSub.id); }
-    });
-
-    const subCancelBtn = document.createElement('button');
-    subCancelBtn.className = 'btn sm';
-    subCancelBtn.textContent = 'Cancel';
-    subCancelBtn.style.display = deleteSubProjConfirmPending ? '' : 'none';
-    subCancelBtn.addEventListener('click', () => { deleteSubProjConfirmPending = false; render(); });
-
-    subZone.append(subEditBtn, subHint, subCancelBtn, subDelBtn);
-    subDelBtn.style.marginLeft = 'auto';
-    scroll.appendChild(subZone);
-  } else {
-    deleteSubProjConfirmPending = false;
   }
 }
 
@@ -6482,7 +6444,10 @@ function openProjPopover(editId, anchorEl) {
   const nameIn = document.getElementById('proj-name-input');
   nameIn.value = p.name;
   nameIn.readOnly = linked;
-  document.getElementById('proj-num-input').value = p.number || '';
+  const numIn = document.getElementById('proj-num-input');
+  numIn.value = p.number || '';
+  numIn.readOnly = linked;            // a job's number is changed on the Projects page
+  numIn.tabIndex = linked ? -1 : 0;
   document.getElementById('proj-num-section').hidden = !linked && !p.number;
   document.querySelector('#proj-num-section .popover-label').textContent = linked ? 'Job no.' : 'Number (not a job)';
   document.getElementById('proj-popover-note').textContent = linked
@@ -6525,6 +6490,7 @@ function commitProject() {
   if (p && !isLinked(p)) {
     const name = document.getElementById('proj-name-input').value.trim();
     if (!name) { document.getElementById('proj-name-input').focus(); return; }
+    p.number = document.getElementById('proj-num-input').value.trim();
     renameProject(p.id, name);
   }
   closeProjPopover();
@@ -6548,6 +6514,7 @@ document.getElementById('proj-name-input').addEventListener('keydown', e => {
   if (e.key === 'Escape') closeProjPopover();
 });
 document.getElementById('proj-num-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.target.readOnly) { e.preventDefault(); commitProject(); }
   if (e.key === 'Escape') closeProjPopover();
 });
 document.addEventListener('click', e => {
@@ -6742,8 +6709,9 @@ render();
   if (!id && !job) return;
   params.delete('project'); params.delete('job');
   history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash);
+  const jobId = job ? WTP.resolve(job) : null;      // null: no such job, so nothing to open
   const p = id ? projects.find(x => x.id === id)
-    : projects.find(x => x.pid && WTP.resolve(x.pid) === WTP.resolve(job));
+    : jobId ? projects.find(x => x.pid && WTP.resolve(x.pid) === jobId) : null;
   if (p) setProjectFilter(p.id);    // a project opens on its canvas
 })();
 

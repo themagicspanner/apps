@@ -448,8 +448,9 @@
    });
    A card's body is white paper; a tool whose cards follow the theme sets
    --wtc-paper on the host (the fade at a cut page uses it).
-   cv.show(project, items)   project: { id, name, find } or null (find: the find box's
-                             placeholder, if not "Find in this project"); items: [{ id, name, sub
+   cv.show(project, items)   project: { id, name, find, empty } or null (find: the find box's
+                             placeholder, if not "Find in this project"; empty: what to say
+                             when there are no items, if not the usual); items: [{ id, name, sub
                              (html), pos, rev, active, cls }]. Call whenever they change.
    cv.select(id) · cv.reveal(id) · cv.fit() · cv.toWorld(clientX, clientY)
    cv.redraw(id)             draw a card's body again (e.g. pictures arrived)
@@ -809,7 +810,7 @@
       // the card moved last draws on top
       order.slice().sort(function (a, b) { return (cards[a].z || 0) - (cards[b].z || 0); }).forEach(function (id) { world.appendChild(cards[id].el); });
       empty.hidden = !!items.length;
-      empty.textContent = !proj ? 'Choose a project in the sidebar.' : 'This project has no ' + noun[1] + ' yet.' + (o.addAt ? ' Double-click here to add one.' : '');
+      empty.textContent = !proj ? 'Choose a project in the sidebar.' : proj.empty || 'This project has no ' + noun[1] + ' yet.' + (o.addAt ? ' Double-click here to add one.' : '');
       findNow();
       if (changed) {
         var saved = key && cams[key];
