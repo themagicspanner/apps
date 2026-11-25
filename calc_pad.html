@@ -602,7 +602,8 @@
     '.wtc-view{position:relative;flex:1;min-height:0;overflow:hidden;cursor:grab;touch-action:none;outline:none;user-select:none;-webkit-user-select:none;' +
       'background-color:var(--sp-ground);background-image:radial-gradient(circle,#c3cad2 1px,transparent 1.2px)}' +
     ':root[data-theme="github-dark"] .wtc-view{background-image:radial-gradient(circle,#2a313c 1px,transparent 1.2px)}' +
-    '.wtc-view:focus-visible{box-shadow:inset 0 0 0 2px var(--sp-accent)}' +
+    '.wtc .wtc-view:focus-visible{outline:none}' +
+    '.wtc .wtc-view.wtc-kbd:focus-visible{box-shadow:inset 0 0 0 2px var(--sp-accent)}' +
     '.wtc-view.wtc-panning{cursor:grabbing}' +
     '.wtc-world{position:absolute;left:0;top:0;transform-origin:0 0}' +
     '.wtc-empty{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--sp-text-muted);pointer-events:none}' +
@@ -735,6 +736,10 @@
     var menu = el('div', 'wtc-menu'); menu.hidden = true; menu.setAttribute('role', 'menu');
     document.body.appendChild(menu);
     if (o.extra) o.extra(extra);
+    // The frame that shows the canvas has the keyboard appears once a key has been used, not
+    // because the canvas took the focus by itself when the page opened or after a click
+    document.addEventListener('keydown', function (e) { if (!e.ctrlKey && !e.metaKey && !e.altKey) view.classList.add('wtc-kbd'); }, true);
+    document.addEventListener('pointerdown', function () { view.classList.remove('wtc-kbd'); }, true);
 
     // ── State ──
     var cams = readJSON(K_CAMS, {}), whole = readJSON(K_WHOLE, {});
