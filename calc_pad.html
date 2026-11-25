@@ -2488,9 +2488,9 @@ select {
   box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
 }
 
-/* Source / Calc switch on phones: a segmented control, the chosen side held down */
+/* Edit | Split | Read: a segmented control, the chosen view held down (phones: Edit | Read) */
 .pane-tabs {
-  display: none;
+  display: flex;
   border-radius: var(--sp-r-ctrl);
   box-shadow: 0 1px 2px rgba(20, 30, 40, 0.12);
 }
@@ -2512,7 +2512,7 @@ select {
 .pane-tabs button:last-child {
   border-radius: 0 var(--sp-r-ctrl) var(--sp-r-ctrl) 0;
 }
-.pane-tabs button[aria-selected="true"] {
+.pane-tabs button[aria-pressed="true"] {
   color: var(--sp-accent-text);
   font-weight: 600;
   background: var(--sp-pressed);
@@ -2921,6 +2921,36 @@ body.live .crumb {
   margin-left: 6px;
   color: var(--muted);
   font-size: 12px;
+}
+/* Edit shows the source alone and Read the calc alone, each across the full width.
+   (A panel opened beside them, such as the Reference, takes a second column.) */
+@media (min-width: 821px) {
+  main[data-pane="src"],
+  main[data-pane="view"] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-columns: minmax(0, 1.15fr);
+  }
+  main[data-pane="src"] .view {
+    display: none;
+  }
+  main[data-pane="view"] .view {
+    grid-column: 1;
+  }
+  main[data-pane="src"] .src {
+    border-right: 0;
+  }
+}
+/* Read: the editor stays in the page, off screen, because a value changed on the sheet goes
+   through it (as on a live sheet). At any width. */
+main[data-pane="view"] .src {
+  display: block;
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  width: 700px;
+  height: 500px;
+  opacity: 0;
+  pointer-events: none;
 }
 /* Live sheet: only the sheet shows, with Reset and Save a copy in the toolbar */
 .live .side,
@@ -4376,16 +4406,13 @@ body.canvas-mode .cv-pane {
   .ref {
     border-left: 0;
   }
-  .pane-tabs {
-    display: flex;
+  .pane-tabs [data-view="split"] {
+    display: none; /* no room for both on a phone */
   }
   .brand {
     margin-right: auto;
   }
   main[data-pane="src"] .view {
-    display: none;
-  }
-  main[data-pane="view"] .src {
     display: none;
   }
   .src {
@@ -4970,9 +4997,10 @@ body.canvas-mode .cv-pane {
     <span class="crumb-sep" aria-hidden="true">›</span>
     <span class="crumb-calc" id="crumbCalc"></span>
   </nav>
-  <div class="pane-tabs cv-hide" role="tablist">
-    <button role="tab" data-pane="src" aria-selected="true">Source</button>
-    <button role="tab" data-pane="view" aria-selected="false">Calc</button>
+  <div class="pane-tabs cv-hide" id="viewSeg" role="group" aria-label="View">
+    <button type="button" data-view="edit" aria-pressed="false" title="The source only">Edit</button>
+    <button type="button" data-view="split" aria-pressed="true" title="The source and the calc side by side">Split</button>
+    <button type="button" data-view="read" aria-pressed="false" title="The calc only. Values can still be changed on the sheet">Read</button>
   </div>
   <div class="spacer"></div>
   <select class="cv-hide" id="subMode" aria-label="Working shown in the calc">
@@ -5031,8 +5059,9 @@ body.canvas-mode .cv-pane {
 <div class="ro-bar" id="roBar" role="status" hidden><span id="roMsg"></span><button class="btn sm" id="btnTakeOver">Edit here instead</button></div>
 <!-- Canvas: the chosen project's calcs as cards showing their sheets -->
 <section class="cv-pane" id="cvPane" aria-label="Canvas"></section>
-<!-- Source editor (left) and calc sheet (right). data-pane picks one on phones. -->
-<main id="main" data-pane="src">
+<!-- Source editor (left) and calc sheet (right). data-pane says which show: "src" (Edit),
+     "both" (Split) or "view" (Read); set by applyView(). -->
+<main id="main" data-pane="both">
   <!-- The editor: #hl is the coloured layer, #ta the transparent textarea typed into -->
   <section class="src" aria-label="Calc source">
     <div class="hl" id="hl" aria-hidden="true"></div>
@@ -10192,13 +10221,34 @@ function scrollRowIntoView(r) {
 function narrow() {
   return matchMedia('(max-width: 820px)').matches;
 }
-function setPane(p) {
-  main.dataset.pane = p;
-  document
-    .querySelectorAll('.pane-tabs button')
-    .forEach(b => b.setAttribute('aria-selected', String(b.dataset.pane === p)));
-  if (p === 'src') fitHL();
+// Edit | Split | Read: which of the source and the calc show while a calc is open. The choice
+// is kept for this browser. A phone-width window has room for one, so Split shows as Read there.
+const VIEW_KEY = 'calcpad.view';
+let viewMode = ['edit', 'split', 'read'].includes(store.get(VIEW_KEY)) ? store.get(VIEW_KEY) : 'split';
+const shownView = () => (narrow() && viewMode === 'split' ? 'read' : viewMode);
+function applyView() {
+  if (LIVE) return;
+  const v = shownView();
+  main.dataset.pane = v === 'edit' ? 'src' : v === 'read' ? 'view' : 'both';
+  document.querySelectorAll('#viewSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
+  if (v !== 'read') fitHL();
+  if (typeof layoutChanged === 'function') layoutChanged();
+  if (typeof redrawPaper === 'function') redrawPaper();
 }
+function setView(v) {
+  viewMode = v;
+  store.set(VIEW_KEY, v);
+  applyView();
+}
+// Something is about to happen in the source (find, a jump to a line, an insertion): show it
+function showSource() {
+  if (!LIVE && shownView() === 'read') setView(narrow() ? 'edit' : 'split');
+}
+function setPane(p) {
+  if (p === 'src') showSource();
+  else setView('read');
+}
+matchMedia('(max-width: 820px)').addEventListener('change', applyView);
 
 // Puts the cursor at the start of a source line and scrolls both panes to it.
 function gotoLine(n) {
@@ -10209,7 +10259,7 @@ function gotoLine(n) {
     if (j < 0) break;
     off = j + 1;
   }
-  if (narrow()) setPane('src');
+  showSource();
   ta.focus({ preventScroll: true });
   ta.setSelectionRange(off, off);
   const el = hl.children[n];
@@ -10340,15 +10390,29 @@ paper.addEventListener('click', e => {
   const field = e.target.closest('.tbv');
   if (field && editable) return startFieldEdit(field);
   if (LIVE) return; // there is no source pane to jump to
+  if (!narrow() && shownView() === 'read') return; // Read stays on the calc; Split shows the line's source
   if (window.getSelection().toString()) return;
   const tr = e.target.closest('tr[data-l]');
   if (tr) return gotoLine(+tr.dataset.l);
   const r = e.target.closest('.row[data-s]');
   if (r) gotoLine(+r.dataset.s);
 });
-document
-  .querySelectorAll('.pane-tabs button')
-  .forEach(b => b.addEventListener('click', () => setPane(b.dataset.pane)));
+document.querySelectorAll('#viewSeg button').forEach(b =>
+  b.addEventListener('click', () => {
+    setView(b.dataset.view);
+    if (b.dataset.view !== 'read') ta.focus({ preventScroll: true });
+  })
+);
+// Ctrl+Shift+R steps through the views, as in Markdown
+document.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || e.altKey || e.key.toLowerCase() !== 'r') return;
+  if (LIVE || noDoc || CanvasView.isOn()) return;
+  e.preventDefault();
+  const order = narrow() ? ['edit', 'read'] : ['edit', 'split', 'read'];
+  setView(order[(order.indexOf(shownView()) + 1) % order.length]);
+  if (shownView() !== 'read') ta.focus({ preventScroll: true });
+});
+applyView();
 subSel.value = store.get('calcpad.sub') || 'units';
 SUBMODE = subSel.value;
 subSel.addEventListener('change', () => {
@@ -12563,7 +12627,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 51;
+const APP_VERSION = 52;
 $('#appVersion').textContent = 'v' + APP_VERSION;
 $('#appVersion').title = 'Calc pad version ' + APP_VERSION;
 
@@ -13687,6 +13751,7 @@ const REF_SECTIONS = [
           ['Ctrl+S (Cmd+S)', 'Save the calc as an HTML sheet (in the editor)'],
           ['Ctrl+Shift+S', 'Save the plain-text source'],
           ['Ctrl+O (Cmd+O)', 'Open a file'],
+          ['Ctrl+Shift+R', 'Step through the views: Edit (the source alone), Split (source and calc), Read (the calc alone). The same as the Edit | Split | Read switch in the toolbar; the choice is kept, and a calc opens in the view used last. In Read, values can still be changed on the sheet. Find, and a jump to a line from the Outline, bring the source back. A phone-width window has Edit and Read'],
           ['Tab', 'Insert two spaces (it does not move focus)'],
           ['Escape', 'In the editor: close what is open (find, a menu, the Syntax panel, then the Reference panel), then go to the project’s canvas. On the canvas: clear the selection. While renaming: cancel'],
           ['Enter', 'Confirm a rename. On the canvas: open the selected calc'],
@@ -13717,7 +13782,7 @@ const REF_SECTIONS = [
         ]
       ),
       H('Narrow screens'),
-      P('Below 820 px wide the canvas shows its cards in one column from the top, and a tap opens one. Tidy is for wider screens. In a calc the toolbar shows Source and Calc tabs, only one pane is visible at a time, and the project button goes back to the canvas. The sidebar is a drawer over the page. Clicking a row on the sheet switches to the source at that line. The source text is set to 16 px so phones don’t zoom in when you tap it. In this reference, Insert on a narrow screen puts the text in the source and closes the panel.'),
+      P('Below 820 px wide the canvas shows its cards in one column from the top, and a tap opens one. Tidy is for wider screens. In a calc the view switch offers Edit and Read, only one pane is visible at a time, and the project button goes back to the canvas. The sidebar is a drawer over the page. Clicking a row on the sheet switches to the source at that line. The source text is set to 16 px so phones don’t zoom in when you tap it. In this reference, Insert on a narrow screen puts the text in the source and closes the panel.'),
       H('This reference'),
       UL([
         'It covers the sheet pane and leaves the source editor visible, so you can read and insert side by side.',
@@ -14414,6 +14479,7 @@ function wordAtCaret() {
 
 function openFind(opts = {}) {
   if (noDoc) return;
+  showSource(); // find works on the source
   findBar.hidden = false;
 
   let seed = opts.seed;
@@ -15515,8 +15581,8 @@ const CanvasView = (() => {
     const active = FHSidebar.getActiveDoc();
     if (!active || active.id !== id) FHSidebar.openDoc(id);
     setOn(false);
-    if (narrow()) setPane('view');
-    else ta.focus();
+    applyView(); // the view used last: Edit, Split or Read
+    if (shownView() !== 'read') ta.focus();
   }
   // A new calc goes straight into the editor; Esc comes back to the canvas
   function newCalc(pid, pos) {
@@ -15635,7 +15701,7 @@ else FHSidebar.init({
     toast('You\u2019re editing here now. The other window has a read-only copy.');
   },
   onCreated() {
-    if (narrow()) setPane('src');
+    showSource(); // a new calc is written in the source
     ta.focus();
     const i = ta.value.indexOf('@title ') + 7;
     if (i > 6) {
