@@ -2418,29 +2418,14 @@ button {
 }
 
 /* Small section label inside the sidebar lists */
-.proj-list-panel .panel-label,
-.panel-secondary .panel-label {
+.proj-list-panel .panel-label {
   font-size: var(--sp-size-tiny);
   color: var(--sp-text-muted);
 }
 
-.proj-num-badge {
-  flex-shrink: 0;
-  padding: 0 6px;
-  font-family: var(--sp-font-mono);
-  font-size: 11px;
-  line-height: 18px;
-  color: var(--sp-text-muted);
-  background: var(--sp-chrome);
-  border: 1px solid var(--sp-line);
-  border-radius: 3px;
-}
-
 
 /* ----- Resizers ----- */
-
-.panel-main-resizer,
-.panel-secondary-resizer {
+.panel-main-resizer {
   position: relative;
   z-index: 10;
   width: 4px;
@@ -2449,11 +2434,8 @@ button {
   background: transparent;
   transition: background 0.15s;
 }
-
 .panel-main-resizer:hover,
-.panel-main-resizer.dragging,
-.panel-secondary-resizer:hover,
-.panel-secondary-resizer.dragging {
+.panel-main-resizer.dragging {
   background: var(--sp-accent);
 }
 
@@ -2488,18 +2470,6 @@ button {
 }
 
 /* Phases sidebar */
-.panel-secondary {
-  width: 180px;
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 10px;
-  overflow-y: auto;
-  background: var(--sp-chrome);
-  border-right: 1px solid var(--sp-line);
-  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.7);
-}
 
 
 /* ----- Toolbar above the list ----- */
@@ -2720,7 +2690,6 @@ button {
 }
 
 /* The project's footer buttons wrap when space runs out */
-.proj-delete-zone { flex-wrap: wrap; }
 
 /* The list's title and filters wrap rather than running off the edge */
 .list-top,
@@ -2920,12 +2889,10 @@ button {
 /* ==========================================================================
    CHIPS — small raised plates (project, phase, person, date)
    ========================================================================== */
-
 .proj-badge,
-.proj-assign,
 .person-chip,
 .deadline-chip,
-.sub-proj-chip {
+.sub-proj-chip  {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
@@ -2943,12 +2910,10 @@ button {
   border-radius: 4px;
   box-shadow: var(--sp-highlight), 0 1px 1px rgba(20, 30, 40, 0.06);
 }
-
 .proj-badge:hover,
-.proj-assign:hover,
 .person-chip:hover,
 .deadline-chip:hover,
-.sub-proj-chip:hover {
+.sub-proj-chip:hover  {
   color: var(--sp-text);
   background: var(--sp-face-hover);
 }
@@ -3003,11 +2968,9 @@ button {
 /* ==========================================================================
    FIELDS — sunken, used by every text box and dropdown
    ========================================================================== */
-
 .new-proj-input,
 .proj-select,
-.sub-proj-input,
-.person-editor input {
+.person-editor input  {
   width: 100%;
   min-height: 30px;
   padding: 4px 8px;
@@ -3020,17 +2983,13 @@ button {
   border-radius: var(--sp-r-field);
   box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
 }
-
 .new-proj-input:focus,
 .proj-select:focus,
-.sub-proj-input:focus,
-.person-editor input:focus {
+.person-editor input:focus  {
   border-color: var(--sp-accent);
   box-shadow: var(--sp-sunken), var(--sp-focus);
 }
-
-.new-proj-input::placeholder,
-.sub-proj-input::placeholder {
+.new-proj-input::placeholder {
   color: var(--sp-text-muted);
   opacity: 0.7;
 }
@@ -3061,7 +3020,14 @@ button {
   right: 0;
   z-index: 100;
   width: 320px;
+  max-width: calc(100vw - 16px);
+  overflow-y: auto;
 }
+/* its Cancel / Add task row stays in reach while the rest scrolls */
+.popover .popover-actions { position: sticky; bottom: 0; background: var(--sp-panel); }
+#status-flash { color: var(--sp-accent-text, var(--sp-accent)); font-weight: 600; }
+#status-flash[hidden] { display: none; }
+.ask-confirm { z-index: 3000; }
 
 .proj-popover {
   position: fixed;
@@ -3433,7 +3399,9 @@ button {
 .cv-card.cv-dim:hover, .cv-card.cv-dim:focus-within, .cv-card.cv-dim.cv-drop { opacity: 1; }
 .cv-menu button.danger { color: var(--sp-red-text); }
 .cv-menu button.danger:hover,
-.cv-menu button.danger:focus-visible { color: #ffffff; background: var(--sp-red-text); }
+.cv-menu button.danger:focus-visible,
+:root[data-theme^="github"] .menu.cv-menu button.danger:hover,
+:root[data-theme^="github"] .menu.cv-menu button.danger:focus-visible { color: #ffffff; background: var(--sp-red-text); }
 
 .cv-add {
   width: 100%;
@@ -3480,22 +3448,6 @@ button {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-}
-
-.proj-delete-zone {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 20px;
-  padding-top: 12px;
-  border-top: 1px solid var(--sp-line-soft);
-  box-shadow: 0 -1px 0 #ffffff;
-}
-
-.delete-zone-hint {
-  flex: 1;
-  font-size: var(--sp-size-tiny);
-  color: var(--sp-text-muted);
 }
 
 /* Second click on a delete button: the red stays on */
@@ -3926,22 +3878,18 @@ button {
 /* Etched white highlights under dividers, wells and fields: drop them */
 :root[data-theme="github-dark"] .sep,
 :root[data-theme="github-dark"] .panel-left,
-:root[data-theme="github-dark"] .panel-secondary,
 :root[data-theme="github-dark"] .proj-list-panel,
 :root[data-theme="github-dark"] .panel-right-top,
 :root[data-theme="github-dark"] .todo-list,
 :root[data-theme="github-dark"] .notes-textarea,
 :root[data-theme="github-dark"] .proj-badge,
-:root[data-theme="github-dark"] .proj-assign,
 :root[data-theme="github-dark"] .sub-proj-chip,
 :root[data-theme="github-dark"] .new-proj-input,
 :root[data-theme="github-dark"] .proj-select,
-:root[data-theme="github-dark"] .sub-proj-input,
 :root[data-theme="github-dark"] .person-editor input,
 :root[data-theme="github-dark"] .popover-section,
 :root[data-theme="github-dark"] .proj-popover-section,
-:root[data-theme="github-dark"] .phase-group-header,
-:root[data-theme="github-dark"] .proj-delete-zone { box-shadow: none; }
+:root[data-theme="github-dark"] .phase-group-header { box-shadow: none; }
 
 /* Deadline chips: overdue / due today get GitHub's dark tints */
 :root[data-theme="github-dark"] .todo-item.overdue .deadline-chip {
@@ -4135,8 +4083,9 @@ button {
   <!-- ── Status bar ── -->
   <footer class="status">
     <span id="status-counts"></span>
+    <span id="status-flash" role="status" hidden></span>
     <span id="status-undo" hidden><span id="status-undo-text"></span> <button id="btn-undo-delete">Undo</button></span>
-    <span id="status-saved">Stored in this browser</span>
+    <span id="status-saved">Saved in this browser</span>
   </footer>
 
 </div>
@@ -4155,7 +4104,7 @@ const ICON_PERSON = svgIcon('<circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.
 // Single source of truth — bump this integer on each published build.
 // Written into the header and the document title at startup.
 // ─────────────────────────────────────────────────────────────────────────────
-const APP_VERSION = 8;
+const APP_VERSION = 9;
 
 
 
@@ -4177,12 +4126,20 @@ let view     = 'list';      // 'list' | 'grouped' | 'canvas': set by render() fr
 let projectFilter = null;
 let personFilter = null;     // null or a person name (matched case-insensitive)
 let projectsView = 'active'; // 'active' | 'all'
-let deleteConfirmPending = false;
 let pendingDeleteId = null;
 const notesOpen = new Set(); // ids of tasks with notes panel open
 
 // Calendar state
 let calYear, calMonth, selectedDate = null; // selectedDate: 'YYYY-MM-DD' or null
+
+// A person is the name typed on a task: the same person whatever the capitals or spacing
+const personKey = s => String(s == null ? '' : s).trim().replace(/\s+/g, ' ').toLowerCase();
+const personName = s => String(s == null ? '' : s).trim().replace(/\s+/g, ' ');
+// Tasks and phases just added from a card stay in view although a filter would hide them
+// (Show: Done, Due this week only, a Person filter, Hide phases with no open tasks), until
+// the sidebar pick or a filter next changes. Otherwise they would vanish as they are made.
+const stickyTasks = new Set(), stickyPhases = new Set();
+let stickyFor = '';
 
 function todayStr() {
   const d = new Date();
@@ -4264,6 +4221,41 @@ function save() {
   reportUsage();
 }
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+
+// A yes / no question in the app's own dialog (not the browser's). Resolves true or false.
+function askConfirm(message, okLabel) {
+  return new Promise(resolve => {
+    const opener = document.activeElement;
+    const back = document.createElement('div');
+    back.className = 'backdrop ask-confirm';
+    back.innerHTML = '<div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="ask-title" aria-describedby="ask-text" style="max-width:420px">' +
+      '<div class="dialog-head"><h2 id="ask-title">Todo</h2></div><div class="dialog-body"><p id="ask-text" style="margin:0"></p></div>' +
+      '<div class="dialog-foot"><button class="btn" type="button" data-a="no">Cancel</button><span class="ring"><button class="btn primary" type="button" data-a="yes"></button></span></div></div>';
+    back.querySelector('#ask-text').textContent = message;
+    const yes = back.querySelector('[data-a=yes]'), no = back.querySelector('[data-a=no]');
+    yes.textContent = okLabel || 'OK';
+    const done = v => { back.remove(); document.removeEventListener('keydown', key, true); if (opener && opener.focus) opener.focus(); resolve(v); };
+    const key = e => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); }
+      else if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === yes ? no : yes).focus(); }   // stays in the dialog
+    };
+    let pressedBack = false;
+    back.addEventListener('pointerdown', e => { pressedBack = e.target === back; });
+    back.addEventListener('click', e => { if (e.target === back && pressedBack) done(false); else if (e.target.dataset.a) done(e.target.dataset.a === 'yes'); });
+    document.addEventListener('keydown', key, true);
+    document.body.appendChild(back);
+    yes.focus();
+  });
+}
+// A short message in the status bar that clears itself
+let flashTimer = null;
+function flash(message) {
+  const el = document.getElementById('status-flash');
+  if (!el) return;
+  el.textContent = message; el.hidden = false;
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => { el.hidden = true; el.textContent = ''; }, 8000);
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Shared projects (Work Tools projects block)
@@ -4361,8 +4353,8 @@ async function linkProjectFlow(projId) {
   if (!r || r.local) return;
   const other = projects.find(x => x !== p && x.pid && WTP.resolve(x.pid) === r.id);
   const sh = WTP.get(r.id);
-  if (other && !confirm('\u201c' + other.name + '\u201d is already linked to job ' + (sh ? sh.jobNo : '') +
-      '. Link \u201c' + p.name + '\u201d to it as well? The two projects stay separate.')) return;
+  if (other && !(await askConfirm('\u201c' + other.name + '\u201d is already linked to job ' + (sh ? sh.jobNo : '') +
+      '. Link \u201c' + p.name + '\u201d to it as well? The two projects stay separate.', 'Link'))) return;
   p.pid = r.id; p.linkChecked = true;
   syncSharedProjects();
   save(); render();
@@ -4553,11 +4545,13 @@ function initTaskDrag(rootEl) {
 // ─────────────────────────────────────────────────────────────────────────────
 // Mutations
 // ─────────────────────────────────────────────────────────────────────────────
-function addItem(text, projectId, deadline, phaseId, person) {
+function addItem(text, projectId, deadline, phaseId, person, sticky) {
   if (!text.trim()) return;
   // New tasks go to the end of the manual (undated) order
   const maxOrder = items.filter(i => !i.deadline).reduce((m, i) => Math.max(m, i.sortOrder || 0), 0);
-  items.push({ id: uid(), text: text.trim(), done: false, projectId: projectId||null, deadline: deadline||null, notes: '', subProjectId: phaseId||null, person: (person||'').trim() || null, sortOrder: maxOrder + 1000 });
+  const it = { id: uid(), text: text.trim(), done: false, projectId: projectId||null, deadline: deadline||null, notes: '', subProjectId: phaseId||null, person: personName(person) || null, sortOrder: maxOrder + 1000 };
+  items.push(it);
+  if (sticky) stickyTasks.add(it.id);      // added from a card: it stays in view there
   save(); render();
 }
 function updateNotes(id, notes) {
@@ -4574,7 +4568,7 @@ function updateNotes(id, notes) {
 function updatePerson(id, person) {
   const it = items.find(i => i.id === id);
   if (it) {
-    const p = (person || '').trim();
+    const p = personName(person);
     it.person = p || null;
     save(); render();
   }
@@ -4582,10 +4576,8 @@ function updatePerson(id, person) {
 function knownPeople() {
   const set = new Map(); // lowercase → original casing
   items.forEach(i => {
-    if (i.person && i.person.trim()) {
-      const k = i.person.trim().toLowerCase();
-      if (!set.has(k)) set.set(k, i.person.trim());
-    }
+    const k = personKey(i.person);
+    if (k && !set.has(k)) set.set(k, personName(i.person));
   });
   return [...set.values()].sort((a, b) => a.localeCompare(b));
 }
@@ -4629,9 +4621,7 @@ function toggleDone(id) {
   const it = items.find(i => i.id === id);
   if (it) { it.done = !it.done; save(); render(); }
 }
-function deleteItem(id) {
-  items = items.filter(i => i.id !== id); save(); render();
-}
+function deleteItem(id) { deleteItems([id]); }     // with Undo in the status bar
 function updateText(id, text) {
   const it = items.find(i => i.id === id);
   if (!it) return;
@@ -4656,15 +4646,8 @@ function updateDeadline(id, deadline) {
 function setProjectFilter(id) {
   if (projectFilter === id) return;
   projectFilter = id;
+  if (typeof narrowWindow !== 'undefined' && narrowWindow.matches && narrowOpen) { narrowOpen = false; applySidebar(); }
   render();
-}
-function addSubProject(projId, name) {
-  if (!name.trim()) return;
-  const p = projects.find(p => p.id === projId);
-  if (!p) return;
-  if (!p.subProjects) p.subProjects = [];
-  p.subProjects.push({ id: uid(), name: name.trim() });
-  save(); render();
 }
 function deleteSubProject(projId, subId) {
   const p = projects.find(p => p.id === projId);
@@ -4785,7 +4768,14 @@ function openPopover() {
   const projSection = document.getElementById('popover-proj-section');
   if (projSection) projSection.style.display = '';
   renderPhaseSelect(sel.value);
+  if (projectFilter === 'this-week') {          // so the new task shows in the list it was added from
+    selectedDate = fridayOfThisWeekStr() >= todayStr() ? fridayOfThisWeekStr() : todayStr();
+    const [y, m] = selectedDate.split('-');
+    calYear = parseInt(y); calMonth = parseInt(m) - 1;
+    renderCal('cal');
+  }
   document.getElementById('popover').classList.add('open');
+  fitPopover();
   setTimeout(() => document.getElementById('popover-task-input').focus(), 50);
 }
 
@@ -4810,6 +4800,15 @@ function renderPhaseSelect(projId) {
   section.style.display = '';
 }
 
+// The New task box never runs off the bottom of the window: it scrolls inside instead
+function fitPopover() {
+  const p = document.getElementById('popover');
+  if (!p.classList.contains('open')) return;
+  p.style.maxHeight = '';
+  const top = p.getBoundingClientRect().top;
+  p.style.maxHeight = Math.max(200, window.innerHeight - top - 12) + 'px';
+}
+window.addEventListener('resize', fitPopover);
 function closePopover() {
   document.getElementById('popover').classList.remove('open');
 }
@@ -4837,14 +4836,12 @@ function commitTask() {
 }
 
 // Inline deadline editor: open a small popover anchored to the chip
-let deadlineEditorId = null;
 
 function openDeadlineEditor(itemId, anchorEl) {
   // Close any existing editor, and the new-task popover — both calendars
   // share selectedDate / calYear / calMonth, so only one may be open.
   closeDeadlineEditor();
   closePopover();
-  deadlineEditorId = itemId;
   const it = items.find(i => i.id === itemId);
   selectedDate = it ? it.deadline : null;
 
@@ -4986,7 +4983,6 @@ function openDeadlineEditor(itemId, anchorEl) {
 function closeDeadlineEditor() {
   const ed = document.getElementById('deadline-editor');
   if (ed) ed.remove();
-  deadlineEditorId = null;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -5206,7 +5202,7 @@ const CanvasView = (() => {
   const saveState = () => { try { localStorage.setItem(STATE_KEY, JSON.stringify(st)); } catch {} };
 
   let cv = null, pane = null, filterBtn = null, projMenuBtn = null, newBtn = null;
-  let shownProj = null, peopleMode = false, cards = [], byKey = new Map(), drawRev = 0;
+  let shownProj = null, peopleMode = false, cards = [], byKey = new Map();
   let focusAddKey = null;   // card whose "Add task" box takes the focus after a render
   let menuEl = null;
 
@@ -5216,13 +5212,13 @@ const CanvasView = (() => {
   // ── What goes on the canvas ──
   function buildCards(vis, p) {
     const weekOnly = !!st.filter.week, activeOnly = !!st.filter.active;
-    if (weekOnly) vis = vis.filter(i => isThisWeek(i.deadline));
+    if (weekOnly) vis = vis.filter(i => isThisWeek(i.deadline) || stickyTasks.has(i.id));
     const tasks = vis.filter(i => i.projectId === p.id);
     const allSubs = p.phasesEnabled ? (p.subProjects || []) : [];
     const subIds = new Set(allSubs.map(s => s.id));
     // "active only" leaves out phases with no open tasks, as the sidebar does
     const openSubs = new Set(items.filter(i => !i.done && i.projectId === p.id).map(i => i.subProjectId));
-    const subs = activeOnly ? allSubs.filter(s => openSubs.has(s.id)) : allSubs;
+    const subs = activeOnly ? allSubs.filter(s => openSubs.has(s.id) || stickyPhases.has(s.id)) : allSubs;
     const list = [
       { key: p.id + '|', name: allSubs.length ? 'No phase' : 'Tasks', muted: allSubs.length > 0, projectId: p.id, subId: null,
         tasks: tasks.filter(i => !subIds.has(i.subProjectId)),
@@ -5234,22 +5230,30 @@ const CanvasView = (() => {
     if (weekOnly) list.forEach(c => { c.dim = !c.tasks.length; });
     return list;
   }
-  // Everyone with a task in view, A to Z, then Unassigned. A task's person is
-  // free text, so a person is a name as written on their tasks.
+  // Everyone with a task in view, A to Z, then Unassigned (always there, so a task can be
+  // dragged to it to clear its person). A task's person is free text, so a person is a
+  // name as written on their tasks.
   function buildPeopleCards(vis) {
-    if (st.filter.week) vis = vis.filter(i => isThisWeek(i.deadline));
+    if (st.filter.week) vis = vis.filter(i => isThisWeek(i.deadline) || stickyTasks.has(i.id));
     if (!st.people || typeof st.people !== 'object') st.people = {};
-    const byName = new Map();
+    const byName = new Map([['', { name: '', tasks: [] }]]);
     vis.forEach(i => {
-      const name = (i.person || '').trim(), k = name.toLowerCase();
+      const name = personName(i.person), k = personKey(i.person);
       if (!byName.has(k)) byName.set(k, { name, tasks: [] });
       byName.get(k).tasks.push(i);
     });
     return [...byName.entries()]
       .sort((a, b) => (!a[0]) - (!b[0]) || a[1].name.localeCompare(b[1].name))
       .map(([k, g]) => ({ key: 'person|' + k, name: k ? g.name : 'Unassigned', muted: !k, person: g.name,
+        dim: !k && !g.tasks.length,
         people: true, projectId: null, subId: null, tasks: g.tasks,
         get pos() { return st.people[k]; }, set pos(v) { st.people[k] = v; } }));
+  }
+  // What a card's body shows, as text: the card is drawn again only when this changes, so
+  // a card that hasn't changed keeps what is being typed in it, and the focus
+  function cardRev(c, projSig) {
+    return JSON.stringify([c.name, projSig, c.tasks.map(i => [i.id, i.text, i.done, i.deadline, i.person, i.notes, i.projectId, i.subProjectId,
+      notesOpen.has(i.id), pendingDeleteId === i.id])]);
   }
 
   // ── A card's body: its tasks, then a box to add one ──
@@ -5275,7 +5279,8 @@ const CanvasView = (() => {
     add.addEventListener('keydown', e => {
       if (e.key === 'Enter' && add.value.trim()) {
         focusAddKey = c.key;
-        addItem(add.value, c.projectId, null, c.subId, c.people ? c.person : null);   // a person's card: Inbox, for them
+        // a person's card: Inbox, for them. Elsewhere: for the person the list is filtered to
+        addItem(add.value, c.projectId, null, c.subId, c.people ? c.person : personFilter, true);
       } else if (e.key === 'Escape') {
         e.stopPropagation();
         add.value = ''; cv.focus();
@@ -5297,14 +5302,24 @@ const CanvasView = (() => {
       ['Delete phase', () => deleteSubProject(c.projectId, c.subId), 'Confirm: tasks move to “No phase”'],
     ];
   }
-  function closeMenu() {
+  function closeMenu(refocus) {
     if (!menuEl) return;
+    const anchor = menuEl.anchor;
+    if (anchor) anchor.setAttribute('aria-expanded', 'false');
+    if (refocus && anchor && document.contains(anchor)) anchor.focus();
     menuEl.remove(); menuEl = null;
     document.removeEventListener('pointerdown', menuOutside, true);
     document.removeEventListener('keydown', menuKey, true);
   }
   function menuOutside(e) { if (menuEl && !menuEl.contains(e.target)) closeMenu(); }
-  function menuKey(e) { if (e.key === 'Escape') { e.stopPropagation(); closeMenu(); } }
+  function menuKey(e) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu(true); return; }
+    if (!menuEl) return;
+    const bs = [...menuEl.querySelectorAll('button')], i = bs.indexOf(document.activeElement), n = bs.length;
+    const to = e.key === 'ArrowDown' ? (i + 1) % n : e.key === 'ArrowUp' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : e.key === 'Tab' ? -2 : -1;
+    if (to === -2) closeMenu();
+    else if (to >= 0) { e.preventDefault(); e.stopPropagation(); bs[to].focus(); }
+  }
   function openMenu(anchor, entries) {
     const again = menuEl && menuEl.anchor === anchor;
     closeMenu();
@@ -5321,8 +5336,10 @@ const CanvasView = (() => {
         return;
       }
       const b = document.createElement('button');
-      b.setAttribute('role', 'menuitem');
-      b.textContent = en.text;
+      b.type = 'button';
+      b.setAttribute('role', 'checked' in en ? 'menuitemcheckbox' : 'menuitem');
+      if ('checked' in en) b.setAttribute('aria-checked', en.checked ? 'true' : 'false');
+      b.textContent = ('checked' in en ? (en.checked ? '✓ ' : '\u2003 ') : '') + en.text;
       if (en.danger) b.className = 'danger';
       b.addEventListener('click', e => {
         e.stopPropagation();          // the app's click-outside handlers must not see this
@@ -5333,6 +5350,7 @@ const CanvasView = (() => {
       menuEl.appendChild(b);
     });
     document.body.appendChild(menuEl);
+    anchor.setAttribute('aria-expanded', 'true');
     const r = anchor.getBoundingClientRect();
     menuEl.style.left = Math.min(Math.max(r.left, 8), window.innerWidth - menuEl.offsetWidth - 8) + 'px';
     menuEl.style.top  = Math.min(Math.max(r.bottom + 4, 8), window.innerHeight - menuEl.offsetHeight - 8) + 'px';
@@ -5390,6 +5408,7 @@ const CanvasView = (() => {
     const sub = { id: uid(), name: 'New phase' };
     if (at) sub.canvas = { x: at.x, y: at.y, w: CARD_W };
     p.subProjects.push(sub);
+    stickyPhases.add(sub.id);      // shown although "Hide phases with no open tasks" is on
     save();
     window.render();
     const hdr = cardHdr(projId, sub.id);
@@ -5406,6 +5425,7 @@ const CanvasView = (() => {
       const q = projects.find(x => x.id === projId);
       if (!q || items.some(i => i.subProjectId === sub.id)) return;
       q.subProjects = (q.subProjects || []).filter(x => x.id !== sub.id);
+      stickyPhases.delete(sub.id);
       q.phasesEnabled = hadPhases;
       save();
       window.render();
@@ -5448,10 +5468,9 @@ const CanvasView = (() => {
         filterBtn.textContent = 'Filter ▾';
         filterBtn.addEventListener('click', e => {
           e.stopPropagation();
-          const tick = on => (on ? '✓ ' : '  ');
           openMenu(filterBtn, [
-            { text: tick(st.filter.week) + 'Due this week only', run: () => toggleFilter('week') },
-            ...(peopleMode ? [] : [{ text: tick(st.filter.active) + 'Hide phases with no open tasks', run: () => toggleFilter('active') }]),
+            { text: 'Due this week only', checked: !!st.filter.week, run: () => toggleFilter('week') },
+            ...(peopleMode ? [] : [{ text: 'Hide phases with no open tasks', checked: !!st.filter.active, run: () => toggleFilter('active') }]),
           ]);
         });
         const add = document.createElement('button');
@@ -5490,14 +5509,15 @@ const CanvasView = (() => {
     shownProj = peopleMode ? null : activeProj || null;
     cards = peopleMode ? buildPeopleCards(vis) : shownProj ? buildCards(vis, shownProj) : [];
     byKey = new Map(cards.map(c => [c.key, c]));
-    drawRev++;                                    // every card is drawn again, as the tasks may have changed
+    // what every row can show of its project: names, colours, phases; and today's date
+    const projSig = JSON.stringify([todayStr(), projects.map(p => [p.id, p.name, p.number, p.color, !!p.phasesEnabled, (p.subProjects || []).map(x => [x.id, x.name])])]);
     const shown = peopleMode ? { id: '*people', name: 'People', find: 'Find a person or task', empty: 'No tasks to show.' } : shownProj ? { id: shownProj.id, name: shownProj.name } : null;
     cv.show(shown, cards.map(c => ({
       id: c.key,
       name: c.name,
       sub: c.tasks.length ? String(c.tasks.length) : '',
       pos: okXY(c.pos) ? c.pos : null,
-      rev: drawRev,
+      rev: cardRev(c, projSig),
       text: c.tasks.map(i => i.text + ' ' + (i.notes || '')).join('\n'),      // so find reaches cards not drawn yet
       cls: 'cv-card' + (c.people ? ' cv-people cv-nomenu' : '') + (c.muted ? ' cv-muted' : '') + (c.dim ? ' cv-dim' : ''),
     })));
@@ -5513,9 +5533,12 @@ const CanvasView = (() => {
       cv.drawNow(key);
       const el = cardEl(key);
       const box = el && el.querySelector('.cv-add');
-      if (box) box.focus({ preventScroll: true });
+      // (the canvas follows the box if it has slid out of view below a long card)
+      if (box) { box.focus(); box.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
     }
   }
+  // The canvas filters, as text (things just added stay in view until one changes)
+  const filterKey = () => JSON.stringify(st.filter);
 
   // Drag a task: onto another card to move it there, and (for undated tasks)
   // to a place among that card's undated tasks.
@@ -5564,13 +5587,14 @@ const CanvasView = (() => {
       document.removeEventListener('pointermove', onMove);
       document.removeEventListener('pointerup', onUp);
       document.removeEventListener('pointercancel', onCancel);
+      document.removeEventListener('keydown', onKey, true);
       const t = target, b = beforeId, a = afterId;
       clear();
       rowEl.classList.remove('dragging');
       if (!moved || !t) return;
       const c = byKey.get(t.dataset.id);
       if (t !== fromEl) {
-        if (c.people) item.person = c.person || null;       // given to that person
+        if (c.people) item.person = c.person || null;       // given to that person (Unassigned: nobody)
         else { item.projectId = c.projectId; item.subProjectId = c.subId; }
       }
       if (!item.deadline && (b || a)) reorderItem(taskId, b, a);
@@ -5582,9 +5606,11 @@ const CanvasView = (() => {
       window.render();
     };
     const onCancel = () => { target = null; onUp(); };
+    const onKey = ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); onCancel(); } };   // Esc: the task stays where it was
     document.addEventListener('pointermove', onMove);
     document.addEventListener('pointerup', onUp);
     document.addEventListener('pointercancel', onCancel);
+    document.addEventListener('keydown', onKey, true);
   }
 
   // Another window changed the saved canvas filters
@@ -5592,7 +5618,7 @@ const CanvasView = (() => {
   // The tasks drawn on the canvas just now (after its own filters)
   const shownTasks = () => cards.flatMap(c => c.tasks);
 
-  return { render, reloadState, shownTasks };
+  return { render, reloadState, shownTasks, filterKey };
 })();
 
 function renderGroupedView(visItems) {
@@ -5698,7 +5724,7 @@ function openSubProjEditPopover(projId, subId, anchorEl, onCancel) {
 
   const head = document.createElement('div');
   head.className = 'dialog-head';
-  head.innerHTML = '<h2>Edit phase</h2>';
+  head.innerHTML = onCancel ? '<h2>New phase</h2>' : '<h2>Edit phase</h2>';     // onCancel: it has just been added
   pop.appendChild(head);
 
   const sec = document.createElement('div');
@@ -5731,7 +5757,7 @@ function openSubProjEditPopover(projId, subId, anchorEl, onCancel) {
   cancel.addEventListener('click', () => close(true));
   const confirm = document.createElement('button');
   confirm.className = 'btn primary';
-  confirm.textContent = 'Update';
+  confirm.textContent = onCancel ? 'Create' : 'Update';
   const commit = () => {
     const name = inp.value.trim();
     if (!name) { inp.focus(); return; }
@@ -5854,7 +5880,8 @@ function makePillToggle(value, opts, onChange) {
     const dragHandle = document.createElement('button');
     dragHandle.className = 'task-drag-handle';
     dragHandle.textContent = '⠿';
-    dragHandle.title = item.deadline ? '' : 'Drag to reorder';
+    dragHandle.title = 'Drag to move';
+    dragHandle.setAttribute('aria-label', 'Drag to move');
     dragHandle.tabIndex = -1;
 
     const seq = document.createElement('span');
@@ -5863,6 +5890,8 @@ function makePillToggle(value, opts, onChange) {
 
     const chk = document.createElement('button');
     chk.className = 'check-btn' + (item.done ? ' checked' : '');
+    chk.setAttribute('aria-label', 'Done: ' + item.text);
+    chk.setAttribute('aria-pressed', item.done ? 'true' : 'false');
     chk.addEventListener('click', () => toggleDone(item.id));
 
     const txt = document.createElement('span');
@@ -5870,8 +5899,18 @@ function makePillToggle(value, opts, onChange) {
     txt.textContent = item.text;
     txt.contentEditable = 'true';
     txt.spellcheck = false;
+    txt.setAttribute('role', 'textbox');
+    txt.setAttribute('aria-label', 'Task');
     txt.addEventListener('blur', () => updateText(item.id, txt.textContent.trim()));
-    txt.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); txt.blur(); } });
+    txt.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); txt.blur(); }
+      else if (e.key === 'Escape') {            // Esc: as it was
+        e.preventDefault(); e.stopPropagation();
+        const cur = items.find(i => i.id === item.id);
+        txt.textContent = cur ? cur.text : item.text;
+        txt.blur();
+      }
+    });
 
     // ── Right-side meta columns (always present, always aligned) ──
     const meta = document.createElement('div');
@@ -5964,6 +6003,15 @@ function makePillToggle(value, opts, onChange) {
     meta.appendChild(personChip);
 
     meta.append(chip, notesBtn);
+    // the chips are buttons to the keyboard too
+    [[projSlot.firstChild, proj ? 'Project: ' + proj.name + '. Change' : 'Assign to a project'],
+     [meta.querySelector('.sub-proj-chip'), 'Phase: ' + (itemSub ? itemSub.name : 'none') + '. Change'],
+     [personChip, item.person ? 'Person: ' + item.person + '. Change' : 'Assign a person'],
+     [chip, item.deadline ? 'Due ' + formatDeadline(item.deadline) + '. Change' : 'Set a date']].forEach(([el, name]) => {
+      if (!el) return;
+      el.setAttribute('role', 'button'); el.tabIndex = 0; el.setAttribute('aria-label', name);
+      el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } });
+    });
 
     // wrap main row
     const row = document.createElement('div');
@@ -6034,6 +6082,9 @@ function render() {
   if (peopleView) personFilter = null;          // every person has a card instead
   const canGroup = !activeProj && !peopleView && projectFilter !== 'inbox';
   view = activeProj || peopleView ? 'canvas' : canGroup && groupByProject ? 'grouped' : 'list';
+  // Things just added stay in view until the sidebar pick or a filter changes
+  const stickyKey = JSON.stringify([projectFilter, filter, personFilter, CanvasView.filterKey()]);
+  if (stickyKey !== stickyFor) { stickyFor = stickyKey; stickyTasks.clear(); stickyPhases.clear(); }
 
   const listEl2 = document.getElementById('list');
   const groupedViewEl = document.getElementById('grouped-view');
@@ -6053,6 +6104,8 @@ function render() {
 
   // ── Project sidebar list ──
   const projListEl = document.getElementById('proj-list');
+  const focused = document.activeElement && document.activeElement.closest ? document.activeElement.closest('#proj-list .proj-row') : null;
+  let sidebarFocus = focused ? (focused.dataset.projId || focused.querySelector('.proj-row-name').textContent) : null;
   projListEl.innerHTML = '';
 
   // "All projects" — always visible, clears filter
@@ -6129,7 +6182,7 @@ function render() {
   peopleNm.textContent = 'People';
   const peopleCnt = document.createElement('span');
   peopleCnt.className = 'proj-row-count';
-  peopleCnt.textContent = new Set(items.filter(i => !i.done && (i.person || '').trim()).map(i => i.person.trim().toLowerCase())).size;
+  peopleCnt.textContent = new Set(items.filter(i => !i.done && personKey(i.person)).map(i => personKey(i.person))).size;
   peopleCnt.title = 'People with open tasks';
   peopleRow.append(peopleSw, peopleNm, peopleCnt);
   projListEl.appendChild(peopleRow);
@@ -6170,7 +6223,6 @@ function render() {
     row.dataset.projId = p.id;
 
     row.addEventListener('click', e => {
-      if (e.target.classList.contains('proj-row-edit')) return;
       if (e.target.classList.contains('proj-drag-handle')) return;
       if (document.getSelection().toString()) return;
       setProjectFilter(p.id);
@@ -6209,22 +6261,34 @@ function render() {
     projListEl.appendChild(row);
   });
 
-  const statusLabel = { all:'All tasks', open:'Active tasks', done:'Completed tasks' }[filter];
+  projListEl.querySelectorAll('.proj-row').forEach(row => {
+    row.setAttribute('role', 'button'); row.tabIndex = 0;
+    if (row.classList.contains('active')) row.setAttribute('aria-current', 'true');
+    row.addEventListener('keydown', e => { if (e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); row.click(); } });
+  });
+  if (sidebarFocus) {          // the pick was made by keyboard: the focus stays on its row
+    const again = [...projListEl.querySelectorAll('.proj-row')].find(r => (r.dataset.projId || r.querySelector('.proj-row-name').textContent) === sidebarFocus);
+    sidebarFocus = null;
+    if (again) again.focus();
+  }
+  const statusLabel = 'All tasks';      // the heading names the sidebar pick; Show says which of them
   const projLabel =
     projectFilter === 'inbox'       ? 'Inbox'
     : projectFilter === 'this-week' ? 'Due this week'
     : projectFilter === 'people'    ? 'People'
     : activeProj ? (activeProj.number ? activeProj.name + ' — ' + activeProj.number : activeProj.name)
     : statusLabel;
+  document.title = (projectFilter ? (activeProj ? activeProj.name : projLabel) + ' \u2013 ' : '') + 'Todo';
   const personSuffix = personFilter ? ' — ' + personFilter : '';
   document.getElementById('list-label').textContent = projLabel + personSuffix;
 
   // ── Task list ──
+  const kept = i => stickyTasks.has(i.id);      // just added here: shown whatever the filters
   let vis = filter === 'all'  ? items
-    : filter === 'open' ? items.filter(i => !i.done)
-    : items.filter(i => i.done);
+    : filter === 'open' ? items.filter(i => !i.done || kept(i))
+    : items.filter(i => i.done || kept(i));
   if (projectFilter === 'inbox')          vis = vis.filter(i => !i.projectId);
-  else if (projectFilter === 'this-week') vis = vis.filter(i => isThisWeek(i.deadline));
+  else if (projectFilter === 'this-week') vis = vis.filter(i => isThisWeek(i.deadline) || kept(i));
   else if (activeProj)                    vis = vis.filter(i => i.projectId === activeProj.id);
 
   // ── Populate person-filter dropdown from people who appear in the
@@ -6233,19 +6297,17 @@ function render() {
   //    the visible set, clear it silently.
   const peopleInView = new Map(); // lower → display
   vis.forEach(i => {
-    if (i.person && i.person.trim()) {
-      const k = i.person.trim().toLowerCase();
-      if (!peopleInView.has(k)) peopleInView.set(k, i.person.trim());
-    }
+    const k = personKey(i.person);
+    if (k && !peopleInView.has(k)) peopleInView.set(k, personName(i.person));
   });
-  if (personFilter && !peopleInView.has(personFilter.toLowerCase())) {
+  if (personFilter && !peopleInView.has(personKey(personFilter))) {
     personFilter = null;
   }
   renderPersonSelect(peopleView ? [] : [...peopleInView.values()].sort((a, b) => a.localeCompare(b)));
 
   if (personFilter) {
-    const pf = personFilter.toLowerCase();
-    vis = vis.filter(i => (i.person || '').toLowerCase() === pf);
+    const pf = personKey(personFilter);
+    vis = vis.filter(i => personKey(i.person) === pf || kept(i));
   }
 
   // ── Sort ── dated tasks first by date, then undated in manual order
@@ -6259,24 +6321,18 @@ function render() {
     });
   }
 
+  // The flat list is only built when it is what shows (the grouped list and the canvases
+  // build their own rows)
   const listEl = document.getElementById('list');
   listEl.innerHTML = '';
-
-  // Always clean up the delete zone before any early return
-  const existingZoneEarly = document.getElementById('proj-delete-zone');
-  if (existingZoneEarly) existingZoneEarly.remove();
-
-  // No early return here — the grouped view and the delete zones below
-  // must still be refreshed when the list is empty, or they go stale.
-  if (!vis.length) {
-    listEl.innerHTML = '<div class="empty">No tasks</div>';
+  if (view === 'list') {
+    if (!vis.length) listEl.innerHTML = '<div class="empty">No tasks</div>';
+    vis.forEach((item, idx) => {
+      const row = buildTaskRow(item, idx);
+      if (idx === vis.length - 1) row.classList.add('is-last');
+      listEl.appendChild(row);
+    });
   }
-
-  vis.forEach((item, idx) => {
-    const row = buildTaskRow(item, idx);
-    if (idx === vis.length - 1) row.classList.add('is-last');
-    listEl.appendChild(row);
-  });
 
   if (view === 'grouped') {
     renderGroupedView(vis);
@@ -6286,62 +6342,6 @@ function render() {
   }
   updateClearDone(view === 'canvas' ? CanvasView.shownTasks() : vis);
 
-  // ── Delete project zone (only when filtered to a named project) ──
-  const scroll = document.querySelector('.panel-right-scroll');
-
-  if (activeProj) {
-    const zone = document.createElement('div');
-    zone.className = 'proj-delete-zone';
-    zone.id = 'proj-delete-zone';
-
-    const hint = document.createElement('span');
-    hint.className = 'delete-zone-hint';
-    hint.textContent = deleteConfirmPending
-      ? (isLinked(activeProj) ? 'Tasks will move to inbox. The job stays on the Projects page.' : 'Tasks will move to inbox. This cannot be undone.')
-      : '';
-
-    const editBtn = document.createElement('button');
-    editBtn.className = 'btn sm';
-    editBtn.textContent = 'Edit project';
-    editBtn.style.marginLeft = '8px';
-    editBtn.addEventListener('click', e => { e.stopPropagation(); openProjPopover(activeProj.id, e.currentTarget); });
-
-    const delBtn = document.createElement('button');
-    delBtn.className = 'btn sm danger' + (deleteConfirmPending ? ' confirm' : '');
-    delBtn.textContent = deleteConfirmPending ? (isLinked(activeProj) ? 'Confirm remove' : 'Confirm delete') : (isLinked(activeProj) ? 'Remove from Todo' : 'Delete project');
-    delBtn.addEventListener('click', () => {
-      if (!deleteConfirmPending) {
-        deleteConfirmPending = true;
-        render();
-      } else {
-        deleteConfirmPending = false;
-        deleteProject(activeProj.id);
-      }
-    });
-
-    const cancelBtn = document.createElement('button');
-    cancelBtn.className = 'btn sm';
-    cancelBtn.textContent = 'Cancel';
-    cancelBtn.style.display = deleteConfirmPending ? '' : 'none';
-    cancelBtn.addEventListener('click', () => { deleteConfirmPending = false; render(); });
-
-    const phasesBtn = document.createElement('button');
-    phasesBtn.className = 'btn sm';
-    phasesBtn.textContent = activeProj.phasesEnabled ? 'Disable phases' : 'Enable phases';
-    phasesBtn.addEventListener('click', () => {
-      const p = projects.find(p => p.id === activeProj.id);
-      if (p) {
-        p.phasesEnabled = !p.phasesEnabled;
-        save(); render();
-      }
-    });
-
-    zone.append(phasesBtn, editBtn, hint, cancelBtn, delBtn);
-    delBtn.style.marginLeft = 'auto';
-    scroll.appendChild(zone);
-  } else {
-    deleteConfirmPending = false;
-  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -6383,6 +6383,29 @@ document.getElementById('popover-person-input').addEventListener('keydown', e =>
   if (e.key === 'Escape') closePopover();
 });
 
+// ── Esc closes whatever is open, the top-most first, wherever the focus is ──
+// (The job picker, the themed question and the menus look after their own Esc.)
+function closeFloating() {
+  const pick = document.querySelector('.proj-picker, .person-editor');
+  if (pick) { document.querySelectorAll('.proj-picker, .person-editor').forEach(el => el.remove()); return true; }
+  if (document.getElementById('deadline-editor')) { closeDeadlineEditor(); return true; }
+  const phase = document.querySelector('.sub-proj-edit-pop');
+  if (phase) { if (phase.closePop) phase.closePop(true); else phase.remove(); return true; }
+  if (document.getElementById('proj-popover')?.classList.contains('open')) { closeProjPopover(); return true; }
+  if (document.getElementById('popover').classList.contains('open')) { closePopover(); return true; }
+  return false;
+}
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || e.isComposing) return;
+  if (document.querySelector('.wtp-back, .ask-confirm, .cv-menu, .wtc-menu:not([hidden])')) return;
+  if (closeFloating()) { e.preventDefault(); e.stopPropagation(); }
+}, true);
+// A picker or date box belongs to a task row: it closes when the canvas is zoomed or panned away
+document.getElementById('canvas-view').addEventListener('wheel', () => {
+  document.querySelectorAll('.proj-picker, .person-editor').forEach(el => el.remove());
+  if (document.getElementById('deadline-editor')) closeDeadlineEditor();
+}, { capture: true, passive: true });
+
 // ── Global shortcut: 'n' opens the new-task popover for the current view ──
 document.addEventListener('keydown', e => {
   if (e.key !== 'n' && e.key !== 'N') return;
@@ -6396,6 +6419,7 @@ document.addEventListener('keydown', e => {
   const popoverOpen = document.getElementById('popover').classList.contains('open');
   const projPopoverOpen = document.getElementById('proj-popover')?.classList.contains('open');
   if (popoverOpen || projPopoverOpen) return;
+  if (document.querySelector('.cv-menu, .wtc-menu:not([hidden]), .wtp-back, .ask-confirm, .proj-picker, .person-editor, #deadline-editor, .sub-proj-edit-pop')) return;
 
   e.preventDefault();
   openPopover();
@@ -6449,17 +6473,19 @@ document.getElementById('import-file').addEventListener('change', e => {
         throw new Error('Invalid backup file');
       }
 
-      if (!confirm(`Import ${data.items.length} tasks and ${data.projects.length} projects?\n\nThis will replace all current data.`)) return;
-
-      items    = normaliseItems(data.items);
-      projects = data.projects;
-      linkExistingProjects();
-      syncSharedProjects();
-      dropDeadLinks(items);
-      save();
-      render();
+      askConfirm(`Import ${data.items.length} tasks and ${data.projects.length} projects? This replaces everything in Todo now.`, 'Import').then(yes => {
+        if (!yes) return;
+        items    = normaliseItems(data.items);
+        projects = data.projects;
+        linkExistingProjects();
+        syncSharedProjects();
+        dropDeadLinks(items);
+        save();
+        render();
+        flash('Imported ' + items.length + ' tasks.');
+      });
     } catch (err) {
-      alert('Import failed: ' + err.message);
+      flash('Import failed: ' + err.message);
     }
   };
   reader.readAsText(file);
@@ -6656,8 +6682,19 @@ const savedSidebarW = localStorage.getItem('todo_sidebar_width');
 if (savedSidebarW) sidebar.style.width = savedSidebarW + 'px';
 setSidebarCollapsed(sidebarCollapsed);
 
+const narrowWindow = window.matchMedia('(max-width: 700px)');
+let narrowOpen = false;          // opened by hand while narrow
+function applySidebar() {
+  const c = narrowWindow.matches ? !narrowOpen : sidebarCollapsed;
+  sidebar.classList.toggle('collapsed', c);
+  mainResizer.classList.toggle('collapsed', c);
+  document.getElementById('sidebar-toggle').setAttribute('aria-expanded', String(!c));
+}
+narrowWindow.addEventListener('change', () => { narrowOpen = false; applySidebar(); });
+applySidebar();
 document.getElementById('sidebar-toggle').addEventListener('click', () => {
-  setSidebarCollapsed(!sidebarCollapsed);
+  if (narrowWindow.matches) { narrowOpen = !narrowOpen; applySidebar(); }
+  else setSidebarCollapsed(!sidebarCollapsed);
 });
 
 // ── Main sidebar resize ───────────────────────────────────────────────────────
@@ -6685,7 +6722,7 @@ mainResizer.addEventListener('mousedown', e => {
 function showVersion() {
 
   document.getElementById('app-version').textContent = 'v' + APP_VERSION;
-  document.title = 'Todo v' + APP_VERSION;
+  document.title = 'Todo';
 }
 
 
@@ -6751,7 +6788,7 @@ document.getElementById('btn-clear-done').addEventListener('click', () => {
   clearTimeout(clearDoneTimer);
   if (!clearDoneArmed) {
     clearDoneArmed = true;
-    clearDoneTimer = setTimeout(() => { clearDoneArmed = false; render(); }, 5000);
+    clearDoneTimer = setTimeout(() => { clearDoneArmed = false; syncRender(); }, 5000);
     render();
     return;
   }
@@ -6789,7 +6826,7 @@ document.getElementById('btn-undo-delete').addEventListener('click', () => {
 function markSaved() {
 
   const time = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  document.getElementById('status-saved').textContent = 'Saved ' + time;
+  document.getElementById('status-saved').textContent = 'Saved in this browser ' + time;
 }
 
 showVersion();
@@ -6810,6 +6847,8 @@ render();
   const p = id ? projects.find(x => x.id === id)
     : jobId ? projects.find(x => x.pid && WTP.resolve(x.pid) === jobId) : null;
   if (p) setProjectFilter(p.id);    // a project opens on its canvas
+  else if (job) flash(jobId ? 'That job has no tasks in Todo yet.' : 'That job is no longer on the Projects page.');
+  else flash('That project is no longer in Todo.');
 })();
 
 
@@ -6820,7 +6859,11 @@ render();
 let syncPending = false;
 const isTyping = () => {
   const ae = document.activeElement;
-  return !!ae && (ae.isContentEditable || ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT');
+  // text being typed only: a tick box, a drop-down or an empty "Add task" box holds nothing to lose
+  if (!ae) return false;
+  if (ae.isContentEditable || ae.tagName === 'TEXTAREA') return true;
+  if (ae.tagName !== 'INPUT' || /^(checkbox|radio|button|submit|range|color|file)$/.test(ae.type)) return false;
+  return !(ae.classList.contains('cv-add') && !ae.value);
 };
 function syncRender() {
   if (isTyping()) { syncPending = true; return; }
