@@ -6,10 +6,10 @@
 <title>Todo</title>
 <!--
   Todo Canvas used to be the Todo app with only its canvas. The canvas is now
-  how Todo shows every project, so this page just opens Todo.
+  how Todo shows every project, so this page just opens Todo, passing on any
+  link it was given (?job=… or ?project=…).
 -->
-<meta http-equiv="refresh" content="0; url=todo_list.html">
-<script>location.replace('todo_list.html');</script>
+<script>location.replace('todo_list.html' + location.search + location.hash);</script>
 </head>
 <body>
 <p><a href="todo_list.html">Open Todo</a></p>
