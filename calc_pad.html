@@ -82,6 +82,10 @@
    - Store the project's id. Show jobNo / name / client from get(id).
    - Create and pick projects with pick(). Never edit a shared project:
      editing, merging and deleting happen only on projects.html.
+   - A tool's project that names a job missing from the list (work restored
+     from a backup, or a job removed while still in use) gets it back with
+     ensure(jobNo, name), never create(): every tab doing so at the same
+     moment then writes one record, not a duplicate each.
    - Work with no job number stays in the tool as its own local project.
    - Call setUsage() after saving, so projects.html can say where a
      project is used and knows when it is safe to delete.
@@ -162,6 +166,22 @@
     notify('create', p.id);
     return p;
   }
+  /* The job with this number: the one in the list, or a new one added under an id made
+     from the number, so tabs that add it at the same moment all write the same record. */
+  function ensure(no, name) {
+    no = jobNo(no);
+    if (!/^\d{6}$/.test(no)) return null;
+    var p = findByJobNo(no);
+    if (p) return p;
+    name = clean(name) || 'Project ' + no;
+    var id = 'job' + no;
+    if (readJSON(PREFIX + id)) { try { return create({ jobNo: no, name: name }); } catch (e) { return findByJobNo(no); } }   // that id is a merged record
+    var t = now();
+    p = { id: id, jobNo: no, name: name, client: '', created: t, updated: t };
+    writeJSON(PREFIX + id, p);
+    notify('create', id);
+    return p;
+  }
   /* Only projects.html edits, merges and removes */
   function update(id, f) {
     var p = get(id);
@@ -182,20 +202,44 @@
     notify('merge', from.id);
     return into;
   }
+  /* Removes a project, and the records of projects that were merged into it */
   function remove(id) {
     var r = resolve(id);
-    if (r) { localStorage.removeItem(PREFIX + r); notify('remove', r); }
+    if (!r) return;
+    all().forEach(function (p) { if (p.mergedInto && resolve(p.id) === r) localStorage.removeItem(PREFIX + p.id); });
+    localStorage.removeItem(PREFIX + r);
+    notify('remove', r);
   }
   /* Bring in records from an export. Same id: the newer one wins.
-     A different project with the same job number is skipped. */
+     A different project with the same job number is skipped, as is a merged
+     record whose survivor is not in the list or the file. Numbers and names
+     are stored cleaned up, the same as create() does. */
   function importProjects(arr) {
-    var added = 0, updated = 0, skipped = [];
-    (arr || []).forEach(function (p) {
-      if (!p || !p.id || !/^\d{6}$/.test(jobNo(p.jobNo)) || !clean(p.name)) { skipped.push(p); return; }
+    var added = 0, updated = 0, skipped = [], incoming = {};
+    arr = (arr || []).filter(function (p) { return p && typeof p === 'object'; });
+    arr.forEach(function (p) { if (p.id) incoming[p.id] = p; });
+    // where a merged record leads: a live project (here or in the file), or nowhere
+    function leads(p) {
+      var seen = {}, id = p.mergedInto;
+      while (id && !seen[id]) {
+        seen[id] = 1;
+        var q = incoming[id] || readJSON(PREFIX + id);
+        if (!q) return false;
+        if (!q.mergedInto) return true;
+        id = q.mergedInto;
+      }
+      return false;
+    }
+    // live projects first, so a merged record's survivor is in place before it
+    arr.slice().sort(function (a, b) { return (a.mergedInto ? 1 : 0) - (b.mergedInto ? 1 : 0); }).forEach(function (p) {
+      var no = jobNo(p.jobNo), name = clean(p.name);
+      if (!p.id || !/^\d{6}$/.test(no) || !name) { skipped.push(p); return; }
+      if (p.mergedInto ? !leads(p) : !!findByJobNo(no, p.id)) { skipped.push(p); return; }
       var cur = readJSON(PREFIX + p.id);
-      if (!cur && !p.mergedInto && findByJobNo(p.jobNo)) { skipped.push(p); return; }
       if (cur && String(cur.updated) >= String(p.updated)) return;
-      writeJSON(PREFIX + p.id, p); cur ? updated++ : added++;
+      var rec = { id: String(p.id), jobNo: no, name: name, client: clean(p.client), created: p.created || now(), updated: p.updated || now() };
+      if (p.mergedInto) rec.mergedInto = String(p.mergedInto);
+      writeJSON(PREFIX + rec.id, rec); cur ? updated++ : added++;
     });
     if (added || updated) notify('import');
     return { added: added, updated: updated, skipped: skipped };
@@ -413,7 +457,7 @@
 
   window.WorkToolsProjects = {
     list: list, get: get, resolve: resolve, findByJobNo: findByJobNo, validate: validate,
-    create: create, update: update, merge: merge, remove: remove, importProjects: importProjects,
+    create: create, ensure: ensure, update: update, merge: merge, remove: remove, importProjects: importProjects,
     setUsage: setUsage, usage: usage, onChange: onChange, pick: pick,
     all: all, isJobNo: function (s) { return /^\d{6}$/.test(jobNo(s)); }
   };
@@ -11259,9 +11303,8 @@ const FHSidebar = (() => {
   const linked = p => !!(p && p.pid);
   // Finds the shared project for a job number, adding it to the list if it isn't there
   function jobFor(no, name) {
-    let sh = WTP.findByJobNo(no);
-    if (!sh) try { sh = WTP.create({ jobNo: no, name: name || 'Project ' + no }); } catch { sh = null; }
-    return sh;
+    // ensure(), not create(): two windows doing this at once must not add the job twice
+    try { return WTP.ensure(no, name); } catch { return null; }
   }
   // Links projects seen for the first time by the job number their calcs agree on, and
   // follows renames and merges. Never links by name alone, and never puts two projects
@@ -12343,6 +12386,7 @@ const FHSidebar = (() => {
       } else {
         state.doc = null;
         if (docs.length) open(docs[0].id);
+        else closeDoc();     // nothing left to edit: the editor must not stay up on a calc that is gone
       }
       render();
       return true;

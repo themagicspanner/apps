@@ -82,6 +82,10 @@
    - Store the project's id. Show jobNo / name / client from get(id).
    - Create and pick projects with pick(). Never edit a shared project:
      editing, merging and deleting happen only on projects.html.
+   - A tool's project that names a job missing from the list (work restored
+     from a backup, or a job removed while still in use) gets it back with
+     ensure(jobNo, name), never create(): every tab doing so at the same
+     moment then writes one record, not a duplicate each.
    - Work with no job number stays in the tool as its own local project.
    - Call setUsage() after saving, so projects.html can say where a
      project is used and knows when it is safe to delete.
@@ -162,6 +166,22 @@
     notify('create', p.id);
     return p;
   }
+  /* The job with this number: the one in the list, or a new one added under an id made
+     from the number, so tabs that add it at the same moment all write the same record. */
+  function ensure(no, name) {
+    no = jobNo(no);
+    if (!/^\d{6}$/.test(no)) return null;
+    var p = findByJobNo(no);
+    if (p) return p;
+    name = clean(name) || 'Project ' + no;
+    var id = 'job' + no;
+    if (readJSON(PREFIX + id)) { try { return create({ jobNo: no, name: name }); } catch (e) { return findByJobNo(no); } }   // that id is a merged record
+    var t = now();
+    p = { id: id, jobNo: no, name: name, client: '', created: t, updated: t };
+    writeJSON(PREFIX + id, p);
+    notify('create', id);
+    return p;
+  }
   /* Only projects.html edits, merges and removes */
   function update(id, f) {
     var p = get(id);
@@ -182,20 +202,44 @@
     notify('merge', from.id);
     return into;
   }
+  /* Removes a project, and the records of projects that were merged into it */
   function remove(id) {
     var r = resolve(id);
-    if (r) { localStorage.removeItem(PREFIX + r); notify('remove', r); }
+    if (!r) return;
+    all().forEach(function (p) { if (p.mergedInto && resolve(p.id) === r) localStorage.removeItem(PREFIX + p.id); });
+    localStorage.removeItem(PREFIX + r);
+    notify('remove', r);
   }
   /* Bring in records from an export. Same id: the newer one wins.
-     A different project with the same job number is skipped. */
+     A different project with the same job number is skipped, as is a merged
+     record whose survivor is not in the list or the file. Numbers and names
+     are stored cleaned up, the same as create() does. */
   function importProjects(arr) {
-    var added = 0, updated = 0, skipped = [];
-    (arr || []).forEach(function (p) {
-      if (!p || !p.id || !/^\d{6}$/.test(jobNo(p.jobNo)) || !clean(p.name)) { skipped.push(p); return; }
+    var added = 0, updated = 0, skipped = [], incoming = {};
+    arr = (arr || []).filter(function (p) { return p && typeof p === 'object'; });
+    arr.forEach(function (p) { if (p.id) incoming[p.id] = p; });
+    // where a merged record leads: a live project (here or in the file), or nowhere
+    function leads(p) {
+      var seen = {}, id = p.mergedInto;
+      while (id && !seen[id]) {
+        seen[id] = 1;
+        var q = incoming[id] || readJSON(PREFIX + id);
+        if (!q) return false;
+        if (!q.mergedInto) return true;
+        id = q.mergedInto;
+      }
+      return false;
+    }
+    // live projects first, so a merged record's survivor is in place before it
+    arr.slice().sort(function (a, b) { return (a.mergedInto ? 1 : 0) - (b.mergedInto ? 1 : 0); }).forEach(function (p) {
+      var no = jobNo(p.jobNo), name = clean(p.name);
+      if (!p.id || !/^\d{6}$/.test(no) || !name) { skipped.push(p); return; }
+      if (p.mergedInto ? !leads(p) : !!findByJobNo(no, p.id)) { skipped.push(p); return; }
       var cur = readJSON(PREFIX + p.id);
-      if (!cur && !p.mergedInto && findByJobNo(p.jobNo)) { skipped.push(p); return; }
       if (cur && String(cur.updated) >= String(p.updated)) return;
-      writeJSON(PREFIX + p.id, p); cur ? updated++ : added++;
+      var rec = { id: String(p.id), jobNo: no, name: name, client: clean(p.client), created: p.created || now(), updated: p.updated || now() };
+      if (p.mergedInto) rec.mergedInto = String(p.mergedInto);
+      writeJSON(PREFIX + rec.id, rec); cur ? updated++ : added++;
     });
     if (added || updated) notify('import');
     return { added: added, updated: updated, skipped: skipped };
@@ -413,7 +457,7 @@
 
   window.WorkToolsProjects = {
     list: list, get: get, resolve: resolve, findByJobNo: findByJobNo, validate: validate,
-    create: create, update: update, merge: merge, remove: remove, importProjects: importProjects,
+    create: create, ensure: ensure, update: update, merge: merge, remove: remove, importProjects: importProjects,
     setUsage: setUsage, usage: usage, onChange: onChange, pick: pick,
     all: all, isJobNo: function (s) { return /^\d{6}$/.test(jobNo(s)); }
   };
@@ -3515,6 +3559,7 @@ body.canvas-mode #view-switcher { display: none; }
 #cv-back { min-height: 26px; padding: 2px 10px; margin-right: 8px; }
 .back-hint { margin-left: auto; color: var(--sp-text-muted); }
 .back-hint:empty { display: none; }
+#status-right.save-failed { color: var(--sp-red-text); font-weight: 600; }
 
 /* Two classes, so these beat the copied #preview base rule (one class) */
 .wtc-inner > .cv-md {
@@ -4086,13 +4131,14 @@ function _seedHistory() {
   updateHistoryButtons();
 }
 function historyUndo() {
-  const h = _getHistory();
-  if (h.idx <= 0) return;
   // Capture current edits if user typed without the debounce having flushed yet
+  // (before looking at the stack, so the very first edit can be undone straight away)
   if (_typingDebounce) {
     clearTimeout(_typingDebounce); _typingDebounce = null;
     pushHistory();
   }
+  const h = _getHistory();
+  if (h.idx <= 0) return;
   // After a possible push, idx may have moved; recompute
   const h2 = _getHistory();
   if (h2.idx <= 0) return;
@@ -4142,6 +4188,13 @@ function stampLineNumbers(md) {
 const LS_KEY = 'md_editor_content';
 let saveTimer = null;
 
+// The status bar says whether the last save reached the browser's storage
+function setSaveState(ok) {
+  const el = document.getElementById('status-right');
+  if (!el) return;
+  el.textContent = ok ? 'Saved in this browser' : 'Not saved: browser storage is full';
+  el.classList.toggle('save-failed', !ok);
+}
 function persistContent(md) {
   try {
     if (typeof FHSidebar !== 'undefined' && FHSidebar.getActiveDoc && FHSidebar.getActiveDoc()) {
@@ -4151,9 +4204,10 @@ function persistContent(md) {
         autoInd.style.color = 'var(--warn)';
         return;
       }
-      FHSidebar.saveDoc({ content: md });
-      autoInd.textContent = '● Saved';
-      autoInd.style.color = 'var(--muted)';
+      const ok = FHSidebar.saveDoc({ content: md });
+      autoInd.textContent = ok ? '● Saved' : '○ Save failed';
+      autoInd.style.color = ok ? 'var(--muted)' : 'var(--danger)';
+      setSaveState(ok);
       return;
     }
     // No active doc: skip persistence entirely (placeholder is showing, nothing to save)
@@ -4161,6 +4215,7 @@ function persistContent(md) {
   } catch(e) {
     autoInd.textContent = '○ Save failed';
     autoInd.style.color = 'var(--danger)';
+    setSaveState(false);
   }
 }
 
@@ -4168,8 +4223,21 @@ function schedulePersist(md) {
   autoInd.textContent = '· Unsaved';
   autoInd.style.color = 'var(--muted)';
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => persistContent(md), 800);
+  saveTimer = setTimeout(() => { saveTimer = null; persistContent(md); }, 800);
 }
+// Saves what has just been typed, and gives it its undo step, without waiting for
+// the timers. Called before the open document changes (FHSidebar's onBeforeLeave),
+// before the canvas shows, and when the page is hidden or closed, so the last
+// moments of typing are never lost and never land in another document's undo.
+function flushPending() {
+  if (_typingDebounce) { clearTimeout(_typingDebounce); _typingDebounce = null; pushHistory(); }
+  if (saveTimer) {
+    clearTimeout(saveTimer); saveTimer = null;
+    if (typeof FHSidebar !== 'undefined' && FHSidebar.getActiveDoc && FHSidebar.getActiveDoc()) persistContent(editor.value);
+  }
+}
+window.addEventListener('pagehide', flushPending);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushPending(); });
 
 // ════════════════════════════════════════════════════════════════════════════
 // AUTO BACKUP — periodic download of every project+doc as one JSON file
@@ -6288,8 +6356,10 @@ var FHSidebar = (function() {
   function _isKLock(k) { return k && k.indexOf(cfg.storageKey + '_lock_') === 0; }
   function _idFromKey(k) { return k.substring(k.lastIndexOf('_') + 1); }
 
-  function _saveProjectRecord(p)   { try { localStorage.setItem(_kProj(p.id), JSON.stringify(p));  } catch(e) {} }
-  function _saveDocRecord(d)       { try { localStorage.setItem(_kDoc(d.id),  JSON.stringify(d));  } catch(e) {} }
+  // Both say whether the record was stored (false: the browser's storage is full)
+  function _storeFailed() { if (cfg.onStoreError) cfg.onStoreError(); return false; }
+  function _saveProjectRecord(p)   { try { localStorage.setItem(_kProj(p.id), JSON.stringify(p)); return true; } catch(e) { return _storeFailed(); } }
+  function _saveDocRecord(d)       { try { localStorage.setItem(_kDoc(d.id),  JSON.stringify(d)); return true; } catch(e) { return _storeFailed(); } }
   function _removeProjectRecord(id){ try { localStorage.removeItem(_kProj(id)); } catch(e) {} }
   function _removeDocRecord(id)    { try { localStorage.removeItem(_kDoc(id));  } catch(e) {} }
 
@@ -6318,7 +6388,7 @@ var FHSidebar = (function() {
     var oldJson = JSON.stringify(stored);
     var newJson = JSON.stringify(updated);
     if (oldJson === newJson) return stored;
-    try { localStorage.setItem(_kDoc(id), newJson); } catch(e) { return null; }
+    try { localStorage.setItem(_kDoc(id), newJson); } catch(e) { _storeFailed(); return null; }
     // Reflect into in-memory list
     var idx = docs.findIndex(function(d){ return d.id === id; });
     if (idx >= 0) docs[idx] = updated; else docs.push(updated);
@@ -6347,9 +6417,8 @@ var FHSidebar = (function() {
   function isLinked(p) { return !!(p && p.pid); }
   // The shared project for a job number, added to the list if it isn't there
   function _jobFor(no, name) {
-    var sh = WTP.findByJobNo(no);
-    if (!sh) { try { sh = WTP.create({ jobNo: no, name: name || 'Project ' + no }); } catch (e) { sh = null; } }
-    return sh;
+    // ensure(), not create(): two windows doing this at once must not add the job twice
+    try { return WTP.ensure(no, name); } catch (e) { return null; }
   }
   // Follows renames and merges of linked jobs. Projects are never linked by name
   // or folded together here: linking is always the user's choice.
@@ -6377,9 +6446,13 @@ var FHSidebar = (function() {
     projects.forEach(function(p) {
       if (p.pid) used[p.pid] = (used[p.pid] || 0) + docs.filter(function(d){ return d.projectId === p.id; }).length;
     });
+    // The same data must give the same report in every window, whatever order the window
+    // holds its projects in, or two windows would rewrite each other's report for ever
+    var usedSorted = {};
+    Object.keys(used).sort().forEach(function(k){ usedSorted[k] = used[k]; });
     WTP.setUsage(cfg.storageKey, {
-      label: cfg.toolName || 'Markdown', noun: cfg.docNoun || ['doc', 'docs'], used: used,
-      unlinked: projects.filter(function(p){ return !p.pid; }).map(function(p){ return p.name; }),
+      label: cfg.toolName || 'Markdown', noun: cfg.docNoun || ['doc', 'docs'], used: usedSorted,
+      unlinked: projects.filter(function(p){ return !p.pid; }).map(function(p){ return p.name; }).sort(),
       openJob: cfg.openJob || ''
     });
   }
@@ -6589,21 +6662,31 @@ var FHSidebar = (function() {
     renderProjectList();
   }
   function showDocsView(projId) {
-    activeProjectId = projId;
     var inProject = docs.some(function(d){ return d.projectId===projId && d.id===activeDocId; });
+    if (!inProject) _leaving();
+    activeProjectId = projId;
     if (!inProject) {
       activeDocId = null;
       if (cfg.onDocumentClose) cfg.onDocumentClose();
     }
-    if (projectsOnly()) { save(); renderProjectList(); return; }
+    // Only this window's place is saved here. (Every record used to be written back from
+    // memory, which could put an old copy over newer text from another window.)
+    if (projectsOnly()) { _saveWin(); renderProjectList(); return; }
     document.getElementById('fh-view-projects').classList.remove('active');
     document.getElementById('fh-view-docs').classList.add('active');
     renderDocList();
-    save();
+    _saveWin();
   }
 
+  // Projects are listed by name (numbers in order), the same in every window and on every load
+  function _sortProjects() {
+    projects.sort(function(a, b) {
+      return String(a.name).localeCompare(String(b.name), undefined, { numeric: true, sensitivity: 'base' }) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    });
+  }
   function renderProjectList() {
     syncShared();
+    _sortProjects();
     reportUsage();
     if (typeof cfg.onListChange === 'function') cfg.onListChange();
     var list  = document.getElementById('fh-proj-list');
@@ -6774,19 +6857,15 @@ var FHSidebar = (function() {
       if (c && isFinite(c.x) && isFinite(c.y) && isFinite(c.w)) rec.canvas = { x: +c.x, y: +c.y, w: +c.w };
       return rec;
     });
-    // Commit — snapshot state so we can roll back on quota errors
-    var prevProjects = projects.slice();
-    var prevDocs     = docs.slice();
-    projects.push(newProj);
-    newDocs.forEach(function(d){ docs.push(d); });
-    try {
-      save();
-    } catch (e) {
-      projects.length = 0; prevProjects.forEach(function(p){ projects.push(p); });
-      docs.length     = 0; prevDocs.forEach(function(d){ docs.push(d); });
-      save();
+    // Commit: every record must be stored, or none is kept
+    var stored = _saveProjectRecord(newProj) && newDocs.every(_saveDocRecord);
+    if (!stored) {
+      _removeProjectRecord(newProj.id);
+      newDocs.forEach(function(d){ _removeDocRecord(d.id); });
       throw new Error('Not enough storage to import — try clearing old projects');
     }
+    projects.push(newProj);
+    newDocs.forEach(function(d){ docs.push(d); });
     renderProjectList();
     return { project: newProj, docCount: newDocs.length };
   }
@@ -6913,8 +6992,9 @@ var FHSidebar = (function() {
     showModal('New document', [{id:'name', label:'Document name', value:'Document '+(projDocs.length+1)}], 'Create').then(function(r){
       if (!r || !r.name) return;
       var doc = {id:Date.now().toString(), name:r.name, projectId:activeProjectId, createdAt:new Date().toISOString(), data:{}};
+      if (!_saveDocRecord(doc)) return;
       docs.push(doc);
-      _saveDocRecord(doc);
+      renderProjectList();
       renderDocList();
       openDoc(doc.id);
       if (cfg.onNew) cfg.onNew(doc, projects.find(function(p){ return p.id===activeProjectId; }));
@@ -6974,9 +7054,12 @@ var FHSidebar = (function() {
     renderDocList();
     if (typeof cfg.onTabsChange === 'function') cfg.onTabsChange();
   }
+  // Before the active document changes or closes, while its lock is still held
+  function _leaving() { if (activeDocId && cfg.onBeforeLeave) cfg.onBeforeLeave(); }
   function openDoc(id) {
     var d = docs.find(function(x){ return x.id===id; });
     if (!d) return;
+    if (activeDocId !== id) _leaving();
     // Release the previous doc's lock (if any) before switching
     if (_lockedDocId && _lockedDocId !== id) {
       releaseLock(_lockedDocId);
@@ -7004,6 +7087,7 @@ var FHSidebar = (function() {
   function closeTab(id) {
     var idx = openTabs.indexOf(id);
     if (idx === -1) return;
+    if (activeDocId === id) _leaving();
     openTabs.splice(idx, 1);
     if (activeDocId === id) {
       if (_lockedDocId === id) { releaseLock(id); _lockedDocId = null; }
@@ -7329,12 +7413,15 @@ var FHSidebar = (function() {
       renderDocList();
     },
     // saveDoc — persists content only if we hold the lock; skips no-op writes.
+    // Says whether the document is safely stored (true also when there was nothing to do)
     saveDoc: function(data) {
-      if (!activeDocId) return;
+      if (!activeDocId) return true;
       // Only the lock holder writes doc content; without a lock this is a no-op
-      if (_lockedDocId !== activeDocId) return;
-      updateDoc(activeDocId, function(cur) {
-        cur.data = Object.assign({}, cur.data || {}, data || {});
+      if (_lockedDocId !== activeDocId) return true;
+      return !!updateDoc(activeDocId, function(cur) {
+        var next = Object.assign({}, cur.data || {}, data || {});
+        if (JSON.stringify(next) === JSON.stringify(cur.data || {})) return null;   // nothing new to write
+        cur.data = next;
         cur.savedAt = new Date().toISOString();
         return cur;
       });
@@ -7378,8 +7465,8 @@ var FHSidebar = (function() {
         try { localStorage.setItem(_kDoc(doc.id), JSON.stringify(doc)); } catch(e) { return null; }
         docs.push(doc);
       } else {
+        if (!_saveDocRecord(doc)) return null;
         docs.push(doc);
-        _saveDocRecord(doc);
       }
       renderProjectList();
       if (activeProjectId) renderDocList();
@@ -7526,6 +7613,13 @@ var FHSidebar = (function() {
     onTabsChange: function() { renderTabs(); if (window.CanvasView) CanvasView.refresh(); },
     // Projects or documents were added, renamed, removed or changed (here or in another window)
     onListChange: function() { if (window.CanvasView) CanvasView.refresh(); },
+    // The open document is about to change or close: save what was just typed in it
+    onBeforeLeave: function() { flushPending(); },
+    // A write to the browser's storage failed (it is full)
+    onStoreError: function() {
+      setSaveState(false);
+      showToast('\u2717 Browser storage is full, so that was not saved. Back up, then delete old projects.');
+    },
     onDocumentOpen: function(doc, proj) {
       if (window.CanvasView) CanvasView.docChanged();
       // Flush any pending snapshot for the previously-open doc before we switch
@@ -7781,8 +7875,7 @@ var CanvasView = (function () {
   function onViewChange(view, was) {
     if (view === 'canvas') {
       // Write any typing that is still waiting on the autosave timer, so the card is current
-      clearTimeout(saveTimer);
-      if (FHSidebar.getActiveDoc() && !FHSidebar.isReadOnly()) persistContent(editor.value);
+      flushPending();
       editor.blur();
       back.canvas();
       if (was !== 'canvas') lastActiveId = null;   // look for the document just edited
