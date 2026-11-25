@@ -451,10 +451,15 @@
    cv.show(project, items)   project: { id, name, find, empty } or null (find: the find box's
                              placeholder, if not "Find in this project"; empty: what to say
                              when there are no items, if not the usual); items: [{ id, name, sub
-                             (html), pos, rev, active, cls }]. Call whenever they change.
+                             (html), pos, rev, active, cls, text }]. Call whenever they change,
+                             while the canvas is on screen. text: the item's words, so find
+                             can match a card whose body has not been drawn yet.
    cv.select(id) · cv.reveal(id) · cv.fit() · cv.toWorld(clientX, clientY)
    cv.redraw(id)             draw a card's body again (e.g. pictures arrived)
    cv.drawNow(id)            draw a card's body now, if it is due (e.g. to focus in it)
+   cv.focus() · cv.selected() · cv.saveCam()
+   A card's saved place is where it was put (by hand, by Tidy, or when first shown).
+   A card that grows moves the ones below it out of the way on screen only.
    Inside a card, [data-wtc-keep] marks the tool's own controls: pressing there
    neither pans nor moves the card, and text can be selected.
 
@@ -462,7 +467,8 @@
    WorkToolsCanvas.back({ button, hint, busy, ignore, go })
      button  a title-bar button; shows "‹ <project>" while editing
      hint    an element that says "Esc: back to the canvas" while editing
-     busy()  true while something is open that Esc should close first
+     busy()  true while something of the tool's is open that Esc should close first
+             (the job picker and the canvas's own menus are already allowed for)
      ignore  a selector for places where Esc is left alone (e.g. the sidebar)
      go()    show the canvas
    …and returns { editing(projectName) , canvas() } for the tool to call.
@@ -509,6 +515,7 @@
     '.wtc-grip{position:absolute;top:0;right:-5px;width:10px;height:100%;cursor:ew-resize}' +
     '.wtc-far .wtc-sub,.wtc-far .wtc-hdr button{display:none}' +
     '.wtc-menu{position:fixed;z-index:200;min-width:170px;padding:4px;background:var(--sp-panel);border:1px solid var(--sp-line-ctrl);border-radius:var(--sp-r-ctrl);box-shadow:var(--sp-float-shadow)}' +
+    '.wtc-menu{max-height:calc(100vh - 16px);overflow-y:auto}' +
     '.wtc-menu[hidden]{display:none}' +
     '.wtc-menu button{display:block;width:100%;text-align:left;padding:5px 10px;border:0;border-radius:4px;background:transparent;font:inherit;color:var(--sp-text);cursor:pointer}' +
     '.wtc-menu button:hover,.wtc-menu button:focus-visible{background:var(--sp-selection-hov);outline:none}' +
@@ -612,7 +619,9 @@
         if (u < 1) requestAnimationFrame(frame);
       });
     }
-    function rectOf(c) { return { x: c.pos.x, y: c.pos.y, w: c.el.offsetWidth, h: c.el.offsetHeight }; }
+    // Where a card is drawn: its saved place, moved down by settle() when a card above has grown
+    function Y(c) { return c.pos.y + (c.dy || 0); }
+    function rectOf(c) { return { x: c.pos.x, y: Y(c), w: c.el.offsetWidth, h: c.el.offsetHeight }; }
     function bounds(list) {
       var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       list.forEach(function (c) { var r = rectOf(c); x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.x + r.w); y1 = Math.max(y1, r.y + r.h); });
@@ -684,7 +693,7 @@
       c.wholeBtn.textContent = isWhole(c) ? 'First page' : 'Whole';
       c.wholeBtn.title = isWhole(c) ? 'Show only the first page' : 'Show all of it';
     }
-    function placeCard(c) { c.el.style.left = c.pos.x + 'px'; c.el.style.top = c.pos.y + 'px'; if (c.pos.w) c.el.style.width = c.pos.w + 'px'; }
+    function placeCard(c) { c.el.style.left = c.pos.x + 'px'; c.el.style.top = Y(c) + 'px'; if (c.pos.w) c.el.style.width = c.pos.w + 'px'; }
     function keep(c) {
       var p = { x: Math.round(c.pos.x), y: Math.round(c.pos.y) };
       if (c.pos.w) p.w = Math.round(c.pos.w);
@@ -703,7 +712,7 @@
     function inReach(c) {
       if (!c.pos) return false;
       var vw = view.clientWidth, vh = view.clientHeight, mx = vw, my = vh;
-      var l = c.pos.x * cam.z + cam.x, t = c.pos.y * cam.z + cam.y, w = c.el.offsetWidth * cam.z, h = c.el.offsetHeight * cam.z;
+      var l = c.pos.x * cam.z + cam.x, t = Y(c) * cam.z + cam.y, w = c.el.offsetWidth * cam.z, h = c.el.offsetHeight * cam.z;
       return l < vw + mx && t < vh + my && l + w > -mx && t + h > -my;
     }
     function drawOne(c) {
@@ -717,39 +726,39 @@
       var t0 = performance.now(), mx = (view.clientWidth / 2 - cam.x) / cam.z, my = (view.clientHeight / 2 - cam.y) / cam.z;
       var todo = shown().filter(function (c) { return needsDraw(c) && inReach(c); });
       todo.sort(function (a, b) {
-        var da = Math.pow(a.pos.x + 200 - mx, 2) + Math.pow(a.pos.y + 150 - my, 2), db = Math.pow(b.pos.x + 200 - mx, 2) + Math.pow(b.pos.y + 150 - my, 2);
+        var da = Math.pow(a.pos.x + 200 - mx, 2) + Math.pow(Y(a) + 150 - my, 2), db = Math.pow(b.pos.x + 200 - mx, 2) + Math.pow(Y(b) + 150 - my, 2);
         return da - db;
       });
       var any = false;
       while (todo.length && performance.now() - t0 < 24) { drawOne(todo.shift()); any = true; }
-      if (any) scheduleSettle();
+      if (any) { scheduleSettle(); if (q.value.trim()) findNow(); }
       if (todo.length) queueDraw();
     }
     function drawAll() { shown().forEach(function (c) { if (needsDraw(c)) drawOne(c); }); }
 
-    // When cards grow, whatever they now overlap is moved down just enough; Tidy closes gaps
+    // When cards grow, whatever they now overlap is drawn lower, just enough. This is worked out
+    // afresh from the saved places each time and never saved, so cards go back when there is room.
     function scheduleSettle() { clearTimeout(settleTimer); settleTimer = setTimeout(settle, 60); }
     function settle() {
-      var cs = shown().slice().sort(function (a, b) { return a.pos.y - b.pos.y || a.pos.x - b.pos.x; });
+      var cs = shown().filter(function (c) { return !c.moving; }).sort(function (a, b) { return a.pos.y - b.pos.y || a.pos.x - b.pos.x; });
       cs.forEach(function (c, i) {
+        c.dy = 0;
         for (var j = 0; j < i; j++) {
-          var p = cs[j], pb = p.pos.y + p.el.offsetHeight;
+          var p = cs[j], pb = Y(p) + p.el.offsetHeight;
           var ox = c.pos.x < p.pos.x + p.el.offsetWidth && p.pos.x < c.pos.x + c.el.offsetWidth;
-          if (ox && c.pos.y < pb + GAP / 2 && c.pos.y + c.el.offsetHeight > p.pos.y) {
-            c.pos.y = Math.ceil((pb + GAP) / GRID) * GRID;
-            placeCard(c); keep(c);
-          }
+          if (ox && Y(c) < pb + GAP / 2 && Y(c) + c.el.offsetHeight > Y(p)) c.dy = Math.ceil((pb + GAP) / GRID) * GRID - c.pos.y;
         }
+        placeCard(c);
       });
     }
     // Tidy: rows of up to three, each row as tall as its tallest card as shown
     function tidy() {
       drawAll();
-      var cs = shown().slice().sort(function (a, b) { return a.pos.y - b.pos.y || a.pos.x - b.pos.x; });
+      var cs = shown().slice().sort(function (a, b) { return Y(a) - Y(b) || a.pos.x - b.pos.x; });
       var x = 0, y = 0, n = 0, rowH = 0;
       cs.forEach(function (c) {
         if (n === PER_ROW) { n = 0; x = 0; y += rowH + GAP; rowH = 0; }
-        c.pos.x = x; c.pos.y = y; placeCard(c); keep(c);
+        c.pos.x = x; c.pos.y = y; c.dy = 0; placeCard(c); keep(c);
         x += c.el.offsetWidth + GAP; rowH = Math.max(rowH, c.el.offsetHeight); n++;
       });
     }
@@ -760,14 +769,18 @@
       var s = q.value.trim().toLowerCase();
       order.forEach(function (id) {
         var c = cards[id]; if (!c) return;
-        var hit = !!s && c.el.textContent.toLowerCase().indexOf(s) >= 0;
+        var hit = !!s && (c.name.textContent + '\n' + c.sub.textContent + '\n' + c.inner.textContent + '\n' + (c.text || '')).toLowerCase().indexOf(s) >= 0;
         c.el.classList.toggle('wtc-hit', hit);
         c.el.classList.toggle('wtc-dim', !!s && !hit);
       });
     }
 
     // ── Showing a project ──
+    var pending = null;
     function show(proj, items) {
+      // Not on screen: nothing can be measured, so wait until it is
+      if (!view.clientWidth) { pending = [proj, items]; return; }
+      pending = null;
       project = proj;
       var key = proj ? proj.id : null, changed = key !== shownKey;
       if (changed) {
@@ -775,6 +788,7 @@
         shownKey = key;
         Object.keys(cards).forEach(function (id) { cards[id].el.remove(); });
         cards = {}; selected = null; q.value = '';
+        closeMenu();
       }
       title.textContent = proj ? proj.name : '';
       q.placeholder = (proj && proj.find) || 'Find in this project';
@@ -788,6 +802,7 @@
         if (c.subHtml !== (it.sub || '')) { c.subHtml = it.sub || ''; c.sub.innerHTML = c.subHtml; }
         c.el.className = 'wtc-card' + (it.cls ? ' ' + it.cls : '') + (it.active ? ' wtc-active' : '') + (it.id === selected ? ' wtc-sel' : '');
         c.rev = it.rev == null ? '' : String(it.rev);
+        c.text = it.text == null ? '' : String(it.text);
         if (!c.moving) {
           if (ok(it.pos)) c.pos = { x: it.pos.x, y: it.pos.y, w: o.resize && isFinite(it.pos.w) ? clamp(it.pos.w, MINW, MAXW) : undefined };
           else c.pos = null;
@@ -796,33 +811,50 @@
         }
       });
       Object.keys(cards).forEach(function (id) { if (!seen[id]) { cards[id].el.remove(); delete cards[id]; } });
-      // items never placed join the end of the top row
+      if (menuAnchor && !document.contains(menuAnchor)) closeMenu();
+      // items never placed join the end of the top row; when nothing has a place yet they are
+      // laid out in rows, as Tidy does
       var placed = order.map(function (id) { return cards[id]; }).filter(function (c) { return c.pos; });
-      var right = null, y0 = 0;
-      placed.forEach(function (c) { placeCard(c); var r = c.pos.x + c.el.offsetWidth; right = right == null ? r : Math.max(right, r); y0 = Math.min(y0, c.pos.y); });
-      var nx = right == null ? 0 : right + GAP;
+      var right = null, y0 = null;
+      placed.forEach(function (c) { placeCard(c); var r = c.pos.x + c.el.offsetWidth; right = right == null ? r : Math.max(right, r); y0 = y0 == null ? c.pos.y : Math.min(y0, c.pos.y); });
+      var nx = right == null ? 0 : right + GAP, fresh = [];
       order.forEach(function (id) {
         var c = cards[id];
         if (c.pos) return;
-        c.pos = { x: nx, y: y0 }; placeCard(c); keep(c);
+        c.pos = { x: nx, y: y0 || 0 }; c.dy = 0; placeCard(c); fresh.push(c);
         nx += c.el.offsetWidth + GAP;
       });
-      // the card moved last draws on top
-      order.slice().sort(function (a, b) { return (cards[a].z || 0) - (cards[b].z || 0); }).forEach(function (id) { world.appendChild(cards[id].el); });
+      if (fresh.length && !placed.length && fresh.length > PER_ROW) tidy();
+      else fresh.forEach(keep);
+      // the card moved last draws on top (cards are only re-ordered when the order has changed,
+      // so a control with the focus inside a card keeps it)
+      var want = order.slice().sort(function (a, b) { return (cards[a].z || 0) - (cards[b].z || 0); }).map(function (id) { return cards[id].el; });
+      var have = Array.prototype.filter.call(world.children, function (n) { return n.classList.contains('wtc-card'); });
+      if (want.length !== have.length || want.some(function (n, i) { return n !== have[i]; })) want.forEach(function (n) { world.appendChild(n); });
       empty.hidden = !!items.length;
       empty.textContent = !proj ? 'Choose a project in the sidebar.' : proj.empty || 'This project has no ' + noun[1] + ' yet.' + (o.addAt ? ' Double-click here to add one.' : '');
       findNow();
       if (changed) {
         var saved = key && cams[key];
         if (saved && isFinite(saved.x) && isFinite(saved.y) && saved.z > 0) moveCam({ x: saved.x, y: saved.y, z: clamp(saved.z, ZMIN, ZMAX) }, false);
-        else { drawAll(); fitWidth(false); }
+        else { drawAll(); settle(); fitWidth(false); }
       }
+      scheduleSettle();
       queueDraw();
     }
+    if (window.ResizeObserver) new ResizeObserver(function () { if (pending && view.clientWidth) show(pending[0], pending[1]); }).observe(view);
+    // Keyboard focus moving to a control on a card out of view makes the browser scroll the view
+    // itself: turn that into a move of the camera, so the grid, panning and zooming stay true
+    view.addEventListener('scroll', function () {
+      var sl = view.scrollLeft, st = view.scrollTop;
+      if (!sl && !st) return;
+      view.scrollLeft = 0; view.scrollTop = 0;
+      anim++; cam.x -= sl; cam.y -= st; applyCam();
+    });
 
     // ── Menu ──
     var menuAnchor = null;
-    function closeMenu() { menu.hidden = true; menuAnchor = null; }
+    function closeMenu() { menu.hidden = true; menuAnchor = null; menu.innerHTML = ''; }
     function openMenu(anchor, items) {
       if (!menu.hidden && menuAnchor === anchor) return closeMenu();
       menu.innerHTML = '';
@@ -869,25 +901,33 @@
       if (e.button === 0 && c && e.target.closest('.wtc-grip')) mode = 'resize';
       else if (e.button === 0 && c && e.target.closest('.wtc-hdr')) mode = 'move';
       // a press on a card's body pans the canvas, the same as on empty space
-      var sx = e.clientX, sy = e.clientY, start = mode === 'pan' ? { x: cam.x, y: cam.y } : { x: c.pos.x, y: c.pos.y, w: c.el.offsetWidth };
+      // (a card is moved from where it is drawn, which is then its place)
+      var sx = e.clientX, sy = e.clientY, start = mode === 'pan' ? { x: cam.x, y: cam.y } : { x: c.pos.x, y: Y(c), w: c.el.offsetWidth };
+      var was = mode === 'pan' ? null : { x: c.pos.x, y: c.pos.y, w: c.pos.w, dy: c.dy || 0 };
       var moved = false;
       function onMove(ev) {
+        if (ev.buttons === 0) return onUp(ev);       // the release happened somewhere it wasn't seen
         var dx = ev.clientX - sx, dy = ev.clientY - sy;
         if (!moved) {
           if (Math.abs(dx) + Math.abs(dy) < 4) return;
           moved = true;
           if (mode === 'pan') view.classList.add('wtc-panning');
-          else { c.moving = true; c.el.classList.add('wtc-moving'); select(c.id); world.appendChild(c.el); }
+          else { c.moving = true; c.el.classList.add('wtc-moving'); select(c.id); world.appendChild(c.el); if (mode === 'move') { c.pos.y = start.y; c.dy = 0; } }
         }
         if (mode === 'pan') { cam.x = start.x + dx; cam.y = start.y + dy; applyCam(); }
         else if (mode === 'move') { c.pos.x = start.x + dx / cam.z; c.pos.y = start.y + dy / cam.z; placeCard(c); }
         else { c.pos.w = clamp(start.w + dx / cam.z, MINW, MAXW); placeCard(c); sizeCard(c); }
       }
-      function onUp() {
+      function onUp(ev) {
         removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('pointercancel', onUp);
         view.classList.remove('wtc-panning');
         if (!moved) { if (e.button === 0) select(c ? c.id : null); return; }
         justDragged = true; setTimeout(function () { justDragged = false; }, 0);
+        if (ev && ev.type === 'pointercancel') {      // given up: everything goes back
+          if (mode === 'pan') { cam.x = start.x; cam.y = start.y; applyCam(); }
+          else { c.moving = false; c.el.classList.remove('wtc-moving'); c.pos.x = was.x; c.pos.y = was.y; c.pos.w = was.w; c.dy = was.dy; placeCard(c); sizeCard(c); }
+          return;
+        }
         if (mode !== 'pan') {
           c.moving = false; c.el.classList.remove('wtc-moving');
           if (mode === 'move' && !ev_alt) { c.pos.x = Math.round(c.pos.x / GRID) * GRID; c.pos.y = Math.round(c.pos.y / GRID) * GRID; placeCard(c); }
@@ -904,7 +944,7 @@
       if (justDragged) { e.preventDefault(); e.stopPropagation(); return; }
       var cardEl = e.target.closest('.wtc-card'); if (!cardEl) return;
       var id = cardEl.dataset.id, c = cards[id];
-      if (e.target.closest('.wtc-open')) { o.open(id); return; }
+      if (e.target.closest('.wtc-open')) { if (e.detail < 2) o.open(id); return; }      // a double-click opens once
       if (e.target.closest('.wtc-menu-btn') && o.menu) { openMenu(e.target.closest('.wtc-menu-btn'), o.menu(id)); return; }
       if (e.target.closest('.wtc-whole') && c) {
         if (whole[id]) delete whole[id]; else whole[id] = true;
@@ -912,7 +952,7 @@
       }
     }, true);
     view.addEventListener('dblclick', function (e) {
-      if (e.target.closest(KEEP)) return;
+      if (e.target.closest(KEEP) || e.target.closest('.wtc-grip')) return;
       var cardEl = e.target.closest('.wtc-card');
       if (cardEl) { if (o.open) o.open(cardEl.dataset.id); return; }
       if (o.addAt && project) o.addAt(toWorld(e.clientX, e.clientY));
@@ -965,7 +1005,11 @@
       else if (k === '-' || k === '_') zoomCentre(cam.z / 1.25);
     });
     menu.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') { e.stopPropagation(); closeMenu(); view.focus(); }
+      if (e.key === 'Escape') { e.stopPropagation(); var a = menuAnchor; closeMenu(); if (a && document.contains(a)) a.focus(); else view.focus(); return; }
+      var bs = Array.prototype.slice.call(menu.querySelectorAll('button')), i = bs.indexOf(document.activeElement), n = bs.length;
+      if (!n) return;
+      var to = e.key === 'ArrowDown' ? (i + 1) % n : e.key === 'ArrowUp' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+      if (to >= 0) { e.preventDefault(); bs[to].focus(); }
     });
     addEventListener('pagehide', saveCam);
     addEventListener('resize', queueDraw);
@@ -997,7 +1041,9 @@
       o.button.addEventListener('click', function () { o.go(); });
     }
     document.addEventListener('keydown', function (e) {
-      if (e.key !== 'Escape' || !editing || e.defaultPrevented) return;
+      if (e.key !== 'Escape' || !editing || e.defaultPrevented || e.isComposing) return;
+      // the job picker and the canvas's menus close themselves first, whatever the tool lists
+      if (document.querySelector('.wtp-back, .wtc-menu:not([hidden])')) return;
       if (o.busy && o.busy()) return;
       if (o.ignore && e.target.closest && e.target.closest(o.ignore)) return;
       e.preventDefault(); e.stopPropagation();
@@ -15150,6 +15196,7 @@ const CanvasView = (() => {
             sub: FHSidebar.subOf(d),
             pos: col ? col.get(d.id) : d.canvas,
             rev: sheetKey(d),
+            text: (d.data && d.data.text) || '',      // so find reaches calcs not drawn yet
             active: !!active && active.id === d.id
           }))
       : [];
