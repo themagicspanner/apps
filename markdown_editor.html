@@ -524,6 +524,8 @@
      noun,            ['calc', 'calcs']
      pages,           true: offer First page | Whole (long cards are cut at a page)
      resize,          true: cards can be made wider or narrower (pos.w)
+     row,             true: Tidy, and a project's first layout, put the cards in one row, left
+                      to right (for long cards); otherwise rows of three
      placeholder,     { w, h }: the size a card's body takes until it is drawn
      width,           a card's width when the tool doesn't size it (with resize)
      extra(bar),      add tool buttons to the toolbar (optional)
@@ -571,6 +573,9 @@
    1 is 100%, + and − zoom.
    WorkToolsCanvas.confirm(msg, ok)   the block's own "are you sure" dialog: a promise of
                              true/false, for tools with no dialog of their own.
+   A card dragged (or widened) lines up with the other cards: its edges and middle snap to
+   theirs within a few pixels, shown by a guide line; otherwise it snaps to the grid. Alt
+   turns all snapping off.
    A card's saved place is where it was put (by hand, by Tidy, or when first shown).
    A card that grows moves the ones below it out of the way on screen only.
    Inside a card, [data-wtc-keep] marks the tool's own controls: pressing there
@@ -617,6 +622,7 @@
     '.wtc-card.wtc-hit{border-color:var(--sp-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--sp-accent) 40%,transparent)}' +
     '.wtc-card.wtc-dim{opacity:.3}' +
     '.wtc-card.wtc-moving{box-shadow:var(--sp-float-shadow)}' +
+    '.wtc-guide{position:absolute;background:var(--sp-accent);pointer-events:none;z-index:2147483000;opacity:.85}' +
     '.wtc-hdr{flex:none;width:0;min-width:100%;box-sizing:border-box;display:flex;align-items:center;gap:6px;padding:6px 8px 6px 10px;border-bottom:1px solid var(--sp-line-soft);cursor:move;' +
       'font-size:calc(var(--sp-size) * var(--wtc-ts,1));border-radius:8px 8px 0 0;background:var(--sp-panel)}' +
     '.wtc-name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}' +
@@ -715,7 +721,7 @@
         '<button type="button" data-pages="whole" title="Show every ' + noun[0] + ' in full">Whole</button>');
       pagesSeg.setAttribute('role', 'group'); pagesSeg.setAttribute('aria-label', 'How much of each ' + noun[0] + ' to show');
     }
-    var tidyBtn = el('button', 'btn sm', 'Tidy'); tidyBtn.type = 'button'; tidyBtn.title = 'Lay the ' + noun[1] + ' out in rows';
+    var tidyBtn = el('button', 'btn sm', 'Tidy'); tidyBtn.type = 'button'; tidyBtn.title = 'Lay the ' + noun[1] + (o.row ? ' out in a row' : ' out in rows');
     var fitBtn = el('button', 'btn sm', 'Fit'); fitBtn.type = 'button'; fitBtn.title = 'Show everything (F)';
     var outBtn = el('button', 'btn sm', '−'); outBtn.type = 'button'; outBtn.title = 'Zoom out (−)'; outBtn.setAttribute('aria-label', 'Zoom out');
     var pctBtn = el('button', 'btn sm wtc-pct', '100%'); pctBtn.type = 'button'; pctBtn.title = 'Zoom to 100% (1)';
@@ -959,7 +965,7 @@
       var cs = shown().slice().sort(function (a, b) { return Y(a) - Y(b) || a.pos.x - b.pos.x; });
       var x = 0, y = 0, n = 0, rowH = 0;
       cs.forEach(function (c) {
-        if (n === PER_ROW) { n = 0; x = 0; y += rowH + GAP; rowH = 0; }
+        if (!o.row && n === PER_ROW) { n = 0; x = 0; y += rowH + GAP; rowH = 0; }
         c.pos.x = x; c.pos.y = y; c.dy = 0; placeCard(c); keep(c);
         x += c.el.offsetWidth + GAP; rowH = Math.max(rowH, c.el.offsetHeight); n++;
       });
@@ -1026,7 +1032,7 @@
         c.pos = { x: nx, y: y0 || 0 }; c.dy = 0; placeCard(c); fresh.push(c);
         nx += c.el.offsetWidth + GAP;
       });
-      if (fresh.length && !placed.length && fresh.length > PER_ROW) tidy();
+      if (fresh.length && !placed.length && fresh.length > PER_ROW && !o.row) tidy();     // (a row is how they were placed above)
       else fresh.forEach(keep);
       // the card moved last draws on top (cards are only re-ordered when the order has changed,
       // so a control with the focus inside a card keeps it)
@@ -1048,12 +1054,24 @@
     }
     if (window.ResizeObserver) new ResizeObserver(function () { if (pending && view.clientWidth) show(pending[0], pending[1]); }).observe(view);
     // Keyboard focus moving to a control on a card out of view makes the browser scroll the view
-    // itself: turn that into a move of the camera, so the grid, panning and zooming stay true
-    view.addEventListener('scroll', function () {
+    // itself (or, for a card above or left of the view, nothing at all, as a view cannot scroll
+    // that way): turn it into a move of the camera, so the control comes into view and the grid,
+    // panning and zooming stay true
+    function unscroll() {
       var sl = view.scrollLeft, st = view.scrollTop;
       if (!sl && !st) return;
       view.scrollLeft = 0; view.scrollTop = 0;
       anim++; cam.x -= sl; cam.y -= st; applyCam();
+    }
+    view.addEventListener('scroll', unscroll);
+    view.addEventListener('focusin', function (e) {
+      unscroll();
+      var t = e.target;
+      if (!t || !t.closest || !t.closest('.wtc-card') || !t.getBoundingClientRect) return;
+      var v = view.getBoundingClientRect(), r = t.getBoundingClientRect(), m = 16, dx = 0, dy = 0;
+      if (r.left < v.left + m) dx = v.left + m - r.left; else if (r.right > v.right - m) dx = v.right - m - r.right;
+      if (r.top < v.top + m) dy = v.top + m - r.top; else if (r.bottom > v.bottom - m) dy = v.bottom - m - r.bottom;
+      if (dx || dy) { anim++; cam.x += dx; cam.y += dy; applyCam(); }
     });
 
     // ── Menu ──
@@ -1086,6 +1104,62 @@
       if (menu.hidden || menu.contains(e.target) || (menuAnchor && menuAnchor.contains(e.target))) return;
       closeMenu();
     }, true);
+
+    // ── Lining up: a card being moved or widened snaps to the other cards' edges and middles ──
+    var SNAP = 8, guideV = null, guideH = null;      // SNAP: screen pixels
+    function guide(kind) {
+      var g = kind === 'v' ? guideV : guideH;
+      if (!g) { g = el('div', 'wtc-guide'); world.appendChild(g); if (kind === 'v') guideV = g; else guideH = g; }
+      return g;
+    }
+    function clearGuides() {
+      if (guideV) { guideV.remove(); guideV = null; }
+      if (guideH) { guideH.remove(); guideH = null; }
+    }
+    // The nearest line (within SNAP) among `mine` (the card's own lines on one axis) and the
+    // other cards' lines. Returns { d: how far to move, at: where the line is, from, to: the extent
+    // to draw it over } or null. axis 'x': left, middle, right; 'y': top, middle, bottom.
+    function nearest(c, axis, mine, rect) {
+      var T = SNAP / cam.z, best = null;
+      shown().forEach(function (q) {
+        if (q === c || q.moving) return;
+        var r = rectOf(q), lines = axis === 'x' ? [r.x, r.x + r.w / 2, r.x + r.w] : [r.y, r.y + r.h / 2, r.y + r.h];
+        mine.forEach(function (m) {
+          lines.forEach(function (l) {
+            var d = l - m;
+            if (Math.abs(d) <= T && (!best || Math.abs(d) < Math.abs(best.d))) {
+              best = axis === 'x' ? { d: d, at: l, from: Math.min(rect.y, r.y), to: Math.max(rect.y + rect.h, r.y + r.h) }
+                                  : { d: d, at: l, from: Math.min(rect.x, r.x), to: Math.max(rect.x + rect.w, r.x + r.w) };
+            }
+          });
+        });
+      });
+      return best;
+    }
+    function drawGuides(sx, sy) {
+      var t = 1 / cam.z, pad = 24;
+      if (sx) { var v = guide('v'); v.style.left = (sx.at - t / 2) + 'px'; v.style.width = t + 'px'; v.style.top = (sx.from - pad) + 'px'; v.style.height = (sx.to - sx.from + 2 * pad) + 'px'; }
+      else if (guideV) { guideV.remove(); guideV = null; }
+      if (sy) { var h = guide('h'); h.style.top = (sy.at - t / 2) + 'px'; h.style.height = t + 'px'; h.style.left = (sy.from - pad) + 'px'; h.style.width = (sy.to - sy.from + 2 * pad) + 'px'; }
+      else if (guideH) { guideH.remove(); guideH = null; }
+    }
+    // Move: snap the card's x and y; resize: snap its right edge. Sets c.snapX / c.snapY.
+    function snapCard(c, mode) {
+      var w = c.el.offsetWidth, h = c.el.offsetHeight, rect = { x: c.pos.x, y: c.pos.y, w: w, h: h };
+      var sx = null, sy = null;
+      if (mode === 'move') {
+        sx = nearest(c, 'x', [c.pos.x, c.pos.x + w / 2, c.pos.x + w], rect);
+        sy = nearest(c, 'y', [c.pos.y, c.pos.y + h / 2, c.pos.y + h], rect);
+        if (sx) c.pos.x += sx.d;
+        if (sy) c.pos.y += sy.d;
+      } else {
+        w = c.pos.w || w;          // the width it is being given now, not the one drawn so far
+        sx = nearest(c, 'x', [c.pos.x + w], { x: c.pos.x, y: c.pos.y, w: w, h: h });
+        if (sx) c.pos.w = clamp(w + sx.d, MINW, MAXW);
+      }
+      c.snapX = !!sx; c.snapY = !!sy;
+      drawGuides(sx, sy);
+    }
 
     // ── Pointer: pan; move a card by its header; widen a card by its edge ──
     view.addEventListener('wheel', function (e) {
@@ -1128,8 +1202,15 @@
           else { c.moving = true; c.el.classList.add('wtc-moving'); select(c.id); world.appendChild(c.el); if (mode === 'move') { c.pos.y = start.y; c.dy = 0; } }
         }
         if (mode === 'pan') { cam.x = start.x + dx; cam.y = start.y + dy; applyCam(); }
-        else if (mode === 'move') { c.pos.x = start.x + dx / cam.z; c.pos.y = start.y + dy / cam.z; placeCard(c); }
-        else { c.pos.w = clamp(start.w + dx / cam.z, MINW, MAXW); placeCard(c); sizeCard(c); }
+        else if (mode === 'move') {
+          c.pos.x = start.x + dx / cam.z; c.pos.y = start.y + dy / cam.z;
+          if (ev.altKey || ev_alt) { c.snapX = c.snapY = false; clearGuides(); } else snapCard(c, 'move');
+          placeCard(c);
+        } else {
+          c.pos.w = clamp(start.w + dx / cam.z, MINW, MAXW);
+          if (ev.altKey || ev_alt) clearGuides(); else snapCard(c, 'resize');
+          placeCard(c); sizeCard(c);
+        }
       }
       function onUp(ev) {
         if (ev && ev.pointerId != null && ev.pointerId !== e.pointerId) return;     // another pointer's
@@ -1137,6 +1218,7 @@
         removeEventListener('blur', onUp);
         endDrag = null;
         view.classList.remove('wtc-panning');
+        clearGuides();
         if (!moved) { if (e.button === 0) select(c ? c.id : null); return; }
         justDragged = true; setTimeout(function () { justDragged = false; }, 0);
         if (ev && ev.type === 'pointercancel') {      // given up: everything goes back
@@ -1147,7 +1229,12 @@
         if (mode !== 'pan' && cards[c.id] !== c) return;       // the card went away while it was held
         if (mode !== 'pan') {
           c.moving = false; c.el.classList.remove('wtc-moving');
-          if (mode === 'move' && !ev_alt) { c.pos.x = Math.round(c.pos.x / GRID) * GRID; c.pos.y = Math.round(c.pos.y / GRID) * GRID; placeCard(c); }
+          // where it did not line up with another card it goes to the grid (Alt: neither)
+          if (mode === 'move' && !ev_alt) {
+            if (!c.snapX) c.pos.x = Math.round(c.pos.x / GRID) * GRID;
+            if (!c.snapY) c.pos.y = Math.round(c.pos.y / GRID) * GRID;
+            placeCard(c);
+          }
           c.z = ++top;
           keep(c);
           scheduleSettle();
@@ -1186,8 +1273,9 @@
     pctBtn.addEventListener('click', function () { zoomCentre(1); });
     tidyBtn.addEventListener('click', function () {
       if (!shown().length) return;
-      var ask = (o.confirm || confirmDialog)('Lay the ' + noun[1] + ' out in rows? This replaces the current layout.', 'Tidy');
-      Promise.resolve(ask).then(function (yes) { if (yes) { tidy(); fit(true); } });
+      var ask = (o.confirm || confirmDialog)('Lay the ' + noun[1] + (o.row ? ' out in a row' : ' out in rows') + '? This replaces the current layout.', 'Tidy');
+      // a long row fitted whole would be too small to read: show its start at a readable size
+      Promise.resolve(ask).then(function (yes) { if (yes) { tidy(); if (o.row) { settle(); fitWidth(true); } else fit(true); } });
     });
     q.addEventListener('input', findNow);
     q.addEventListener('keydown', function (e) {
@@ -4207,7 +4295,7 @@ const toast = document.getElementById('toast');
 // APP VERSION - plain integer, shown in the title bar.
 // Bump by one each time a new build is published.
 // ════════════════════════════════════════════════════════════════════════════
-const APP_VERSION = 13;
+const APP_VERSION = 14;
 
 (function showAppVersion() {
   const el = document.getElementById('app-ver');
@@ -7998,6 +8086,7 @@ var CanvasView = (function () {
     store: 'md_editor.canvas',
     noun: ['document', 'documents'],
     pages: true,
+    row: true, // documents are long: Tidy puts them in one row
     resize: true,
     width: CARD_W,
     draw: draw,
