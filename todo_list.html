@@ -6464,7 +6464,6 @@ function render() {
     cnt.textContent = items.filter(i => i.projectId === p.id && !i.done).length;
 
     row.append(handle, sw);
-    if (isLinked(p)) row.append(jobNoEl(p));
     row.append(nm, cnt);
     projListEl.appendChild(row);
   });
