@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Markdown Editor</title>
+<title>Markdown</title>
 <script>
 /* Work Tools theme: Soft Platinum (default), GitHub light or GitHub dark.
    Each tool keeps its own choice (localStorage "worktools.theme:<file name>",
@@ -1110,12 +1110,12 @@
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   /* ==========================================================================
-     SOFT PLATINUM THEME - v2 (Nov 2026)
-     Variables pasted from the shared theme file (section 1), unchanged.
-     v2: left-aligned title bar with no grooves or logo; the sidebar toggle
-     (.side-toggle) stays held down while the sidebar is showing; status bar.
-     The editor's own tokens (--bg, --surface ...) are mapped onto them below.
-     Light only: dark mode was removed when this theme was applied.
+     SOFT PLATINUM tokens (v2.1 values) and Markdown's own component rules
+     The variables carry the values of the shared Soft Platinum v2.1 theme, and
+     the editor's own tokens (--bg, --surface ...) are mapped onto them below.
+     The rules that follow are Markdown's own components (title bar, sidebar,
+     panes, dialogs). The shared "SOFT PLATINUM THEME" block and the GitHub
+     skin (light and dark) come later in this <style>.
      ========================================================================== */
 
   :root {
@@ -3543,17 +3543,30 @@
   border-radius: var(--sp-r-dialog);
   box-shadow: var(--sp-card-shadow);
   margin: var(--sp-frame-gap) var(--sp-frame-gap) var(--sp-frame-gap) calc(var(--sp-frame-gap) - 5px);
-  --wtc-paper: var(--sp-well);
+  /* the cards' paper is the preview's: the fade at a cut page must match it */
+  --wtc-paper: var(--p-bg, var(--sp-well));
 }
 body.sidebar-collapsed #cv-pane { margin-left: var(--sp-frame-gap); }
-body.canvas-mode #cv-pane { display: flex; }
-body.canvas-mode .main > .pane,
-body.canvas-mode .main > .divider,
-body.canvas-mode .main > #toc,
-body.canvas-mode #no-doc-placeholder { display: none !important; }
+/* On screen only: printing from the canvas prints the open document, as from an edit view */
+@media screen {
+  body.canvas-mode #cv-pane { display: flex; }
+  body.canvas-mode .main > .pane,
+  body.canvas-mode .main > .divider,
+  body.canvas-mode .main > #toc,
+  body.canvas-mode #no-doc-placeholder { display: none !important; }
+}
 body.canvas-mode #click-sync-pill,
 body.canvas-mode #view-switcher { display: none; }
 @media print { #cv-pane { display: none !important; } }
+/* The canvas toolbar in a narrow window: the title and the find box give way first */
+#cv-pane .wtc-title { flex: 0 1 auto; min-width: 6ch; }
+#cv-pane .wtc-find { flex: 1 1 110px; width: auto; min-width: 90px; max-width: 200px; }
+
+/* A question asked in the app's own dialog (delete, link a second project) */
+.fh-modal-msg { margin: 0 0 4px; line-height: 1.5; color: var(--sp-text); overflow-wrap: anywhere; }
+/* Sidebar rows can be reached with Tab and chosen with Enter */
+.fh-proj-hdr-row:focus-visible, .fh-doc-item:focus-visible { outline: 2px solid var(--sp-accent); outline-offset: -2px; }
+.fh-proj-hdr-row:focus-within .fh-proj-btn { opacity: 1; }
 
 /* The way back from editing, in the title bar */
 #cv-back { min-height: 26px; padding: 2px 10px; margin-right: 8px; }
@@ -3570,7 +3583,7 @@ body.canvas-mode #view-switcher { display: none; }
   cursor: inherit;
 }
 .wtc-inner > .cv-md > :first-child { margin-top: 0; }
-.wtc-inner > .cv-md img { -webkit-user-drag: none; }
+.wtc-inner > .cv-md img { -webkit-user-drag: none; height: auto; }
 .wtc-inner > .cv-md .cv-blank { margin: 0; color: var(--sp-text-muted); font-style: italic; }
 .wtc-sub .elsewhere { color: var(--warn); }
 
@@ -3927,7 +3940,7 @@ body.canvas-mode #view-switcher { display: none; }
 
 <!-- FH Sidebar modal -->
 <div class="fh-modal-backdrop" id="fh-modal">
-  <div class="fh-modal">
+  <div class="fh-modal" role="dialog" aria-modal="true" aria-labelledby="fh-modal-title">
     <div class="fh-modal-title" id="fh-modal-title"></div>
     <div id="fh-modal-body"></div>
     <div class="fh-modal-actions">
@@ -4060,14 +4073,11 @@ body.canvas-mode #view-switcher { display: none; }
 const editor = document.getElementById('editor');
 const preview = document.getElementById('preview');
 const toast = document.getElementById('toast');
-// Autosave status indicator removed from the UI (its width changes shifted the toolbar).
-const autoInd = { textContent: '', style: {} };
-
 // ════════════════════════════════════════════════════════════════════════════
 // APP VERSION - plain integer, shown in the title bar.
 // Bump by one each time a new build is published.
 // ════════════════════════════════════════════════════════════════════════════
-const APP_VERSION = 11;
+const APP_VERSION = 12;
 
 (function showAppVersion() {
   const el = document.getElementById('app-ver');
@@ -4198,30 +4208,17 @@ function setSaveState(ok) {
 function persistContent(md) {
   try {
     if (typeof FHSidebar !== 'undefined' && FHSidebar.getActiveDoc && FHSidebar.getActiveDoc()) {
-      if (FHSidebar.isReadOnly && FHSidebar.isReadOnly()) {
-        // Another window holds the edit lock — don't save
-        autoInd.textContent = '⚠ Read-only';
-        autoInd.style.color = 'var(--warn)';
-        return;
-      }
-      const ok = FHSidebar.saveDoc({ content: md });
-      autoInd.textContent = ok ? '● Saved' : '○ Save failed';
-      autoInd.style.color = ok ? 'var(--muted)' : 'var(--danger)';
-      setSaveState(ok);
-      return;
+      // Another window holds the edit lock: nothing is saved from here
+      if (FHSidebar.isReadOnly && FHSidebar.isReadOnly()) return;
+      setSaveState(FHSidebar.saveDoc({ content: md }));
     }
-    // No active doc: skip persistence entirely (placeholder is showing, nothing to save)
-    autoInd.textContent = '';
+    // No active doc: nothing to save (the placeholder is showing)
   } catch(e) {
-    autoInd.textContent = '○ Save failed';
-    autoInd.style.color = 'var(--danger)';
     setSaveState(false);
   }
 }
 
 function schedulePersist(md) {
-  autoInd.textContent = '· Unsaved';
-  autoInd.style.color = 'var(--muted)';
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => { saveTimer = null; persistContent(md); }, 800);
 }
@@ -4240,7 +4237,7 @@ window.addEventListener('pagehide', flushPending);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushPending(); });
 
 // ════════════════════════════════════════════════════════════════════════════
-// AUTO BACKUP — periodic download of every project+doc as one JSON file
+// AUTO BACKUP — periodic download of every project and document as one JSON file
 // ════════════════════════════════════════════════════════════════════════════
 // Settings live in localStorage so they're shared across windows. The last-
 // backup timestamp is read just before writing to prevent races between
@@ -4447,8 +4444,25 @@ function makeCollapsible() {
 }
 
 
+// The page title: the open document while editing, the project on its canvas
+function updatePageTitle() {
+  if (typeof FHSidebar === 'undefined') return;
+  let name = '';
+  if (document.body.classList.contains('canvas-mode')) {
+    const pid = FHSidebar.getActiveProjectId();
+    const p = FHSidebar.projects.find(x => x.id === pid);
+    name = p ? p.name : '';
+  } else {
+    const d = FHSidebar.getActiveDoc();
+    name = d ? d.name : '';
+  }
+  const t = name ? name + ' – Markdown' : 'Markdown';
+  if (document.title !== t) document.title = t;
+}
+
 // Status bar (left): current document plus word / line counts.
 function updateStatus() {
+  updatePageTitle();
   const el = document.getElementById('status-left');
   if (!el) return;
   const active = (typeof FHSidebar !== 'undefined') ? FHSidebar.getActiveDoc() : null;
@@ -4477,11 +4491,6 @@ function render() {
 try {
   const saved = localStorage.getItem(LS_KEY);
   editor.value = saved || defaultContent();
-  if (saved) {
-    autoInd.textContent = '● Restored';
-    autoInd.style.color = 'var(--muted)';
-    setTimeout(() => { autoInd.textContent = '● Saved'; }, 2000);
-  }
 } catch(e) {
   editor.value = defaultContent();
 }
@@ -6208,7 +6217,6 @@ function closeStylesPanel() {
 
 // ── View mode cycling: split → editor → read → split ─────────────────────────
 const VIEWS = ['editor', 'split', 'read'];
-const VIEW_SUBTITLES = { split: 'live preview', editor: 'editor', read: 'reading mode' };
 let currentView = 'split';
 
 function setView(view) {
@@ -6222,11 +6230,11 @@ function setView(view) {
   document.querySelectorAll('.view-btn').forEach(b => {
     b.classList.toggle('active', b.dataset.view === view);
   });
-  const sub = document.getElementById('hdr-subtitle');
-  if (sub) sub.textContent = VIEW_SUBTITLES[view];
+  updatePageTitle();
 }
 
 function cycleView() {
+  if (currentView === 'canvas') return;   // the canvas is left by opening a document
   const next = VIEWS[(VIEWS.indexOf(currentView) + 1) % VIEWS.length];
   setView(next);
 }
@@ -6254,6 +6262,16 @@ document.addEventListener('keydown', e => {
     e.preventDefault();
     cycleView();
   }
+});
+// Esc closes the Print, Auto backup and Preview styles dialogs (the top one first)
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || e.defaultPrevented) return;
+  const open = id => document.getElementById(id).classList.contains('open');
+  if (open('print-backdrop')) closePrintDialog();
+  else if (open('backup-backdrop')) closeBackupSettings();
+  else if (open('styles-backdrop')) closeStylesPanel();
+  else return;
+  e.preventDefault();
 });
 
 
@@ -6450,15 +6468,23 @@ var FHSidebar = (function() {
     // holds its projects in, or two windows would rewrite each other's report for ever
     var usedSorted = {};
     Object.keys(used).sort().forEach(function(k){ usedSorted[k] = used[k]; });
-    WTP.setUsage(cfg.storageKey, {
-      label: cfg.toolName || 'Markdown', noun: cfg.docNoun || ['doc', 'docs'], used: usedSorted,
+    var report = {
+      label: cfg.toolName || 'Markdown', noun: cfg.docNoun || ['document', 'documents'], used: usedSorted,
       unlinked: projects.filter(function(p){ return !p.pid; }).map(function(p){ return p.name; }).sort(),
       openJob: cfg.openJob || ''
-    });
+    };
+    // A window reports a state once. If another window then reports something else
+    // (it holds different records for a moment), this one does not write its own again
+    // until its own records change: two windows can never answer each other for ever.
+    var key = JSON.stringify(report);
+    if (key === _lastUsage) return;
+    _lastUsage = key;
+    WTP.setUsage(cfg.storageKey, report);
   }
+  var _lastUsage = null;
   // Adds a project: a job from the shared list (or a new one), or one kept only here.
   // Resolves to the project, or null if cancelled.
-  function addProject(canvas) {
+  function addProject() {
     return WTP.pick({
       title: 'Add a project to ' + (cfg.toolName || 'Markdown'),
       toolName: cfg.toolName || 'Markdown',
@@ -6471,7 +6497,6 @@ var FHSidebar = (function() {
       var sh = r.local ? null : WTP.get(r.id);
       p = sh ? { id: _freshId(projects), name: sh.name, pid: sh.id, jobNo: sh.jobNo, linkChecked: true }
              : { id: _freshId(projects), name: r.name, linkChecked: true };
-      if (canvas) p.canvas = { x: Math.round(canvas.x), y: Math.round(canvas.y) };
       projects.push(p);
       _saveProjectRecord(p);
       renderProjectList();
@@ -6492,13 +6517,21 @@ var FHSidebar = (function() {
       var sh = WTP.get(r.id);
       if (!sh) return null;
       var other = projects.find(function(x){ return x.id !== id && isLinked(x) && WTP.resolve(x.pid) === sh.id; });
-      if (other && !confirm('\u201c' + other.name + '\u201d is already linked to job ' + sh.jobNo +
-          '. Link \u201c' + p.name + '\u201d to it as well? The two projects stay separate.')) return null;
-      updateProject(id, function(cur) { cur.pid = sh.id; cur.jobNo = sh.jobNo; cur.name = sh.name; cur.linkChecked = true; return cur; });
-      renderProjectList();
-      if (activeProjectId) renderDocList();
-      return sh;
+      return (other ? _askSecondLink(other, sh, p.name, '') : Promise.resolve(true)).then(function(yes) {
+        if (!yes) return null;
+        updateProject(id, function(cur) { cur.pid = sh.id; cur.jobNo = sh.jobNo; cur.name = sh.name; cur.linkChecked = true; return cur; });
+        renderProjectList();
+        if (activeProjectId) renderDocList();
+        return sh;
+      });
     });
+  }
+  // Two projects on one job stay separate, and the second is only linked when the user says so
+  function _askSecondLink(other, sh, name, otherwise) {
+    return askConfirm('Link to job ' + sh.jobNo,
+      '\u201c' + other.name + '\u201d is already linked to job ' + sh.jobNo +
+      '. Link \u201c' + name + '\u201d to it as well? The two projects stay separate.' + (otherwise ? ' ' + otherwise : ''),
+      'Link', otherwise ? 'Don\u2019t link' : 'Cancel');
   }
 
   // Per-window state (which project/doc THIS window is showing, plus its open
@@ -6596,6 +6629,39 @@ var FHSidebar = (function() {
     var lock = _readLock(docId);
     return !!(lock && lock.win !== WIN_ID && !_isStale(lock));
   }
+  // The lock is held only while the document is being edited. On the canvas this
+  // window lets go of it (the document stays the open one), so another window can
+  // edit it; _suspendedId remembers which document to take the lock back for.
+  var _suspendedId = null;
+  function _isSuspended() { return !!activeDocId && _suspendedId === activeDocId; }
+  function _letGo() {
+    if (_lockedDocId) { releaseLock(_lockedDocId); _lockedDocId = null; }
+    _suspendedId = null;
+  }
+  function suspendLock() {
+    if (!activeDocId || _lockedDocId !== activeDocId) return;
+    releaseLock(activeDocId);
+    _lockedDocId = null;
+    _suspendedId = activeDocId;
+  }
+  function resumeLock() {
+    if (!_isSuspended()) return;
+    var id = activeDocId;
+    _suspendedId = null;
+    _lockedDocId = tryAcquireLock(id) ? id : null;
+    // Another window may have edited it meanwhile: show what is stored
+    var stored = null;
+    try { stored = JSON.parse(localStorage.getItem(_kDoc(id)) || 'null'); } catch(e) {}
+    if (stored) {
+      var idx = docs.findIndex(function(d){ return d.id === id; });
+      if (idx >= 0) docs[idx] = stored;
+      if (cfg.onExternalContentChange) cfg.onExternalContentChange(stored);
+    }
+    _applyReadOnlyState();
+    renderDocList();
+  }
+  // A deleted document leaves no lock behind, whoever held it
+  function _removeLock(docId) { try { localStorage.removeItem(_kLock(docId)); } catch(e) {} }
   function _heartbeat() {
     if (!_lockedDocId) return;
     var lock = _readLock(_lockedDocId);
@@ -6605,13 +6671,6 @@ var FHSidebar = (function() {
     // the storage event listener when the write happened.
   }
 
-  function save() {
-    // Legacy shim retained so old callers still compile. Prefer updateDoc /
-    // updateProject / _saveProjectRecord / _saveDocRecord for new code.
-    projects.forEach(function(p) { _saveProjectRecord(p); });
-    docs.forEach(function(d)     { _saveDocRecord(d); });
-    _saveWin();
-  }
   function load() {
     if (!cfg.storageKey) return;
     _migrateFromOldKeys();
@@ -6621,11 +6680,21 @@ var FHSidebar = (function() {
     _reconcileTabs();
   }
 
-  var _resolve = null;
-  function showModal(title, fields, confirmLabel) {
+  var _resolve = null, _modalFocus = null;
+  // message (optional): a line of text above the fields; cancelLabel (optional)
+  function showModal(title, fields, confirmLabel, message, cancelLabel) {
+    if (_resolve) closeModal(null);          // one question at a time
+    _modalFocus = document.activeElement;
     document.getElementById('fh-modal-title').textContent = title;
     document.getElementById('fh-modal-confirm').textContent = confirmLabel || 'OK';
+    document.getElementById('fh-modal-cancel').textContent = cancelLabel || 'Cancel';
     var body = document.getElementById('fh-modal-body'); body.innerHTML = '';
+    if (message) {
+      var msg = document.createElement('p'); msg.className = 'fh-modal-msg'; msg.id = 'fh-modal-msg'; msg.textContent = message;
+      body.appendChild(msg);
+    }
+    var dlg = document.querySelector('#fh-modal .fh-modal');
+    if (message) dlg.setAttribute('aria-describedby', 'fh-modal-msg'); else dlg.removeAttribute('aria-describedby');
     fields.forEach(function(f) {
       var div = document.createElement('div'); div.className = 'fh-modal-field';
       var lbl = document.createElement('label'); lbl.textContent = f.label;
@@ -6645,13 +6714,20 @@ var FHSidebar = (function() {
       div.appendChild(lbl); div.appendChild(inp); body.appendChild(div);
     });
     document.getElementById('fh-modal').classList.add('open');
-    var first = body.querySelector('input,select');
-    if (first) setTimeout(function(){ first.focus(); if(first.select) first.select(); }, 50);
+    var first = body.querySelector('input,select') || document.getElementById('fh-modal-confirm');
+    first.focus(); if (first.select) first.select();
     return new Promise(function(resolve){ _resolve = resolve; });
   }
   function closeModal(result) {
     document.getElementById('fh-modal').classList.remove('open');
-    if (_resolve) { _resolve(result); _resolve = null; }
+    var f = _modalFocus; _modalFocus = null;
+    if (f && f.isConnected && f.focus) { try { f.focus({ preventScroll: true }); } catch(e) {} }
+    if (_resolve) { var r = _resolve; _resolve = null; r(result); }
+  }
+  // A yes/no question in the app's own dialog (in place of the browser's confirm).
+  // Resolves to true or false.
+  function askConfirm(title, message, okLabel, cancelLabel) {
+    return showModal(title, [], okLabel || 'OK', message, cancelLabel).then(function(r){ return !!r; });
   }
 
   // While the canvas is open the sidebar lists projects only (cfg.projectsOnly)
@@ -6666,7 +6742,10 @@ var FHSidebar = (function() {
     if (!inProject) _leaving();
     activeProjectId = projId;
     if (!inProject) {
+      // The open document is not in this project: it stops being the open one, and its lock goes
+      _letGo();
       activeDocId = null;
+      _applyReadOnlyState();
       if (cfg.onDocumentClose) cfg.onDocumentClose();
     }
     // Only this window's place is saved here. (Every record used to be written back from
@@ -6690,6 +6769,9 @@ var FHSidebar = (function() {
     reportUsage();
     if (typeof cfg.onListChange === 'function') cfg.onListChange();
     var list  = document.getElementById('fh-proj-list');
+    // The list is rebuilt: keep the keyboard's place in it
+    var focusRow = list.contains(document.activeElement) ? document.activeElement.closest('.fh-proj-hdr-row') : null;
+    var focusPid = focusRow ? focusRow.dataset.pid : null;
     list.innerHTML = '';
     if (!projects.length) {
       var e = document.createElement('div'); e.className='fh-empty';
@@ -6703,34 +6785,50 @@ var FHSidebar = (function() {
       var hdr  = document.createElement('div');
       hdr.className = 'fh-proj-hdr-row' + (hasActive ? ' has-active' : '') +
         (projectsOnly() && proj.id === activeProjectId ? ' shown' : '');
+      hdr.dataset.pid = proj.id;
+      hdr.tabIndex = 0;
+      hdr.setAttribute('role', 'button');
+      if (proj.id === activeProjectId) hdr.setAttribute('aria-current', 'true');
       var info = document.createElement('div'); info.className='fh-proj-info';
       var nm   = document.createElement('div'); nm.className='fh-proj-name'; nm.textContent=proj.name;
       var mt   = document.createElement('div'); mt.className='fh-proj-meta';
-      mt.textContent = (isLinked(proj) ? proj.jobNo : 'No job no.') + ' \u00b7 ' + projDocs.length + ' doc' + (projDocs.length===1?'':'s');
+      mt.textContent = (isLinked(proj) ? proj.jobNo : 'No job no.') + ' \u00b7 ' + projDocs.length + ' document' + (projDocs.length===1?'':'s');
       info.appendChild(nm); info.appendChild(mt);
       var ren = null, lnk = null;
       if (!isLinked(proj)) {   // a job's name is changed on the Projects page
         lnk = document.createElement('button'); lnk.className='fh-proj-btn edit'; lnk.title='Link to job\u2026'; lnk.setAttribute('aria-label', 'Link to a job'); lnk.innerHTML=LINK_ICON;
         lnk.addEventListener('click', function(e){ e.stopPropagation(); linkProject(proj.id); });
-        ren = document.createElement('button'); ren.className='fh-proj-btn edit'; ren.title='Rename'; ren.innerHTML=PENCIL;
+        ren = document.createElement('button'); ren.className='fh-proj-btn edit'; ren.title='Rename'; ren.setAttribute('aria-label', 'Rename ' + proj.name); ren.innerHTML=PENCIL;
         ren.addEventListener('click', function(e){ e.stopPropagation(); renameProject(proj.id); });
       }
-      var exp  = document.createElement('button'); exp.className='fh-proj-btn edit'; exp.title='Export project'; exp.innerHTML=EXPORT_ICON;
+      var exp  = document.createElement('button'); exp.className='fh-proj-btn edit'; exp.title='Export project'; exp.setAttribute('aria-label', 'Export ' + proj.name); exp.innerHTML=EXPORT_ICON;
       exp.addEventListener('click', function(e){
         e.stopPropagation();
         var fname = _exportProject(proj.id);
         if (fname && typeof showToast === 'function') showToast('\u2713 Exported ' + fname);
       });
-      var del  = document.createElement('button'); del.className='fh-proj-btn'; del.title='Delete'; del.innerHTML=CLOSE_ICON;
+      var del  = document.createElement('button'); del.className='fh-proj-btn'; del.title='Delete'; del.setAttribute('aria-label', 'Delete ' + proj.name); del.innerHTML=CLOSE_ICON;
       del.addEventListener('click', function(e){ e.stopPropagation(); deleteProject(proj.id); });
       if (/^#[0-9a-f]{6}$/i.test(proj.color || '')) {
         var dot = document.createElement('span'); dot.className='fh-proj-dot'; dot.style.background=proj.color;
         hdr.appendChild(dot);
       }
       hdr.appendChild(info); if (lnk) hdr.appendChild(lnk); if (ren) hdr.appendChild(ren); hdr.appendChild(exp); hdr.appendChild(del);
-      hdr.addEventListener('click', function(){ showDocsView(proj.id); });
+      // e.detail is 0 when the row was chosen from the keyboard
+      hdr.addEventListener('click', function(e){
+        showDocsView(proj.id);
+        if (cfg.onProjectPicked) cfg.onProjectPicked(e.detail === 0);
+      });
+      hdr.addEventListener('keydown', function(e){
+        if (e.target !== hdr || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault(); hdr.click();
+      });
       row.appendChild(hdr); list.appendChild(row);
     });
+    if (focusPid) {
+      var again = Array.prototype.filter.call(list.querySelectorAll('.fh-proj-hdr-row'), function(r){ return r.dataset.pid === focusPid; })[0];
+      if (again) again.focus({ preventScroll: true });
+    }
   }
 
   function renderDocList() {
@@ -6740,8 +6838,11 @@ var FHSidebar = (function() {
     document.getElementById('fh-proj-hdr-name').textContent = proj.name;
     var projDocs = docs.filter(function(d){ return d.projectId===proj.id; });
     document.getElementById('fh-proj-hdr-meta').textContent =
-      (isLinked(proj) ? proj.jobNo : 'No job no.') + ' \u00b7 ' + projDocs.length + ' doc' + (projDocs.length===1?'':'s');
-    var list = document.getElementById('fh-doc-list'); list.innerHTML = '';
+      (isLinked(proj) ? proj.jobNo : 'No job no.') + ' \u00b7 ' + projDocs.length + ' document' + (projDocs.length===1?'':'s');
+    var list = document.getElementById('fh-doc-list');
+    var focusItem = list.contains(document.activeElement) ? document.activeElement.closest('.fh-doc-item') : null;
+    var focusDid = focusItem && document.activeElement.tagName !== 'INPUT' ? focusItem.dataset.docId : null;
+    list.innerHTML = '';
     if (!projDocs.length) {
       var e = document.createElement('div'); e.className='fh-empty'; e.textContent='No documents yet.';
       list.appendChild(e); return;
@@ -6753,21 +6854,35 @@ var FHSidebar = (function() {
         (doc.id===activeDocId ? ' active' : '') +
         (elsewhere ? ' locked-elsewhere' : '');
       si.dataset.docId = doc.id;
+      si.tabIndex = 0;
+      si.setAttribute('role', 'button');
+      if (doc.id === activeDocId) si.setAttribute('aria-current', 'true');
       if (elsewhere) si.title = 'Open for editing in another window';
       var nm = document.createElement('span'); nm.className='fh-doc-name'; nm.textContent=doc.name;
-      var ren = document.createElement('button'); ren.className='fh-doc-btn edit'; ren.title='Rename'; ren.innerHTML=PENCIL;
+      var ren = document.createElement('button'); ren.className='fh-doc-btn edit'; ren.title='Rename'; ren.setAttribute('aria-label', 'Rename ' + doc.name); ren.innerHTML=PENCIL;
       ren.addEventListener('click', function(e){ e.stopPropagation(); renameDoc(doc.id); });
-      var del = document.createElement('button'); del.className='fh-doc-btn'; del.innerHTML=CLOSE_ICON; del.title='Delete';
+      var del = document.createElement('button'); del.className='fh-doc-btn'; del.innerHTML=CLOSE_ICON; del.title='Delete'; del.setAttribute('aria-label', 'Delete ' + doc.name);
       del.addEventListener('click', function(e){ e.stopPropagation(); deleteDoc(doc.id); });
       si.appendChild(nm); si.appendChild(ren); si.appendChild(del);
-      si.addEventListener('click', function(){ openDoc(doc.id); });
+      si.addEventListener('click', function(e){
+        openDoc(doc.id);
+        if (cfg.onDocPicked) cfg.onDocPicked(e.detail === 0);
+      });
       si.addEventListener('dblclick', function(){ renameDoc(doc.id); });
+      si.addEventListener('keydown', function(e){
+        if (e.target !== si || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault(); si.click();
+      });
       list.appendChild(si);
     });
+    if (focusDid) {
+      var again = list.querySelector('.fh-doc-item[data-doc-id="' + focusDid + '"]');
+      if (again) again.focus({ preventScroll: true });
+    }
   }
 
   function newProject() {
-    addProject(null).then(function(p) { if (p) showDocsView(p.id); });
+    addProject().then(function(p) { if (p) showDocsView(p.id); });
   }
 
   // Serialize a project + all its documents to a JSON envelope and trigger a download.
@@ -6812,9 +6927,39 @@ var FHSidebar = (function() {
     while (list.some(function(x){ return x.id === String(n); })) n++;
     return String(n);
   }
-  function _importProject(envelope) {
+  // The project here that is already linked to a job number, if any
+  function _linkedTo(jobNo) {
+    var sh = WTP.isJobNo(jobNo) ? WTP.findByJobNo(jobNo) : null;
+    return sh ? (projects.find(function(x){ return isLinked(x) && WTP.resolve(x.pid) === sh.id; }) || null) : null;
+  }
+  function _envelopeJobNo(p) { return String((p && p.jobNo) || '').replace(/\s+/g, ''); }
+  // Import from the page: where a project in the file belongs to a job that a project
+  // here is already linked to, ask first (as linking does). Declined: it comes in as a
+  // project with no job number. Resolves to what _importProject returns; rejects as it throws.
+  function importAsk(envelope) {
+    var asks = [], seen = {}, linkAlso = {};
+    try {
+      var list = envelope && envelope.format === 'md-editor-backup' ? envelope.projects : [envelope && envelope.project];
+      (Array.isArray(list) ? list : []).forEach(function(p) {
+        var no = _envelopeJobNo(p), other = _linkedTo(no);
+        if (other && !seen[no]) asks.push({ no: no, other: other, name: String(p.name || '') });
+        // Two projects on one job inside the backup were separate projects already: they stay linked
+        else if (!other && seen[no] && WTP.isJobNo(no)) linkAlso[no] = true;
+        seen[no] = true;
+      });
+    } catch (e) {}
+    return asks.reduce(function(chain, a) {
+      return chain.then(function() {
+        return _askSecondLink(a.other, { jobNo: a.no }, a.name, 'Otherwise it is imported with no job number.')
+          .then(function(yes) { linkAlso[a.no] = yes; });
+      });
+    }, Promise.resolve()).then(function() { return _importProject(envelope, linkAlso); });
+  }
+  // linkAlso: { jobNo: true } for jobs a second project may be linked to (see importAsk).
+  // Without it a project is never linked to a job that a project here already has.
+  function _importProject(envelope, linkAlso) {
     if (!envelope || typeof envelope !== 'object') throw new Error('Not a JSON object');
-    if (envelope.format === 'md-editor-backup') return _importBackup(envelope);
+    if (envelope.format === 'md-editor-backup') return _importBackup(envelope, linkAlso);
     if (envelope.format !== 'md-editor-project') throw new Error('Not a project export (missing format tag)');
     if (typeof envelope.version !== 'number' || envelope.version > 1) throw new Error('Unsupported version');
     if (!envelope.project || typeof envelope.project.name !== 'string') throw new Error('Missing project name');
@@ -6834,8 +6979,8 @@ var FHSidebar = (function() {
       if (!d || typeof d.name !== 'string' || typeof d.content !== 'string') throw new Error('Document ' + (i+1) + ' is malformed');
     });
     // A project exported from a job goes back to that job (added to the shared list if new here)
-    var jobNo = String(envelope.project.jobNo || '').replace(/\s+/g, '');
-    if (WTP.isJobNo(jobNo)) {
+    var jobNo = _envelopeJobNo(envelope.project);
+    if (WTP.isJobNo(jobNo) && (!_linkedTo(jobNo) || (linkAlso && linkAlso[jobNo]))) {
       var sh = _jobFor(jobNo, baseName);
       if (sh) { newProj.pid = sh.id; newProj.jobNo = sh.jobNo; newProj.name = sh.name; newProj.linkChecked = true; }
     }
@@ -6852,9 +6997,12 @@ var FHSidebar = (function() {
         savedAt: d.savedAt || null,
         data: { content: d.content }
       };
-      // Place on the canvas (optional; exports from before v6 have none)
+      // Its place on the canvas, if the file has one (z: which card lies on top)
       var c = d.canvas;
-      if (c && isFinite(c.x) && isFinite(c.y) && isFinite(c.w)) rec.canvas = { x: +c.x, y: +c.y, w: +c.w };
+      if (c && isFinite(c.x) && isFinite(c.y) && isFinite(c.w)) {
+        rec.canvas = { x: +c.x, y: +c.y, w: +c.w };
+        if (isFinite(c.z) && +c.z) rec.canvas.z = Math.round(+c.z);
+      }
       return rec;
     });
     // Commit: every record must be stored, or none is kept
@@ -6898,7 +7046,7 @@ var FHSidebar = (function() {
 
   // Import a full-backup envelope — walks every project inside and imports
   // each (fresh IDs, name-collision suffix). Returns stats.
-  function _importBackup(envelope) {
+  function _importBackup(envelope, linkAlso) {
     if (typeof envelope.version !== 'number' || envelope.version > 1) throw new Error('Unsupported backup version');
     if (!Array.isArray(envelope.projects)) throw new Error('Missing projects array');
     var projCount = 0, docCount = 0;
@@ -6912,7 +7060,7 @@ var FHSidebar = (function() {
         exportedAt: envelope.exportedAt,
         project: { name: p.name, color: p.color || null, jobNo: p.jobNo || null },
         documents: p.documents
-      });
+      }, linkAlso);
       projCount++;
       docCount += r.docCount;
     });
@@ -6958,19 +7106,28 @@ var FHSidebar = (function() {
     var n = projDocIds.length;
     var msg;
     if (lockedIds.length) {
-      msg = 'Delete "'+p.name+'" and its '+n+' document'+(n===1?'':'s')+'? '+
+      msg = 'Delete “'+p.name+'” and its '+n+' document'+(n===1?'':'s')+'? '+
             lockedIds.length+' '+(lockedIds.length===1?'is':'are')+
             ' open for editing in another window.';
     } else {
-      msg = n ? 'Delete "'+p.name+'" and its '+n+' document'+(n===1?'':'s')+'?' : 'Delete "'+p.name+'"?';
+      msg = n ? 'Delete “'+p.name+'” and its '+n+' document'+(n===1?'':'s')+'?' : 'Delete “'+p.name+'”?';
     }
     if (isLinked(p)) msg += ' The job ' + p.jobNo + ' stays on the Projects page.';
-    if (!confirm(msg)) return;
+    return askConfirm('Delete project', msg, 'Delete').then(function(yes) {
+      if (!yes || !projects.some(function(x){ return x.id===id; })) return false;
+      _deleteProjectNow(id);
+      return true;
+    });
+  }
+  function _deleteProjectNow(id) {
+    var projDocIds = docs.filter(function(d){ return d.projectId===id; }).map(function(d){ return d.id; });
     // Release our own lock if we hold one in this project
     if (_lockedDocId && projDocIds.indexOf(_lockedDocId) !== -1) {
       releaseLock(_lockedDocId); _lockedDocId = null;
     }
+    if (projDocIds.indexOf(_suspendedId) !== -1) _suspendedId = null;
     projDocIds.forEach(_removeDocRecord);
+    projDocIds.forEach(_removeLock);
     _removeProjectRecord(id);
     docs = docs.filter(function(d){ return d.projectId!==id; });
     projects = projects.filter(function(x){ return x.id!==id; });
@@ -6980,7 +7137,7 @@ var FHSidebar = (function() {
       var tix = openTabs.indexOf(dId);
       if (tix !== -1) { openTabs.splice(tix, 1); tabsChanged = true; }
     });
-    if (activeProjectId===id) { activeProjectId=null; activeDocId=null; _saveWin(); showProjectsView(); if(cfg.onDocumentClose) cfg.onDocumentClose(); }
+    if (activeProjectId===id) { activeProjectId=null; activeDocId=null; _saveWin(); _applyReadOnlyState(); showProjectsView(); if(cfg.onDocumentClose) cfg.onDocumentClose(); }
     else if (tabsChanged) { _saveWin(); }
     renderProjectList();
     if (tabsChanged && typeof cfg.onTabsChange === 'function') cfg.onTabsChange();
@@ -7000,8 +7157,7 @@ var FHSidebar = (function() {
       if (cfg.onNew) cfg.onNew(doc, projects.find(function(p){ return p.id===activeProjectId; }));
     });
   }
-  // useModal: ask in a dialog even when the document has a row in the sidebar
-  // (the canvas uses this; the sidebar may be hidden)
+  // useModal: ask in a dialog (the canvas does) instead of editing the name in its sidebar row
   function renameDoc(id, useModal) {
     var d = docs.find(function(x){ return x.id===id; });
     if (!d) return;
@@ -7032,13 +7188,20 @@ var FHSidebar = (function() {
   function deleteDoc(id) {
     var d = docs.find(function(x){ return x.id===id; });
     if (!d) return;
-    if (isLockedElsewhere(id)) {
-      if (!confirm('"'+d.name+'" is open for editing in another window. Delete anyway?')) return;
-    } else {
-      if (!confirm('Delete "'+d.name+'"?')) return;
-    }
+    var msg = isLockedElsewhere(id)
+      ? '“'+d.name+'” is open for editing in another window. Delete it anyway?'
+      : 'Delete “'+d.name+'”?';
+    return askConfirm('Delete document', msg, 'Delete').then(function(yes) {
+      if (!yes || !docs.some(function(x){ return x.id===id; })) return false;
+      _deleteDocNow(id);
+      return true;
+    });
+  }
+  function _deleteDocNow(id) {
     if (_lockedDocId === id) { releaseLock(id); _lockedDocId = null; }
+    if (_suspendedId === id) _suspendedId = null;
     _removeDocRecord(id);
+    _removeLock(id);
     docs = docs.filter(function(x){ return x.id!==id; });
     // Drop from open tabs; if it was active, switch to a neighbour tab
     var tabIdx = openTabs.indexOf(id);
@@ -7046,11 +7209,14 @@ var FHSidebar = (function() {
     if (activeDocId === id) {
       var neighbour = openTabs[tabIdx] || openTabs[tabIdx - 1] || null;
       activeDocId = null;
-      if (neighbour) { openDoc(neighbour); return; }
+      // While editing, the next open document takes its place. On the canvas the
+      // project shown stays the one shown, so nothing else is opened.
+      if (neighbour && !projectsOnly()) { renderProjectList(); openDoc(neighbour); return; }
       _saveWin(); _applyReadOnlyState();
       if (cfg.onDocumentClose) cfg.onDocumentClose();
     }
     _saveWin();
+    renderProjectList();      // its project's count, and the usage report
     renderDocList();
     if (typeof cfg.onTabsChange === 'function') cfg.onTabsChange();
   }
@@ -7065,8 +7231,9 @@ var FHSidebar = (function() {
       releaseLock(_lockedDocId);
       _lockedDocId = null;
     }
+    _suspendedId = null;
     activeDocId = id;
-    // Ensure this doc is represented in the tab strip
+    // It joins the open documents (the menu in the title bar)
     if (openTabs.indexOf(id) === -1) openTabs.push(id);
     // Sync activeProjectId to match this doc's project (in case the user
     // opened a tab whose doc lives in a different project)
@@ -7093,7 +7260,7 @@ var FHSidebar = (function() {
       if (_lockedDocId === id) { releaseLock(id); _lockedDocId = null; }
       var next = openTabs[idx] || openTabs[idx - 1] || null;
       activeDocId = null;
-      if (next) {
+      if (next && !projectsOnly()) {   // on the canvas the project shown stays the one shown
         openDoc(next);   // handles _saveWin, callbacks
         return;
       }
@@ -7113,7 +7280,7 @@ var FHSidebar = (function() {
   function _applyReadOnlyState() {
     var editorEl = cfg.editorEl;
     if (!editorEl) return;
-    var readOnly = !!(activeDocId && _lockedDocId !== activeDocId);
+    var readOnly = !!(activeDocId && _lockedDocId !== activeDocId && !_isSuspended());
     editorEl.readOnly = readOnly;
     document.body.classList.toggle('doc-readonly', readOnly);
     var banner = document.getElementById('fh-readonly-banner');
@@ -7129,6 +7296,7 @@ var FHSidebar = (function() {
     var docId = activeDocId;
     _writeLock(docId);
     _lockedDocId = docId;
+    _suspendedId = null;
     // Immediate optimistic UI so it feels snappy
     _applyReadOnlyState();
     setTimeout(function() {
@@ -7243,7 +7411,7 @@ var FHSidebar = (function() {
           _lockedDocId = null;
           _applyReadOnlyState();
           if (typeof showToast === 'function') showToast('Editing taken over by another window');
-        } else if (!newLock && !_lockedDocId) {
+        } else if (!newLock && !_lockedDocId && !_isSuspended()) {
           // Lock cleared elsewhere; auto-acquire so this window becomes editable
           if (tryAcquireLock(lid)) {
             _lockedDocId = lid;
@@ -7268,7 +7436,7 @@ var FHSidebar = (function() {
       if (_lockedDocId) releaseLock(_lockedDocId);
     });
     window.addEventListener('pageshow', function(e) {
-      if (e.persisted && activeDocId) {
+      if (e.persisted && activeDocId && !_isSuspended()) {
         if (tryAcquireLock(activeDocId)) {
           _lockedDocId = activeDocId;
           _applyReadOnlyState();
@@ -7293,8 +7461,11 @@ var FHSidebar = (function() {
       // actually apply width: 0 — inline styles beat class selectors) and
       // restore it when expanding.
       var _savedInlineWidth = sidebar.style.width || '';
-      function setCollapsed(c) {
-        collapsed = c; localStorage.setItem('fh_sidebar_collapsed', c);
+      // remember === false: for now only (a narrow window, or no project chosen yet);
+      // what the user chose with the button is kept
+      function setCollapsed(c, remember) {
+        collapsed = c;
+        if (remember !== false) localStorage.setItem('fh_sidebar_collapsed', c);
         if (c) {
           if (sidebar.style.width) _savedInlineWidth = sidebar.style.width;
           sidebar.style.width = '';
@@ -7312,8 +7483,10 @@ var FHSidebar = (function() {
         _savedInlineWidth = saved + 'px';
         if (!collapsed) sidebar.style.width = _savedInlineWidth;
       }
-      setCollapsed(collapsed);
+      setCollapsed(collapsed, false);
       toggleBtn.addEventListener('click', function(){ setCollapsed(!collapsed); });
+      this.setSidebarCollapsed = function(c, remember) { if (c !== collapsed) setCollapsed(!!c, remember); };
+      this.isSidebarCollapsed = function() { return collapsed; };
 
       var resizer = document.getElementById('fh-resizer');
       resizer.addEventListener('mousedown', function(e){
@@ -7341,8 +7514,15 @@ var FHSidebar = (function() {
         closeModal(result);
       });
       document.getElementById('fh-modal').addEventListener('keydown', function(e){
-        if(e.key==='Enter'){e.preventDefault();document.getElementById('fh-modal-confirm').click();}
+        // Enter confirms, except on Cancel, where it cancels as a button does
+        if(e.key==='Enter' && e.target.id!=='fh-modal-cancel'){e.preventDefault();document.getElementById('fh-modal-confirm').click();}
         if(e.key==='Escape'){e.preventDefault();closeModal(null);}
+        // Tab stays inside the dialog
+        if(e.key==='Tab'){
+          var f=this.querySelectorAll('input,select,button'), first=f[0], last=f[f.length-1];
+          if(e.shiftKey && document.activeElement===first){e.preventDefault();last.focus();}
+          else if(!e.shiftKey && document.activeElement===last){e.preventDefault();first.focus();}
+        }
       });
       document.getElementById('fh-modal').addEventListener('click', function(e){ if(e.target===this) closeModal(null); });
 
@@ -7350,7 +7530,7 @@ var FHSidebar = (function() {
       document.getElementById('fh-btn-new-doc').addEventListener('click', newDoc);
       document.getElementById('fh-back-btn').addEventListener('click', showProjectsView);
 
-      // Bulk import — footer button opens the file picker, change event does the work
+      // Import project… (in the Settings menu) opens the file picker; its change event does the work
       var importBtn   = document.getElementById('fh-btn-import-project');
       var importInput = document.getElementById('fh-import-input');
       if (importBtn && importInput) {
@@ -7367,21 +7547,20 @@ var FHSidebar = (function() {
               if (typeof showToast === 'function') showToast('\u2717 Import failed: not valid JSON');
               return;
             }
-            try {
-              var result = _importProject(envelope);
+            importAsk(envelope).then(function(result) {
               if (typeof showToast === 'function') {
                 if (result.backup) {
                   showToast('\u2713 Restored backup: ' + result.projectCount +
                             ' project' + (result.projectCount===1?'':'s') + ', ' +
-                            result.docCount + ' doc' + (result.docCount===1?'':'s'));
+                            result.docCount + ' document' + (result.docCount===1?'':'s'));
                 } else {
                   showToast('\u2713 Imported "' + result.project.name + '" (' +
-                            result.docCount + ' doc' + (result.docCount===1?'':'s') + ')');
+                            result.docCount + ' document' + (result.docCount===1?'':'s') + ')');
                 }
               }
-            } catch (err) {
+            }, function(err) {
               if (typeof showToast === 'function') showToast('\u2717 Import failed: ' + err.message);
-            }
+            });
           };
           reader.onerror = function(){
             if (typeof showToast === 'function') showToast('\u2717 Could not read file');
@@ -7403,7 +7582,7 @@ var FHSidebar = (function() {
       } else {
         showProjectsView();
       }
-      // Render initial tab strip
+      // The open-documents menu, as restored
       if (typeof cfg.onTabsChange === 'function') cfg.onTabsChange();
     },
     refresh: function() {
@@ -7430,25 +7609,17 @@ var FHSidebar = (function() {
       return docs.find(function(x){ return x.id===activeDocId; }) || null;
     },
     // Canvas view: which project this window is showing, and where each
-    // document sits on that project's canvas ({x, y, w}, kept on the doc record
+    // document sits on that project's canvas ({x, y, w, z}, kept on the doc record
     // so it follows the document through other windows, exports and backups).
     getActiveProjectId: function() { return activeProjectId; },
-    // All-projects canvas: where a project's frame sits ({x, y} on the project record)
-    setProjectCanvas: function(id, pos) {
-      return updateProject(id, function(cur) {
-        cur.canvas = { x: Math.round(pos.x), y: Math.round(pos.y) };
-        return cur;
-      });
-    },
     // ── Actions for the canvas, so everything the sidebar does can be done there ──
     promptName: function(title, label, value, okLabel) {
       return showModal(title, [{id:'name', label:label, value:value}], okLabel).then(function(r){
         return (r && r.name) ? r.name : null;
       });
     },
-    createProject: function(name, canvas) {
+    createProject: function(name) {
       var p = {id:_freshId(projects), name:name};
-      if (canvas) p.canvas = { x: Math.round(canvas.x), y: Math.round(canvas.y) };
       projects.push(p);
       _saveProjectRecord(p);
       renderProjectList();
@@ -7473,23 +7644,37 @@ var FHSidebar = (function() {
       return doc;
     },
     renameProject: function(id) { renameProject(id); },
-    // Shared projects: add one through the picker, link a local one, ask if one is a job
-    addProject:    function(canvas) { return addProject(canvas); },
+    // Shared projects: link a local one, ask if one is a job
     linkProject:   function(id) { return linkProject(id); },
     isLinked:      function(id) { return isLinked(projects.find(function(p){ return p.id === id; })); },
     renameDoc:     function(id) { renameDoc(id, true); },
-    deleteProject: function(id) { deleteProject(id); },
-    deleteDoc:     function(id) { deleteDoc(id); },
-    // Move a document into another project (and to a place on that project's canvas)
-    moveDoc: function(id, projectId, canvas) {
+    // Both ask first (in the app's own dialog) and resolve to true when it was deleted
+    deleteProject: function(id) { return deleteProject(id); },
+    deleteDoc:     function(id) { return deleteDoc(id); },
+    // Move a document into another project; it takes the next free place on that project's canvas
+    moveDoc: function(id, projectId) {
       if (!projects.some(function(p){ return p.id === projectId; })) return null;
+      var wasActive = activeDocId === id;
+      if (wasActive) _leaving();
       var r = updateDoc(id, function(cur) {
         cur.projectId = projectId;
-        if (canvas) cur.canvas = { x: Math.round(canvas.x), y: Math.round(canvas.y), w: Math.round(canvas.w) };
-        else delete cur.canvas;   // no place given: it joins the end of the new project's row
+        delete cur.canvas;
         return cur;
       });
-      if (r && activeDocId === id) { activeProjectId = projectId; _saveWin(); }
+      if (r && wasActive) {
+        if (projectsOnly()) {
+          // On the canvas the project shown stays: the document goes, and is no longer the open one
+          _letGo();
+          activeDocId = null;
+          _saveWin();
+          _applyReadOnlyState();
+          if (cfg.onDocumentClose) cfg.onDocumentClose();
+          if (typeof cfg.onTabsChange === 'function') cfg.onTabsChange();
+        } else {
+          // While editing, the sidebar and the way back follow the document
+          activeProjectId = projectId; _saveWin();
+        }
+      }
       renderProjectList();
       if (activeProjectId) renderDocList();
       return r;
@@ -7515,33 +7700,25 @@ var FHSidebar = (function() {
       });
     },
     // Multi-window helpers exposed for the host app
-    isReadOnly:      function() { return !!(activeDocId && _lockedDocId !== activeDocId); },
+    isReadOnly:      function() { return !!(activeDocId && _lockedDocId !== activeDocId && !_isSuspended()); },
     takeoverLock:    function() { takeoverLock(); },
     isLockedElsewhere: function(docId) { return isLockedElsewhere(docId); },
-    // Tab strip API
+    // The edit lock is let go on the canvas and taken back when editing starts again
+    suspendLock:     function() { suspendLock(); },
+    resumeLock:      function() { resumeLock(); },
+    // The open documents (the menu in the title bar)
     getOpenTabs:     function() { return openTabs.slice(); },
     openDoc:         function(id) { openDoc(id); },
     closeTab:        function(id) { closeTab(id); },
     // Bulk export / import — thin wrappers around the inner functions.
     exportProject: function(projectId) { return _exportProject(projectId); },
     importProject: function(envelope)  { return _importProject(envelope);  },
+    // The same, asking first before a second project is linked to a job (a promise)
+    importAsk:     function(envelope)  { return importAsk(envelope); },
+    confirm:       function(title, message, okLabel, cancelLabel) { return askConfirm(title, message, okLabel, cancelLabel); },
     // Full-store backup (all projects)
     downloadBackup:   function() { return _downloadBackup(); },
-    hasAnyContent:    function() { return projects.length > 0; },
-
-    // Seed helpers — used by the host app for first-run migration
-    _seedProject: function(name) {
-      var p = {id:Date.now().toString(), name:name};
-      projects.push(p);
-      _saveProjectRecord(p);
-      return p;
-    },
-    _seedDoc: function(name, projectId, content) {
-      var d = {id:(Date.now()+Math.floor(Math.random()*1000)).toString(), name:name, projectId:projectId, createdAt:new Date().toISOString(), data:{content:content||''}};
-      docs.push(d);
-      _saveDocRecord(d);
-      return d;
-    }
+    hasAnyContent:    function() { return projects.length > 0; }
   };
 })();
 
@@ -7586,8 +7763,18 @@ var FHSidebar = (function() {
     toolName: 'Markdown',
     openJob: 'markdown_editor.html?job={id}',
     projectsOnly: function() { return document.body.classList.contains('canvas-mode'); },
-    docNoun: ['doc', 'docs'],
+    docNoun: ['document', 'documents'],
     editorEl: editor,
+    // A project or a document was chosen in the sidebar (byKeyboard: with Enter on its row)
+    onProjectPicked: function(byKeyboard) {
+      if (!window.CanvasView) return;
+      var hid = CanvasView.sidebarGivesWay();
+      if (CanvasView.isOn() && (!byKeyboard || hid)) CanvasView.focus();
+    },
+    onDocPicked: function() {
+      if (window.CanvasView) CanvasView.sidebarGivesWay();
+      if (currentView !== 'read' && currentView !== 'canvas') editor.focus();
+    },
     // Called when the active doc's content is updated in another window and
     // we're viewing it read-only. Preserve scroll/selection while re-rendering.
     onExternalContentChange: function(doc) {
@@ -7622,8 +7809,8 @@ var FHSidebar = (function() {
     },
     onDocumentOpen: function(doc, proj) {
       if (window.CanvasView) CanvasView.docChanged();
-      // Flush any pending snapshot for the previously-open doc before we switch
-      if (_typingDebounce) { clearTimeout(_typingDebounce); _typingDebounce = null; pushHistory(); }
+      // (the document left behind has been saved and given its undo step: onBeforeLeave)
+      clearTimeout(_typingDebounce); _typingDebounce = null;
       var content = (doc.data && doc.data.content) || '';
       _suppressSnapshot = true;
       editor.value = content;
@@ -7634,13 +7821,16 @@ var FHSidebar = (function() {
       if (window._fhBooted) showToast('✓ Opened ' + doc.name);
     },
     onDocumentClose: function() {
-      if (_typingDebounce) { clearTimeout(_typingDebounce); _typingDebounce = null; pushHistory(); }
+      // (what was being typed has been saved already: onBeforeLeave)
+      clearTimeout(_typingDebounce); _typingDebounce = null;
       _suppressSnapshot = true;
       editor.value = '';
       _suppressSnapshot = false;
       document.body.classList.add('no-doc');
       render();
       updateHistoryButtons();
+      // The way back names the project the sidebar is now on
+      if (window.CanvasView) CanvasView.docChanged();
     },
     onNew: function(doc, proj) {
       _suppressSnapshot = true;
@@ -7754,7 +7944,37 @@ var CanvasView = (function () {
       t.className = 'collapse-toggle';
       h.prepend(t);
     });
-    el.querySelectorAll('a[href]').forEach(function (a) { a.target = '_blank'; a.rel = 'noopener'; });
+    el.querySelectorAll('a[href]').forEach(function (a) {
+      // A link to a heading in the document goes nowhere from a card (it would open a
+      // second copy of the app); other links open in a new tab
+      if ((a.getAttribute('href') || '').charAt(0) === '#') {
+        a.addEventListener('click', function (e) { e.preventDefault(); });
+        a.title = 'A link inside the document: open the document to follow it';
+        return;
+      }
+      a.target = '_blank'; a.rel = 'noopener';
+    });
+  }
+  // Pictures load after a card is drawn and change its height. The first time one
+  // arrives its size is noted and the card drawn again (so it is measured, and cut at
+  // a page, at its real height); from then on the picture has its size from the start.
+  var imgSize = {}, redrawQueued = {};
+  function watchImages(id, el) {
+    el.querySelectorAll('img').forEach(function (img) {
+      var src = img.getAttribute('src') || '', known = imgSize[src];
+      if (known) {
+        if (!img.hasAttribute('width') && !img.hasAttribute('height')) { img.width = known.w; img.height = known.h; }
+        return;
+      }
+      function arrived() {
+        if (imgSize[src] || !img.naturalWidth) return;
+        imgSize[src] = { w: img.naturalWidth, h: img.naturalHeight };
+        if (redrawQueued[id]) return;
+        redrawQueued[id] = true;
+        requestAnimationFrame(function () { delete redrawQueued[id]; cv.redraw(id); });
+      }
+      if (img.complete) arrived(); else img.addEventListener('load', arrived);
+    });
   }
   function draw(id, body) {
     var d = docsById[id];
@@ -7763,6 +7983,7 @@ var CanvasView = (function () {
     var md = document.createElement('div');
     md.className = 'cv-md';
     renderMarkdown(md, (d.data && d.data.content) || '');
+    watchImages(id, md);
     body.innerHTML = '';
     body.appendChild(md);
   }
@@ -7785,7 +8006,7 @@ var CanvasView = (function () {
     extra: function (bar) {
       var add = document.createElement('button');
       add.type = 'button';
-      add.className = 'btn';
+      add.className = 'btn sm';
       add.textContent = 'New document';
       add.title = 'A new document in this project (or double-click empty space)';
       add.addEventListener('click', function () { if (shownPid) newDoc(shownPid, null); });
@@ -7794,11 +8015,15 @@ var CanvasView = (function () {
       projColorBtn.id = 'cv-proj-color';
       projColorBtn.title = 'Project colour';
       projColorBtn.setAttribute('aria-label', 'Project colour');
+      projColorBtn.setAttribute('aria-haspopup', 'dialog');
+      projColorBtn.setAttribute('aria-expanded', 'false');
       projMenuBtn = document.createElement('button');
       projMenuBtn.type = 'button';
       projMenuBtn.id = 'cv-proj-menu';
       projMenuBtn.title = 'Project actions';
       projMenuBtn.setAttribute('aria-label', 'Project actions');
+      projMenuBtn.setAttribute('aria-haspopup', 'menu');
+      projMenuBtn.setAttribute('aria-expanded', 'false');
       projMenuBtn.textContent = '\u22ef';
       bar.appendChild(add);
       bar.appendChild(projColorBtn);
@@ -7852,6 +8077,7 @@ var CanvasView = (function () {
     tint(projColorBtn, proj && proj.color);
     tint(view, proj && proj.color);
     cv.show(proj ? { id: proj.id, name: proj.name } : null, items);
+    updatePageTitle();
     // Just back from editing a document: make sure its card is in sight
     var activeId = active && docsById[active.id] ? active.id : null;
     if (activeId && activeId !== lastActiveId) { cv.select(activeId); cv.reveal(activeId); }
@@ -7876,6 +8102,8 @@ var CanvasView = (function () {
     if (view === 'canvas') {
       // Write any typing that is still waiting on the autosave timer, so the card is current
       flushPending();
+      // Nothing is being edited on the canvas: another window may edit the document
+      FHSidebar.suspendLock();
       editor.blur();
       back.canvas();
       if (was !== 'canvas') lastActiveId = null;   // look for the document just edited
@@ -7884,7 +8112,7 @@ var CanvasView = (function () {
       cv.focus();
     } else {
       lastEditView = view;
-      if (was === 'canvas') { cv.saveCam(); closeMenu(); closeColorPop(); FHSidebar.refresh(); }
+      if (was === 'canvas') { cv.saveCam(); closeMenu(); closeColorPop(); FHSidebar.resumeLock(); FHSidebar.refresh(); }
       var d = FHSidebar.getActiveDoc();
       var p = projectById(d ? d.projectId : FHSidebar.getActiveProjectId());
       back.editing(p ? p.name : '');
@@ -7893,7 +8121,13 @@ var CanvasView = (function () {
 
   // ── The project's menu, and new documents ─────────────────────────────────
   var menuAnchor = null;
-  function closeMenu() { menuEl.hidden = true; menuAnchor = null; }
+  // refocus: put the keyboard back on the button the menu came from
+  function closeMenu(refocus) {
+    var a = menuAnchor;
+    menuEl.hidden = true; menuAnchor = null;
+    projMenuBtn.setAttribute('aria-expanded', 'false');
+    if (refocus && a && a.isConnected) a.focus();
+  }
   // items: [label, fn] pairs; null draws a divider
   function openMenu(anchor, items) {
     if (!menuEl.hidden && menuAnchor === anchor) { closeMenu(); return; }
@@ -7905,7 +8139,7 @@ var CanvasView = (function () {
       b.type = 'button';
       b.setAttribute('role', 'menuitem');
       b.textContent = it[0];
-      b.addEventListener('click', function () { closeMenu(); it[1](); });
+      b.addEventListener('click', function () { closeMenu(true); it[1](); });
       menuEl.appendChild(b);
     });
     menuAnchor = anchor;
@@ -7915,7 +8149,24 @@ var CanvasView = (function () {
     if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 4);
     menuEl.style.left = clamp(r.left, 8, window.innerWidth - w - 8) + 'px';
     menuEl.style.top = top + 'px';
+    if (anchor === projMenuBtn) projMenuBtn.setAttribute('aria-expanded', 'true');
+    var first = menuEl.querySelector('button');
+    if (first) first.focus();
   }
+  // Up and Down move through the menu; Tab closes it
+  menuEl.addEventListener('keydown', function (e) {
+    var list = Array.prototype.slice.call(menuEl.querySelectorAll('button'));
+    var i = list.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (list.length) list[(i + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length].focus();
+    } else if (e.key === 'Home' || e.key === 'End') {
+      e.preventDefault();
+      if (list.length) list[e.key === 'Home' ? 0 : list.length - 1].focus();
+    } else if (e.key === 'Tab') {
+      e.preventDefault(); closeMenu(true);
+    }
+  });
   function newDoc(pid, pos) {
     var n = FHSidebar.docs.filter(function (d) { return d.projectId === pid; }).length + 1;
     FHSidebar.promptName('New document', 'Document name', 'Document ' + n, 'Create').then(function (name) {
@@ -7955,7 +8206,7 @@ var CanvasView = (function () {
     if (!d || !anchor) return;
     openMenu(anchor, FHSidebar.projects.filter(function (p) { return p.id !== d.projectId; }).map(function (p) {
       return [(p.jobNo ? p.jobNo + ' ' : '') + p.name, function () {
-        if (FHSidebar.moveDoc(id, p.id, null)) showToast('\u2713 Moved \u201c' + d.name + '\u201d to ' + p.name);
+        if (FHSidebar.moveDoc(id, p.id)) showToast('\u2713 Moved \u201c' + d.name + '\u201d to ' + p.name);
       }];
     }));
   }
@@ -7967,7 +8218,7 @@ var CanvasView = (function () {
     closeMenu();
   }, true);
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && !menuEl.hidden) { e.stopPropagation(); closeMenu(); }
+    if (e.key === 'Escape' && !menuEl.hidden) { e.stopPropagation(); closeMenu(true); }
   }, true);
 
   // ── Project colour picker ─────────────────────────────────────────────────
@@ -7975,13 +8226,20 @@ var CanvasView = (function () {
   var popPid = null, popAnchor = null;
   var swatchBox = document.getElementById('cv-pop-swatches');
   var customIn = document.getElementById('cv-pop-custom');
-  PRESETS.forEach(function (c) {
+  var PRESET_NAMES = ['Blue', 'Green', 'Yellow', 'Orange', 'Red', 'Pink', 'Purple', 'Grey'];
+  PRESETS.forEach(function (c, i) {
     var b = document.createElement('button');
-    b.type = 'button'; b.dataset.color = c; b.title = c; b.style.background = c;
+    b.type = 'button'; b.dataset.color = c; b.title = PRESET_NAMES[i]; b.style.background = c;
+    b.setAttribute('aria-label', PRESET_NAMES[i]);
+    b.setAttribute('aria-pressed', 'false');
     swatchBox.appendChild(b);
   });
   function markSwatches(color) {
-    Array.prototype.forEach.call(swatchBox.children, function (b) { b.classList.toggle('on', b.dataset.color === color); });
+    Array.prototype.forEach.call(swatchBox.children, function (b) {
+      var on = b.dataset.color === color;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
   }
   function openColorPop(pid, anchor) {
     if (!pop.hidden && popPid === pid) { closeColorPop(); return; }
@@ -7997,8 +8255,23 @@ var CanvasView = (function () {
     if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
     pop.style.left = clamp(r.left, 8, window.innerWidth - w - 8) + 'px';
     pop.style.top = top + 'px';
+    projColorBtn.setAttribute('aria-expanded', 'true');
+    (swatchBox.querySelector('.on') || swatchBox.firstElementChild).focus();
   }
-  function closeColorPop() { pop.hidden = true; popPid = null; popAnchor = null; }
+  // refocus: put the keyboard back where the picker was opened from
+  function closeColorPop(refocus) {
+    var a = popAnchor, inside = pop.contains(document.activeElement);
+    pop.hidden = true; popPid = null; popAnchor = null;
+    projColorBtn.setAttribute('aria-expanded', 'false');
+    if ((refocus || inside) && a && a.isConnected) a.focus();
+  }
+  // Tab stays inside the picker while it is open
+  pop.addEventListener('keydown', function (e) {
+    if (e.key !== 'Tab') return;
+    var f = pop.querySelectorAll('button, input'), first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
   function setColor(color) {
     if (!popPid) return;
     FHSidebar.setProjectColor(popPid, color);   // re-draws the sidebar, which refreshes the canvas
@@ -8016,7 +8289,7 @@ var CanvasView = (function () {
     closeColorPop();
   }, true);
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && !pop.hidden) { e.stopPropagation(); closeColorPop(); }
+    if (e.key === 'Escape' && !pop.hidden) { e.stopPropagation(); closeColorPop(true); }
   }, true);
 
   window.addEventListener('pagehide', function () { cv.saveCam(); });
@@ -8075,17 +8348,28 @@ var CanvasView = (function () {
   });
 
   function addFiles(read, pid, at, skipped) {
-    var texts = [], made = [], imported = 0, bad = 0, full = false, proj = null;
+    var texts = [], jsons = [], imported = 0, bad = 0;
     read.forEach(function (it) {
-      if (!it) { bad++; return; }
-      if (!JSON_FILE.test(it.file.name)) { texts.push(it); return; }
-      try { FHSidebar.importProject(JSON.parse(it.text)); imported++; } catch (err) { bad++; }
+      if (!it) bad++;
+      else if (JSON_FILE.test(it.file.name)) jsons.push(it);
+      else texts.push(it);
     });
+    // Project files one after another: each may have to ask before linking to a job
+    jsons.reduce(function (chain, it) {
+      return chain.then(function () {
+        var env;
+        try { env = JSON.parse(it.text); } catch (err) { bad++; return; }
+        return FHSidebar.importAsk(env).then(function () { imported++; }, function () { bad++; });
+      });
+    }, Promise.resolve()).then(function () { addTexts(texts, pid, at, skipped, imported, bad); });
+  }
+  function addTexts(texts, pid, at, skipped, imported, bad) {
+    var made = [], full = false, proj = null;
     if (texts.length) {
       var pos = null;
       proj = pid ? projectById(pid) : null;
       if (!proj) {
-        proj = FHSidebar.createProject(texts.length === 1 ? fileTitle(texts[0].file) : 'Dropped files', null);
+        proj = FHSidebar.createProject(texts.length === 1 ? fileTitle(texts[0].file) : 'Dropped files');
         FHSidebar.showProject(proj.id);
         if (isOn()) pos = { x: 0, y: 0 };
       } else if (at) {
@@ -8105,7 +8389,7 @@ var CanvasView = (function () {
           refresh();
           requestAnimationFrame(function () { requestAnimationFrame(function () { if (isOn()) { cv.select(firstId); cv.reveal(firstId); } }); });
         }
-        else FHSidebar.openDoc(made[0].id);      // in an edit view: straight into the new document
+        else edit(made[0].id);                   // in an edit view: straight into the new document
       }
     }
     var parts = [];
@@ -8120,19 +8404,48 @@ var CanvasView = (function () {
     showToast((ok ? '\u2713 ' : '\u2717 ') + msg.charAt(0).toUpperCase() + msg.slice(1));
   }
 
-  // Open a document for editing from anywhere (the quick switcher uses this)
   // Going to a document from anywhere (the open-documents menu, Ctrl+P, a link) is the
   // same as picking its project in the sidebar and double-clicking its card
   function openForEdit(id) { edit(id); }
-  // The open document changed while editing: the way back names its project
+  // The open document changed (or closed) while editing: the way back names the project
+  // the sidebar is on
   function docChanged() {
     if (isOn()) return;
     var d = FHSidebar.getActiveDoc();
     var p = projectById(d ? d.projectId : FHSidebar.getActiveProjectId());
     back.editing(p ? p.name : '');
+    updatePageTitle();
   }
 
-  return { refresh: refresh, onViewChange: onViewChange, openForEdit: openForEdit, docChanged: docChanged, isOn: isOn };
+  // ── The sidebar in a narrow window ────────────────────────────────────────
+  // Below 700 px there is no room for the sidebar beside the work, so it closes once
+  // it has done its job (a project or a document was chosen) and when the window
+  // becomes narrow. It is never closed while there is no project to show, and what
+  // the user chose with the sidebar button on a wide window is kept.
+  var NARROW = 700;
+  function isNarrow() { return window.innerWidth < NARROW; }
+  function sidebarWanted() { return localStorage.getItem('fh_sidebar_collapsed') !== 'true'; }
+  function sidebarGivesWay() {
+    if (!isNarrow() || FHSidebar.isSidebarCollapsed() || !FHSidebar.getActiveProjectId()) return false;
+    FHSidebar.setSidebarCollapsed(true, false);
+    return true;
+  }
+  var wasNarrow = isNarrow();
+  window.addEventListener('resize', function () {
+    var n = isNarrow();
+    if (n === wasNarrow) return;
+    wasNarrow = n;
+    if (n) sidebarGivesWay();
+    else FHSidebar.setSidebarCollapsed(!sidebarWanted() && !!FHSidebar.getActiveProjectId(), false);
+  });
+  // At the start: open when there is no project to show yet (it is where one is chosen)
+  function sidebarAtStart() {
+    if (!projectById(FHSidebar.getActiveProjectId())) FHSidebar.setSidebarCollapsed(false, false);
+    else sidebarGivesWay();
+  }
+
+  return { refresh: refresh, onViewChange: onViewChange, openForEdit: openForEdit, docChanged: docChanged, isOn: isOn,
+           focus: function () { cv.focus(); }, sidebarGivesWay: sidebarGivesWay, sidebarAtStart: sidebarAtStart };
 })();
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -8195,17 +8508,28 @@ var QuickSwitch = (function () {
     if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
   }
   function isOpen() { return back.classList.contains('open'); }
+  var lastFocus = null;
   function open() {
     closeAllDropdowns();
+    lastFocus = document.activeElement;
     input.value = ''; sel = 0;
     back.classList.add('open');
     render();
     setTimeout(function () { input.focus(); }, 0);
   }
-  function close() { back.classList.remove('open'); }
+  // refocus (not when a document was chosen): back to where the keyboard was
+  function close(refocus) {
+    if (!isOpen()) return;
+    back.classList.remove('open');
+    var f = lastFocus; lastFocus = null;
+    if (refocus === false) return;
+    if (f && f !== document.body && f.isConnected && f.focus) f.focus();
+    else if (CanvasView.isOn()) CanvasView.focus();
+    else if (currentView !== 'read' && FHSidebar.getActiveDoc()) editor.focus();
+  }
   function choose(i) {
     var it = found[i];
-    close();
+    close(!it);
     if (it) CanvasView.openForEdit(it.d.id);
   }
 
@@ -8246,8 +8570,13 @@ setView('canvas');
     var p = r ? FHSidebar.projects.find(function (x) { return x.pid && WTP.resolve(x.pid) === r; }) : null;
     if (p) FHSidebar.showProject(p.id);
     else showToast(r ? 'That job has no documents in Markdown yet' : 'That job is no longer on the Projects page');
+  } else if (id) {
+    showToast('That document is no longer here: it may have been deleted, or was made in another browser');
   }
 })();
+
+// The sidebar: open when there is no project to show, out of the way in a narrow window
+CanvasView.sidebarAtStart();
 </script>
 </body>
 </html>
