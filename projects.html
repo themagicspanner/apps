@@ -69,26 +69,45 @@
    One list of projects shared by every tool, so a job is set up once and
    every tool shows the same job number, name and client.
 
-   A shared project:  { id, jobNo, name, client, created, updated }
-     id      internal, never shown; tools link to this, not to the number
-     jobNo   exactly 6 digits, unique
-     name    required
-     client  optional
+   A shared project:  { id, jobNo, name, client, created, updated, mergedInto }
+     id          internal, never shown; tools link to this, not to the number
+     jobNo       exactly 6 digits, unique among the projects in the list
+     name        required
+     client      optional ('' when there is none)
+     created, updated   ISO dates
+     mergedInto  only on a merged project: the id of the one it was merged into
    Each project is stored under localStorage "worktools.project.<id>".
-   A merged project keeps its record with mergedInto = <id of the survivor>;
-   get() and resolve() follow that, so a tool's old link still works.
+   A merged project keeps its record; get() and resolve() follow mergedInto, so
+   a tool's old link still works. list() leaves merged projects out, all() doesn't.
+
+   window.WorkToolsProjects:
+     list() · all() · get(id) · resolve(id) (the id it now goes by, or null)
+     findByJobNo(no) · isJobNo(s) · validate({ jobNo, name }) → { ok, errors, existing, similar }
+     pick(opts)            the picker: choose a job, add one, or keep the work local
+     ensure(jobNo, name)   the job with that number, added if it isn't in the list
+     setUsage(tool, usage) · usage()
+     onChange(fn)          fn({ kind, id }) after any change, here or in another tab or
+                           tool; returns a function that stops it. The same detail goes
+                           out as a "worktools-projects" event on window for changes
+                           made in this page.
+     create · update · merge · remove · importProjects     for projects.html
 
    Rules for tools:
-   - Store the project's id. Show jobNo / name / client from get(id).
-   - Create and pick projects with pick(). Never edit a shared project:
-     editing, merging and deleting happen only on projects.html.
-   - A tool's project that names a job missing from the list (work restored
-     from a backup, or a job removed while still in use) gets it back with
-     ensure(jobNo, name), never create(): every tab doing so at the same
-     moment then writes one record, not a duplicate each.
+   - Store the project's id, plus copies of its number and name for lists,
+     backups and for finding the job again. Show jobNo / name / client from
+     get(id) and refresh the copies from it (on load and in onChange).
+   - A person chooses or adds a job with pick(). Never edit a shared project:
+     renaming, renumbering, merging and deleting happen only on projects.html.
+   - A tool's project that names a job missing from the list (work from before
+     the shared list, restored from a backup, or a job removed while still in
+     use) gets it back with ensure(jobNo, name), never create(): every tab doing
+     so at the same moment then writes one record, not a duplicate each.
    - Work with no job number stays in the tool as its own local project.
+   - A merge only changes which job a tool's project points at: the tool's own
+     projects are never joined up for it, so two of them can show the same job.
    - Call setUsage() after saving, so projects.html can say where a
-     project is used and knows when it is safe to delete.
+     project is used and knows when it is safe to delete. Report every linked
+     project, with a count of 0 when it is empty.
    Keep this block byte-for-byte the same in every tool. */
 (function () {
   var PREFIX = 'worktools.project.', USAGE = 'worktools.usage.', EVT = 'worktools-projects';
@@ -316,11 +335,20 @@
   }
 
   /* pick({ title, toolName, inTool: [ids], allowLocal, search })
-     Resolves to { id } for a shared project, { local: true, name } for work
-     kept only in the tool (when allowLocal), or null if cancelled. */
+     Resolves to { id } for a shared project ({ id, created: true } when it was
+     added just now), { local: true, name } for work kept only in the tool (when
+     allowLocal), or null if cancelled. One picker at a time: called while one is
+     open, it resolves to null and the open one takes the focus. */
+  function digits(s) { return String(s == null ? '' : s).replace(/\D+/g, ''); }
   function pick(opts) {
     opts = opts || {};
     style();
+    var open = document.querySelector('.wtp-back');
+    if (open) {
+      var f0 = open.querySelector('[data-pane]:not([hidden]) input') || open.querySelector('button');
+      if (f0 && !open.contains(document.activeElement)) f0.focus();
+      return Promise.resolve(null);
+    }
     return new Promise(function (resolveP) {
       var inTool = {};
       (opts.inTool || []).forEach(function (id) { var r = resolve(id); if (r) inTool[r] = 1; });
@@ -336,7 +364,7 @@
           '</div>' +
           '<div class="wtp-body" data-pane="new" hidden>' +
             '<div class="wtp-grid">' +
-              '<label for="wtp-no">Job no.</label><div class="wtp-in"><input id="wtp-no" data-f="jobNo" inputmode="numeric" maxlength="6" placeholder="6 digits" autocomplete="off"></div>' +
+              '<label for="wtp-no">Job no.</label><div class="wtp-in"><input id="wtp-no" data-f="jobNo" inputmode="numeric" placeholder="6 digits" autocomplete="off"></div>' +
               '<label for="wtp-nm">Name</label><div class="wtp-in"><input id="wtp-nm" data-f="name" autocomplete="off"></div>' +
               '<label for="wtp-cl">Client</label><div class="wtp-in"><input id="wtp-cl" data-f="client" placeholder="Optional" autocomplete="off"></div>' +
             '</div>' +
@@ -369,18 +397,18 @@
         ok.textContent = m === 'find' ? 'Use project' : m === 'new' ? 'Create project' : 'Create';
         if (m === 'find') { render(); q.focus(); }
         if (m === 'new') {
-          var s = clean(q.value);
-          if (/^\d{1,6}$/.test(s) && !$('[data-f="jobNo"]').value) $('[data-f="jobNo"]').value = s;
-          else if (s && !/^\d+$/.test(s) && !$('[data-f="name"]').value) $('[data-f="name"]').value = s;
+          var s = clean(q.value), d = jobNo(s);          // "245 31" is a number being typed, not a name
+          if (/^\d{1,6}$/.test(d) && !$('[data-f="jobNo"]').value) $('[data-f="jobNo"]').value = d;
+          else if (s && !/^\d+$/.test(d) && !$('[data-f="name"]').value) $('[data-f="name"]').value = s;
           check(); ($('[data-f="jobNo"]').value ? $('[data-f="name"]') : $('[data-f="jobNo"]')).focus();
         }
-        if (m === 'local') { var l = $('[data-f="local"]'); if (!l.value && !/^\d+$/.test(clean(q.value))) l.value = clean(q.value); l.focus(); }
+        if (m === 'local') { var l = $('[data-f="local"]'); if (!l.value && !/^\d+$/.test(jobNo(q.value))) l.value = clean(q.value); l.focus(); }
         refreshOk();
       }
       function render() {
-        var s = clean(q.value).toLowerCase();
+        var s = clean(q.value).toLowerCase(), d = /^[\d\s]+$/.test(s) ? jobNo(s) : '';
         rows = list().filter(function (p) {
-          return !s || (p.jobNo + ' ' + p.name + ' ' + (p.client || '')).toLowerCase().indexOf(s) >= 0;
+          return !s || (p.jobNo + ' ' + p.name + ' ' + (p.client || '')).toLowerCase().indexOf(s) >= 0 || (d && String(p.jobNo).indexOf(d) >= 0);
         });
         if (sel >= rows.length) sel = rows.length - 1;
         if (sel < 0 && rows.length && s) sel = 0;
@@ -413,9 +441,15 @@
       }
       function close(result) {
         document.removeEventListener('keydown', onKey, true);
+        stopWatching();
         back.remove();
         if (lastFocus && lastFocus.focus) try { lastFocus.focus(); } catch (e) {}
         resolveP(result);
+      }
+      // the list changed in another tab or tool while this is open
+      var stopWatching = onChange(function () { if (mode === 'find') render(); else if (mode === 'new') { check(); refreshOk(); } });
+      function stops() {
+        return Array.prototype.filter.call(back.querySelectorAll('button, input'), function (n) { return !n.disabled && n.getClientRects().length; });
       }
       function accept() {
         if (ok.disabled) return;
@@ -425,6 +459,13 @@
       }
       function onKey(e) {
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(null); return; }
+        if (e.key === 'Tab') {           // Tab stays in the dialog
+          var st = stops(), i = st.indexOf(document.activeElement);
+          if (!st.length) return;
+          if (i < 0 || (e.shiftKey && i === 0) || (!e.shiftKey && i === st.length - 1)) { e.preventDefault(); st[e.shiftKey ? st.length - 1 : 0].focus(); }
+          return;
+        }
+        if (!back.contains(e.target)) { if (e.target === document.body || e.target === document.documentElement) q.focus(); return; }
         if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); accept(); return; }
         if (mode === 'find' && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && rows.length) {
           e.preventDefault();
@@ -435,12 +476,19 @@
       document.addEventListener('keydown', onKey, true);
       back.addEventListener('input', function (e) {
         var f = e.target.getAttribute('data-f');
+        if (f === 'jobNo') {             // digits only, so a pasted "245 399" or "245-399" goes in whole
+          var dn = digits(e.target.value);
+          if (dn !== e.target.value) e.target.value = dn;
+        }
         if (f === 'q') { sel = -1; render(); }
         else if (f === 'jobNo' || f === 'name' || f === 'client') { check(); refreshOk(); }
         else refreshOk();
       });
+      // a click on the backdrop closes it, but not one that began inside (text being selected)
+      var downOnBack = false;
+      back.addEventListener('pointerdown', function (e) { downOnBack = e.target === back; });
       back.addEventListener('click', function (e) {
-        if (e.target === back) { close(null); return; }
+        if (e.target === back) { if (downOnBack) close(null); return; }
         var li = e.target.closest('li[data-i]');
         if (li) { sel = +li.getAttribute('data-i'); render(); if (e.detail > 1) accept(); return; }
         var a = e.target.closest('[data-a]'); if (!a) return;
@@ -1571,18 +1619,21 @@ html, body { height: 100%; }
 .proj-table .used .tool-link:hover { text-decoration: underline; }
 .proj-table .acts { width: 1%; white-space: nowrap; text-align: right; }
 .proj-table .empty td { text-align: center; color: var(--sp-text-muted); padding: 22px 8px; }
-.proj-table tbody tr:hover .row-btn, .row-btn:focus-visible { visibility: visible; }
+.proj-table tbody tr:hover .row-btn, .proj-table tbody tr:focus-within .row-btn, .row-btn:focus-visible { opacity: 1; }
+.proj-table .used .none { color: var(--sp-text-muted); }
 .proj-table mark { background: var(--sp-selection); color: inherit; border-radius: 2px; }
 
 .row-btn {
   width: 24px; height: 24px; padding: 0; display: inline-grid; place-items: center;
   border: 1px solid transparent; border-radius: 4px; background: transparent;
-  color: var(--sp-text-muted); cursor: pointer; visibility: hidden;
+  color: var(--sp-text-muted); cursor: pointer; opacity: 0;      /* not visibility: Tab must still reach them */
 }
+.row-btn:focus-visible { outline: 2px solid var(--sp-accent); outline-offset: 1px; }
 .row-btn:hover { color: var(--sp-text); border-color: var(--sp-line-ctrl); background: var(--sp-face); box-shadow: var(--sp-raised); }
 .row-btn svg { width: 16px; height: 16px; display: block; }
-.row-btn:disabled { opacity: .35; cursor: default; box-shadow: none; border-color: transparent; background: transparent; }
-@media (hover: none) { .row-btn { visibility: visible; } }
+.row-btn[aria-disabled="true"], .row-btn[aria-disabled="true"]:hover { cursor: default; box-shadow: none; border-color: transparent; background: transparent; color: var(--sp-text-muted); }
+.row-btn[aria-disabled="true"] svg { opacity: .45; }
+@media (hover: none) { .row-btn { opacity: 1; } }
 
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .backdrop[hidden] { display: none; }
@@ -2079,7 +2130,7 @@ html, body { height: 100%; }
     <div class="dialog-body">
       <div class="fields">
         <div class="field"><label for="fNo">Job no.</label></div>
-        <div class="inp"><input id="fNo" inputmode="numeric" maxlength="6" placeholder="6 digits" autocomplete="off"></div>
+        <div class="inp"><input id="fNo" inputmode="numeric" placeholder="6 digits" autocomplete="off"></div>
         <div class="field"><label for="fName">Name</label></div>
         <div class="inp"><input id="fName" autocomplete="off"></div>
         <div class="field"><label for="fClient">Client</label></div>
@@ -2103,11 +2154,12 @@ html, body { height: 100%; }
       <p id="mergeFrom"></p>
       <div class="field"><label for="mergeInto">Merge it into</label>
         <div class="inp"><select id="mergeInto"></select></div></div>
-      <p class="dlg-note">Use this when the same job was entered twice. Every tool moves its work to the project you choose the next time it opens. The merged project disappears from the list.</p>
+      <p class="dlg-note">Use this when the same job was entered twice. The merged job disappears from this list, and everything filed under it shows the job you choose instead. This can’t be undone here.</p>
+      <p class="dlg-note" id="mergeNote"></p>
     </div>
     <div class="dialog-foot">
       <button class="btn" type="button" data-act="cancel">Cancel</button>
-      <button class="btn primary" type="button" data-act="ok">Merge</button>
+      <button class="btn primary" type="button" data-act="ok" id="mergeOk">Merge</button>
     </div>
   </div>
 </div>
@@ -2119,7 +2171,7 @@ html, body { height: 100%; }
     <div class="dialog-body"><p id="deleteText" style="margin: 0;"></p></div>
     <div class="dialog-foot">
       <button class="btn" type="button" data-act="cancel">Cancel</button>
-      <span class="ring"><button class="btn danger" type="button" data-act="ok">Delete</button></span>
+      <button class="btn danger" type="button" data-act="ok">Delete</button>
     </div>
   </div>
 </div>
@@ -2127,7 +2179,7 @@ html, body { height: 100%; }
 <script>
 'use strict';
 
-const APP_VERSION = 1;
+const APP_VERSION = 2;
 const P = window.WorkToolsProjects;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2150,8 +2202,8 @@ function usageByProject() {
       const n = +rec.used[id] || 0;
       const list = out[r] || (out[r] = []);
       const same = list.find((x) => x.label === rec.label);
-      if (same) same.count += n;
-      else list.push({ tool, label: rec.label, count: n, noun: rec.noun || ['item', 'items'],
+      if (same) { same.count += n; same.projects++; }
+      else list.push({ tool, label: rec.label, count: n, projects: 1, noun: rec.noun || ['item', 'items'],
         href: rec.openJob ? rec.openJob.replace('{id}', encodeURIComponent(r)) : '' });
     });
   });
@@ -2162,7 +2214,17 @@ function usedText(list) {
   // each tool's name opens this job in that tool, reusing one tab per tool
   return list.map((x) => (x.href
     ? '<a class="tool-link" href="' + esc(x.href) + '" target="worktools-' + esc(x.tool) + '" title="Open this job in ' + esc(x.label) + '">' + esc(x.label) + '</a>'
-    : '<b>' + esc(x.label) + '</b>') + ' ' + x.count + ' ' + esc(x.count === 1 ? x.noun[0] : x.noun[1])).join(' · ');
+    : '<b>' + esc(x.label) + '</b>') + ' ' + (x.count
+      ? x.count + ' ' + esc(x.count === 1 ? x.noun[0] : x.noun[1]) + (x.projects > 1 ? ' in ' + x.projects + ' projects' : '')
+      // a tool's project for the job with nothing in it yet: said plainly, as it still keeps the job
+      : '<span class="none">' + (x.projects > 1 ? x.projects + ' projects with no ' : 'project with no ') + esc(x.noun[1]) + ' yet</span>')).join(' · ');
+}
+// Why a job can't be deleted: it goes only when no tool has a project for it
+function whyKept(used) {
+  const names = (l) => l.map((x) => x.label).join(', ').replace(/, ([^,]*)$/, ' and $1');
+  const full = used.filter((x) => x.count), bare = used.filter((x) => !x.count);
+  if (full.length) return 'Used in ' + names(full) + ', so it can’t be deleted';
+  return names(bare) + (bare.length > 1 ? ' each have' : ' has') + ' a project for this job with nothing in it yet. Delete that project there first, then the job here';
 }
 function highlight(text, q) {
   const s = String(text || '');
@@ -2172,7 +2234,23 @@ function highlight(text, q) {
   return esc(s.slice(0, i)) + '<mark>' + esc(s.slice(i, i + q.length)) + '</mark>' + esc(s.slice(i + q.length));
 }
 
+// Redraws, keeping the keyboard on the row button it was on
 function render() {
+  const fa = document.activeElement, frow = fa && fa.closest && fa.closest('#rows tr[data-id]');
+  const refocus = frow && fa.dataset.act ? [frow.dataset.id, fa.dataset.act] : null;
+  draw();
+  if (refocus) {
+    const tr = [...$('rows').querySelectorAll('tr[data-id]')].find((x) => x.dataset.id === refocus[0]);
+    const b = tr && tr.querySelector('[data-act="' + refocus[1] + '"]');
+    if (b) b.focus();
+  }
+}
+// Everything the page shows comes from these; when they haven't changed there is nothing to redraw
+function stamp() { return JSON.stringify([P.all(), P.usage()]); }
+let drawn = '';
+function renderIfChanged() { if (stamp() !== drawn) render(); }
+function draw() {
+  drawn = stamp();
   const q = $('q').value.trim().toLowerCase();
   const all = P.list(), use = usageByProject();
   const rows = all.filter((p) => !q || (p.jobNo + ' ' + p.name + ' ' + (p.client || '')).toLowerCase().includes(q));
@@ -2186,8 +2264,9 @@ function render() {
       '<td class="used">' + usedText(used) + '</td>' +
       '<td class="acts">' +
         '<button class="row-btn" type="button" data-act="edit" aria-label="Edit ' + esc(p.jobNo) + '" title="Edit">' + ICON.edit + '</button>' +
-        '<button class="row-btn" type="button" data-act="merge" aria-label="Merge ' + esc(p.jobNo) + ' into another project" title="Merge into another project"' + (all.length < 2 ? ' disabled' : '') + '>' + ICON.merge + '</button>' +
-        '<button class="row-btn" type="button" data-act="delete" aria-label="Delete ' + esc(p.jobNo) + '" title="' + (inUse ? 'In use, so it can’t be deleted' : 'Delete') + '"' + (inUse ? ' disabled' : '') + '>' + ICON.del + '</button>' +
+        // buttons that can't be used stay reachable (aria-disabled, not disabled), so their reason can be read
+        '<button class="row-btn" type="button" data-act="merge" aria-label="Merge ' + esc(p.jobNo) + ' into another job"' + (all.length < 2 ? ' aria-disabled="true" title="There is no other job to merge it into"' : ' title="Merge into another job"') + '>' + ICON.merge + '</button>' +
+        '<button class="row-btn" type="button" data-act="delete" aria-label="Delete ' + esc(p.jobNo) + '"' + (inUse ? ' aria-disabled="true" title="' + esc(whyKept(used)) + '"' : ' title="Delete"') + '>' + ICON.del + '</button>' +
       '</td></tr>';
   }).join('') : '<tr class="empty"><td colspan="5">' + (all.length ? 'No project matches “' + esc($('q').value.trim()) + '”.' : 'No projects yet. Use <b>New project</b> to add the first, or create one from inside Calc pad, Markdown or Todo.') + '</td></tr>';
   $('count').textContent = q ? rows.length + ' of ' + all.length : all.length + (all.length === 1 ? ' project' : ' projects');
@@ -2202,23 +2281,44 @@ function render() {
   setStatus(all.length + (all.length === 1 ? ' project' : ' projects') + (unlinked.length ? ' · ' + unlinked.length + ' not linked to a job' : ''));
 }
 
-// ── Dialog helpers: Escape or Cancel closes, focus returns to the opener ──
+// ── Dialog helpers: Escape or Cancel closes, Tab stays inside, focus returns to the opener ──
 function dialog(el, onOk) {
-  const opener = document.activeElement;
+  const opener = document.activeElement, back = opener && opener.closest && opener.closest('#rows tr[data-id]') ? [opener.closest('tr').dataset.id, opener.dataset.act] : null;
   el.hidden = false;
-  function close() { el.hidden = true; el.removeEventListener('click', onClick); el.removeEventListener('keydown', onKey); if (opener && opener.focus) opener.focus(); }
+  let downOnBackdrop = false;
+  const stops = () => [...el.querySelectorAll('button, input, select')].filter((n) => !n.disabled && n.getClientRects().length);
+  const ok = () => { const b = el.querySelector('[data-act="ok"]'); if (!b.disabled && onOk() !== false) close(); };
+  function close() {
+    el.hidden = true;
+    el.removeEventListener('click', onClick); el.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey, true);
+    // back to the button that opened it (the rows may have been redrawn since), or the nearest thing left
+    let to = opener && document.contains(opener) ? opener : null;
+    if (!to && back) { const tr = [...$('rows').querySelectorAll('tr[data-id]')].find((x) => x.dataset.id === back[0]); to = tr && tr.querySelector('[data-act="' + back[1] + '"]'); }
+    (to || $('q')).focus();
+  }
+  function onDown(e) { downOnBackdrop = e.target === el; }
   function onClick(e) {
-    if (e.target === el) { close(); return; }
+    // the backdrop closes it, but not a press that began inside (text being selected)
+    if (e.target === el) { if (downOnBackdrop) close(); return; }
     const a = e.target.closest('[data-act]'); if (!a) return;
     if (a.dataset.act === 'cancel') close();
-    else if (a.dataset.act === 'ok' && !a.disabled && onOk() !== false) close();
+    else if (a.dataset.act === 'ok') ok();
   }
+  // on the document, so Escape works wherever the focus has gone
   function onKey(e) {
-    if (e.key === 'Escape') { e.stopPropagation(); close(); }
-    else if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); const ok = el.querySelector('[data-act="ok"]'); if (!ok.disabled && onOk() !== false) close(); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
+    if (e.key === 'Tab') {
+      const st = stops(), i = st.indexOf(document.activeElement);
+      if (st.length && (i < 0 || (e.shiftKey && i === 0) || (!e.shiftKey && i === st.length - 1))) { e.preventDefault(); st[e.shiftKey ? st.length - 1 : 0].focus(); }
+      return;
+    }
+    if (!el.contains(e.target)) { e.stopPropagation(); if (e.key === 'Enter' || e.key === ' ') e.preventDefault(); return; }
+    // Enter in a field does what the main button does
+    if (e.key === 'Enter' && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) { e.preventDefault(); ok(); }
   }
   el.addEventListener('click', onClick);
-  el.addEventListener('keydown', onKey);
+  el.addEventListener('pointerdown', onDown);
+  document.addEventListener('keydown', onKey, true);
   return close;
 }
 
@@ -2241,14 +2341,16 @@ function openForm(p) {
     $('formOk').disabled = !v.ok;
     return f;
   };
-  ['fNo', 'fName', 'fClient'].forEach((id) => { $(id).oninput = check; });
+  // digits only, so a pasted "245 399" or "245-399" goes in whole
+  $('fNo').oninput = () => { const d = $('fNo').value.replace(/\D+/g, ''); if (d !== $('fNo').value) $('fNo').value = d; check(); };
+  ['fName', 'fClient'].forEach((id) => { $(id).oninput = check; });
   check();
   dialog($('formDlg'), () => {
     const f = check();
     try {
       const r = p ? P.update(p.id, f) : P.create(f);
-      setStatus((p ? 'Saved ' : 'Created ') + r.jobNo + ' ' + r.name);
       render();
+      setStatus((p ? 'Saved ' : 'Created ') + r.jobNo + ' ' + r.name);      // after render(), which writes the counts there
     } catch (e) { $('formMsg').className = 'dlg-msg bad'; $('formMsg').textContent = e.message; return false; }
   });
   $(p ? 'fName' : 'fNo').focus();
@@ -2257,12 +2359,24 @@ function openForm(p) {
 // ── Merge ──
 function openMerge(p) {
   const others = P.list().filter((x) => x.id !== p.id);
-  $('mergeFrom').innerHTML = 'Merge <b>' + esc(p.jobNo) + ' ' + esc(p.name) + '</b> into another project.';
-  $('mergeInto').innerHTML = others.map((x) => '<option value="' + esc(x.id) + '">' + esc(x.jobNo + '  ' + x.name) + '</option>').join('');
+  const used = usageByProject()[p.id] || [];
+  $('mergeFrom').innerHTML = 'Merge <b>' + esc(p.jobNo) + ' ' + esc(p.name) + '</b> into another job.';
+  // nothing is chosen to begin with, so Enter can't merge into whichever job happens to be first
+  $('mergeInto').innerHTML = '<option value="">Choose a job…</option>' + others.map((x) => '<option value="' + esc(x.id) + '">' + esc(x.jobNo + '  ' + x.name) + '</option>').join('');
+  // each tool keeps its own projects: a merge only changes the job they show
+  $('mergeNote').textContent = used.length
+    ? 'Nothing is moved inside ' + used.map((x) => x.label).join(', ').replace(/, ([^,]*)$/, ' or $1') + ': each project there stays as it is and shows the new job. A tool that already has a project for that job will then show two with the same job; put them together by hand in that tool’s project list.'
+    : 'No tool has work filed under ' + p.jobNo + ', so nothing else changes.';
+  const sync = () => { $('mergeOk').disabled = !$('mergeInto').value; };
+  $('mergeInto').onchange = sync; sync();
   dialog($('mergeDlg'), () => {
-    const into = P.merge(p.id, $('mergeInto').value);
-    setStatus('Merged ' + p.jobNo + ' into ' + into.jobNo + ' ' + into.name);
+    let said;
+    try {
+      const into = P.merge(p.id, $('mergeInto').value);
+      said = 'Merged ' + p.jobNo + ' into ' + into.jobNo + ' ' + into.name;
+    } catch (e) { said = 'Not merged: ' + e.message; }
     render();
+    setStatus(said);
   });
   $('mergeInto').focus();
 }
@@ -2272,16 +2386,24 @@ function openDelete(p) {
   $('deleteText').innerHTML = '<b>' + esc(p.jobNo) + ' ' + esc(p.name) + '</b> will be removed from the shared list. No tool is using it.';
   dialog($('deleteDlg'), () => {
     const used = (usageByProject()[p.id] || []).length > 0;
-    if (used) { setStatus(p.jobNo + ' is now in use, so it was not deleted'); render(); return; }
+    if (used) { render(); setStatus(p.jobNo + ' is now in use, so it was not deleted'); return; }
     P.remove(p.id);
-    setStatus('Deleted ' + p.jobNo + ' ' + p.name);
+    sweep();
     render();
+    setStatus('Deleted ' + p.jobNo + ' ' + p.name);
   });
+  // Cancel has the focus, so Enter keeps the job; Delete takes a deliberate click or Tab
   $('deleteDlg').querySelector('[data-act="cancel"]').focus();
+}
+// Records of merged jobs whose surviving job has gone lead nowhere: no tool can reach them
+// and nothing here lists them, so they are cleared out
+function sweep() {
+  try { P.all().forEach((x) => { if (x.mergedInto && !P.resolve(x.id)) localStorage.removeItem('worktools.project.' + x.id); }); } catch (e) {}
 }
 
 $('rows').addEventListener('click', (e) => {
-  const b = e.target.closest('button[data-act]'); if (!b || b.disabled) return;
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  if (b.getAttribute('aria-disabled') === 'true') { setStatus(b.title); return; }
   const p = P.get(b.closest('tr').dataset.id); if (!p) { render(); return; }
   ({ edit: openForm, merge: openMerge, delete: openDelete })[b.dataset.act](p);
 });
@@ -2353,8 +2475,9 @@ $('importFile').addEventListener('change', async () => {
 })();
 
 // Another tool or tab changed the list
-P.onChange(() => render());
-addEventListener('focus', render);
+P.onChange(() => renderIfChanged());
+addEventListener('focus', renderIfChanged);      // in case a change in another tab was missed
+sweep();
 render();
 </script>
 

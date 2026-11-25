@@ -69,26 +69,45 @@
    One list of projects shared by every tool, so a job is set up once and
    every tool shows the same job number, name and client.
 
-   A shared project:  { id, jobNo, name, client, created, updated }
-     id      internal, never shown; tools link to this, not to the number
-     jobNo   exactly 6 digits, unique
-     name    required
-     client  optional
+   A shared project:  { id, jobNo, name, client, created, updated, mergedInto }
+     id          internal, never shown; tools link to this, not to the number
+     jobNo       exactly 6 digits, unique among the projects in the list
+     name        required
+     client      optional ('' when there is none)
+     created, updated   ISO dates
+     mergedInto  only on a merged project: the id of the one it was merged into
    Each project is stored under localStorage "worktools.project.<id>".
-   A merged project keeps its record with mergedInto = <id of the survivor>;
-   get() and resolve() follow that, so a tool's old link still works.
+   A merged project keeps its record; get() and resolve() follow mergedInto, so
+   a tool's old link still works. list() leaves merged projects out, all() doesn't.
+
+   window.WorkToolsProjects:
+     list() · all() · get(id) · resolve(id) (the id it now goes by, or null)
+     findByJobNo(no) · isJobNo(s) · validate({ jobNo, name }) → { ok, errors, existing, similar }
+     pick(opts)            the picker: choose a job, add one, or keep the work local
+     ensure(jobNo, name)   the job with that number, added if it isn't in the list
+     setUsage(tool, usage) · usage()
+     onChange(fn)          fn({ kind, id }) after any change, here or in another tab or
+                           tool; returns a function that stops it. The same detail goes
+                           out as a "worktools-projects" event on window for changes
+                           made in this page.
+     create · update · merge · remove · importProjects     for projects.html
 
    Rules for tools:
-   - Store the project's id. Show jobNo / name / client from get(id).
-   - Create and pick projects with pick(). Never edit a shared project:
-     editing, merging and deleting happen only on projects.html.
-   - A tool's project that names a job missing from the list (work restored
-     from a backup, or a job removed while still in use) gets it back with
-     ensure(jobNo, name), never create(): every tab doing so at the same
-     moment then writes one record, not a duplicate each.
+   - Store the project's id, plus copies of its number and name for lists,
+     backups and for finding the job again. Show jobNo / name / client from
+     get(id) and refresh the copies from it (on load and in onChange).
+   - A person chooses or adds a job with pick(). Never edit a shared project:
+     renaming, renumbering, merging and deleting happen only on projects.html.
+   - A tool's project that names a job missing from the list (work from before
+     the shared list, restored from a backup, or a job removed while still in
+     use) gets it back with ensure(jobNo, name), never create(): every tab doing
+     so at the same moment then writes one record, not a duplicate each.
    - Work with no job number stays in the tool as its own local project.
+   - A merge only changes which job a tool's project points at: the tool's own
+     projects are never joined up for it, so two of them can show the same job.
    - Call setUsage() after saving, so projects.html can say where a
-     project is used and knows when it is safe to delete.
+     project is used and knows when it is safe to delete. Report every linked
+     project, with a count of 0 when it is empty.
    Keep this block byte-for-byte the same in every tool. */
 (function () {
   var PREFIX = 'worktools.project.', USAGE = 'worktools.usage.', EVT = 'worktools-projects';
@@ -316,11 +335,20 @@
   }
 
   /* pick({ title, toolName, inTool: [ids], allowLocal, search })
-     Resolves to { id } for a shared project, { local: true, name } for work
-     kept only in the tool (when allowLocal), or null if cancelled. */
+     Resolves to { id } for a shared project ({ id, created: true } when it was
+     added just now), { local: true, name } for work kept only in the tool (when
+     allowLocal), or null if cancelled. One picker at a time: called while one is
+     open, it resolves to null and the open one takes the focus. */
+  function digits(s) { return String(s == null ? '' : s).replace(/\D+/g, ''); }
   function pick(opts) {
     opts = opts || {};
     style();
+    var open = document.querySelector('.wtp-back');
+    if (open) {
+      var f0 = open.querySelector('[data-pane]:not([hidden]) input') || open.querySelector('button');
+      if (f0 && !open.contains(document.activeElement)) f0.focus();
+      return Promise.resolve(null);
+    }
     return new Promise(function (resolveP) {
       var inTool = {};
       (opts.inTool || []).forEach(function (id) { var r = resolve(id); if (r) inTool[r] = 1; });
@@ -336,7 +364,7 @@
           '</div>' +
           '<div class="wtp-body" data-pane="new" hidden>' +
             '<div class="wtp-grid">' +
-              '<label for="wtp-no">Job no.</label><div class="wtp-in"><input id="wtp-no" data-f="jobNo" inputmode="numeric" maxlength="6" placeholder="6 digits" autocomplete="off"></div>' +
+              '<label for="wtp-no">Job no.</label><div class="wtp-in"><input id="wtp-no" data-f="jobNo" inputmode="numeric" placeholder="6 digits" autocomplete="off"></div>' +
               '<label for="wtp-nm">Name</label><div class="wtp-in"><input id="wtp-nm" data-f="name" autocomplete="off"></div>' +
               '<label for="wtp-cl">Client</label><div class="wtp-in"><input id="wtp-cl" data-f="client" placeholder="Optional" autocomplete="off"></div>' +
             '</div>' +
@@ -369,18 +397,18 @@
         ok.textContent = m === 'find' ? 'Use project' : m === 'new' ? 'Create project' : 'Create';
         if (m === 'find') { render(); q.focus(); }
         if (m === 'new') {
-          var s = clean(q.value);
-          if (/^\d{1,6}$/.test(s) && !$('[data-f="jobNo"]').value) $('[data-f="jobNo"]').value = s;
-          else if (s && !/^\d+$/.test(s) && !$('[data-f="name"]').value) $('[data-f="name"]').value = s;
+          var s = clean(q.value), d = jobNo(s);          // "245 31" is a number being typed, not a name
+          if (/^\d{1,6}$/.test(d) && !$('[data-f="jobNo"]').value) $('[data-f="jobNo"]').value = d;
+          else if (s && !/^\d+$/.test(d) && !$('[data-f="name"]').value) $('[data-f="name"]').value = s;
           check(); ($('[data-f="jobNo"]').value ? $('[data-f="name"]') : $('[data-f="jobNo"]')).focus();
         }
-        if (m === 'local') { var l = $('[data-f="local"]'); if (!l.value && !/^\d+$/.test(clean(q.value))) l.value = clean(q.value); l.focus(); }
+        if (m === 'local') { var l = $('[data-f="local"]'); if (!l.value && !/^\d+$/.test(jobNo(q.value))) l.value = clean(q.value); l.focus(); }
         refreshOk();
       }
       function render() {
-        var s = clean(q.value).toLowerCase();
+        var s = clean(q.value).toLowerCase(), d = /^[\d\s]+$/.test(s) ? jobNo(s) : '';
         rows = list().filter(function (p) {
-          return !s || (p.jobNo + ' ' + p.name + ' ' + (p.client || '')).toLowerCase().indexOf(s) >= 0;
+          return !s || (p.jobNo + ' ' + p.name + ' ' + (p.client || '')).toLowerCase().indexOf(s) >= 0 || (d && String(p.jobNo).indexOf(d) >= 0);
         });
         if (sel >= rows.length) sel = rows.length - 1;
         if (sel < 0 && rows.length && s) sel = 0;
@@ -413,9 +441,15 @@
       }
       function close(result) {
         document.removeEventListener('keydown', onKey, true);
+        stopWatching();
         back.remove();
         if (lastFocus && lastFocus.focus) try { lastFocus.focus(); } catch (e) {}
         resolveP(result);
+      }
+      // the list changed in another tab or tool while this is open
+      var stopWatching = onChange(function () { if (mode === 'find') render(); else if (mode === 'new') { check(); refreshOk(); } });
+      function stops() {
+        return Array.prototype.filter.call(back.querySelectorAll('button, input'), function (n) { return !n.disabled && n.getClientRects().length; });
       }
       function accept() {
         if (ok.disabled) return;
@@ -425,6 +459,13 @@
       }
       function onKey(e) {
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(null); return; }
+        if (e.key === 'Tab') {           // Tab stays in the dialog
+          var st = stops(), i = st.indexOf(document.activeElement);
+          if (!st.length) return;
+          if (i < 0 || (e.shiftKey && i === 0) || (!e.shiftKey && i === st.length - 1)) { e.preventDefault(); st[e.shiftKey ? st.length - 1 : 0].focus(); }
+          return;
+        }
+        if (!back.contains(e.target)) { if (e.target === document.body || e.target === document.documentElement) q.focus(); return; }
         if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); accept(); return; }
         if (mode === 'find' && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && rows.length) {
           e.preventDefault();
@@ -435,12 +476,19 @@
       document.addEventListener('keydown', onKey, true);
       back.addEventListener('input', function (e) {
         var f = e.target.getAttribute('data-f');
+        if (f === 'jobNo') {             // digits only, so a pasted "245 399" or "245-399" goes in whole
+          var dn = digits(e.target.value);
+          if (dn !== e.target.value) e.target.value = dn;
+        }
         if (f === 'q') { sel = -1; render(); }
         else if (f === 'jobNo' || f === 'name' || f === 'client') { check(); refreshOk(); }
         else refreshOk();
       });
+      // a click on the backdrop closes it, but not one that began inside (text being selected)
+      var downOnBack = false;
+      back.addEventListener('pointerdown', function (e) { downOnBack = e.target === back; });
       back.addEventListener('click', function (e) {
-        if (e.target === back) { close(null); return; }
+        if (e.target === back) { if (downOnBack) close(null); return; }
         var li = e.target.closest('li[data-i]');
         if (li) { sel = +li.getAttribute('data-i'); render(); if (e.detail > 1) accept(); return; }
         var a = e.target.closest('[data-a]'); if (!a) return;
@@ -488,20 +536,41 @@
      menu(id),        a card's menu: [[label, fn], null (a divider), …] (optional);
                       [label, fn, 'Confirm: …'] asks for a second click first
      addAt(pos),      double-click on empty space (optional)
-     confirm(msg, ok) a promise of true/false (optional; window.confirm otherwise)
+     confirm(msg, ok) asks before Tidy: a promise of true/false (optional; the block's
+                      own dialog otherwise, which is WorkToolsCanvas.confirm)
+     exists,          { project(id), item(id) }: true while the tool still has that project
+                      or item (optional; either may be left out). With it, saved cameras and
+                      Whole / First page choices for things that are gone are dropped. Return
+                      true for every id the tool passes to show(), made-up ones included.
    });
    A card's body is white paper; a tool whose cards follow the theme sets
    --wtc-paper on the host (the fade at a cut page uses it).
    cv.show(project, items)   project: { id, name, find, empty } or null (find: the find box's
                              placeholder, if not "Find in this project"; empty: what to say
                              when there are no items, if not the usual); items: [{ id, name, sub
-                             (html), pos, rev, active, cls, text }]. Call whenever they change,
-                             while the canvas is on screen. text: the item's words, so find
-                             can match a card whose body has not been drawn yet.
-   cv.select(id) · cv.reveal(id) · cv.fit() · cv.toWorld(clientX, clientY)
+                             (html), pos, rev, active, cls, text, tip, open }]. Call whenever
+                             they change. Called while the canvas is not on screen, it waits
+                             and shows the latest when the canvas appears.
+                             text: the item's words, so find can match a card whose body has
+                             not been drawn yet.
+                             open: false for an item that open() does nothing for (no Edit
+                             button; double-click and Enter are left alone).
+                             tip: the header's tooltip, if not "Drag to move · double-click
+                             to edit" (the second half only where double-click opens).
+   cv.select(id)             mark a card as the selected one (null: none)
+   cv.reveal(id)             bring a card into view if it is out of sight
+   cv.fit()                  show everything
+   cv.toWorld(clientX, clientY)   a point on screen as a place on the canvas
    cv.redraw(id)             draw a card's body again (e.g. pictures arrived)
    cv.drawNow(id)            draw a card's body now, if it is due (e.g. to focus in it)
-   cv.focus() · cv.selected() · cv.saveCam()
+   cv.focus()                put the keyboard on the canvas
+   cv.selected()             the selected card's id, or null
+   cv.saveCam()              save the view now (it is also saved as it changes)
+   Keys on the canvas: arrows move between cards, Enter opens the selected one, the Menu
+   key (or Shift+F10) opens its menu, Tab goes into it, Esc steps back out; F fits,
+   1 is 100%, + and − zoom.
+   WorkToolsCanvas.confirm(msg, ok)   the block's own "are you sure" dialog: a promise of
+                             true/false, for tools with no dialog of their own.
    A card's saved place is where it was put (by hand, by Tidy, or when first shown).
    A card that grows moves the ones below it out of the way on screen only.
    Inside a card, [data-wtc-keep] marks the tool's own controls: pressing there
@@ -512,7 +581,7 @@
      button  a title-bar button; shows "‹ <project>" while editing
      hint    an element that says "Esc: back to the canvas" while editing
      busy()  true while something of the tool's is open that Esc should close first
-             (the job picker and the canvas's own menus are already allowed for)
+             (the job picker and the canvas's own menus and dialog are already allowed for)
      ignore  a selector for places where Esc is left alone (e.g. the sidebar)
      go()    show the canvas
    …and returns { editing(projectName) , canvas() } for the tool to call.
@@ -523,22 +592,25 @@
     '.wtc-bar{flex:none;display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:5px 8px;background:var(--sp-chrome);border-bottom:1px solid var(--sp-line)}' +
     '.wtc-title{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:32ch}' +
     '.wtc-sp{flex:1}' +
-    '.wtc-find{display:flex;align-items:center;min-height:26px;padding:0 6px;width:200px;background:var(--sp-well);border:1px solid var(--sp-line-field);border-radius:var(--sp-r-field);box-shadow:var(--sp-sunken)}' +
+    '.wtc-find{display:flex;align-items:center;box-sizing:border-box;height:26px;padding:0 6px;width:200px;background:var(--sp-well);border:1px solid var(--sp-line-field);border-radius:var(--sp-r-field);box-shadow:var(--sp-sunken)}' +
     '.wtc-find:focus-within{border-color:var(--sp-accent);box-shadow:var(--sp-sunken),var(--sp-focus)}' +
     '.wtc-find input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:var(--sp-size-small);color:inherit;padding:3px 0}' +
-    '.wtc-pages button{min-height:26px;padding:2px 9px;font-size:var(--sp-size-small)}' +
-    '.wtc-bar .btn{min-height:26px;padding:2px 10px;font-size:var(--sp-size-small)}' +
+    // the same size in every tool, whatever the page's own .btn and .btn.sm say
+    '.wtc-pages.wtc-pages button{min-height:26px;padding:2px 9px;font-size:var(--sp-size-small)}' +
+    '.wtc-bar.wtc-bar.wtc-bar.wtc-bar .btn{box-sizing:border-box;height:26px;min-height:26px;padding:0 10px;font-size:var(--sp-size-small);line-height:1.2}' +
     '.wtc-pct{min-width:52px}' +
     '.wtc-view{position:relative;flex:1;min-height:0;overflow:hidden;cursor:grab;touch-action:none;outline:none;user-select:none;-webkit-user-select:none;' +
       'background-color:var(--sp-ground);background-image:radial-gradient(circle,#c3cad2 1px,transparent 1.2px)}' +
     ':root[data-theme="github-dark"] .wtc-view{background-image:radial-gradient(circle,#2a313c 1px,transparent 1.2px)}' +
+    '.wtc-view:focus-visible{box-shadow:inset 0 0 0 2px var(--sp-accent)}' +
     '.wtc-view.wtc-panning{cursor:grabbing}' +
     '.wtc-world{position:absolute;left:0;top:0;transform-origin:0 0}' +
     '.wtc-empty{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--sp-text-muted);pointer-events:none}' +
     '.wtc-empty[hidden]{display:none}' +
     '.wtc-card{position:absolute;display:flex;flex-direction:column;min-width:0;background:var(--sp-well);color:var(--sp-text);border:1px solid var(--sp-line);border-radius:8px;' +
       'box-shadow:0 1px 3px rgba(31,35,40,.1)}' +
-    '.wtc-card[hidden]{display:none}' +
+    '.wtc-card:focus{outline:none}' +
+    '.wtc-card:focus-visible{outline:2px solid var(--sp-accent);outline-offset:3px}' +
     '.wtc-card.wtc-sel{border-color:var(--sp-accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--sp-accent) 35%,transparent)}' +
     '.wtc-card.wtc-active .wtc-name{color:var(--sp-accent-text)}' +
     '.wtc-card.wtc-hit{border-color:var(--sp-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--sp-accent) 40%,transparent)}' +
@@ -552,7 +624,8 @@
       'color:var(--sp-text-muted);background:transparent;border:1px solid transparent}' +
     '.wtc-hdr button:hover{color:var(--sp-text);border-color:var(--sp-line-ctrl);background:var(--sp-face)}' +
     '.wtc-hdr .wtc-open{color:var(--sp-text);border-color:var(--sp-line-ctrl);background:var(--sp-face)}' +
-    '.wtc-whole[hidden]{display:none}' +
+    '.wtc-hdr button:focus-visible{outline:2px solid var(--sp-accent);outline-offset:1px;color:var(--sp-text)}' +
+    '.wtc-whole[hidden],.wtc-open[hidden]{display:none}' +
     '.wtc-body{position:relative;overflow:hidden;border-radius:0 0 8px 8px;min-height:40px}' +
     '.wtc-fade{position:absolute;left:0;right:0;bottom:0;height:40px;background:linear-gradient(color-mix(in srgb,var(--wtc-paper,#fff) 0%,transparent),var(--wtc-paper,#fff));pointer-events:none}' +
     '.wtc-fade[hidden]{display:none}' +
@@ -564,7 +637,13 @@
     '.wtc-menu button{display:block;width:100%;text-align:left;padding:5px 10px;border:0;border-radius:4px;background:transparent;font:inherit;color:var(--sp-text);cursor:pointer}' +
     '.wtc-menu button:hover,.wtc-menu button:focus-visible{background:var(--sp-selection-hov);outline:none}' +
     '.wtc-menu .wtc-sep{height:1px;margin:4px 6px;background:var(--sp-line-soft)}' +
-    '.wtc-menu button.wtc-armed{color:#fff;background:var(--sp-red-text,#d1242f)}' +
+    '.wtc-menu button.wtc-armed,.wtc-menu button.wtc-armed:hover,.wtc-menu button.wtc-armed:focus-visible{color:#fff;background:#cf222e}' +
+    ':root[data-theme="github-dark"] .wtc-menu button.wtc-armed,:root[data-theme="github-dark"] .wtc-menu button.wtc-armed:hover,:root[data-theme="github-dark"] .wtc-menu button.wtc-armed:focus-visible{background:#b62324}' +
+    '.wtc-menu button.wtc-armed:focus-visible{outline:2px solid var(--sp-text);outline-offset:-2px}' +
+    '.wtc-ask{position:fixed;inset:0;z-index:2100;display:grid;place-items:center;padding:16px;background:rgba(20,30,40,.3)}' +
+    '.wtc-ask-box{width:min(400px,100%);background:var(--sp-panel);color:var(--sp-text);border:1px solid var(--sp-line-ctrl);border-radius:var(--sp-r-dialog);box-shadow:var(--sp-dialog-shadow);font-family:var(--sp-font);font-size:var(--sp-size);overflow:hidden}' +
+    '.wtc-ask-msg{margin:0;padding:16px 16px 14px;line-height:1.45}' +
+    '.wtc-ask-foot{display:flex;justify-content:flex-end;gap:8px;padding:10px 14px 12px;border-top:1px solid var(--sp-line)}' +
     '.wtc-back[hidden]{display:none}' +
     '.wtc-back{max-width:28ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}';
 
@@ -578,6 +657,42 @@
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   function ok(p) { return !!p && isFinite(p.x) && isFinite(p.y); }
+
+  // "Are you sure": a small dialog in the suite's look. Tab stays inside it, Esc and a press
+  // on the backdrop cancel, and the focus goes back to where it was.
+  var askN = 0;
+  function confirmDialog(msg, okLabel) {
+    style();
+    return new Promise(function (done) {
+      if (document.querySelector('.wtc-ask')) { done(false); return; }
+      var id = 'wtc-ask-' + (++askN), last = document.activeElement;
+      var wrap = el('div', 'wtc-ask'), box = el('div', 'wtc-ask-box'), p = el('p', 'wtc-ask-msg'), foot = el('div', 'wtc-ask-foot');
+      var no = el('button', 'btn', 'Cancel'), yes = el('button', 'btn primary');
+      no.type = 'button'; yes.type = 'button'; yes.textContent = okLabel || 'OK';
+      p.id = id; p.textContent = msg;
+      box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-describedby', id); box.setAttribute('aria-label', okLabel || 'Confirm');
+      foot.append(no, yes); box.append(p, foot); wrap.appendChild(box);
+      function close(v) {
+        document.removeEventListener('keydown', onKey, true);
+        wrap.remove();
+        if (last && last.focus && document.contains(last)) try { last.focus(); } catch (e) {}
+        done(v);
+      }
+      function onKey(e) {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(false); }
+        else if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === yes ? no : yes).focus(); }
+        else if (!wrap.contains(e.target)) { e.preventDefault(); e.stopPropagation(); }     // nothing behind it takes keys
+      }
+      var downOnWrap = false;
+      wrap.addEventListener('pointerdown', function (e) { downOnWrap = e.target === wrap; });
+      wrap.addEventListener('click', function (e) { if (e.target === wrap && downOnWrap) close(false); });
+      no.addEventListener('click', function () { close(false); });
+      yes.addEventListener('click', function () { close(true); });
+      document.addEventListener('keydown', onKey, true);
+      document.body.appendChild(wrap);
+      yes.focus();
+    });
+  }
 
   function create(o) {
     style();
@@ -610,7 +725,9 @@
     bar.appendChild(el('span', 'wtc-sp'));
     if (pagesSeg) bar.appendChild(pagesSeg);
     bar.append(tidyBtn, fitBtn, outBtn, pctBtn, inBtn);
-    var view = el('div', 'wtc-view'); view.tabIndex = 0; view.setAttribute('aria-label', 'Canvas of ' + noun[1]);
+    var view = el('div', 'wtc-view'); view.tabIndex = 0;
+    view.setAttribute('role', 'group'); view.setAttribute('aria-roledescription', 'canvas'); view.setAttribute('aria-label', 'Canvas of ' + noun[1]);
+
     var world = el('div', 'wtc-world');
     var empty = el('div', 'wtc-empty');
     view.append(world, empty);
@@ -641,8 +758,27 @@
     function saveCam() {
       clearTimeout(camTimer);
       if (!shownKey) return;
-      cams[shownKey] = { x: Math.round(cam.x), y: Math.round(cam.y), z: +cam.z.toFixed(4) };
+      var mine = { x: Math.round(cam.x), y: Math.round(cam.y), z: +cam.z.toFixed(4) }, had = cams[shownKey];
+      if (had && had.x === mine.x && had.y === mine.y && had.z === mine.z) return;
+      cams = readJSON(K_CAMS, {}) || {};        // another window of this tool may have saved other projects' views
+      cams[shownKey] = mine;
       writeJSON(K_CAMS, cams);
+    }
+    // Views and Whole / First page choices kept for projects and items the tool no longer has
+    function prune() {
+      var ex = o.exists; if (!ex) return;
+      try {
+        if (ex.project) {
+          var c2 = readJSON(K_CAMS, {}) || {}, n = 0;
+          Object.keys(c2).forEach(function (k) { if (k !== shownKey && !ex.project(k)) { delete c2[k]; n++; } });
+          if (n) { cams = c2; writeJSON(K_CAMS, cams); }
+        }
+        if (ex.item) {
+          var w2 = readJSON(K_WHOLE, {}) || {}, m = 0;
+          Object.keys(w2).forEach(function (k) { if (!cards[k] && !ex.item(k)) { delete w2[k]; m++; } });
+          if (m) { whole = w2; writeJSON(K_WHOLE, whole); }
+        }
+      } catch (e) {}
     }
     function zoomAt(sx, sy, z) {
       z = clamp(z, ZMIN, ZMAX);
@@ -704,15 +840,16 @@
     function makeCard(it) {
       var e = el('div', 'wtc-card');
       e.dataset.id = it.id;
-      e.tabIndex = -1;
+      e.tabIndex = -1;                      // reached with the arrow keys from the canvas, not one Tab stop each
+      e.setAttribute('role', 'group');
       var hdr = el('div', 'wtc-hdr');
-      hdr.title = 'Drag to move' + (o.open ? ' · double-click to ' + (o.openLabel || 'open').toLowerCase() : '');
       var name = el('span', 'wtc-name'), sub = el('span', 'wtc-sub');
       hdr.append(name, sub);
       var wholeBtn = null;
       if (o.pages) { wholeBtn = el('button', 'wtc-whole'); wholeBtn.type = 'button'; wholeBtn.hidden = true; hdr.appendChild(wholeBtn); }
-      if (o.menu) { var mb = el('button', 'wtc-menu-btn', '⋯'); mb.type = 'button'; mb.title = 'Actions'; mb.setAttribute('aria-label', 'Actions'); hdr.appendChild(mb); }
-      if (o.open && o.openLabel !== '') { var ob = el('button', 'wtc-open', o.openLabel || 'Open'); ob.type = 'button'; ob.title = (o.openLabel || 'Open') + ' (double-click, or Enter)'; hdr.appendChild(ob); }
+      var mb = null, ob = null;
+      if (o.menu) { mb = el('button', 'wtc-menu-btn', '⋯'); mb.type = 'button'; mb.title = 'Actions'; mb.setAttribute('aria-haspopup', 'menu'); mb.setAttribute('aria-expanded', 'false'); hdr.appendChild(mb); }
+      if (o.open && o.openLabel !== '') { ob = el('button', 'wtc-open', o.openLabel || 'Open'); ob.type = 'button'; ob.title = (o.openLabel || 'Open') + ' (double-click, or Enter)'; hdr.appendChild(ob); }
       var body = el('div', 'wtc-body'), fade = el('div', 'wtc-fade');
       fade.hidden = true;
       body.appendChild(fade);
@@ -723,7 +860,23 @@
       e.append(hdr, body);
       if (o.resize) { var g = el('div', 'wtc-grip'); g.title = 'Drag to make it wider or narrower'; e.appendChild(g); }
       world.appendChild(e);
-      return { id: it.id, el: e, name: name, sub: sub, body: body, inner: inner, fade: fade, wholeBtn: wholeBtn, rev: null, drawnRev: null, pos: null };
+      return { id: it.id, el: e, hdr: hdr, name: name, sub: sub, body: body, inner: inner, fade: fade, wholeBtn: wholeBtn, menuBtn: mb, openBtn: ob, rev: null, drawnRev: null, pos: null };
+    }
+    // A card's name, for its buttons and for the card itself; what its header's tooltip says
+    function label(c, it) {
+      var nm = it.name == null ? '' : String(it.name);
+      if (c.name.textContent !== nm) c.name.textContent = nm;
+      if (c.labelled !== nm) {
+        c.labelled = nm;
+        c.el.setAttribute('aria-label', nm);
+        if (c.menuBtn) c.menuBtn.setAttribute('aria-label', 'Actions for ' + nm);
+        if (c.openBtn) c.openBtn.setAttribute('aria-label', (o.openLabel || 'Open') + ' ' + nm);
+        if (c.wholeBtn) c.wholeBtn.setAttribute('aria-description', nm);
+      }
+      c.canOpen = !!o.open && it.open !== false;
+      if (c.openBtn) c.openBtn.hidden = !c.canOpen;
+      var tip = it.tip != null ? String(it.tip) : 'Drag to move' + (c.canOpen ? ' · double-click to ' + (o.openLabel || 'open').toLowerCase() : '');
+      if (c.hdr.title !== tip) c.hdr.title = tip;
     }
     function isWhole(c) { return wholeAll !== !!whole[c.id]; }
     // First page: a card's body is cut at a page (its width × √2) unless it is shown whole
@@ -842,7 +995,7 @@
       items.forEach(function (it) {
         seen[it.id] = 1;
         var c = cards[it.id] || (cards[it.id] = makeCard(it));
-        if (c.name.textContent !== it.name) c.name.textContent = it.name;
+        label(c, it);
         if (c.subHtml !== (it.sub || '')) { c.subHtml = it.sub || ''; c.sub.innerHTML = c.subHtml; }
         c.el.className = 'wtc-card' + (it.cls ? ' ' + it.cls : '') + (it.active ? ' wtc-active' : '') + (it.id === selected ? ' wtc-sel' : '');
         c.rev = it.rev == null ? '' : String(it.rev);
@@ -882,7 +1035,9 @@
         var saved = key && cams[key];
         if (saved && isFinite(saved.x) && isFinite(saved.y) && saved.z > 0) moveCam({ x: saved.x, y: saved.y, z: clamp(saved.z, ZMIN, ZMAX) }, false);
         else { drawAll(); settle(); fitWidth(false); }
+        prune();
       }
+      view.setAttribute('aria-label', 'Canvas of ' + noun[1] + (proj && proj.name ? ' in ' + proj.name : ''));
       scheduleSettle();
       queueDraw();
     }
@@ -898,10 +1053,14 @@
 
     // ── Menu ──
     var menuAnchor = null;
-    function closeMenu() { menu.hidden = true; menuAnchor = null; menu.innerHTML = ''; }
+    function closeMenu() {
+      if (menuAnchor && menuAnchor.hasAttribute('aria-expanded')) menuAnchor.setAttribute('aria-expanded', 'false');
+      menu.hidden = true; menuAnchor = null; menu.innerHTML = '';
+    }
     function openMenu(anchor, items) {
       if (!menu.hidden && menuAnchor === anchor) return closeMenu();
-      menu.innerHTML = '';
+      closeMenu();
+      if (!items || !items.length) return;
       items.forEach(function (it) {
         if (!it) { menu.appendChild(el('div', 'wtc-sep')); return; }
         var b = el('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.textContent = it[0];
@@ -912,6 +1071,7 @@
         menu.appendChild(b);
       });
       menuAnchor = anchor; menu.hidden = false;
+      if (anchor.hasAttribute('aria-expanded')) anchor.setAttribute('aria-expanded', 'true');
       var r = anchor.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight, t = r.bottom + 4;
       if (t + h > innerHeight - 8) t = Math.max(8, r.top - h - 4);
       menu.style.left = clamp(r.left, 8, innerWidth - w - 8) + 'px'; menu.style.top = t + 'px';
@@ -934,9 +1094,12 @@
     });
     view.addEventListener('dragstart', function (e) { if (!e.target.closest('[draggable="true"]')) e.preventDefault(); });
     var KEEP = 'button, a, input, textarea, select, label, [contenteditable="true"], [data-wtc-keep]';
+    var endDrag = null;
     view.addEventListener('pointerdown', function (e) {
       if (e.button !== 0 && e.button !== 1) return;
       if (e.target.closest(KEEP)) return;          // the tool's own controls inside a card
+      if (e.isPrimary === false) return;           // a second finger doesn't start a second drag
+      if (endDrag) endDrag();                      // a drag whose release was never seen
       anim++;
       if (!e.target.closest('input, textarea, select')) view.focus({ preventScroll: true });
       var sel = document.getSelection(); if (sel && !sel.isCollapsed && !e.target.closest('input, textarea')) sel.removeAllRanges();
@@ -946,10 +1109,11 @@
       else if (e.button === 0 && c && e.target.closest('.wtc-hdr')) mode = 'move';
       // a press on a card's body pans the canvas, the same as on empty space
       // (a card is moved from where it is drawn, which is then its place)
-      var sx = e.clientX, sy = e.clientY, start = mode === 'pan' ? { x: cam.x, y: cam.y } : { x: c.pos.x, y: Y(c), w: c.el.offsetWidth };
+      var sx = e.clientX, sy = e.clientY, start = mode === 'pan' ? { x: cam.x, y: cam.y } : { x: c.pos.x, y: Y(c), w: parseFloat(getComputedStyle(c.el).width) || c.el.offsetWidth };      // the width as style.width means it
       var was = mode === 'pan' ? null : { x: c.pos.x, y: c.pos.y, w: c.pos.w, dy: c.dy || 0 };
       var moved = false;
       function onMove(ev) {
+        if (ev.pointerId !== e.pointerId) return;
         if (ev.buttons === 0) return onUp(ev);       // the release happened somewhere it wasn't seen
         var dx = ev.clientX - sx, dy = ev.clientY - sy;
         if (!moved) {
@@ -963,7 +1127,10 @@
         else { c.pos.w = clamp(start.w + dx / cam.z, MINW, MAXW); placeCard(c); sizeCard(c); }
       }
       function onUp(ev) {
+        if (ev && ev.pointerId != null && ev.pointerId !== e.pointerId) return;     // another pointer's
         removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('pointercancel', onUp);
+        removeEventListener('blur', onUp);
+        endDrag = null;
         view.classList.remove('wtc-panning');
         if (!moved) { if (e.button === 0) select(c ? c.id : null); return; }
         justDragged = true; setTimeout(function () { justDragged = false; }, 0);
@@ -972,33 +1139,37 @@
           else { c.moving = false; c.el.classList.remove('wtc-moving'); c.pos.x = was.x; c.pos.y = was.y; c.pos.w = was.w; c.dy = was.dy; placeCard(c); sizeCard(c); }
           return;
         }
+        if (mode !== 'pan' && cards[c.id] !== c) return;       // the card went away while it was held
         if (mode !== 'pan') {
           c.moving = false; c.el.classList.remove('wtc-moving');
           if (mode === 'move' && !ev_alt) { c.pos.x = Math.round(c.pos.x / GRID) * GRID; c.pos.y = Math.round(c.pos.y / GRID) * GRID; placeCard(c); }
           c.z = ++top;
           keep(c);
-          if (mode === 'resize' && o.redrawOnResize) { c.drawnRev = null; queueDraw(); }
           scheduleSettle();
         } else saveCam();
       }
       var ev_alt = e.altKey;   // Alt: off the grid
+      endDrag = function () { onUp(null); };
       addEventListener('pointermove', onMove); addEventListener('pointerup', onUp); addEventListener('pointercancel', onUp);
+      addEventListener('blur', onUp);          // the window lost the pointer (another app, a dialog)
     });
     view.addEventListener('click', function (e) {
       if (justDragged) { e.preventDefault(); e.stopPropagation(); return; }
       var cardEl = e.target.closest('.wtc-card'); if (!cardEl) return;
       var id = cardEl.dataset.id, c = cards[id];
-      if (e.target.closest('.wtc-open')) { if (e.detail < 2) o.open(id); return; }      // a double-click opens once
+      if (e.target.closest('.wtc-open')) { if (e.detail < 2 && c && c.canOpen) o.open(id); return; }      // a double-click opens once
       if (e.target.closest('.wtc-menu-btn') && o.menu) { openMenu(e.target.closest('.wtc-menu-btn'), o.menu(id)); return; }
       if (e.target.closest('.wtc-whole') && c) {
-        if (whole[id]) delete whole[id]; else whole[id] = true;
+        var on = !whole[id];
+        whole = readJSON(K_WHOLE, {}) || {};
+        if (on) whole[id] = true; else delete whole[id];
         writeJSON(K_WHOLE, whole); sizeCard(c); scheduleSettle();
       }
     }, true);
     view.addEventListener('dblclick', function (e) {
       if (e.target.closest(KEEP) || e.target.closest('.wtc-grip')) return;
       var cardEl = e.target.closest('.wtc-card');
-      if (cardEl) { if (o.open) o.open(cardEl.dataset.id); return; }
+      if (cardEl) { var dc = cards[cardEl.dataset.id]; if (dc && dc.canOpen) o.open(dc.id); return; }
       if (o.addAt && project) o.addAt(toWorld(e.clientX, e.clientY));
     });
     function toWorld(cx, cy) { var r = view.getBoundingClientRect(); return { x: Math.round((cx - r.left - cam.x) / cam.z), y: Math.round((cy - r.top - cam.y) / cam.z) }; }
@@ -1010,8 +1181,7 @@
     pctBtn.addEventListener('click', function () { zoomCentre(1); });
     tidyBtn.addEventListener('click', function () {
       if (!shown().length) return;
-      var ask = o.confirm ? o.confirm('Lay the ' + noun[1] + ' out in rows? This replaces the current layout.', 'Tidy')
-        : Promise.resolve(window.confirm('Lay the ' + noun[1] + ' out in rows? This replaces the current layout.'));
+      var ask = (o.confirm || confirmDialog)('Lay the ' + noun[1] + ' out in rows? This replaces the current layout.', 'Tidy');
       Promise.resolve(ask).then(function (yes) { if (yes) { tidy(); fit(true); } });
     });
     q.addEventListener('input', findNow);
@@ -1037,11 +1207,40 @@
     markPages();
 
     // ── Keys on the canvas ──
+    // Arrow keys: the nearest card that way becomes the selected one and takes the focus
+    function step(key) {
+      var cs = shown(); if (!cs.length) return;
+      var cur = selected && cards[selected] && !cards[selected].el.hidden ? cards[selected] : null, to = null, best = Infinity;
+      if (!cur) to = cs.slice().sort(function (a, b) { return Y(a) - Y(b) || a.pos.x - b.pos.x; })[0];
+      else cs.forEach(function (c) {
+        if (c === cur) return;
+        var dx = c.pos.x - cur.pos.x, dy = Y(c) - Y(cur);
+        var along = key === 'ArrowRight' ? dx : key === 'ArrowLeft' ? -dx : key === 'ArrowDown' ? dy : -dy;
+        var across = key === 'ArrowRight' || key === 'ArrowLeft' ? Math.abs(dy) : Math.abs(dx);
+        if (along <= 1 || across > along * 2) return;
+        var d = along + across * 2;
+        if (d < best) { best = d; to = c; }
+      });
+      to = to || cur;                 // nothing that way: the selected card still takes the focus
+      select(to.id); to.el.focus({ preventScroll: true }); reveal(to.id);
+    }
+    // The selected card is the one with the focus (or with the focus inside it)
+    view.addEventListener('focusin', function (e) {
+      var ce = e.target.closest && e.target.closest('.wtc-card');
+      if (ce && cards[ce.dataset.id] && selected !== ce.dataset.id) select(ce.dataset.id);
+    });
     view.addEventListener('keydown', function (e) {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.target !== view) return;
-      var k = e.key;
-      if (k === 'Enter' && selected && o.open) { e.preventDefault(); o.open(selected); }
+      var onCard = e.target.classList && e.target.classList.contains('wtc-card') && e.target.parentNode === world;
+      if (e.target !== view && !onCard) return;
+      var k = e.key, sc = selected && cards[selected];
+      if (sc && sc.menuBtn && (k === 'ContextMenu' || (k === 'F10' && e.shiftKey))) {
+        e.preventDefault(); openMenu(sc.menuBtn.offsetParent ? sc.menuBtn : sc.hdr, o.menu(selected)); return;      // (the button is hidden when zoomed far out)
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown') { e.preventDefault(); step(k); }
+      else if (k === 'Enter' && sc && sc.canOpen) { e.preventDefault(); o.open(selected); }
       else if (k === 'Escape' && !menu.hidden) { e.stopPropagation(); closeMenu(); }
+      else if (k === 'Escape' && onCard) view.focus({ preventScroll: true });
       else if (k === 'Escape') select(null);
       else if (k === 'f' || k === 'F') fit(true);
       else if (k === '1' || k === '0') zoomCentre(1);
@@ -1087,7 +1286,7 @@
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape' || !editing || e.defaultPrevented || e.isComposing) return;
       // the job picker and the canvas's menus close themselves first, whatever the tool lists
-      if (document.querySelector('.wtp-back, .wtc-menu:not([hidden])')) return;
+      if (document.querySelector('.wtp-back, .wtc-ask, .wtc-menu:not([hidden])')) return;
       if (o.busy && o.busy()) return;
       if (o.ignore && e.target.closest && e.target.closest(o.ignore)) return;
       e.preventDefault(); e.stopPropagation();
@@ -1098,7 +1297,7 @@
   }
 
   style();
-  window.WorkToolsCanvas = { create: create, back: back };
+  window.WorkToolsCanvas = { create: create, back: back, confirm: confirmDialog };
 })();
 </script>
 
@@ -5457,6 +5656,8 @@ const CanvasView = (() => {
       open: key => { const c = byKey.get(key); if (c && c.subId) renamePhase(c.projectId, c.subId); },
       openLabel: '',
       menu: phaseItems,
+      // saved views of projects that are gone are dropped ('*people' is the People canvas)
+      exists: { project: id => id === '*people' || projects.some(p => p.id === id) },
       addAt: pos => { if (shownProj && !peopleMode) newPhase(shownProj.id, { x: pos.x - 20, y: pos.y - 14 }); },
       extra(bar) {
         filterBtn = document.createElement('button');
@@ -5518,6 +5719,8 @@ const CanvasView = (() => {
       sub: c.tasks.length ? String(c.tasks.length) : '',
       pos: okXY(c.pos) ? c.pos : null,
       rev: cardRev(c, projSig),
+      open: !!c.subId,                                   // double-click renames a phase; other cards have nothing to open
+      tip: c.subId ? 'Drag to move \u00b7 double-click to rename' : 'Drag to move',
       text: c.tasks.map(i => i.text + ' ' + (i.notes || '')).join('\n'),      // so find reaches cards not drawn yet
       cls: 'cv-card' + (c.people ? ' cv-people cv-nomenu' : '') + (c.muted ? ' cv-muted' : '') + (c.dim ? ' cv-dim' : ''),
     })));

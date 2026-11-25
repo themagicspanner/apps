@@ -5,8 +5,10 @@ WORK TOOLS STARTER — one file with everything a new tool needs to match the
 Work Tools suite: the Soft Platinum look, GitHub light and GitHub dark,
 switched per tool from a settings gear. Open it in a browser to see it work.
 
-The theme script, theme CSS and GitHub skin in this file are byte-for-byte
-the copies every tool in the suite carries. This guide also works as a
+The theme script, theme CSS, GitHub skin and "Work Tools projects" script in
+this file are byte-for-byte the copies the suite's tools carry (one older
+tool, Markdown, has the theme's tokens and its own component rules instead of
+the theme CSS; new tools take the whole block). This guide also works as a
 CLAUDE.md (or part of one) in another project: copy the text between the
 comment markers.
 
@@ -28,6 +30,9 @@ comment markers.
    goes between them; dark-only fixes go after the skin. A tool that files
    work under jobs also carries the "Work Tools projects" `<script>` straight
    after the theme script (see "Shared projects" below); others can delete it.
+   A tool with a project canvas adds the "Work Tools canvas" `<script>` after
+   that. It is not in this file: copy it whole from `calc_pad.html`,
+   `markdown_editor.html` or `todo_list.html`, which carry the same bytes.
 
 Projects with a build step can lift the shared blocks out into their own
 .js and .css files. Keep the script in the <head> (so the page draws in the
@@ -42,8 +47,9 @@ wins ties, as here.
 - Everything is driven by `--sp-*` tokens (plus a few `--gh-*` in the skin). Each mode only changes token
   values and a few finishes, so **anything built from the theme's classes and tokens works in all three
   modes for free**.
-- `worktools-theme.js` reads `localStorage["worktools.theme:<file name>"]` (`github`, `github-dark`,
-  anything else = Platinum), applies it before the page draws, follows changes from other tabs, and fills
+- The "Work Tools theme" `<script>` in the `<head>` reads `localStorage["worktools.theme:<file name>"]`
+  (`github`, `github-dark`, anything else = Platinum; a tool never set falls back to the old shared
+  `worktools.theme`), applies it before the page draws, follows changes from other tabs, and fills
   every `<div data-theme-choice></div>` with the Platinum / Light / Dark switch. `window.WorkToolsTheme`
   offers `get()`, `set(theme)` and `key`.
 
@@ -55,39 +61,66 @@ Tools that file work under jobs share one project list, so a job is set up
 once and every tool shows the same job number, name and client. The list is
 managed on `projects.html`.
 
-- A shared project is `{ id, jobNo, name, client }`. `jobNo` is exactly 6
-  digits and unique; `name` is required; `client` is optional. Each project is
-  stored under `localStorage["worktools.project.<id>"]`.
+- A shared project is `{ id, jobNo, name, client, created, updated }`, plus
+  `mergedInto` (the surviving project's id) once it has been merged. `jobNo`
+  is exactly 6 digits and unique among the projects in the list; `name` is
+  required; `client` is optional (`''`); the dates are ISO strings. Each
+  project is stored under `localStorage["worktools.project.<id>"]`.
 - The "Work Tools projects — v1" `<script>` (straight after the theme script)
-  provides `window.WorkToolsProjects`: `list()`, `get(id)`, `pick(opts)`,
-  `setUsage(tool, usage)`, `onChange(fn)` and a few more (see its comment).
-  Keep it byte-for-byte the same in every tool.
-- **Store the project's `id`**, never a copy of its number or name as the
-  truth. Show `jobNo` / `name` / `client` from `get(id)`, which also follows
-  merges. A tool may keep a fallback copy of the name for display if the
-  shared record goes missing.
-- **Create and pick with `pick()`.** It searches the list, catches a job
-  number that already exists ("245310 is already A82 Culvert. Use it?") and
-  warns about near-duplicate names. With `allowLocal: true` it also offers
-  "No job number…", which returns `{ local: true, name }`.
+  provides `window.WorkToolsProjects`: `list()`, `get(id)`, `resolve(id)`,
+  `findByJobNo(no)`, `isJobNo(s)`, `pick(opts)`, `ensure(jobNo, name)`,
+  `setUsage(tool, usage)`, `usage()`, `onChange(fn)`, and the ones only
+  `projects.html` calls (`create`, `update`, `merge`, `remove`,
+  `importProjects`, `all`). Its comment is the reference. Keep it
+  byte-for-byte the same in every tool.
+- **Store the project's `id`** on the tool's own project record (the three
+  tools call the field `pid`), with copies of the job number and name beside
+  it for lists, backups and for finding the job again. The shared list is the
+  truth: show `jobNo` / `name` / `client` from `get(id)`, which follows
+  merges, and refresh the copies from it on load and in `onChange()`.
+- **A person picks or adds a job with `pick()`.** It searches the list,
+  catches a job number that already exists ("245310 is already A82 Culvert.
+  Use it") and warns about near-duplicate names. It resolves to `{ id }`
+  (`{ id, created: true }` for a job added just then), to `{ local: true,
+  name }` from "No job number…" when called with `allowLocal: true`, or to
+  `null`. Only one picker is open at a time: a second call resolves to `null`.
+- **The tool itself adds a job only with `ensure(jobNo, name)`**, never
+  `create()`: for a project of its own that names a 6-digit job the list
+  doesn't have (work from before the shared list, a backup restored from
+  another computer, a job removed while still in use). `ensure` returns the
+  job with that number, adding it under an id made from the number, so
+  several tabs doing this at once write one record. Never link by name alone.
 - **Work with no job number stays local** to the tool and never enters the
-  shared list. Offer **Link to job…** on such a project.
+  shared list. Offer **Link to job…** on such a project (it calls `pick()`).
 - **Tools never edit the shared list.** Renaming, renumbering, merging and
-  deleting happen only on `projects.html`. In a tool, "delete project" means
-  removing the tool's own work for it; the shared project stays.
-- **Report usage** after saving: `setUsage('calc_pad', { label: 'Calc pad',
-  noun: ['calc', 'calcs'], used: { <id>: <count> }, unlinked: [names],
-  openJob: 'calc_pad.html?job={id}' })`. With `openJob`, the tool opens on that
-  job when the page loads with `?job=<shared project id>`, and `projects.html`
-  links to it from the job's row.
-  `projects.html` uses it to show where a project is used, to list local
-  projects that need a job number, and to allow deleting only unused projects.
-- **Refresh on `onChange()`**: a project created or edited in another tab or
-  tool calls it, so lists and titles update without a reload.
-- Moving existing projects across: link a tool's own project to a shared one
-  by 6-digit job number first, then by exact name (ignoring case); otherwise
-  leave it local. Only add a link field to the tool's own records, so nothing
-  is lost.
+  deleting happen only on `projects.html`. A job's project has no Rename in
+  the tool. In a tool, "delete project" means removing the tool's own work for
+  it, and the wording says the job stays on the Projects page.
+- **A merge joins nothing inside a tool.** The tool's project keeps its own
+  work and simply shows the surviving job (store the id `resolve()` gives).
+  If the tool already had a project for that job it now shows two with the
+  same job; they stay separate until the user combines them by hand. The same
+  goes for linking a second project to a job the tool already has: ask first,
+  then keep both.
+- **Report usage** after every save: `setUsage('calcpad', { label: 'Calc pad',
+  noun: ['calc', 'calcs'], used: { <shared id>: <count> }, unlinked: [names of
+  local projects], openJob: 'calc_pad.html?job={id}' })`. The first argument is
+  the tool's own key and never changes: `calcpad`, `md_editor` and `todo_list`
+  are taken. List every linked project in `used`, with 0 for an empty one.
+  `projects.html` uses this to show where a job is used, to list local
+  projects that need a job number, and to allow deleting only jobs no tool has
+  a project for (an empty project still keeps its job).
+- **`?job=<shared project id>`** is what `openJob` promises: on load, resolve
+  the id, show the canvas of the tool's (first) project for that job, and take
+  the query off the address. If the job is gone, say "That job is no longer on
+  the Projects page"; if the tool has no project for it, say "That job has no
+  calcs in Calc pad yet" (in the tool's own words). Never open something else
+  without saying so.
+- **Refresh on `onChange()`**: a job added, renamed, renumbered or merged in
+  another tab or tool calls it, so lists, titles and the stored copies update
+  without a reload.
+- **A "Projects page" entry in the settings menu**, under its own `menu-head`
+  "Jobs" between Theme and Data, opens `projects.html` in a new tab.
 
 ---
 
@@ -97,23 +130,60 @@ A tool whose work is a set of documents (calcs, notes, phases …) can lay a
 project's items out on a canvas. The canvas is a **project view**: it shows
 one project, and the project is picked in the sidebar.
 
-- Use the "Work Tools canvas — v1" `<script>` (copy it from `calc_pad.html`,
-  straight after the projects script). It provides `window.WorkToolsCanvas`;
-  keep it byte-for-byte the same in every tool.
+- Use the "Work Tools canvas — v1" `<script>`, straight after the projects
+  script. It is not in this starter: copy it whole from `calc_pad.html`,
+  `markdown_editor.html` or `todo_list.html` (the same bytes in each). It
+  provides `window.WorkToolsCanvas`; keep it byte-for-byte the same in every
+  tool. Its comment is the reference for every option and method.
 - `WorkToolsCanvas.create({ host, store, noun, draw, place, … })` builds the
-  toolbar (title, find, Tidy, Fit, zoom; First page | Whole with `pages`) and
-  the canvas in `host`. The tool calls `show(project, items)` whenever the
-  project or its items change, and draws each card's body in `draw(id, body)`.
-  Its comment lists every option.
+  toolbar (title, find, the tool's own buttons from `extra(bar)`, then Tidy,
+  Fit, zoom; First page | Whole with `pages`) and the canvas in `host`. The
+  tool calls `show(project, items)` whenever the project or its items change,
+  and draws each card's body in `draw(id, body)` when the card comes into view
+  and again when the item's `rev` changes.
+- **Call `show()` for the canvas that is on screen.** While the host is hidden
+  nothing can be measured, so a `show()` then is held and the latest one is
+  applied when the canvas appears; don't rely on it having drawn anything.
 - **Keep each card's place on the item's own record** (`place(id, {x, y, z,
-  w})`), so it follows the item through exports and other windows.
-- **Projects only in the sidebar** while the canvas is open: picking one shows
-  it on the canvas. Leaving the canvas puts the sidebar back as it was.
-- **The way back**: a tool with a separate edit view uses
-  `WorkToolsCanvas.back({ button, hint, busy, ignore, go })`. It gives the
-  title bar a "‹ Project name" button, makes Esc go back when nothing else is
-  open, and shows "Esc: back to the canvas" in the status bar.
-- `?job=<shared project id>` opens that job's canvas.
+  w})`), so it follows the item through exports and other windows. Places are
+  only saved when a card is put somewhere (by hand, by Tidy, or first shown).
+- **Give each item its words** as `text`, so the find box matches cards whose
+  body hasn't been drawn yet. Find looks at the name, `sub`, the drawn body
+  and `text`.
+- Per item, `open: false` marks a card that `open()` does nothing for (no
+  Edit button, double-click and Enter left alone) and `tip` replaces the
+  header's tooltip, e.g. `'Drag to move · double-click to rename'`.
+- **Tidy asks first.** Pass `confirm(msg, okLabel)` (a promise of true/false)
+  to ask in the tool's own dialog; without it the block shows its own, which
+  any tool can also call as `WorkToolsCanvas.confirm(msg, okLabel)`.
+- **`exists: { project(id), item(id) }`** (optional) lets the block forget
+  saved views and Whole / First page choices of things the tool has deleted.
+  Each returns true while the tool still has that id, including made-up ids
+  it passes to `show()` (Todo's `*people`).
+- **Card bodies are white paper** by default. A tool whose cards follow the
+  theme sets `--wtc-paper` on the host (Markdown: `var(--sp-well)`), which the
+  fade at a cut page uses. Toolbar buttons added in `extra` are `.btn sm`; the
+  block makes every `.btn` in its toolbar the same height in every tool.
+- **The project is picked in the sidebar; a tool decides what else its sidebar
+  lists.** Calc pad's sidebar lists only projects, on the canvas and while
+  editing. Markdown's lists projects on the canvas and the open project's
+  documents while editing. Todo's keeps its whole list (Inbox, All tasks, Due
+  this week, People, then projects); picking a project there shows its canvas.
+- **The way back** from a separate edit view, one of two forms, both from
+  `WorkToolsCanvas.back({ button, hint, busy, ignore, go })`:
+  a title-bar button the block labels "‹ Project name" (`button`; Markdown),
+  or the tool's own breadcrumb "Project › Item" whose project part shows the
+  canvas, with `back()` called without `button` for the rest (Calc pad).
+  Either way `back()` makes Esc go back when nothing else is open and writes
+  "Esc: back to the canvas" into `hint`, an element in the status bar. `busy()`
+  returns true while something of the tool's own is open that Esc should close
+  first; the job picker, the canvas's menus and its confirm dialog are already
+  allowed for. A tool with no edit view (Todo) doesn't call `back()`.
+- **Keyboard**: the canvas is one Tab stop. Arrow keys move between cards,
+  Enter opens the selected one, the Menu key (or Shift+F10) opens its menu,
+  Tab goes into the card's buttons and controls, Esc steps back out; F fits,
+  1 is 100%, + and − zoom. Don't take these keys away inside the canvas.
+- `?job=<shared project id>` opens that job's canvas (see "Shared projects").
 - Controls inside a card that should keep their own pointer behaviour (task
   rows, drag handles) sit in an element marked `data-wtc-keep`.
 
@@ -144,9 +214,11 @@ one project, and the project is picked in the sidebar.
   title bar. Where a tool has a document switcher in the title bar, the gear sits immediately to its left
   with a thin divider between them. Contents in this order:
   1. `menu-head` "Theme" + `<div data-theme-choice></div>`
-  2. if the tool stores data: `menu-sep`, `menu-head` "Data", then Back up…, Restore…, Import…, Export…
+  2. if the tool files work under jobs: `menu-sep`, `menu-head` "Jobs", then "Projects page" (opens
+     `projects.html` in a new tab)
+  3. if the tool stores data: `menu-sep`, `menu-head` "Data", then Back up…, Restore…, Import…, Export…
      (whole-app data in and out; document actions such as Save, Print, Export DXF stay where they are)
-  3. any app-wide settings
+  4. any app-wide settings
   Click toggles; Escape and a click outside close it and return focus to the gear; Up/Down move between
   items; choosing an item closes it, choosing a theme doesn't. The starter has all of this.
 - **Status bar** on every tool: `<footer class="status"><span>left</span><span>right</span></footer>`.
@@ -163,7 +235,7 @@ Use the theme's classes; don't restyle them per tool.
 | Need | Markup |
 |---|---|
 | Button | `.btn` · main action `.btn.primary` (green) · `.btn.danger` · small `.btn.sm` |
-| Default button (what Enter does) | wrap it: `<span class="ring"><button class="btn primary">…</button></span>` |
+| Default button (what Enter does) | wrap it: `<span class="ring"><button class="btn primary">…</button></span>`. No ring on a button that deletes: there Cancel takes the focus, so Enter keeps things as they are |
 | Switch / choice | `.seg` with buttons, the chosen one `.on` + `aria-pressed="true"` (pressed grey, blue text) |
 | Toggled toolbar button | `.btn` with `.on` (same pressed look) |
 | Card | `<section class="card"><h3>Title</h3><div class="card-body">…</div></section>` |
@@ -196,8 +268,13 @@ Use the theme's classes; don't restyle them per tool.
   stroke: 1.4 × 16 / size (14 px → 1.6, 12 px → 1.87).
 - **Buttons**: title-bar icon buttons are 30×24 (the skin sizes `.titlebar .icon-btn`, `.settings-btn`,
   `.help-btn`). Row action buttons are 24×24, transparent until hover (the starter's `.row-btn`); in a very
-  dense table row use 20×20 with a 14 px icon at stroke 1.6.
-- **No text characters as icons** (× ✕ ✎ ▲ ▼ ◀ ‹ » + − ⋯ ⧉ …): use the drawings below, or a plain word.
+  dense table row use 20×20 with a 14 px icon at stroke 1.6. Hide them with `opacity: 0`, never
+  `visibility` or `display`, so Tab still reaches them, and show them on `:focus-visible` and when the row
+  has the focus inside it.
+- **No pictographs as icons** (✕ ✎ ▲ ▼ ◀ » ⧉ ✓ and the like): use the drawings below, or a plain word.
+  Five typographic marks are allowed as the whole label of a small control, because the shared blocks use
+  them that way: − and + (zoom out, zoom in), ⋯ (a menu of more actions), ‹ (back: "‹ Project name") and
+  × (close a dialog). Give each an `aria-label` and a `title`, and don't use them for anything else.
 - **Same action, same drawing:**
 
 | Action | Paths (16-unit grid) |
@@ -249,6 +326,9 @@ light tints behind warnings). For each, add a rule in the section after the skin
 - Title-bar icon buttons measure 30×24 and sit centred with the other controls; icons 16 px at 1.4 px lines.
 - The sidebar toggle's `aria-expanded` matches the sidebar after a reload and at narrow widths.
 - Menus and dialogs work from the keyboard (Escape, arrows, focus returns to the button that opened them).
+  In a dialog Tab stays inside, Escape closes it wherever the focus is, and a click on the backdrop closes
+  it only when the press began there (not at the end of selecting text). Every button can be reached with
+  Tab, row buttons included.
 
 -->
 <html lang="en-GB">
@@ -321,26 +401,45 @@ light tints behind warnings). For each, add a rule in the section after the skin
    One list of projects shared by every tool, so a job is set up once and
    every tool shows the same job number, name and client.
 
-   A shared project:  { id, jobNo, name, client, created, updated }
-     id      internal, never shown; tools link to this, not to the number
-     jobNo   exactly 6 digits, unique
-     name    required
-     client  optional
+   A shared project:  { id, jobNo, name, client, created, updated, mergedInto }
+     id          internal, never shown; tools link to this, not to the number
+     jobNo       exactly 6 digits, unique among the projects in the list
+     name        required
+     client      optional ('' when there is none)
+     created, updated   ISO dates
+     mergedInto  only on a merged project: the id of the one it was merged into
    Each project is stored under localStorage "worktools.project.<id>".
-   A merged project keeps its record with mergedInto = <id of the survivor>;
-   get() and resolve() follow that, so a tool's old link still works.
+   A merged project keeps its record; get() and resolve() follow mergedInto, so
+   a tool's old link still works. list() leaves merged projects out, all() doesn't.
+
+   window.WorkToolsProjects:
+     list() · all() · get(id) · resolve(id) (the id it now goes by, or null)
+     findByJobNo(no) · isJobNo(s) · validate({ jobNo, name }) → { ok, errors, existing, similar }
+     pick(opts)            the picker: choose a job, add one, or keep the work local
+     ensure(jobNo, name)   the job with that number, added if it isn't in the list
+     setUsage(tool, usage) · usage()
+     onChange(fn)          fn({ kind, id }) after any change, here or in another tab or
+                           tool; returns a function that stops it. The same detail goes
+                           out as a "worktools-projects" event on window for changes
+                           made in this page.
+     create · update · merge · remove · importProjects     for projects.html
 
    Rules for tools:
-   - Store the project's id. Show jobNo / name / client from get(id).
-   - Create and pick projects with pick(). Never edit a shared project:
-     editing, merging and deleting happen only on projects.html.
-   - A tool's project that names a job missing from the list (work restored
-     from a backup, or a job removed while still in use) gets it back with
-     ensure(jobNo, name), never create(): every tab doing so at the same
-     moment then writes one record, not a duplicate each.
+   - Store the project's id, plus copies of its number and name for lists,
+     backups and for finding the job again. Show jobNo / name / client from
+     get(id) and refresh the copies from it (on load and in onChange).
+   - A person chooses or adds a job with pick(). Never edit a shared project:
+     renaming, renumbering, merging and deleting happen only on projects.html.
+   - A tool's project that names a job missing from the list (work from before
+     the shared list, restored from a backup, or a job removed while still in
+     use) gets it back with ensure(jobNo, name), never create(): every tab doing
+     so at the same moment then writes one record, not a duplicate each.
    - Work with no job number stays in the tool as its own local project.
+   - A merge only changes which job a tool's project points at: the tool's own
+     projects are never joined up for it, so two of them can show the same job.
    - Call setUsage() after saving, so projects.html can say where a
-     project is used and knows when it is safe to delete.
+     project is used and knows when it is safe to delete. Report every linked
+     project, with a count of 0 when it is empty.
    Keep this block byte-for-byte the same in every tool. */
 (function () {
   var PREFIX = 'worktools.project.', USAGE = 'worktools.usage.', EVT = 'worktools-projects';
@@ -568,11 +667,20 @@ light tints behind warnings). For each, add a rule in the section after the skin
   }
 
   /* pick({ title, toolName, inTool: [ids], allowLocal, search })
-     Resolves to { id } for a shared project, { local: true, name } for work
-     kept only in the tool (when allowLocal), or null if cancelled. */
+     Resolves to { id } for a shared project ({ id, created: true } when it was
+     added just now), { local: true, name } for work kept only in the tool (when
+     allowLocal), or null if cancelled. One picker at a time: called while one is
+     open, it resolves to null and the open one takes the focus. */
+  function digits(s) { return String(s == null ? '' : s).replace(/\D+/g, ''); }
   function pick(opts) {
     opts = opts || {};
     style();
+    var open = document.querySelector('.wtp-back');
+    if (open) {
+      var f0 = open.querySelector('[data-pane]:not([hidden]) input') || open.querySelector('button');
+      if (f0 && !open.contains(document.activeElement)) f0.focus();
+      return Promise.resolve(null);
+    }
     return new Promise(function (resolveP) {
       var inTool = {};
       (opts.inTool || []).forEach(function (id) { var r = resolve(id); if (r) inTool[r] = 1; });
@@ -588,7 +696,7 @@ light tints behind warnings). For each, add a rule in the section after the skin
           '</div>' +
           '<div class="wtp-body" data-pane="new" hidden>' +
             '<div class="wtp-grid">' +
-              '<label for="wtp-no">Job no.</label><div class="wtp-in"><input id="wtp-no" data-f="jobNo" inputmode="numeric" maxlength="6" placeholder="6 digits" autocomplete="off"></div>' +
+              '<label for="wtp-no">Job no.</label><div class="wtp-in"><input id="wtp-no" data-f="jobNo" inputmode="numeric" placeholder="6 digits" autocomplete="off"></div>' +
               '<label for="wtp-nm">Name</label><div class="wtp-in"><input id="wtp-nm" data-f="name" autocomplete="off"></div>' +
               '<label for="wtp-cl">Client</label><div class="wtp-in"><input id="wtp-cl" data-f="client" placeholder="Optional" autocomplete="off"></div>' +
             '</div>' +
@@ -621,18 +729,18 @@ light tints behind warnings). For each, add a rule in the section after the skin
         ok.textContent = m === 'find' ? 'Use project' : m === 'new' ? 'Create project' : 'Create';
         if (m === 'find') { render(); q.focus(); }
         if (m === 'new') {
-          var s = clean(q.value);
-          if (/^\d{1,6}$/.test(s) && !$('[data-f="jobNo"]').value) $('[data-f="jobNo"]').value = s;
-          else if (s && !/^\d+$/.test(s) && !$('[data-f="name"]').value) $('[data-f="name"]').value = s;
+          var s = clean(q.value), d = jobNo(s);          // "245 31" is a number being typed, not a name
+          if (/^\d{1,6}$/.test(d) && !$('[data-f="jobNo"]').value) $('[data-f="jobNo"]').value = d;
+          else if (s && !/^\d+$/.test(d) && !$('[data-f="name"]').value) $('[data-f="name"]').value = s;
           check(); ($('[data-f="jobNo"]').value ? $('[data-f="name"]') : $('[data-f="jobNo"]')).focus();
         }
-        if (m === 'local') { var l = $('[data-f="local"]'); if (!l.value && !/^\d+$/.test(clean(q.value))) l.value = clean(q.value); l.focus(); }
+        if (m === 'local') { var l = $('[data-f="local"]'); if (!l.value && !/^\d+$/.test(jobNo(q.value))) l.value = clean(q.value); l.focus(); }
         refreshOk();
       }
       function render() {
-        var s = clean(q.value).toLowerCase();
+        var s = clean(q.value).toLowerCase(), d = /^[\d\s]+$/.test(s) ? jobNo(s) : '';
         rows = list().filter(function (p) {
-          return !s || (p.jobNo + ' ' + p.name + ' ' + (p.client || '')).toLowerCase().indexOf(s) >= 0;
+          return !s || (p.jobNo + ' ' + p.name + ' ' + (p.client || '')).toLowerCase().indexOf(s) >= 0 || (d && String(p.jobNo).indexOf(d) >= 0);
         });
         if (sel >= rows.length) sel = rows.length - 1;
         if (sel < 0 && rows.length && s) sel = 0;
@@ -665,9 +773,15 @@ light tints behind warnings). For each, add a rule in the section after the skin
       }
       function close(result) {
         document.removeEventListener('keydown', onKey, true);
+        stopWatching();
         back.remove();
         if (lastFocus && lastFocus.focus) try { lastFocus.focus(); } catch (e) {}
         resolveP(result);
+      }
+      // the list changed in another tab or tool while this is open
+      var stopWatching = onChange(function () { if (mode === 'find') render(); else if (mode === 'new') { check(); refreshOk(); } });
+      function stops() {
+        return Array.prototype.filter.call(back.querySelectorAll('button, input'), function (n) { return !n.disabled && n.getClientRects().length; });
       }
       function accept() {
         if (ok.disabled) return;
@@ -677,6 +791,13 @@ light tints behind warnings). For each, add a rule in the section after the skin
       }
       function onKey(e) {
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(null); return; }
+        if (e.key === 'Tab') {           // Tab stays in the dialog
+          var st = stops(), i = st.indexOf(document.activeElement);
+          if (!st.length) return;
+          if (i < 0 || (e.shiftKey && i === 0) || (!e.shiftKey && i === st.length - 1)) { e.preventDefault(); st[e.shiftKey ? st.length - 1 : 0].focus(); }
+          return;
+        }
+        if (!back.contains(e.target)) { if (e.target === document.body || e.target === document.documentElement) q.focus(); return; }
         if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); accept(); return; }
         if (mode === 'find' && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && rows.length) {
           e.preventDefault();
@@ -687,12 +808,19 @@ light tints behind warnings). For each, add a rule in the section after the skin
       document.addEventListener('keydown', onKey, true);
       back.addEventListener('input', function (e) {
         var f = e.target.getAttribute('data-f');
+        if (f === 'jobNo') {             // digits only, so a pasted "245 399" or "245-399" goes in whole
+          var dn = digits(e.target.value);
+          if (dn !== e.target.value) e.target.value = dn;
+        }
         if (f === 'q') { sel = -1; render(); }
         else if (f === 'jobNo' || f === 'name' || f === 'client') { check(); refreshOk(); }
         else refreshOk();
       });
+      // a click on the backdrop closes it, but not one that began inside (text being selected)
+      var downOnBack = false;
+      back.addEventListener('pointerdown', function (e) { downOnBack = e.target === back; });
       back.addEventListener('click', function (e) {
-        if (e.target === back) { close(null); return; }
+        if (e.target === back) { if (downOnBack) close(null); return; }
         var li = e.target.closest('li[data-i]');
         if (li) { sel = +li.getAttribute('data-i'); render(); if (e.detail > 1) accept(); return; }
         var a = e.target.closest('[data-a]'); if (!a) return;
@@ -1834,9 +1962,10 @@ html, body { height: 100%; }
 .row-btn {
   width: 24px; height: 24px; padding: 0; display: inline-grid; place-items: center;
   border: 1px solid transparent; border-radius: 4px; background: transparent;
-  color: var(--sp-text-muted); cursor: pointer; visibility: hidden;
+  color: var(--sp-text-muted); cursor: pointer; opacity: 0;      /* not visibility: Tab must still reach them */
 }
-.list-row:hover .row-btn, .list-row.active .row-btn, .row-btn:focus-visible { visibility: visible; }
+.list-row:hover .row-btn, .list-row.active .row-btn, .list-row:focus-within .row-btn, .row-btn:focus-visible { opacity: 1; }
+.row-btn:focus-visible { outline: 2px solid var(--sp-accent); outline-offset: 1px; }
 .row-btn:hover { color: var(--sp-text); border-color: var(--sp-line-ctrl); background: var(--sp-face); box-shadow: var(--sp-raised); }
 .row-btn svg { width: 16px; height: 16px; display: block; }
 
@@ -2400,7 +2529,7 @@ html, body { height: 100%; }
     <div class="dialog-body"><p style="margin: 0;">“First document” will be deleted. This can't be undone.</p></div>
     <div class="dialog-foot">
       <button class="btn" type="button" data-act="cancel">Cancel</button>
-      <span class="ring"><button class="btn danger" type="button" data-act="ok">Delete</button></span>
+      <button class="btn danger" type="button" data-act="ok">Delete</button>
     </div>
   </div>
 </div>
@@ -2436,6 +2565,8 @@ const setStatus = (text) => { $('statusLeft').textContent = text; };
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && narrow() && !side.classList.contains('collapsed')) show(false); });
   document.addEventListener('pointerdown', (e) => { if (narrow() && !side.contains(e.target) && !btn.contains(e.target)) show(false); });
   show(narrow() ? false : store.get('sideOpen') !== '0');
+  // the window crossing the narrow width: closed when it gets narrow, the remembered state when it widens
+  matchMedia('(max-width: 650px)').addEventListener('change', () => show(narrow() ? false : store.get('sideOpen') !== '0'));
 })();
 
 
@@ -2522,18 +2653,28 @@ $('helpBtn').addEventListener('click', () => {
 $('runBtn').addEventListener('click', () => setStatus('Calculated at ' + new Date().toLocaleTimeString()));
 
 
-// ── Dialog: Escape or Cancel closes, focus returns to the button that opened it ──
+// ── Dialog: Escape or Cancel closes, Tab stays inside, focus returns to the button that opened it ──
 (function () {
   const dlg = $('confirmDlg');
-  let opener = null;
-  function open(from) { opener = from; dlg.hidden = false; dlg.querySelector('[data-act="cancel"]').focus(); }
-  function close() { dlg.hidden = true; if (opener) opener.focus(); }
+  let opener = null, downOnBackdrop = false;
+  // Cancel takes the focus in a dialog that deletes, so Enter keeps things as they are
+  function open(from) { opener = from; dlg.hidden = false; document.addEventListener('keydown', onKey, true); dlg.querySelector('[data-act="cancel"]').focus(); }
+  function close() { dlg.hidden = true; document.removeEventListener('keydown', onKey, true); if (opener) opener.focus(); }
+  // on the document, so Escape works wherever the focus has gone
+  function onKey(e) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
+    if (e.key !== 'Tab') return;
+    const stops = [...dlg.querySelectorAll('button, input, select, textarea')].filter((n) => !n.disabled && n.getClientRects().length);
+    const i = stops.indexOf(document.activeElement);
+    if (stops.length && (i < 0 || (e.shiftKey && i === 0) || (!e.shiftKey && i === stops.length - 1))) { e.preventDefault(); stops[e.shiftKey ? stops.length - 1 : 0].focus(); }
+  }
   $('deleteBtn').addEventListener('click', (e) => open(e.currentTarget));
+  // the backdrop closes it, but not a press that began inside the dialog (text being selected)
+  dlg.addEventListener('pointerdown', (e) => { downOnBackdrop = e.target === dlg; });
   dlg.addEventListener('click', (e) => {
     const act = e.target.closest('[data-act]'); if (act) { if (act.dataset.act === 'ok') setStatus('Deleted'); close(); }
-    else if (e.target === dlg) close();
+    else if (e.target === dlg && downOnBackdrop) close();
   });
-  dlg.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
 })();
 </script>
 
