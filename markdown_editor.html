@@ -1940,6 +1940,11 @@
     max-width: none;
     table-layout: auto;
   }
+  .md-img-missing {
+    display: inline-block; margin: 4px 0; padding: 3px 10px;
+    font: 12px var(--sp-font, sans-serif); color: var(--sp-text-muted, #656d76);
+    border: 1px dashed var(--sp-line-ctrl, #c6ccd2); border-radius: 4px;
+  }
   #preview img {
     max-width: 100%;
     height: auto;
@@ -4092,6 +4097,7 @@ body.canvas-mode #view-switcher { display: none; }
               <div class="tb-dd-divider"></div>
               <button class="tb-dd-item" onclick="ddAction('insert', () => linePrefix('> '))"><span class="tb-dd-item-label">Quote</span></button>
               <button class="tb-dd-item" onclick="ddAction('insert', insertLink)"><span class="tb-dd-item-label">Link</span></button>
+              <button class="tb-dd-item" onclick="ddAction('insert', () => document.getElementById('image-input').click())" title="A picture from a file. You can also paste one, or drop one on the editor"><span class="tb-dd-item-label">Image…</span></button>
               <button class="tb-dd-item" onclick="ddAction('insert', insertTable)"><span class="tb-dd-item-label">Table</span></button>
               <button class="tb-dd-item" onclick="ddAction('insert', insertHR)"><span class="tb-dd-item-label">Horizontal rule</span></button>
             </div>
@@ -4110,6 +4116,7 @@ body.canvas-mode #view-switcher { display: none; }
             </div>
           </div>
           <input type="file" id="load-input" accept=".md,.txt" style="display:none" onchange="loadFile(event)">
+          <input type="file" id="image-input" accept="image/*" multiple style="display:none" onchange="pickPictures(event)">
         </div>
       </div>
       <div id="fh-readonly-banner" style="display:none;">
@@ -4295,7 +4302,7 @@ const toast = document.getElementById('toast');
 // APP VERSION - plain integer, shown in the title bar.
 // Bump by one each time a new build is published.
 // ════════════════════════════════════════════════════════════════════════════
-const APP_VERSION = 14;
+const APP_VERSION = 15;
 
 (function showAppVersion() {
   const el = document.getElementById('app-ver');
@@ -4390,6 +4397,229 @@ function updateHistoryButtons() {
 }
 
 marked.setOptions({ breaks: true, gfm: true });
+
+// ── Pictures ─────────────────────────────────────────────────────────────────
+// A picture is kept outside the document's text (the browser's text store has room for only a
+// few megabytes in all), in IndexedDB under a short id. The text holds ![alt](img:ID). A
+// picture is scaled down to 1600 px on its longest side when it is added. Pictures a document
+// uses travel with project exports and backups, and are embedded in Copy HTML and Save .docx.
+// Links to pictures elsewhere (https://…) are left as they are.
+const MdImages = (function () {
+  var MAX = 1600, GIF_MAX = 3e6, FILE_MAX = 25e6, KEEP_MS = 24 * 3600 * 1000;
+  var ID_RE = /^[a-z0-9]{4,40}$/;
+  var DATA_RE = /^data:image\/(png|jpeg|gif);base64,[A-Za-z0-9+\/]+=*$/;
+  var cache = new Map();         // id -> { id, blob, type, w, h, added, url }
+  var asked = new Set();         // ids looked for and not found
+  var pending = new Map();       // id -> promise of its record
+  var listeners = [];
+  var dbp = null;
+
+  function db() {
+    if (dbp) return dbp;
+    dbp = new Promise(function (res) {
+      try {
+        var rq = indexedDB.open('md-editor-images', 1);
+        rq.onupgradeneeded = function () { rq.result.createObjectStore('images', { keyPath: 'id' }); };
+        rq.onsuccess = function () { res(rq.result); };
+        rq.onerror = rq.onblocked = function () { res(null); };
+      } catch (e) { res(null); }
+    });
+    return dbp;
+  }
+  // Runs fn(store) in a transaction; resolves its request's result, or undefined when there is no store
+  function run(mode, fn) {
+    return db().then(function (d) {
+      if (!d) return undefined;
+      return new Promise(function (res) {
+        try {
+          var t = d.transaction('images', mode), r = fn(t.objectStore('images'));
+          t.oncomplete = function () { res(r && r.result); };
+          t.onerror = t.onabort = function () { res(undefined); };
+        } catch (e) { res(undefined); }
+      });
+    });
+  }
+  function remember(rec) {
+    if (!rec.url) rec.url = URL.createObjectURL(rec.blob);
+    cache.set(rec.id, rec);
+    asked.delete(rec.id);
+    return rec;
+  }
+  function fetchOne(id) {
+    if (cache.has(id)) return Promise.resolve(cache.get(id));
+    if (!ID_RE.test(id)) return Promise.resolve(null);
+    if (pending.has(id)) return pending.get(id);
+    var p = run('readonly', function (st) { return st.get(id); }).then(function (rec) {
+      pending.delete(id);
+      if (rec && rec.blob) return remember(rec);
+      asked.add(id);
+      return null;
+    });
+    pending.set(id, p);
+    return p;
+  }
+  function announce(id) { listeners.forEach(function (fn) { try { fn(id); } catch (e) {} }); }
+
+  // The HTML marked makes, with each img:ID source held back (data-mdimg), so the browser
+  // never tries to load it; resolve() gives the picture its real source
+  function html(str) {
+    return str.replace(/(<img\b[^>]*?)\ssrc="img:([a-z0-9]{4,40})"/g, '$1 data-mdimg="$2"');
+  }
+  function apply(img, rec) {
+    img.src = rec.url;
+    if (rec.w && !img.hasAttribute('width') && !img.hasAttribute('height')) { img.setAttribute('width', rec.w); img.setAttribute('height', rec.h); }
+  }
+  function missing(img) {
+    var sp = document.createElement('span');
+    sp.className = 'md-img-missing';
+    sp.setAttribute('data-id', img.getAttribute('data-mdimg'));
+    sp.textContent = 'Picture not found' + (img.alt ? ': ' + img.alt : '');
+    img.replaceWith(sp);
+  }
+  // Gives every picture under root its source: at once for one in hand, when it arrives otherwise
+  function resolve(root) {
+    root.querySelectorAll('img[data-mdimg]').forEach(function (img) {
+      var id = img.getAttribute('data-mdimg'), rec = cache.get(id);
+      if (rec) { apply(img, rec); return; }
+      if (asked.has(id)) { missing(img); return; }
+      fetchOne(id).then(function (r) {
+        document.querySelectorAll('img[data-mdimg="' + id + '"]').forEach(function (el) { if (r) apply(el, r); else missing(el); });
+        if (r) announce(id);
+      });
+    });
+  }
+  function idsIn(text) {
+    var out = [], seen = {}, re = /\(img:([a-z0-9]{4,40})[\s)]/g, m;
+    while ((m = re.exec(text || ''))) if (!seen[m[1]]) { seen[m[1]] = 1; out.push(m[1]); }
+    return out;
+  }
+
+  // ── Adding ──
+  function viaImg(file) {
+    return new Promise(function (res, rej) {
+      var u = URL.createObjectURL(file), i = new Image();
+      i.onload = function () { res({ src: i, w: i.naturalWidth || 800, h: i.naturalHeight || 600, url: u }); };
+      i.onerror = function () { URL.revokeObjectURL(u); rej(new Error('that is not a picture this browser can open')); };
+      i.src = u;
+    });
+  }
+  function decode(file) {
+    if (window.createImageBitmap && file.type !== 'image/svg+xml') {
+      return createImageBitmap(file).then(function (b) { return { src: b, w: b.width, h: b.height }; }).catch(function () { return viaImg(file); });
+    }
+    return viaImg(file);
+  }
+  function toBlob(canvas, type, q) {
+    return new Promise(function (res) { canvas.toBlob(res, type, q); });
+  }
+  function paint(d, w, h, white) {
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    var g = c.getContext('2d');
+    if (white) { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); }
+    g.drawImage(d.src, 0, 0, w, h);
+    return c;
+  }
+  // -> { blob, type, w, h }: a PNG, JPEG or GIF no wider or taller than MAX
+  function prepare(file) {
+    if (file.type === 'image/gif' && file.size <= GIF_MAX) {
+      return viaImg(file).then(function (d) { URL.revokeObjectURL(d.url); return { blob: file, type: 'image/gif', w: d.w, h: d.h }; });
+    }
+    return decode(file).then(function (d) {
+      var k = Math.min(1, MAX / Math.max(d.w, d.h)), w = Math.max(1, Math.round(d.w * k)), h = Math.max(1, Math.round(d.h * k));
+      var jpeg = file.type === 'image/jpeg';
+      return toBlob(paint(d, w, h, jpeg), jpeg ? 'image/jpeg' : 'image/png', 0.86).then(function (b) {
+        if (!jpeg && b && b.size > 1.5e6) {        // a photo saved as PNG: far smaller as a JPEG
+          return toBlob(paint(d, w, h, true), 'image/jpeg', 0.86).then(function (j) { return j && j.size < b.size ? { blob: j, type: 'image/jpeg' } : { blob: b, type: 'image/png' }; });
+        }
+        return { blob: b, type: jpeg ? 'image/jpeg' : 'image/png' };
+      }).then(function (r) {
+        if (d.src.close) d.src.close();
+        if (d.url) URL.revokeObjectURL(d.url);
+        if (!r.blob) throw new Error('it could not be read');
+        // nothing was scaled and the file is already smaller: keep it as it came
+        if (k === 1 && file.size <= r.blob.size && /^image\/(png|jpeg)$/.test(file.type)) return { blob: file, type: file.type, w: w, h: h };
+        return { blob: r.blob, type: r.type, w: w, h: h };
+      });
+    });
+  }
+  function newId() {
+    var id;
+    do { id = Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2, 8); } while (cache.has(id) || asked.has(id));
+    return id;
+  }
+  // Stores a picture; resolves { id, w, h, stored } (stored false: this browser keeps no pictures
+  // between visits here, e.g. in a private window)
+  function add(file) {
+    if (file.size > FILE_MAX) return Promise.reject(new Error('it is over 25 MB'));
+    return prepare(file).then(function (p) {
+      var rec = { id: newId(), blob: p.blob, type: p.type, w: p.w, h: p.h, added: Date.now() };
+      remember(rec);
+      // (what is stored has no url: that address only means something in this visit)
+      return run('readwrite', function (st) { return st.put({ id: rec.id, blob: rec.blob, type: rec.type, w: rec.w, h: rec.h, added: rec.added }); }).then(function (k) {
+        return { id: rec.id, w: rec.w, h: rec.h, stored: k !== undefined };
+      });
+    });
+  }
+
+  // ── Out and in (backups, exports) ──
+  function toDataURL(blob) {
+    return new Promise(function (res) {
+      var r = new FileReader();
+      r.onload = function () { res(r.result); };
+      r.onerror = function () { res(null); };
+      r.readAsDataURL(blob);
+    });
+  }
+  function dataURL(id) { return fetchOne(id).then(function (r) { return r ? toDataURL(r.blob) : null; }); }
+  // { id: data URL } for the pictures that exist
+  function exportFor(ids) {
+    var out = {};
+    return Promise.all(ids.map(function (id) {
+      return dataURL(id).then(function (u) { if (u && DATA_RE.test(u)) out[id] = u; });
+    })).then(function () { return out; });
+  }
+  function fromDataURL(u) {
+    var m = /^data:(image\/(?:png|jpeg|gif));base64,(.*)$/.exec(u);
+    var bin = atob(m[2]), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: m[1] });
+  }
+  // Takes in { id: data URL }: only pictures not already here, only what looks right
+  function importFrom(map) {
+    if (!map || typeof map !== 'object') return Promise.resolve(0);
+    var ids = Object.keys(map).filter(function (id) { return ID_RE.test(id) && DATA_RE.test(String(map[id])); });
+    return Promise.all(ids.map(function (id) {
+      return fetchOne(id).then(function (have) {
+        if (have) return 0;
+        var blob = fromDataURL(map[id]);
+        return decode(blob).then(function (d) { if (d.src.close) d.src.close(); if (d.url) URL.revokeObjectURL(d.url); return { w: d.w, h: d.h }; }, function () { return { w: 800, h: 600 }; }).then(function (dim) {
+          var rec = { id: id, blob: blob, type: blob.type, w: dim.w, h: dim.h, added: Date.now() };
+          remember(rec);
+          return run('readwrite', function (st) { return st.put({ id: rec.id, blob: rec.blob, type: rec.type, w: rec.w, h: rec.h, added: rec.added }); }).then(function () { announce(id); return 1; });
+        });
+      });
+    })).then(function (n) { return n.reduce(function (a, b) { return a + b; }, 0); });
+  }
+  // Pictures no document uses (and added over a day ago, so a picture just pasted, whose
+  // document has not saved yet, or one an Undo brings back, is safe) are removed
+  function prune(used) {
+    return run('readonly', function (st) { return st.getAll(); }).then(function (all) {
+      if (!all) return;
+      var now = Date.now();
+      all.forEach(function (rec) {
+        if (used.has(rec.id) || now - (rec.added || 0) < KEEP_MS) return;
+        run('readwrite', function (st) { return st.delete(rec.id); });
+        var c = cache.get(rec.id); if (c && c.url) URL.revokeObjectURL(c.url);
+        cache.delete(rec.id);
+      });
+    });
+  }
+  return {
+    html: html, resolve: resolve, idsIn: idsIn, add: add, fetch: fetchOne, dataURL: dataURL,
+    exportFor: exportFor, importFrom: importFrom, prune: prune,
+    onArrive: function (fn) { listeners.push(fn); }
+  };
+})();
 
 // ── Line-number stamping ─────────────────────────────────────────────────────
 // marked v9 doesn't populate token.map, so derive line numbers by counting
@@ -4503,9 +4733,9 @@ function closeBackupSettings() {
   _saveBackupSettings(s);
   document.getElementById('backup-backdrop').classList.remove('open');
 }
-function runBackupNow() {
+async function runBackupNow() {
   if (!FHSidebar.hasAnyContent()) { showToast('Nothing to back up yet'); return; }
-  const fname = FHSidebar.downloadBackup();
+  const fname = await FHSidebar.downloadBackup();
   if (!fname) { showToast('Nothing to back up yet'); return; }
   const s = _loadBackupSettings();
   s.lastBackup = Date.now();
@@ -4534,8 +4764,7 @@ function _checkAutoBackup() {
   // interval before the next attempt.
   fresh.lastBackup = Date.now();
   _saveBackupSettings(fresh);
-  const fname = FHSidebar.downloadBackup();
-  if (fname) showToast('✓ Auto backup saved: ' + fname);
+  FHSidebar.downloadBackup().then(fname => { if (fname) showToast('✓ Auto backup saved: ' + fname); });
 }
 
 // Render the open-documents menu (top right of the app bar). Each entry is
@@ -4696,7 +4925,8 @@ function updateStatus() {
 
 function render() {
   const md = editor.value;
-  preview.innerHTML = marked.parse(md);
+  preview.innerHTML = MdImages.html(marked.parse(md));
+  MdImages.resolve(preview);
   preview.querySelectorAll('pre code').forEach(b => hljs.highlightElement(b));
   stampLineNumbers(md);
   makeCollapsible();
@@ -4824,6 +5054,62 @@ function insertLink() {
   const sn = '[' + (text || 'link text') + '](https://)';
   insertAt(s, e, sn, sn.length - 1);
 }
+// Pictures: from Insert → Image…, pasted, or dropped on the editor. Each is stored (see MdImages)
+// and a ![name](img:ID) line goes in at the cursor, on a paragraph of its own.
+const isPicture = f => /^image\//.test(f.type) || /\.(png|jpe?g|gif|webp|svg|bmp)$/i.test(f.name || '');
+async function insertPictures(files) {
+  const doc = FHSidebar.getActiveDoc();
+  if (!doc) { showToast('Open a document first'); return; }
+  if (FHSidebar.isReadOnly()) { showToast('This document is open for editing in another window'); return; }
+  const s0 = editor.selectionStart, e0 = editor.selectionEnd;
+  const made = [], failed = [];
+  let kept = true;
+  for (const f of files) {
+    try {
+      const r = await MdImages.add(f);
+      kept = kept && r.stored;
+      made.push('![' + (f.name || 'picture').replace(/\.[^.]+$/, '').replace(/[\[\]\n]/g, ' ').trim() + '](img:' + r.id + ')');
+    } catch (err) { failed.push((f.name || 'picture') + ': ' + err.message); }
+  }
+  if (made.length) {
+    const now = FHSidebar.getActiveDoc();
+    if (!now || now.id !== doc.id) { showToast('Pictures were added, but the document changed before they could go in'); return; }
+    const v = editor.value, s = Math.min(s0, v.length), e = Math.min(e0, v.length);
+    const before = (v.slice(0, s).match(/\n*$/) || [''])[0].length, after = (v.slice(e).match(/^\n*/) || [''])[0].length;
+    const pre = s === 0 ? '' : '\n'.repeat(Math.max(0, 2 - before)), post = e >= v.length ? '\n' : '\n'.repeat(Math.max(1, 2 - after));
+    const text = pre + made.join('\n\n') + post;
+    insertAt(s, e, text, text.length);
+    if (!kept) showToast('This browser will not keep pictures between visits here (a private window?)');
+  }
+  if (failed.length) showToast('\u2717 Not added: ' + failed.join('; '));
+}
+function pickPictures(e) {
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (files.length) insertPictures(files);
+}
+editor.addEventListener('paste', e => {
+  const cd = e.clipboardData;
+  if (!cd) return;
+  const files = [...cd.files].filter(isPicture);
+  if (!files.length || (cd.getData('text/plain') || '').trim()) return;     // text with it: an ordinary paste
+  e.preventDefault();
+  insertPictures(files);
+});
+const picturesOver = e => !!e.dataTransfer && [...e.dataTransfer.items].some(i => i.kind === 'file' && /^image\//.test(i.type));
+editor.addEventListener('dragover', e => {
+  if (!picturesOver(e)) return;
+  e.preventDefault(); e.stopPropagation();       // not the "add as a new project" drop of the canvas
+  e.dataTransfer.dropEffect = 'copy';
+});
+editor.addEventListener('drop', e => {
+  const files = [...(e.dataTransfer.files || [])].filter(isPicture);
+  if (!files.length) return;
+  e.preventDefault(); e.stopPropagation();
+  const hint = document.getElementById('drop-hint');
+  if (hint) hint.classList.remove('show');
+  insertPictures(files);
+});
 function insertHR() {
   const s = editor.selectionStart;
   insertAt(s, s, '\n\n---\n\n', 7);
@@ -4958,7 +5244,17 @@ document.addEventListener('keydown', e => {
 })();
 
 async function copyHTML() {
-  try { await navigator.clipboard.writeText(preview.innerHTML); showToast('✓ HTML copied'); }
+  try {
+    // pictures go in as data (a link to one in this browser would mean nothing elsewhere)
+    const clone = preview.cloneNode(true);
+    for (const img of clone.querySelectorAll('img[data-mdimg]')) {
+      const u = await MdImages.dataURL(img.getAttribute('data-mdimg'));
+      if (u) img.setAttribute('src', u);
+      img.removeAttribute('data-mdimg');
+    }
+    await navigator.clipboard.writeText(clone.innerHTML);
+    showToast('✓ HTML copied');
+  }
   catch(e) { showToast('✗ Copy failed'); }
 }
 
@@ -5401,15 +5697,21 @@ function renderInline(node) {
 // all work), lists are real Word lists, and code, quotes, links and tables each
 // have a named style. No library: the file is assembled and zipped here.
 // ════════════════════════════════════════════════════════════════════════════
-function exportDocx() {
+async function exportDocx() {
   if (!editor.value.trim()) { showToast('Nothing to export'); return; }
   // Parsed in an inert document: nothing in it loads or runs
-  const root = new DOMParser().parseFromString(marked.parse(editor.value), 'text/html').body;
+  const root = new DOMParser().parseFromString(MdImages.html(marked.parse(editor.value)), 'text/html').body;
+  // the pictures the document uses, as bytes
+  const images = {};
+  for (const id of new Set([...root.querySelectorAll('img[data-mdimg]')].map(i => i.getAttribute('data-mdimg')))) {
+    const r = await MdImages.fetch(id);
+    if (r) images[id] = { bytes: new Uint8Array(await r.blob.arrayBuffer()), ext: r.type === 'image/jpeg' ? 'jpg' : r.type === 'image/gif' ? 'gif' : 'png', w: r.w || 800, h: r.h || 600 };
+  }
   const active = (typeof FHSidebar !== 'undefined' && FHSidebar.getActiveDoc) ? FHSidebar.getActiveDoc() : null;
   const h1 = root.querySelector('h1');
   const title = (active && active.name) || (h1 && h1.textContent.trim()) || 'document';
   const name = (title.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'document') + '.docx';
-  const blob = buildDocx(root, { title: title, numbered: document.body.classList.contains('heading-numbers') });
+  const blob = buildDocx(root, { title: title, numbered: document.body.classList.contains('heading-numbers'), images });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = name;
@@ -5460,6 +5762,26 @@ function buildDocx(root, opts) {
     });
     return '<w:r>' + rPr(f) + s + '</w:r>';
   }
+  // A picture stored here, as an inline picture in the file (anything else stays as its [alt text])
+  const media = [];                    // { id, name, bytes, ext }
+  function picture(id, alt) {
+    const im = id && opts.images && opts.images[id];
+    if (!im) return null;
+    let k = media.findIndex(m => m.id === id);
+    if (k === -1) k = media.push({ id, name: 'image' + (media.length + 1) + '.' + im.ext, bytes: im.bytes, ext: im.ext }) - 1;
+    // pixels to EMU (914400 per inch at 96 per inch), no wider than the text and no taller than a page
+    let cx = Math.round(im.w * 9525), cy = Math.round(im.h * 9525);
+    const f = Math.min(1, 5731510 / cx, 8000000 / cy);
+    cx = Math.max(1, Math.round(cx * f)); cy = Math.max(1, Math.round(cy * f));
+    const n = k + 1, A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
+    return '<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0">' +
+      '<wp:extent cx="' + cx + '" cy="' + cy + '"/><wp:docPr id="' + n + '" name="Picture ' + n + '" descr="' + X(alt) + '"/>' +
+      '<a:graphic xmlns:a="' + A + '"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
+      '<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="' + n + '" name="' + media[k].name + '"/><pic:cNvPicPr/></pic:nvPicPr>' +
+      '<pic:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="rIdImg' + n + '"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>' +
+      '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>' +
+      '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
+  }
   function linkId(href) {
     let u;
     try { u = new URL(href); } catch (e) { return null; }     // relative or #anchor: no target outside the file
@@ -5497,7 +5819,11 @@ function buildDocx(root, opts) {
         const inner = kids(plus({ link: true }));
         return inner ? '<w:hyperlink r:id="' + id + '" w:history="1">' + inner + '</w:hyperlink>' : '';
       }
-      case 'img': st.trim = false; return run('[' + (node.getAttribute('alt') || 'image') + ']', plus({ i: true, muted: true }));
+      case 'img': {
+        st.trim = false;
+        const pic = picture(node.getAttribute('data-mdimg'), node.getAttribute('alt') || '');
+        return pic || run('[' + (node.getAttribute('alt') || 'image') + ']', plus({ i: true, muted: true }));
+      }
       case 'input':
         if (node.getAttribute('type') !== 'checkbox') return '';
         st.trim = true;
@@ -5709,6 +6035,9 @@ function buildDocx(root, opts) {
     ['[Content_Types].xml', HEAD + '<Types xmlns="' + PKG + '/content-types">' +
       '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
       '<Default Extension="xml" ContentType="application/xml"/>' +
+      (media.some(m => m.ext === 'png') ? '<Default Extension="png" ContentType="image/png"/>' : '') +
+      (media.some(m => m.ext === 'jpg') ? '<Default Extension="jpg" ContentType="image/jpeg"/>' : '') +
+      (media.some(m => m.ext === 'gif') ? '<Default Extension="gif" ContentType="image/gif"/>' : '') +
       '<Override PartName="/word/document.xml" ContentType="' + CT + '.document.main+xml"/>' +
       '<Override PartName="/word/styles.xml" ContentType="' + CT + '.styles+xml"/>' +
       '<Override PartName="/word/numbering.xml" ContentType="' + CT + '.numbering+xml"/>' +
@@ -5725,7 +6054,9 @@ function buildDocx(root, opts) {
       '<Relationship Id="rId2" Type="' + REL + '/numbering" Target="numbering.xml"/>' +
       '<Relationship Id="rId3" Type="' + REL + '/settings" Target="settings.xml"/>' +
       links.map((u, i) => '<Relationship Id="rId' + (i + 4) + '" Type="' + REL + '/hyperlink" Target="' + X(u) + '" TargetMode="External"/>').join('') +
+      media.map((m, i) => '<Relationship Id="rIdImg' + (i + 1) + '" Type="' + REL + '/image" Target="media/' + m.name + '"/>').join('') +
       '</Relationships>'],
+    ...media.map(m => ['word/media/' + m.name, m.bytes]),
     ['word/styles.xml', stylesXml],
     ['word/numbering.xml', numberingXml],
     ['word/settings.xml', HEAD + '<w:settings ' + W_NS + '><w:compat>' +
@@ -5739,7 +6070,7 @@ function buildDocx(root, opts) {
   return zipStore(files, CT + '.document');
 }
 
-// A zip file of the given [name, text] pairs, stored uncompressed (which is all Word needs)
+// A zip file of the given [name, text or bytes] pairs, stored uncompressed (which is all Word needs)
 function zipStore(files, type) {
   const table = zipStore.table || (zipStore.table = (() => {
     const t = new Uint32Array(256);
@@ -5757,7 +6088,7 @@ function zipStore(files, type) {
   const parts = [], central = [];
   let offset = 0;
   files.forEach(([name, text]) => {
-    const nameB = enc.encode(name), data = enc.encode(text);
+    const nameB = enc.encode(name), data = typeof text === 'string' ? enc.encode(text) : text;
     let crc = 0xFFFFFFFF;
     for (let i = 0; i < data.length; i++) crc = table[(crc ^ data[i]) & 0xFF] ^ (crc >>> 8);
     crc = (crc ^ 0xFFFFFFFF) >>> 0;
@@ -7013,8 +7344,9 @@ var FHSidebar = (function() {
       var exp  = document.createElement('button'); exp.className='fh-proj-btn edit'; exp.title='Export project'; exp.setAttribute('aria-label', 'Export ' + proj.name); exp.innerHTML=EXPORT_ICON;
       exp.addEventListener('click', function(e){
         e.stopPropagation();
-        var fname = _exportProject(proj.id);
-        if (fname && typeof showToast === 'function') showToast('\u2713 Exported ' + fname);
+        _exportProject(proj.id).then(function(fname) {
+          if (fname && typeof showToast === 'function') showToast('\u2713 Exported ' + fname);
+        });
       });
       var del  = document.createElement('button'); del.className='fh-proj-btn'; del.title='Delete'; del.setAttribute('aria-label', 'Delete ' + proj.name); del.innerHTML=CLOSE_ICON;
       del.addEventListener('click', function(e){ e.stopPropagation(); deleteProject(proj.id); });
@@ -7045,9 +7377,10 @@ var FHSidebar = (function() {
   }
 
   // Serialize a project + all its documents to a JSON envelope and trigger a download.
+  // Resolves to the file name (the pictures the documents use go in the file, so it is asynchronous)
   function _exportProject(projectId) {
     var proj = projects.find(function(p){ return p.id===projectId; });
-    if (!proj) return null;
+    if (!proj) return Promise.resolve(null);
     var projDocs = docs.filter(function(d){ return d.projectId===projectId; });
     var envelope = {
       format: 'md-editor-project',
@@ -7064,16 +7397,21 @@ var FHSidebar = (function() {
         };
       })
     };
-    var json = JSON.stringify(envelope, null, 2);
-    var base = String(proj.name).replace(/[^\w\s-]/g,'').replace(/\s+/g,'_').slice(0,60) || 'project';
-    var fname = base + '.mdproj.json';
-    var blob = new Blob([json], { type: 'application/json' });
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = fname;
-    a.click();
-    URL.revokeObjectURL(a.href);
-    return fname;
+    var ids = [];
+    projDocs.forEach(function(d){ MdImages.idsIn((d.data && d.data.content) || '').forEach(function(id){ if (ids.indexOf(id) === -1) ids.push(id); }); });
+    return MdImages.exportFor(ids).then(function(images) {
+      if (Object.keys(images).length) envelope.images = images;
+      var json = JSON.stringify(envelope, null, 2);
+      var base = String(proj.name).replace(/[^\w\s-]/g,'').replace(/\s+/g,'_').slice(0,60) || 'project';
+      var fname = base + '.mdproj.json';
+      var blob = new Blob([json], { type: 'application/json' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = fname;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      return fname;
+    });
   }
 
   // Import a project JSON envelope. Always creates a NEW project with fresh IDs.
@@ -7118,6 +7456,8 @@ var FHSidebar = (function() {
   // Without it a project is never linked to a job that a project here already has.
   function _importProject(envelope, linkAlso) {
     if (!envelope || typeof envelope !== 'object') throw new Error('Not a JSON object');
+    // the pictures the documents use come in with them (a moment later: they are decoded first)
+    if (envelope.images && (envelope.format === 'md-editor-project' || envelope.format === 'md-editor-backup')) MdImages.importFrom(envelope.images);
     if (envelope.format === 'md-editor-backup') return _importBackup(envelope, linkAlso);
     if (envelope.format !== 'md-editor-project') throw new Error('Not a project export (missing format tag)');
     if (typeof envelope.version !== 'number' || envelope.version > 1) throw new Error('Unsupported version');
@@ -7229,19 +7569,25 @@ var FHSidebar = (function() {
   // Download the current full backup as a .mdbackup.json file. Called by the
   // scheduled auto-backup check and the manual "Back up now" button in the
   // settings modal.
+  // Resolves to the file name, or null when there is nothing to back up
   function _downloadBackup() {
     var envelope = _exportAllProjects();
-    if (!envelope.projects.length) return null;  // nothing to back up
-    var json = JSON.stringify(envelope, null, 2);
-    var today = new Date().toISOString().slice(0, 10);
-    var fname = 'markdown-backup-' + today + '.mdbackup.json';
-    var blob = new Blob([json], { type: 'application/json' });
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = fname;
-    a.click();
-    URL.revokeObjectURL(a.href);
-    return fname;
+    if (!envelope.projects.length) return Promise.resolve(null);  // nothing to back up
+    var ids = [];
+    docs.forEach(function(d){ MdImages.idsIn((d.data && d.data.content) || '').forEach(function(id){ if (ids.indexOf(id) === -1) ids.push(id); }); });
+    return MdImages.exportFor(ids).then(function(images) {
+      if (Object.keys(images).length) envelope.images = images;
+      var json = JSON.stringify(envelope, null, 2);
+      var today = new Date().toISOString().slice(0, 10);
+      var fname = 'markdown-backup-' + today + '.mdbackup.json';
+      var blob = new Blob([json], { type: 'application/json' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = fname;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      return fname;
+    });
   }
   function renameProject(id) {
     var p = projects.find(function(x){ return x.id===id; });
@@ -8027,7 +8373,8 @@ var CanvasView = (function () {
   }
   function renderMarkdown(el, md) {
     if (!md.trim()) { el.innerHTML = '<p class="cv-blank">Empty document</p>'; return; }
-    el.innerHTML = marked.parse(md);
+    el.innerHTML = MdImages.html(marked.parse(md));
+    MdImages.resolve(el);
     el.querySelectorAll('pre code').forEach(function (b) { hljs.highlightElement(b); });
     // Same hook the preview's heading numbers hang off
     el.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach(function (h) {
@@ -8282,7 +8629,7 @@ var CanvasView = (function () {
       ['Rename\u2026', function () { FHSidebar.renameProject(pid); }]
     ]).concat([
       ['Colour\u2026', function () { openColorPop(pid, anchor); }],
-      ['Export', function () { var f = FHSidebar.exportProject(pid); if (f) showToast('\u2713 Exported ' + f); }],
+      ['Export', function () { FHSidebar.exportProject(pid).then(function (f) { if (f) showToast('\u2713 Exported ' + f); }); }],
       null,
       ['Delete\u2026', function () { FHSidebar.deleteProject(pid); }]
     ]);
@@ -8391,6 +8738,18 @@ var CanvasView = (function () {
 
   window.addEventListener('pagehide', function () { cv.saveCam(); });
 
+  // A picture that was not here when a document was drawn has arrived (another window added
+  // it, or an import brought it in): the cards that use it are drawn again, and the preview
+  // if it was showing a placeholder
+  MdImages.onArrive(function (id) {
+    var tag = 'img:' + id;
+    Object.keys(docsById).forEach(function (did) {
+      var d = docsById[did];
+      if (d && ((d.data && d.data.content) || '').indexOf(tag) !== -1) cv.redraw(did);
+    });
+    if (document.querySelector('#preview .md-img-missing[data-id="' + id + '"]')) render();
+  });
+
   // ── Files dragged in from the desktop ─────────────────────────────────────
   // A .md or .txt file becomes a new document (never replaces one) in the project
   // shown, or in a new project when none is. A project or backup .json goes
@@ -8435,13 +8794,16 @@ var CanvasView = (function () {
     var el = e.target.nodeType === 1 ? e.target : e.target.parentNode;
     // Dropped on a card: no place of its own, so it joins the end of the row
     if (overCanvas(e) && !(el && el.closest && el.closest('.wtc-card'))) at = cv.toWorld(e.clientX, e.clientY);
-    var wanted = [], skipped = 0;
+    var wanted = [], skipped = 0, pictures = 0;
     Array.prototype.forEach.call(e.dataTransfer.files || [], function (f) {
-      if (TEXT_FILE.test(f.name) || JSON_FILE.test(f.name)) wanted.push(f); else skipped++;
+      if (TEXT_FILE.test(f.name) || JSON_FILE.test(f.name)) wanted.push(f); else if (isPicture(f)) pictures++; else skipped++;
     });
     Promise.all(wanted.map(function (f) {
       return f.text().then(function (t) { return { file: f, text: t }; }, function () { return null; });
-    })).then(function (read) { addFiles(read, pid, at, skipped); });
+    })).then(function (read) {
+      if (pictures) showToast('Pictures go into a document: drop them on its editor, or use Insert \u2192 Image\u2026');
+      if (wanted.length || skipped) addFiles(read, pid, at, skipped);
+    });
   });
 
   function addFiles(read, pid, at, skipped) {
@@ -8657,6 +9019,13 @@ var QuickSwitch = (function () {
 
   return { open: open, close: close };
 })();
+
+// Pictures no document uses any more are cleared out of the store, once the page has settled
+setTimeout(function () {
+  const used = new Set();
+  FHSidebar.docs.forEach(d => MdImages.idsIn((d.data && d.data.content) || '').forEach(id => used.add(id)));
+  MdImages.prune(used);
+}, 8000);
 
 // Start on the canvas of the project picked in the sidebar
 setView('canvas');
