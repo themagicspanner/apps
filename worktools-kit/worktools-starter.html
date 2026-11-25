@@ -153,6 +153,13 @@ one project, and the project is picked in the sidebar.
 - Per item, `open: false` marks a card that `open()` does nothing for (no
   Edit button, double-click and Enter left alone) and `tip` replaces the
   header's tooltip, e.g. `'Drag to move · double-click to rename'`.
+- **`row: true`** for tools whose cards are long (calcs, documents): Tidy, and
+  a project's first layout, put the cards in one row, left to right, and Tidy
+  leaves the view at the start of the row at a readable size. Without it they
+  go in rows of three (Todo).
+- **Lining up is built in.** A card being dragged, or widened with `resize`,
+  snaps its edges and middle to the other cards' (a guide line shows what it
+  matches) and otherwise to the grid; Alt turns all snapping off.
 - **Tidy asks first.** Pass `confirm(msg, okLabel)` (a promise of true/false)
   to ask in the tool's own dialog; without it the block shows its own, which
   any tool can also call as `WorkToolsCanvas.confirm(msg, okLabel)`.
