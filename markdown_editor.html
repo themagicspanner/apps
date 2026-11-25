@@ -2503,28 +2503,6 @@
     padding: 0 14px; border-bottom: 1px solid var(--border);
     background: var(--surface2); flex-shrink: 0;
   }
-  .fh-back-row {
-    display: flex; align-items: center;
-    min-height: 42px;
-    padding: 0 10px; border-bottom: 1px solid var(--border);
-    background: var(--surface2); flex-shrink: 0;
-  }
-  .fh-back-btn {
-    background: none; border: none; cursor: pointer;
-    font-family: var(--ui); font-size: 13px; font-weight: 600;
-    color: var(--text); display: flex; align-items: center; gap: 4px;
-    padding: 0; transition: color .12s;
-  }
-  .fh-back-btn svg { width: 16px; height: 16px; display: block; }
-  .fh-back-btn:hover { color: var(--accent); }
-
-  .fh-proj-hdr { padding: 14px 14px 10px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
-  .fh-proj-hdr-name {
-    font-size: 14px; font-weight: 600; color: var(--text);
-    margin-bottom: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  }
-  .fh-proj-hdr-meta { font-family: var(--ui); font-size: 12px; color: var(--muted); }
-
   .fh-list { overflow-y: auto; flex: 1; }
 
   /* ── project rows ── */
@@ -2553,43 +2531,11 @@
     color: var(--border); font-size: 13px; width: 24px; height: 24px; padding: 0; border-radius: var(--radius);
     flex-shrink: 0; opacity: 0; transition: all .12s; line-height: 1;
   }
-  .fh-proj-btn, .fh-doc-btn { display: inline-grid; place-items: center; }
-  .fh-proj-btn svg, .fh-doc-btn svg { display: block; width: 16px; height: 16px; }
+  .fh-proj-btn { display: inline-grid; place-items: center; }
+  .fh-proj-btn svg { display: block; width: 16px; height: 16px; }
   .fh-proj-hdr-row:hover .fh-proj-btn { opacity: 1; }
   .fh-proj-btn:hover { background: var(--surface2); color: var(--accent); }
   .fh-proj-btn.edit:hover { background: var(--surface2); color: var(--text); }
-
-  /* ── document rows ── */
-  .fh-doc-item {
-    display: flex; align-items: center; gap: 4px;
-    padding: 3px 10px 3px 14px; cursor: pointer;
-    border-bottom: 1px solid var(--border);
-    border-left: 2px solid transparent;
-    transition: background .1s;
-  }
-  .fh-doc-item:last-child { border-bottom: none; }
-  .fh-doc-item:hover { background: var(--surface2); border-left-color: var(--accent); }
-  .fh-doc-item.active { background: var(--menu-tint); border-left: 3px solid var(--accent); padding-left: 12px; }
-  .fh-doc-item.locked-elsewhere .fh-doc-name::after {
-    content: '\u25cf';
-    color: var(--warn);
-    margin-left: 6px;
-    font-size: 10px;
-    vertical-align: middle;
-  }
-  .fh-doc-name {
-    font-family: var(--ui); font-size: 13px; color: var(--text);
-    flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  }
-  .fh-doc-item.active .fh-doc-name { color: var(--accent); font-weight: 600; }
-  .fh-doc-btn {
-    background: none; border: none; cursor: pointer;
-    color: transparent; font-size: 11px; width: 24px; height: 24px; padding: 0; border-radius: var(--radius);
-    flex-shrink: 0; transition: all .12s;
-  }
-  .fh-doc-item:hover .fh-doc-btn { color: var(--border); }
-  .fh-doc-btn:hover { background: var(--surface2); color: var(--accent) !important; }
-  .fh-doc-btn.edit:hover { background: var(--surface2); color: var(--text) !important; }
 
   /* ── sidebar footer ── */
   .fh-sidebar-footer {
@@ -3010,26 +2956,21 @@
   .fh-sidebar.collapsed { border: none; box-shadow: none; }
 
   .fh-view-hdr,
-  .fh-back-row,
   .fh-sidebar-footer {
     background: linear-gradient(#f9fafb, var(--sp-chrome));
     border-color: var(--sp-line);
     box-shadow: var(--sp-highlight);
   }
 
-  /* The project and document lists are sunken white wells */
+  /* The project list is a sunken white well */
   .fh-list {
     background: var(--sp-well);
     box-shadow: var(--sp-sunken);
   }
 
-  .fh-proj-row,
-  .fh-doc-item { border-color: var(--sp-line-row); }
+  .fh-proj-row { border-color: var(--sp-line-row); }
 
-  .fh-proj-hdr-row:hover,
-  .fh-doc-item:hover { background: var(--sp-selection-hov); }
-
-  .fh-doc-item.active { background: var(--sp-selection); }
+  .fh-proj-hdr-row:hover { background: var(--sp-selection-hov); }
 
   /* ----- Menus: the only things with a real drop shadow ----- */
 
@@ -3690,7 +3631,6 @@
 /* ----- Chrome: Platinum's light gradients and white bevels ----- */
 :root[data-theme="github-dark"] .pane-header,
 :root[data-theme="github-dark"] .fh-view-hdr,
-:root[data-theme="github-dark"] .fh-back-row,
 :root[data-theme="github-dark"] .fh-sidebar-footer {
   background: var(--sp-chrome);
 }
@@ -3769,11 +3709,11 @@ body.canvas-mode #view-switcher { display: none; }
 /* A question asked in the app's own dialog (delete, link a second project) */
 .fh-modal-msg { margin: 0 0 4px; line-height: 1.5; color: var(--sp-text); overflow-wrap: anywhere; }
 /* Sidebar rows can be reached with Tab and chosen with Enter */
-.fh-proj-hdr-row:focus-visible, .fh-doc-item:focus-visible { outline: 2px solid var(--sp-accent); outline-offset: -2px; }
+.fh-proj-hdr-row:focus-visible { outline: 2px solid var(--sp-accent); outline-offset: -2px; }
 .fh-proj-hdr-row:focus-within .fh-proj-btn { opacity: 1; }
 
 /* The way back from editing, in the title bar */
-#cv-back { min-height: 26px; padding: 2px 10px; margin-right: 8px; }
+#cv-back { min-height: 26px; padding: 2px 10px; margin-left: 4px; }
 .back-hint { margin-left: auto; color: var(--sp-text-muted); }
 .back-hint:empty { display: none; }
 #status-right.save-failed { color: var(--sp-red-text); font-weight: 600; }
@@ -3942,6 +3882,8 @@ body.canvas-mode #view-switcher { display: none; }
   </button>
   <div class="brand">Markdown<span class="ver" id="app-ver"></span></div>
 
+  <button type="button" class="btn" id="cv-back" hidden></button>
+
   <div class="spacer"></div>
 
   <label id="click-sync-pill" title="Click preview to jump editor to line">
@@ -3951,7 +3893,6 @@ body.canvas-mode #view-switcher { display: none; }
   <button id="toc-toggle" onclick="toggleTOC()" title="Show/hide contents">Contents</button>
   <button id="view-all" onclick="expandAll()" title="Expand all sections">View all</button>
   <button class="icon-btn" id="qs-btn" title="Go to document (Ctrl+P)" aria-label="Go to document"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4"/><path d="M10 10l3.5 3.5"/></svg></button>
-  <button type="button" class="btn" id="cv-back" hidden></button>
   <div id="view-switcher">
     <button class="view-btn" data-view="editor" onclick="setView('editor')" title="Editor only">Edit</button>
     <button class="view-btn active" data-view="split" onclick="setView('split')" title="Split view">Split</button>
@@ -4001,21 +3942,6 @@ body.canvas-mode #view-switcher { display: none; }
         </div>
       </div>
 
-      <!-- View 2: document list -->
-      <div class="fh-nav-view" id="fh-view-docs">
-        <div class="fh-back-row">
-          <button class="fh-back-btn" id="fh-back-btn"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4l-4 4 4 4"/></svg>Projects</button>
-        </div>
-        <div class="fh-proj-hdr" id="fh-proj-hdr">
-          <div class="fh-proj-hdr-name" id="fh-proj-hdr-name"></div>
-          <div class="fh-proj-hdr-meta" id="fh-proj-hdr-meta"></div>
-        </div>
-        <div class="fh-list" id="fh-doc-list"></div>
-        <div class="fh-sidebar-footer">
-          <button class="btn primary" id="fh-btn-new-doc"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>New document</button>
-        </div>
-      </div>
-
     </div>
   </div>
 
@@ -4025,7 +3951,7 @@ body.canvas-mode #view-switcher { display: none; }
     <div id="no-doc-placeholder">
       <div class="ph-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="0.86" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></div>
       <div class="ph-title">No document open</div>
-      <div class="ph-msg">Select a document from the sidebar, or create a new one to start writing.</div>
+      <div class="ph-msg">Choose a project in the sidebar, then open a document on its canvas, or create a new one to start writing.</div>
       <div class="ph-actions">
         <button class="btn" id="ph-btn-new-project" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>New project</button>
         <button class="btn primary" id="ph-btn-new-doc" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>New document</button>
@@ -4281,7 +4207,7 @@ const toast = document.getElementById('toast');
 // APP VERSION - plain integer, shown in the title bar.
 // Bump by one each time a new build is published.
 // ════════════════════════════════════════════════════════════════════════════
-const APP_VERSION = 12;
+const APP_VERSION = 13;
 
 (function showAppVersion() {
   const el = document.getElementById('app-ver');
@@ -6725,7 +6651,6 @@ var FHSidebar = (function() {
         if (!yes) return null;
         updateProject(id, function(cur) { cur.pid = sh.id; cur.jobNo = sh.jobNo; cur.name = sh.name; cur.linkChecked = true; return cur; });
         renderProjectList();
-        if (activeProjectId) renderDocList();
         return sh;
       });
     });
@@ -6862,7 +6787,6 @@ var FHSidebar = (function() {
       if (cfg.onExternalContentChange) cfg.onExternalContentChange(stored);
     }
     _applyReadOnlyState();
-    renderDocList();
   }
   // A deleted document leaves no lock behind, whoever held it
   function _removeLock(docId) { try { localStorage.removeItem(_kLock(docId)); } catch(e) {} }
@@ -6934,14 +6858,10 @@ var FHSidebar = (function() {
     return showModal(title, [], okLabel || 'OK', message, cancelLabel).then(function(r){ return !!r; });
   }
 
-  // While the canvas is open the sidebar lists projects only (cfg.projectsOnly)
-  function projectsOnly() { return !!(cfg.projectsOnly && cfg.projectsOnly()); }
-  function showProjectsView() {
-    document.getElementById('fh-view-projects').classList.add('active');
-    document.getElementById('fh-view-docs').classList.remove('active');
-    renderProjectList();
-  }
-  function showDocsView(projId) {
+  // The sidebar lists projects, and nothing else: a project's documents are on its canvas.
+  function showProjectsView() { renderProjectList(); }
+  // Make a project the current one (the one its canvas shows)
+  function selectProject(projId) {
     var inProject = docs.some(function(d){ return d.projectId===projId && d.id===activeDocId; });
     if (!inProject) _leaving();
     activeProjectId = projId;
@@ -6954,11 +6874,8 @@ var FHSidebar = (function() {
     }
     // Only this window's place is saved here. (Every record used to be written back from
     // memory, which could put an old copy over newer text from another window.)
-    if (projectsOnly()) { _saveWin(); renderProjectList(); return; }
-    document.getElementById('fh-view-projects').classList.remove('active');
-    document.getElementById('fh-view-docs').classList.add('active');
-    renderDocList();
     _saveWin();
+    renderProjectList();
   }
 
   // Projects are listed by name (numbers in order), the same in every window and on every load
@@ -6988,7 +6905,7 @@ var FHSidebar = (function() {
       var row  = document.createElement('div'); row.className='fh-proj-row';
       var hdr  = document.createElement('div');
       hdr.className = 'fh-proj-hdr-row' + (hasActive ? ' has-active' : '') +
-        (projectsOnly() && proj.id === activeProjectId ? ' shown' : '');
+        (proj.id === activeProjectId ? ' shown' : '');
       hdr.dataset.pid = proj.id;
       hdr.tabIndex = 0;
       hdr.setAttribute('role', 'button');
@@ -7020,7 +6937,7 @@ var FHSidebar = (function() {
       hdr.appendChild(info); if (lnk) hdr.appendChild(lnk); if (ren) hdr.appendChild(ren); hdr.appendChild(exp); hdr.appendChild(del);
       // e.detail is 0 when the row was chosen from the keyboard
       hdr.addEventListener('click', function(e){
-        showDocsView(proj.id);
+        selectProject(proj.id);
         if (cfg.onProjectPicked) cfg.onProjectPicked(e.detail === 0);
       });
       hdr.addEventListener('keydown', function(e){
@@ -7035,58 +6952,8 @@ var FHSidebar = (function() {
     }
   }
 
-  function renderDocList() {
-    if (typeof cfg.onListChange === 'function') cfg.onListChange();
-    var proj = projects.find(function(p){ return p.id===activeProjectId; });
-    if (!proj) return;
-    document.getElementById('fh-proj-hdr-name').textContent = proj.name;
-    var projDocs = docs.filter(function(d){ return d.projectId===proj.id; });
-    document.getElementById('fh-proj-hdr-meta').textContent =
-      (isLinked(proj) ? proj.jobNo : 'No job no.') + ' \u00b7 ' + projDocs.length + ' document' + (projDocs.length===1?'':'s');
-    var list = document.getElementById('fh-doc-list');
-    var focusItem = list.contains(document.activeElement) ? document.activeElement.closest('.fh-doc-item') : null;
-    var focusDid = focusItem && document.activeElement.tagName !== 'INPUT' ? focusItem.dataset.docId : null;
-    list.innerHTML = '';
-    if (!projDocs.length) {
-      var e = document.createElement('div'); e.className='fh-empty'; e.textContent='No documents yet.';
-      list.appendChild(e); return;
-    }
-    projDocs.forEach(function(doc) {
-      var si = document.createElement('div');
-      var elsewhere = isLockedElsewhere(doc.id);
-      si.className = 'fh-doc-item' +
-        (doc.id===activeDocId ? ' active' : '') +
-        (elsewhere ? ' locked-elsewhere' : '');
-      si.dataset.docId = doc.id;
-      si.tabIndex = 0;
-      si.setAttribute('role', 'button');
-      if (doc.id === activeDocId) si.setAttribute('aria-current', 'true');
-      if (elsewhere) si.title = 'Open for editing in another window';
-      var nm = document.createElement('span'); nm.className='fh-doc-name'; nm.textContent=doc.name;
-      var ren = document.createElement('button'); ren.className='fh-doc-btn edit'; ren.title='Rename'; ren.setAttribute('aria-label', 'Rename ' + doc.name); ren.innerHTML=PENCIL;
-      ren.addEventListener('click', function(e){ e.stopPropagation(); renameDoc(doc.id); });
-      var del = document.createElement('button'); del.className='fh-doc-btn'; del.innerHTML=CLOSE_ICON; del.title='Delete'; del.setAttribute('aria-label', 'Delete ' + doc.name);
-      del.addEventListener('click', function(e){ e.stopPropagation(); deleteDoc(doc.id); });
-      si.appendChild(nm); si.appendChild(ren); si.appendChild(del);
-      si.addEventListener('click', function(e){
-        openDoc(doc.id);
-        if (cfg.onDocPicked) cfg.onDocPicked(e.detail === 0);
-      });
-      si.addEventListener('dblclick', function(){ renameDoc(doc.id); });
-      si.addEventListener('keydown', function(e){
-        if (e.target !== si || (e.key !== 'Enter' && e.key !== ' ')) return;
-        e.preventDefault(); si.click();
-      });
-      list.appendChild(si);
-    });
-    if (focusDid) {
-      var again = list.querySelector('.fh-doc-item[data-doc-id="' + focusDid + '"]');
-      if (again) again.focus({ preventScroll: true });
-    }
-  }
-
   function newProject() {
-    addProject().then(function(p) { if (p) showDocsView(p.id); });
+    addProject().then(function(p) { if (p) selectProject(p.id); });
   }
 
   // Serialize a project + all its documents to a JSON envelope and trigger a download.
@@ -7299,7 +7166,6 @@ var FHSidebar = (function() {
       if (!r || !r.name) return;
       updateProject(id, function(cur) { cur.name = r.name; return cur; });
       renderProjectList();
-      if (activeProjectId===id) document.getElementById('fh-proj-hdr-name').textContent = r.name;
     });
   }
   function deleteProject(id) {
@@ -7347,46 +7213,14 @@ var FHSidebar = (function() {
     if (tabsChanged && typeof cfg.onTabsChange === 'function') cfg.onTabsChange();
   }
 
-  function newDoc() {
-    if (!activeProjectId) return;
-    var projDocs = docs.filter(function(d){ return d.projectId===activeProjectId; });
-    showModal('New document', [{id:'name', label:'Document name', value:'Document '+(projDocs.length+1)}], 'Create').then(function(r){
-      if (!r || !r.name) return;
-      var doc = {id:Date.now().toString(), name:r.name, projectId:activeProjectId, createdAt:new Date().toISOString(), data:{}};
-      if (!_saveDocRecord(doc)) return;
-      docs.push(doc);
-      renderProjectList();
-      renderDocList();
-      openDoc(doc.id);
-      if (cfg.onNew) cfg.onNew(doc, projects.find(function(p){ return p.id===activeProjectId; }));
-    });
-  }
-  // useModal: ask in a dialog (the canvas does) instead of editing the name in its sidebar row
-  function renameDoc(id, useModal) {
+  // Asks for a new name in a dialog (the canvas card's menu)
+  function renameDoc(id) {
     var d = docs.find(function(x){ return x.id===id; });
     if (!d) return;
-    var si = useModal ? null : document.querySelector('.fh-doc-item[data-doc-id="'+id+'"]');
-    if (si) {
-      var nm = si.querySelector('.fh-doc-name');
-      var inp = document.createElement('input');
-      inp.value = d.name;
-      inp.style.cssText='font-family:var(--mono);font-size:11px;border:1px solid var(--accent);border-radius:3px;padding:1px 4px;outline:none;width:100%;background:var(--surface);color:var(--text);';
-      nm.replaceWith(inp); inp.focus(); inp.select();
-      function commit(){
-        var v=inp.value.trim();
-        if(v&&v!==d.name){
-          updateDoc(id, function(cur){ cur.name = v; return cur; });
-        }
-        renderDocList();
-      }
-      inp.addEventListener('blur', commit);
-      inp.addEventListener('keydown', function(e){ if(e.key==='Enter'){e.preventDefault();inp.blur();} if(e.key==='Escape'){inp.value=d.name;inp.blur();} });
-      return;
-    }
     showModal('Rename document', [{id:'name', label:'Document name', value:d.name}], 'Rename').then(function(r){
       if (!r || !r.name) return;
       updateDoc(id, function(cur){ cur.name = r.name; return cur; });
-      renderDocList();
+      renderProjectList();
     });
   }
   function deleteDoc(id) {
@@ -7411,17 +7245,13 @@ var FHSidebar = (function() {
     var tabIdx = openTabs.indexOf(id);
     if (tabIdx !== -1) openTabs.splice(tabIdx, 1);
     if (activeDocId === id) {
-      var neighbour = openTabs[tabIdx] || openTabs[tabIdx - 1] || null;
       activeDocId = null;
-      // While editing, the next open document takes its place. On the canvas the
-      // project shown stays the one shown, so nothing else is opened.
-      if (neighbour && !projectsOnly()) { renderProjectList(); openDoc(neighbour); return; }
+      // (the editor gives way to the canvas of its project, so no other document takes its place)
       _saveWin(); _applyReadOnlyState();
       if (cfg.onDocumentClose) cfg.onDocumentClose();
     }
     _saveWin();
     renderProjectList();      // its project's count, and the usage report
-    renderDocList();
     if (typeof cfg.onTabsChange === 'function') cfg.onTabsChange();
   }
   // Before the active document changes or closes, while its lock is still held
@@ -7449,7 +7279,6 @@ var FHSidebar = (function() {
     var got = tryAcquireLock(id);
     _lockedDocId = got ? id : null;
     _applyReadOnlyState();
-    renderDocList();
     if (typeof cfg.onTabsChange === 'function') cfg.onTabsChange();
     if (cfg.onDocumentOpen) cfg.onDocumentOpen(d, projects.find(function(p){ return p.id===d.projectId; }));
   }
@@ -7462,12 +7291,7 @@ var FHSidebar = (function() {
     openTabs.splice(idx, 1);
     if (activeDocId === id) {
       if (_lockedDocId === id) { releaseLock(id); _lockedDocId = null; }
-      var next = openTabs[idx] || openTabs[idx - 1] || null;
       activeDocId = null;
-      if (next && !projectsOnly()) {   // on the canvas the project shown stays the one shown
-        openDoc(next);   // handles _saveWin, callbacks
-        return;
-      }
       _saveWin();
       _applyReadOnlyState();
       if (typeof cfg.onTabsChange === 'function') cfg.onTabsChange();
@@ -7526,7 +7350,6 @@ var FHSidebar = (function() {
   WTP.onChange(function() {
     if (!cfg.storageKey) return;
     renderProjectList();
-    if (activeProjectId && projects.some(function(p){ return p.id === activeProjectId; })) renderDocList();
   });
   function _onStorage(e) {
     if (!e || !e.key || !cfg.storageKey) return;
@@ -7558,14 +7381,9 @@ var FHSidebar = (function() {
           var updated = JSON.parse(e.newValue);
           var idx = projects.findIndex(function(p){ return p.id === pid; });
           if (idx >= 0) projects[idx] = updated; else projects.push(updated);
-          if (activeProjectId === pid) {
-            var el = document.getElementById('fh-proj-hdr-name');
-            if (el) el.textContent = updated.name;
-          }
         } catch(err) {}
       }
       renderProjectList();
-      if (activeProjectId) renderDocList();
     } else if (_isKDoc(e.key)) {
       var did = _idFromKey(e.key);
       if (e.newValue === null) {
@@ -7604,7 +7422,6 @@ var FHSidebar = (function() {
         } catch(err2) {}
       }
       renderProjectList();
-      if (activeProjectId) renderDocList();
     } else if (_isKLock(e.key)) {
       var lid = _idFromKey(e.key);
       var newLock;
@@ -7624,8 +7441,8 @@ var FHSidebar = (function() {
           }
         }
       }
-      // Refresh doc list so "open in another window" markers stay current
-      if (activeProjectId) renderDocList();
+      // The canvas cards carry the "open in another window" markers: redraw them
+      if (typeof cfg.onListChange === 'function') cfg.onListChange();
     }
   }
 
@@ -7731,8 +7548,6 @@ var FHSidebar = (function() {
       document.getElementById('fh-modal').addEventListener('click', function(e){ if(e.target===this) closeModal(null); });
 
       document.getElementById('fh-btn-new-project').addEventListener('click', newProject);
-      document.getElementById('fh-btn-new-doc').addEventListener('click', newDoc);
-      document.getElementById('fh-back-btn').addEventListener('click', showProjectsView);
 
       // Import project… (in the Settings menu) opens the file picker; its change event does the work
       var importBtn   = document.getElementById('fh-btn-import-project');
@@ -7774,7 +7589,7 @@ var FHSidebar = (function() {
       }
 
       if (activeProjectId && projects.find(function(p){ return p.id===activeProjectId; })) {
-        showDocsView(activeProjectId);
+        selectProject(activeProjectId);
         if (activeDocId && docs.find(function(x){ return x.id===activeDocId; })) {
           // Restore the active doc, acquiring the lock if we can
           var d = docs.find(function(x){ return x.id===activeDocId; });
@@ -7789,12 +7604,7 @@ var FHSidebar = (function() {
       // The open-documents menu, as restored
       if (typeof cfg.onTabsChange === 'function') cfg.onTabsChange();
     },
-    refresh: function() {
-      if (projectsOnly()) showProjectsView();
-      else if (activeProjectId && projects.some(function(p){ return p.id === activeProjectId; })) showDocsView(activeProjectId);
-      else showProjectsView();
-      renderDocList();
-    },
+    refresh: function() { renderProjectList(); },
     // saveDoc — persists content only if we hold the lock; skips no-op writes.
     // Says whether the document is safely stored (true also when there was nothing to do)
     saveDoc: function(data) {
@@ -7844,14 +7654,13 @@ var FHSidebar = (function() {
         docs.push(doc);
       }
       renderProjectList();
-      if (activeProjectId) renderDocList();
       return doc;
     },
     renameProject: function(id) { renameProject(id); },
     // Shared projects: link a local one, ask if one is a job
     linkProject:   function(id) { return linkProject(id); },
     isLinked:      function(id) { return isLinked(projects.find(function(p){ return p.id === id; })); },
-    renameDoc:     function(id) { renameDoc(id, true); },
+    renameDoc:     function(id) { renameDoc(id); },
     // Both ask first (in the app's own dialog) and resolve to true when it was deleted
     deleteProject: function(id) { return deleteProject(id); },
     deleteDoc:     function(id) { return deleteDoc(id); },
@@ -7866,21 +7675,15 @@ var FHSidebar = (function() {
         return cur;
       });
       if (r && wasActive) {
-        if (projectsOnly()) {
-          // On the canvas the project shown stays: the document goes, and is no longer the open one
-          _letGo();
-          activeDocId = null;
-          _saveWin();
-          _applyReadOnlyState();
-          if (cfg.onDocumentClose) cfg.onDocumentClose();
-          if (typeof cfg.onTabsChange === 'function') cfg.onTabsChange();
-        } else {
-          // While editing, the sidebar and the way back follow the document
-          activeProjectId = projectId; _saveWin();
-        }
+        // The project shown stays: the document goes, and is no longer the open one
+        _letGo();
+        activeDocId = null;
+        _saveWin();
+        _applyReadOnlyState();
+        if (cfg.onDocumentClose) cfg.onDocumentClose();
+        if (typeof cfg.onTabsChange === 'function') cfg.onTabsChange();
       }
       renderProjectList();
-      if (activeProjectId) renderDocList();
       return r;
     },
     // A soft background tint for the project ("#rrggbb", or null for none)
@@ -7894,7 +7697,7 @@ var FHSidebar = (function() {
     },
     // Make a project the current one, as clicking it in the sidebar does
     showProject: function(id) {
-      if (projects.some(function(p){ return p.id === id; })) showDocsView(id);
+      if (projects.some(function(p){ return p.id === id; })) selectProject(id);
     },
     setDocCanvas: function(id, pos) {
       return updateDoc(id, function(cur) {
@@ -7965,18 +7768,16 @@ var FHSidebar = (function() {
     storageKey: 'md_editor',
     toolName: 'Markdown',
     openJob: 'markdown_editor.html?job={id}',
-    projectsOnly: function() { return document.body.classList.contains('canvas-mode'); },
     docNoun: ['document', 'documents'],
     editorEl: editor,
     // A project or a document was chosen in the sidebar (byKeyboard: with Enter on its row)
+    // A project was chosen in the sidebar (byKeyboard: with Enter on its row): its canvas shows,
+    // from the editor too
     onProjectPicked: function(byKeyboard) {
       if (!window.CanvasView) return;
+      CanvasView.showCanvas();
       var hid = CanvasView.sidebarGivesWay();
       if (CanvasView.isOn() && (!byKeyboard || hid)) CanvasView.focus();
-    },
-    onDocPicked: function() {
-      if (window.CanvasView) CanvasView.sidebarGivesWay();
-      if (currentView !== 'read' && currentView !== 'canvas') editor.focus();
     },
     // Called when the active doc's content is updated in another window and
     // we're viewing it read-only. Preserve scroll/selection while re-rendering.
@@ -8032,8 +7833,8 @@ var FHSidebar = (function() {
       document.body.classList.add('no-doc');
       render();
       updateHistoryButtons();
-      // The way back names the project the sidebar is now on
-      if (window.CanvasView) CanvasView.docChanged();
+      // No document is open: the editor has nothing to show, so the canvas of the project does
+      if (window.CanvasView) CanvasView.documentClosed();
     },
     onNew: function(doc, proj) {
       _suppressSnapshot = true;
@@ -8076,13 +7877,12 @@ var FHSidebar = (function() {
       document.getElementById('fh-btn-new-project').click();
       return;
     }
-    // If no active project (still on projects view), prompt user to pick one
-    var docsView = document.getElementById('fh-view-docs');
-    if (!docsView.classList.contains('active')) {
+    // A new document goes in the project shown on the canvas
+    if (!FHSidebar.getActiveProjectId()) {
       showToast('Select a project first');
       return;
     }
-    document.getElementById('fh-btn-new-doc').click();
+    CanvasView.newDocHere();
   });
 
   // Flag set after init so subsequent opens show toasts but initial restore stays quiet
@@ -8652,7 +8452,14 @@ var CanvasView = (function () {
     else sidebarGivesWay();
   }
 
+  // Show the canvas (from the editor), and what to do when the open document goes
+  function showCanvas() { if (!isOn()) setView('canvas'); }
+  function documentClosed() { if (!isOn()) setView('canvas'); }
+  // A new document in the project shown (the placeholder's button and the keyboard)
+  function newDocHere() { showCanvas(); if (shownPid) newDoc(shownPid, null); }
+
   return { refresh: refresh, onViewChange: onViewChange, openForEdit: openForEdit, docChanged: docChanged, isOn: isOn,
+           showCanvas: showCanvas, documentClosed: documentClosed, newDocHere: newDocHere,
            focus: function () { cv.focus(); }, sidebarGivesWay: sidebarGivesWay, sidebarAtStart: sidebarAtStart };
 })();
 
