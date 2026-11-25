@@ -4041,7 +4041,7 @@ button {
               <div class="popover-section" id="popover-phase-section" style="display:none;">
                 <span class="popover-label">Phase</span>
                 <select class="proj-select" id="popover-phase-select">
-                  <option value="">Inbox</option>
+                  <option value="">No phase</option>
                 </select>
               </div>
               <div class="popover-section">
@@ -4789,7 +4789,7 @@ function renderPhaseSelect(projId) {
     sel.value = '';
     return;
   }
-  sel.innerHTML = '<option value="">Inbox</option>';
+  sel.innerHTML = '<option value="">No phase</option>';
   subs.forEach(s => {
     const o = document.createElement('option');
     o.value = s.id;
