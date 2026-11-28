@@ -4302,7 +4302,7 @@ const toast = document.getElementById('toast');
 // APP VERSION - plain integer, shown in the title bar.
 // Bump by one each time a new build is published.
 // ════════════════════════════════════════════════════════════════════════════
-const APP_VERSION = 15;
+const APP_VERSION = 16;
 
 (function showAppVersion() {
   const el = document.getElementById('app-ver');
@@ -4462,12 +4462,22 @@ const MdImages = (function () {
 
   // The HTML marked makes, with each img:ID source held back (data-mdimg), so the browser
   // never tries to load it; resolve() gives the picture its real source
+  // A width goes at the end of the alt text, ![name =240](img:ID) (a bar works too, but a bar
+  // splits a table cell): pixels at the screen's size.
+  // It becomes the picture's width attribute, so a table cell or the Word file can size it too.
   function html(str) {
-    return str.replace(/(<img\b[^>]*?)\ssrc="img:([a-z0-9]{4,40})"/g, '$1 data-mdimg="$2"');
+    return str.replace(/<img\b[^>]*>/g, function (tag) {
+      if (!/\ssrc="img:[a-z0-9]{4,40}"/.test(tag)) return tag;
+      tag = tag.replace(/\ssrc="img:([a-z0-9]{4,40})"/, ' data-mdimg="$1"');
+      return tag.replace(/\salt="([^"]*?)\s*[|=]\s*(\d{1,4})"/, function (m, name, w) {
+        return ' alt="' + name + '"' + (+w > 0 ? ' width="' + (+w) + '"' : '');
+      });
+    });
   }
   function apply(img, rec) {
     img.src = rec.url;
     if (rec.w && !img.hasAttribute('width') && !img.hasAttribute('height')) { img.setAttribute('width', rec.w); img.setAttribute('height', rec.h); }
+    else if (rec.w && img.hasAttribute('width') && !img.hasAttribute('height')) img.style.height = 'auto';
   }
   function missing(img) {
     var sp = document.createElement('span');
@@ -5764,13 +5774,14 @@ function buildDocx(root, opts) {
   }
   // A picture stored here, as an inline picture in the file (anything else stays as its [alt text])
   const media = [];                    // { id, name, bytes, ext }
-  function picture(id, alt) {
+  function picture(id, alt, wpx) {
     const im = id && opts.images && opts.images[id];
     if (!im) return null;
     let k = media.findIndex(m => m.id === id);
     if (k === -1) k = media.push({ id, name: 'image' + (media.length + 1) + '.' + im.ext, bytes: im.bytes, ext: im.ext }) - 1;
     // pixels to EMU (914400 per inch at 96 per inch), no wider than the text and no taller than a page
     let cx = Math.round(im.w * 9525), cy = Math.round(im.h * 9525);
+    if (wpx > 0) { cy = Math.round(cy * wpx / im.w); cx = Math.round(wpx * 9525); }   // a width was set: keep the shape
     const f = Math.min(1, 5731510 / cx, 8000000 / cy);
     cx = Math.max(1, Math.round(cx * f)); cy = Math.max(1, Math.round(cy * f));
     const n = k + 1, A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
@@ -5821,7 +5832,7 @@ function buildDocx(root, opts) {
       }
       case 'img': {
         st.trim = false;
-        const pic = picture(node.getAttribute('data-mdimg'), node.getAttribute('alt') || '');
+        const pic = picture(node.getAttribute('data-mdimg'), node.getAttribute('alt') || '', parseInt(node.getAttribute('width'), 10) || 0);
         return pic || run('[' + (node.getAttribute('alt') || 'image') + ']', plus({ i: true, muted: true }));
       }
       case 'input':
