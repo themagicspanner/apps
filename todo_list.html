@@ -3645,6 +3645,12 @@ button {
 .cv-card.cv-people .todo-meta > .todo-proj-slot { flex-shrink: 1; min-width: 0; overflow: hidden; }
 .cv-people .todo-item-row:not(:hover) .deadline-chip.empty { display: none; }
 .cv-card.cv-people .todo-meta .notes-btn { margin-left: auto; }
+/* A wide enough People card keeps a task's chips on its row, after the text; narrower, they go on a line below */
+.cv-people .wtc-body { container-type: inline-size; }
+@container (min-width: 440px) {
+  .cv-card.cv-people .todo-item-row { flex-wrap: nowrap; }
+  .cv-card.cv-people .todo-meta { flex: 0 0 auto; padding-left: 0; }
+}
 .cv-people .todo-item-row:not(:hover) .sub-proj-chip.empty { display: none; }
 .wtc-card.cv-nomenu .wtc-menu-btn { display: none; }
 .cv-card .todo-text,
@@ -4396,7 +4402,7 @@ const ICON_PERSON = svgIcon('<circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.
 // Single source of truth — bump this integer on each published build.
 // Written into the header and the document title at startup.
 // ─────────────────────────────────────────────────────────────────────────────
-const APP_VERSION = 9;
+const APP_VERSION = 10;
 
 
 
