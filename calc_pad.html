@@ -12638,9 +12638,11 @@ const FHSidebar = (() => {
     // the summary without changing the calc's last-edited date.
     saveDoc(data, info, quiet) {
       const id = state.doc;
-      if (!id || held !== id) return; // only the window editing a calc writes it
-      const mem = docOf(id);
+      const mem = id && docOf(id);
       if (!mem) return;
+      // Only the window editing a calc writes it. The exception is a calc that has no summary
+      // yet (just dragged in or created, shown on the canvas): its name comes from the summary.
+      if (held !== id && !(quiet && info && !Object.keys(mem.info || {}).length)) return;
       if (!Object.keys(data).some(k => data[k] !== mem.data?.[k])) quiet = true;
       if (quiet && info && JSON.stringify(info) === JSON.stringify(mem.info)) return;
       const d = updateDoc(id, x => {
@@ -12817,7 +12819,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 55;
+const APP_VERSION = 56;
 $('#appVersion').textContent = 'v' + APP_VERSION;
 $('#appVersion').title = 'Calc pad version ' + APP_VERSION;
 
