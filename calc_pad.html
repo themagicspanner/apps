@@ -4653,8 +4653,13 @@ body.canvas-mode .cv-pane {
   .row {
     break-inside: avoid;
   }
-  .row.tbl {
+  .row.tbl,
+  .row.pr {
     break-inside: auto;
+  }
+  /* A list or paragraph can run over a page; a list item, though, stays whole */
+  .row.pr li {
+    break-inside: avoid;
   }
   .ct tr {
     break-inside: avoid;
@@ -12853,7 +12858,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 57;
+const APP_VERSION = 58;
 $('#appVersion').textContent = 'v' + APP_VERSION;
 $('#appVersion').title = 'Calc pad version ' + APP_VERSION;
 
