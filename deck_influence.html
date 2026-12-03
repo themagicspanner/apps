@@ -12557,5 +12557,81 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
   }, true);
 })();
 </script>
+<script>
+/* Work Tools update check — v1
+   Every 12 hours or so the tool asks GitHub (the public repo's main branch) for its own file,
+   reads the version in it, and if that is newer puts an "Update" link beside the version in the
+   header. It only reads; the tool never replaces itself. Nothing from the tool is sent.
+   Off with  localStorage.setItem('worktools_update_off', '1')  in the browser console. */
+(function () {
+  var REPO = 'themagicspanner/apps', BRANCH = 'main', EVERY = 12 * 3600e3;
+  var file = decodeURIComponent(location.pathname.split('/').pop() || '');
+  if (!/^[\w.\-]+\.html$/.test(file) || !/^(https?|file):$/.test(location.protocol)) return;
+  var ls = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  if (ls.get('worktools_update_off') === '1') return;
+  var KEY = 'worktools_update_' + file;
+  function parts(s) {
+    var m = /^\s*v?(\d+(?:\.\d+)*)\s*$/.exec(s || '');
+    return m ? m[1].split('.').map(Number) : null;
+  }
+  function newer(a, b) {
+    for (var i = 0; i < Math.max(a.length, b.length); i++) {
+      var x = a[i] || 0, y = b[i] || 0;
+      if (x !== y) return x > y;
+    }
+    return false;
+  }
+  function remoteVersion(text) {
+    var m = /\bAPP_VERSION\s*=\s*(\d+)/.exec(text);
+    if (m) return m[1];
+    var all = text.match(/<span class="ver"[^>]*>v?\d[\d.]*<\/span>/g);  // the last one: earlier ones sit in comments
+    return all ? /(\d[\d.]*)<\/span>$/.exec(all[all.length - 1])[1] : null;
+  }
+  function show(v, tries) {
+    var el = document.querySelector('.brand .ver'), mine = el && parts(el.textContent);
+    if (!mine) { if ((tries || 0) < 5) setTimeout(function () { show(v, (tries || 0) + 1); }, 800); return; }
+    if (!parts(v) || !newer(parts(v), mine) || document.querySelector('.wtu-update')) return;
+    if (!document.getElementById('wtuStyle')) {
+      var st = document.createElement('style');
+      st.id = 'wtuStyle';
+      st.textContent =
+        '.wtu-update{margin-left:8px;padding:2px 7px;border:1px solid var(--sp-accent,#0969da);border-radius:999px;' +
+        'font:600 11px/1.3 var(--sp-font,system-ui,sans-serif);color:var(--sp-accent-text,var(--sp-accent,#0969da));' +
+        'text-decoration:none;white-space:nowrap}.wtu-update:hover,.wtu-update:focus-visible{background:color-mix(in srgb,var(--sp-accent,#0969da) 12%,transparent)}' +
+        '@media print{.wtu-update{display:none}}';
+      document.head.appendChild(st);
+    }
+    var a = document.createElement('a');
+    a.className = 'wtu-update';
+    a.href = 'https://github.com/' + REPO + '/blob/' + BRANCH + '/' + encodeURIComponent(file);
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.textContent = 'Update v' + v;
+    a.title = 'Version ' + v + ' is on GitHub (this is ' + el.textContent.trim() + '). Opens the file; use Download raw file there, then replace your copy. Your saved data stays in the browser.';
+    el.after(a);
+  }
+  function check() {
+    var saved = null;
+    try { saved = JSON.parse(ls.get(KEY)); } catch (e) {}
+    if (saved && saved.v) show(saved.v);
+    if (saved && Date.now() - saved.t < EVERY) return;
+    if (!window.fetch) return;
+    fetch('https://raw.githubusercontent.com/' + REPO + '/' + BRANCH + '/' + encodeURIComponent(file), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.text() : Promise.reject(); })
+      .then(function (t) {
+        var v = remoteVersion(t);
+        if (!v) return;
+        ls.set(KEY, JSON.stringify({ t: Date.now(), v: v }));
+        show(v);
+      })
+      .catch(function () {});
+  }
+  if (document.readyState === 'complete') setTimeout(check, 1500);
+  else window.addEventListener('load', function () { setTimeout(check, 1500); });
+})();
+</script>
 </body>
 </html>
