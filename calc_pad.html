@@ -3582,6 +3582,11 @@ main {
 .row.sp {
   min-height: 9px;
 }
+/* The theme's .check (a checkbox label) also matches a check row: keep its columns stretched and ungapped */
+.row.check {
+  align-items: stretch;
+  gap: 0;
+}
 /* Sections folded away on the sheet. Kept in the layout (not display:none) so tables and graphs stay sized. */
 .row.folded {
   max-height: 0;
@@ -4615,6 +4620,35 @@ body.canvas-mode .cv-pane {
   .row.active,
   .row[data-s]:hover {
     background: none;
+  }
+  /* The two vertical rules are drawn once for each printed page, from under the column headings
+     to the foot of the page, so they are continuous and always reach the bottom margin. (A fixed
+     box is repeated on every printed page. The repeated heading sits over its top.) */
+  .paper::before {
+    content: '';
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--c1) - 1px);
+    right: calc(var(--c3) - 1px);
+    border-left: 1px solid var(--rule);
+    border-right: 1px solid var(--rule);
+    z-index: 0;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .sheet > thead {
+    position: relative;
+    z-index: 1;
+    background: #fff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .rc {
+    border-right-color: transparent;
+  }
+  .oc {
+    border-left-color: transparent;
   }
   .row {
     break-inside: avoid;
@@ -12819,7 +12853,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 56;
+const APP_VERSION = 57;
 $('#appVersion').textContent = 'v' + APP_VERSION;
 $('#appVersion').title = 'Calc pad version ' + APP_VERSION;
 
