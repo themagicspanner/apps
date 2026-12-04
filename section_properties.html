@@ -2884,7 +2884,7 @@ select.cell {
    ========================================================================== */
 
 
-const APP_VERSION = 12;
+const APP_VERSION = 13;
 
 const KEY = 'secprops';
 
@@ -5326,6 +5326,297 @@ function buildMesh(entries, density) {
 }
 
 
+/* ----- DXF export ----- */
+//
+// A plain-text DXF in the old R12 form, which every CAD package opens.
+// Drawn full size in mm, in the section's own coordinates.
+//
+//   OUTLINE      each solid part's outline (and any hole of its own, such
+//                as the inside of a tube): closed polylines
+//   VOIDS        the outline of each void part, as drawn (not trimmed to
+//                the material it cuts)
+//   CENTRELINES  x-x and y-y through the centroid
+//   POINTS       the named points, each with its name
+//
+// Parts are drawn one by one, as they are in the parts list: overlapping
+// parts are not merged into one outline.
+
+
+// Outlines here are rings of straight pieces. This finds the runs of
+// points that lie on one circle (fillets, toes, whole circles) and turns
+// each back into a true arc, so the DXF has real radii to snap to and
+// dimension. Returns [[x, y, bulge]]: the bulge belongs to the edge
+// starting at that point, 0 for straight, else tan(angle turned / 4),
+// positive anticlockwise (the DXF polyline convention).
+//
+// An edge only counts as part of an arc if it turns through no more than
+// MAX_STEP about the centre, so a square or a hexagon stays straight.
+
+function ringToArcPath(ring) {
+
+  const MAX_STEP = 12 * Math.PI / 180;
+  const n = ring.length;
+
+  if (n < 4) return ring.map(([x, y]) => [x, y, 0]);
+
+  const P = i => ring[((i % n) + n) % n];
+
+  // The circle through three points, or null if they are in line.
+  const circle = (a, b, c) => {
+    const d = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]));
+    const scale = Math.hypot(b[0] - a[0], b[1] - a[1]) * Math.hypot(c[0] - b[0], c[1] - b[1]);
+    if (Math.abs(d) < 1e-9 * scale) return null;
+    const a2 = a[0] * a[0] + a[1] * a[1], b2 = b[0] * b[0] + b[1] * b[1], c2 = c[0] * c[0] + c[1] * c[1];
+    const cx = (a2 * (b[1] - c[1]) + b2 * (c[1] - a[1]) + c2 * (a[1] - b[1])) / d;
+    const cy = (a2 * (c[0] - b[0]) + b2 * (a[0] - c[0]) + c2 * (b[0] - a[0])) / d;
+    return { cx, cy, r: Math.hypot(a[0] - cx, a[1] - cy) };
+  };
+
+  // Angle turned about the centre going from p to q (signed).
+  const step = (c, p, q) => Math.atan2(
+    (p[0] - c.cx) * (q[1] - c.cy) - (p[1] - c.cy) * (q[0] - c.cx),
+    (p[0] - c.cx) * (q[0] - c.cx) + (p[1] - c.cy) * (q[1] - c.cy));
+
+  const onCircle = (c, q) => Math.abs(Math.hypot(q[0] - c.cx, q[1] - c.cy) - c.r) <= 1e-6 * c.r + 1e-9;
+
+  // The arc that edges i and i + 1 both lie on, if there is one.
+  const arcAt = i => {
+    const c = circle(P(i), P(i + 1), P(i + 2));
+    if (!c) return null;
+    const t1 = step(c, P(i), P(i + 1));
+    const t2 = step(c, P(i + 1), P(i + 2));
+    if (t1 * t2 <= 0 || Math.abs(t1) > MAX_STEP || Math.abs(t2) > MAX_STEP) return null;
+    return c;
+  };
+
+  // One vertex per piece of an arc from point i to point j about c,
+  // cut into equal pieces so that none turns more than half a circle.
+  const arcVertices = (c, i, j) => {
+    let total = 0;
+    for (let k = i; k < j; k++) total += step(c, P(k), P(k + 1));
+    const pieces = Math.min(j - i, Math.max(1, Math.ceil(Math.abs(total) / Math.PI - 1e-9)));
+    const out = [];
+    for (let m = 0; m < pieces; m++) {
+      const from = i + Math.round((j - i) * m / pieces);
+      const to = i + Math.round((j - i) * (m + 1) / pieces);
+      let turned = 0;
+      for (let k = from; k < to; k++) turned += step(c, P(k), P(k + 1));
+      out.push([P(from)[0], P(from)[1], Math.tan(turned / 4)]);
+    }
+    return out;
+  };
+
+  // Start at a point where the outline does not carry on round a circle
+  // (a corner, or the end of a straight). With no such point the ring is
+  // one whole circle, or a smooth curve that is not a circle (an ellipse).
+  let start = 0;
+
+  while (start < n && arcAt(start - 1)) start++;
+
+  if (start === n) {
+    const c = arcAt(0);
+    if (ring.every(q => onCircle(c, q))) return arcVertices(c, 0, n);
+    start = 0;
+  }
+
+  const path = [];
+  let i = start;
+
+  while (i < start + n) {
+
+    // How far does one circle carry on from edge i?
+    const c = arcAt(i);
+    let j = i;
+
+    if (c) {
+      const way = step(c, P(i), P(i + 1));
+      while (j < start + n) {
+        const t = step(c, P(j), P(j + 1));
+        if (!onCircle(c, P(j + 1)) || t * way <= 0 || Math.abs(t) > MAX_STEP) break;
+        j++;
+      }
+    }
+
+    // Three edges or more make an arc; fewer is just a kink in the outline
+    if (j - i >= 3) {
+      path.push(...arcVertices(c, i, j));
+      i = j;
+    } else {
+      path.push([P(i)[0], P(i)[1], 0]);
+      i++;
+    }
+  }
+
+  return path;
+}
+
+
+// The area inside a path of straight edges and arcs (signed, like signedArea).
+function arcPathArea(path) {
+
+  let area = 0;
+
+  for (let i = 0; i < path.length; i++) {
+    const [x1, y1, bulge] = path[i];
+    const [x2, y2] = path[(i + 1) % path.length];
+    area += (x1 * y2 - x2 * y1) / 2;
+    if (bulge) {
+      // the segment between the chord and the arc
+      const theta = 4 * Math.atan(bulge);
+      const chord = Math.hypot(x2 - x1, y2 - y1);
+      const r = chord / (2 * Math.sin(theta / 2));
+      area += r * r * (theta - Math.sin(theta)) / 2;
+    }
+  }
+
+  return area;
+}
+
+
+// entries: computeSection's entries. axes: [[x1, y1, x2, y2]].
+// points: [{ name, x, y }]. textHeight in mm. `arcs: false` leaves every
+// outline as the straight pieces it is calculated from.
+function buildSectionDxf({ entries, axes = [], points = [], textHeight = 5, arcs = true }) {
+
+  const lines = [];
+  const add = (code, value) => { lines.push(code, value); };
+  const mm = v => (Math.round(v * 1e4) / 1e4).toFixed(4);
+  // Layer names and text: plain ASCII, nothing a DXF reader could trip on
+  const plain = text => String(text).replace(/×/g, 'x').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\x20-\x7e]/g, '?').replace(/\s+/g, ' ').trim();
+
+  add(0, 'SECTION');
+  add(2, 'HEADER');
+  add(9, '$ACADVER');
+  add(1, 'AC1009');
+  add(9, '$INSUNITS');     // 4 = millimetres (read by newer programs, ignored by old ones)
+  add(70, 4);
+  add(0, 'ENDSEC');
+
+  add(0, 'SECTION');
+  add(2, 'TABLES');
+
+  add(0, 'TABLE');
+  add(2, 'LTYPE');
+  add(70, 3);
+
+  add(0, 'LTYPE');
+  add(2, 'CONTINUOUS');
+  add(70, 0);
+  add(3, 'Solid line');
+  add(72, 65);
+  add(73, 0);
+  add(40, '0.0');
+
+  add(0, 'LTYPE');
+  add(2, 'CENTER');
+  add(70, 0);
+  add(3, 'Center ____ _ ____ _ ____ _ ____');
+  add(72, 65);
+  add(73, 4);
+  add(40, '50.8');
+  add(49, '31.75');
+  add(49, '-6.35');
+  add(49, '6.35');
+  add(49, '-6.35');
+
+  add(0, 'LTYPE');
+  add(2, 'DASHED');
+  add(70, 0);
+  add(3, 'Dashed __ __ __ __ __ __');
+  add(72, 65);
+  add(73, 2);
+  add(40, '9.0');
+  add(49, '6.0');
+  add(49, '-3.0');
+
+  add(0, 'ENDTAB');
+
+  // name, colour (7 white/black, 1 red, 5 blue, 3 green), line type
+  const layers = [
+    ['OUTLINE',     7, 'CONTINUOUS'],
+    ['VOIDS',       5, 'DASHED'],
+    ['CENTRELINES', 1, 'CENTER'],
+    ['POINTS',      3, 'CONTINUOUS'],
+  ];
+
+  add(0, 'TABLE');
+  add(2, 'LAYER');
+  add(70, layers.length);
+
+  for (const [name, colour, ltype] of layers) {
+    add(0, 'LAYER');
+    add(2, name);
+    add(70, 0);
+    add(62, colour);
+    add(6, ltype);
+  }
+
+  add(0, 'ENDTAB');
+  add(0, 'ENDSEC');
+
+  add(0, 'SECTION');
+  add(2, 'ENTITIES');
+
+  const polyline = (path, layer) => {
+    add(0, 'POLYLINE');
+    add(8, layer);
+    add(66, 1);
+    add(70, 1);                      // 1 = closed
+    for (const [x, y, bulge] of path) {
+      add(0, 'VERTEX');
+      add(8, layer);
+      add(10, mm(x));
+      add(20, mm(y));
+      if (bulge) add(42, bulge.toFixed(8));
+    }
+    add(0, 'SEQEND');
+    add(8, layer);
+  };
+
+  for (const e of entries) {
+    if (!e.ok) continue;
+    const layer = e.part.void ? 'VOIDS' : 'OUTLINE';
+    // Coordinates typed in by hand are left exactly as typed, and an
+    // ellipse has no arcs in it: both stay as their straight pieces
+    const fit = arcs && e.part.shape !== 'polygon' && e.part.shape !== 'ellipse';
+    for (const ring of [e.geom.outer, ...e.geom.holes]) {
+      polyline(fit ? ringToArcPath(ring) : ring.map(([x, y]) => [x, y, 0]), layer);
+    }
+  }
+
+  for (const [x1, y1, x2, y2] of axes) {
+    add(0, 'LINE');
+    add(8, 'CENTRELINES');
+    add(10, mm(x1));
+    add(20, mm(y1));
+    add(11, mm(x2));
+    add(21, mm(y2));
+  }
+
+  for (const pt of points) {
+    add(0, 'POINT');
+    add(8, 'POINTS');
+    add(10, mm(pt.x));
+    add(20, mm(pt.y));
+    const name = plain(pt.name || '');
+    if (name) {
+      add(0, 'TEXT');
+      add(8, 'POINTS');
+      add(10, mm(pt.x + textHeight * 0.4));
+      add(20, mm(pt.y + textHeight * 0.4));
+      add(40, mm(textHeight));
+      add(1, name);
+    }
+  }
+
+  add(0, 'ENDSEC');
+  add(0, 'EOF');
+
+  return lines.join('\r\n') + '\r\n';
+}
+
+
 /* ===== CALC: end ===== */
 
 
@@ -6438,6 +6729,7 @@ function renderMain() {
                 Object.entries(MESH_DENSITIES).map(([key, d]) => '<option value="' + key + '">' + d.label + '</option>').join('') +
               '</select>' +
               '<button class="btn sm" id="fitBtn" title="Fit the section to the view">Fit</button>' +
+              '<button class="btn sm" id="dxfBtn" title="Save the section as a DXF drawing: full size in mm, fillets and circles as true arcs">DXF</button>' +
             '</span>' +
           '</h3>' +
           '<div class="draw-wrap" id="drawWrap">' +
@@ -8110,6 +8402,8 @@ function wireMain() {
 
   wireDrawing();
 
+  $('#dxfBtn').addEventListener('click', saveSectionDxf);
+
   $('#fitBtn').addEventListener('click', () => {
     view.auto = true;
     drawSection();
@@ -9121,7 +9415,7 @@ function downloadJson(payload, fileName) {
 // A name that is safe as a file name everywhere: plain ASCII (some
 // browsers drop the whole name otherwise), so "×" becomes "x" and
 // accents are taken off, and nothing Windows, macOS or Linux objects to.
-function fileNameFor(name, kind) {
+function fileNameFor(name, kind, ext = kind + '.json') {
 
   const base = String(name)
     .replace(/×/g, 'x')
@@ -9129,7 +9423,7 @@ function fileNameFor(name, kind) {
     .replace(/[^\x20-\x7e]+|[\\/:*?"<>|]+/g, '-')
     .replace(/\s+/g, ' ').trim().replace(/^\.+|\.+$/g, '');
 
-  return (base || kind) + '.' + kind + '.json';
+  return (base || kind) + '.' + ext;
 }
 
 
@@ -9183,6 +9477,48 @@ function saveProjectFile(id) {
   }, fileNameFor(project.name, 'project'));
 
   toast('Saved "' + project.name + '" and its ' + docs.length + ' section' + (docs.length === 1 ? '' : 's') + ' to a file.');
+}
+
+
+// The open section as a DXF drawing (see buildSectionDxf).
+function saveSectionDxf() {
+
+  const r = state.results;
+  const doc = state.docId && state.docs.get(state.docId);
+
+  if (!doc || !r || !r.entries.some(e => e.ok)) {
+    toast('There is nothing to draw yet.', 'warn');
+    return;
+  }
+
+  // x-x and y-y through the centroid, running 10 mm past the section
+  const axes = [];
+  const size = r.bbox ? Math.max(r.bbox.xmax - r.bbox.xmin, r.bbox.ymax - r.bbox.ymin) : 0;
+
+  if (r.bbox && Number.isFinite(r.xc) && Number.isFinite(r.yc)) {
+    const past = 10;
+    axes.push([r.bbox.xmin - past, r.yc, r.bbox.xmax + past, r.yc]);
+    axes.push([r.xc, r.bbox.ymin - past, r.xc, r.bbox.ymax + past]);
+  }
+
+  const text = buildSectionDxf({
+    entries: r.entries,
+    axes,
+    points: state.data.points,
+    textHeight: Math.max(2.5, Math.round(size / 60 * 2) / 2),
+  });
+
+  const link = document.createElement('a');
+
+  link.href = URL.createObjectURL(new Blob([text], { type: 'application/dxf' }));
+  link.download = fileNameFor(doc.name, 'section', 'dxf');
+  link.click();
+
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+
+  const left = r.entries.filter(e => !e.ok).length;
+
+  toast('Saved "' + doc.name + '" as a DXF.' + (left ? ' ' + left + ' part' + (left === 1 ? '' : 's') + ' with an error ' + (left === 1 ? 'was' : 'were') + ' left out.' : ''), left ? 'warn' : '');
 }
 
 
