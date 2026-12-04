@@ -33,11 +33,41 @@ comment markers.
    A tool with a project canvas adds the "Work Tools canvas" `<script>` after
    that. It is not in this file: copy it whole from `calc_pad.html`,
    `markdown_editor.html` or `todo_list.html`, which carry the same bytes.
+5. Add the tool to "Tools in the suite" below.
 
 Projects with a build step can lift the shared blocks out into their own
 .js and .css files. Keep the script in the <head> (so the page draws in the
 right theme straight away) and load the skin AFTER the tool's own CSS so it
 wins ties, as here.
+
+
+## Tools in the suite
+
+One file each, in the folder above this one.
+
+| File | Tool |
+|---|---|
+| `box_culvert.html` | Box Culvert Drafter |
+| `bridge_combinations.html` | Bridge Combinations |
+| `calc_pad.html` | Calc pad |
+| `deck_influence.html` | Deck Influence |
+| `dxf_viewer.html` | DXF Viewer |
+| `fee_calculator.html` | Fee Calculator |
+| `gantt_chart.html` | Gantt Chart |
+| `historic_sections.html` | Historic Steel Sections |
+| `holiday_tracker.html` | Staff Holiday Tracker |
+| `markdown_editor.html` | Markdown |
+| `os-map-viewer.html` | OS Map Viewer |
+| `parametric-cad-bench.html` | Parametric CAD Bench |
+| `pdf-combiner.html` | PDF Combiner |
+| `photo_editor.html` | Photo Editor |
+| `pointcloud_viewer.html` | Point Cloud Viewer |
+| `project-outliner.html` | Project Outliner |
+| `projects.html` | Projects (the shared job list) |
+| `rpn_calculator.html` | RPN Calculator |
+| `section_properties.html` | Section Properties |
+| `todo_list.html` | Todo (`todo_canvas.html` only opens it) |
+| `topo_sections.html` | Topo Sections |
 
 
 ## How the themes work
