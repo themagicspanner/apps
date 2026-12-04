@@ -2724,11 +2724,11 @@ select.cell {
 <!-- For Restore… in the settings menu -->
 <input type="file" id="restoreFile" accept=".json,application/json" hidden>
 
-<!-- For Open… in the sidebar: section and project files -->
-<input type="file" id="openFile" accept=".json,application/json" multiple hidden>
+<!-- For Open… in the sidebar: section and project files, and DXF drawings -->
+<input type="file" id="openFile" accept=".json,application/json,.dxf" multiple hidden>
 
 <!-- Shown while a file is dragged over the window -->
-<div class="drop-hint" id="dropHint" hidden><div>Drop to open: section and project files are added as copies</div></div>
+<div class="drop-hint" id="dropHint" hidden><div>Drop to open: section and project files are added as copies, a DXF drawing becomes a new section</div></div>
 
 
 <div class="toasts" id="toasts"></div>
@@ -2884,7 +2884,7 @@ select.cell {
    ========================================================================== */
 
 
-const APP_VERSION = 13;
+const APP_VERSION = 14;
 
 const KEY = 'secprops';
 
@@ -5617,6 +5617,313 @@ function buildSectionDxf({ entries, axes = [], points = [], textHeight = 5, arcs
 }
 
 
+/* ----- Reading a DXF: closed outlines become polygon parts ----- */
+
+const DXF_UNITS = {
+  1: ['inches', 25.4], 2: ['feet', 304.8], 4: ['millimetres', 1],
+  5: ['centimetres', 10], 6: ['metres', 1000],
+};
+
+
+// Reads the outlines out of a DXF drawing.
+//   { parts: [{ void, layer, outer, holes }], points: [{ name, x, y }],
+//     unit, unitKnown, open, skipped: { SPLINE: 2, … } }   or   { error }
+// Lines, arcs, circles, ellipses and polylines are read. Pieces that meet
+// end to end are joined into outlines; anything left open is counted in
+// `open` and left out. An outline inside another is a hole in it, and an
+// outline on a layer with "void" in its name is a void.
+function parseSectionDxf(text) {
+
+  text = String(text || '').replace(/^﻿/, '').replace(/\s+$/, '');
+
+  if (text.startsWith('AutoCAD Binary DXF')) return { error: 'is a binary DXF. Save it as a text (ASCII) DXF and open that' };
+
+  const raw = text.split(/\r\n|\r|\n/);
+  const pairs = [];
+
+  for (let i = 0; i + 1 < raw.length; i += 2) {
+    const code = raw[i].trim();
+    if (!/^-?\d+$/.test(code)) return { error: 'is not a DXF drawing' };
+    pairs.push([Number(code), raw[i + 1].trim()]);
+  }
+
+  let from = pairs.findIndex((p, i) => p[0] === 2 && p[1].toUpperCase() === 'ENTITIES' && i > 0 && pairs[i - 1][0] === 0 && pairs[i - 1][1].toUpperCase() === 'SECTION');
+
+  if (from < 0) return { error: pairs.some(p => p[0] === 0 && p[1].toUpperCase() === 'SECTION') ? 'has no drawing in it' : 'is not a DXF drawing' };
+
+  // Units, if the file says
+  let unit = null;
+  const at = pairs.findIndex(p => p[0] === 9 && p[1].toUpperCase() === '$INSUNITS');
+  if (at >= 0 && pairs[at + 1] && pairs[at + 1][0] === 70) unit = DXF_UNITS[Number(pairs[at + 1][1])] || null;
+  const scale = unit ? unit[1] : 1;
+
+  // Split the ENTITIES section into entities
+  const entities = [];
+  for (let i = from + 1; i < pairs.length; i++) {
+    const [code, value] = pairs[i];
+    if (code === 0) {
+      const type = value.toUpperCase();
+      if (type === 'ENDSEC' || type === 'EOF') break;
+      entities.push({ type, codes: [] });
+    } else if (entities.length) {
+      entities[entities.length - 1].codes.push(pairs[i]);
+    }
+  }
+
+  const num = (e, code, fallback = 0) => {
+    const hit = e.codes.find(c => c[0] === code);
+    const v = hit ? Number(hit[1]) : NaN;
+    return Number.isFinite(v) ? v : fallback;
+  };
+  const str = (e, code, fallback = '') => { const hit = e.codes.find(c => c[0] === code); return hit ? hit[1] : fallback; };
+  const flipped = e => num(e, 230, 1) < 0;          // drawn on the back of the page
+  const deg = Math.PI / 180;
+
+  const stepsFor = sweep => {
+    const turn = Math.abs(sweep) / (2 * Math.PI);
+    const perTurn = Math.abs(sweep) >= Math.PI - 1e-9 ? CIRCLE_SEGMENTS : 4 * FILLET_SEGMENTS;
+    return Math.max(1, Math.ceil(turn * perTurn - 1e-9));
+  };
+
+  // Points along an arc, both ends included
+  const arcPoints = (cx, cy, r, a0, sweep) => {
+    const n = stepsFor(sweep);
+    return Array.from({ length: n + 1 }, (_, k) => [cx + r * Math.cos(a0 + sweep * k / n), cy + r * Math.sin(a0 + sweep * k / n)]);
+  };
+
+  // A polyline's vertices [{x, y, bulge}] as points, bulges turned to arcs
+  const polyPoints = (vertices, closed) => {
+    const pts = [];
+    const count = closed ? vertices.length : vertices.length - 1;
+    for (let i = 0; i < vertices.length; i++) {
+      const p = vertices[i];
+      pts.push([p.x, p.y]);
+      if (i >= count || !p.bulge) continue;
+      const q = vertices[(i + 1) % vertices.length];
+      const chord = Math.hypot(q.x - p.x, q.y - p.y);
+      if (chord < 1e-12) continue;
+      const theta = 4 * Math.atan(p.bulge);
+      const off = chord / 2 / Math.tan(theta / 2);
+      const cx = (p.x + q.x) / 2 - off * (q.y - p.y) / chord;
+      const cy = (p.y + q.y) / 2 + off * (q.x - p.x) / chord;
+      const arc = arcPoints(cx, cy, Math.hypot(p.x - cx, p.y - cy), Math.atan2(p.y - cy, p.x - cx), theta);
+      pts.push(...arc.slice(1, -1));
+    }
+    return pts;
+  };
+
+  const pieces = [];          // { pts, closed, layer }
+  const marks = [];           // POINT entities
+  const labels = [];          // TEXT entities
+  const skipped = {};
+  let polyline = null;
+
+  const addPiece = (e, pts, closed) => {
+    if (flipped(e)) pts = pts.map(([x, y]) => [-x, y]);
+    pieces.push({ pts: pts.map(([x, y]) => [x * scale, y * scale]), closed, layer: str(e, 8, '0') });
+  };
+
+  for (const e of entities) {
+
+    if (e.type === 'VERTEX') {
+      if (polyline) polyline.vertices.push({ x: num(e, 10), y: num(e, 20), bulge: num(e, 42) });
+      continue;
+    }
+
+    if (e.type === 'SEQEND') {
+      if (polyline && polyline.vertices.length > 1) addPiece(polyline.e, polyPoints(polyline.vertices, polyline.closed), polyline.closed);
+      polyline = null;
+      continue;
+    }
+
+    polyline = null;
+
+    if (num(e, 67) === 1) continue;                 // paper space: a drawing sheet, not the model
+
+    if (e.type === 'LINE') {
+      addPiece(e, [[num(e, 10), num(e, 20)], [num(e, 11), num(e, 21)]], false);
+
+    } else if (e.type === 'CIRCLE') {
+      addPiece(e, arcPoints(num(e, 10), num(e, 20), num(e, 40), 0, 2 * Math.PI).slice(0, -1), true);
+
+    } else if (e.type === 'ARC') {
+      const a0 = num(e, 50) * deg;
+      let sweep = (num(e, 51) * deg - a0) % (2 * Math.PI);
+      if (sweep <= 1e-12) sweep += 2 * Math.PI;
+      addPiece(e, arcPoints(num(e, 10), num(e, 20), num(e, 40), a0, sweep), false);
+
+    } else if (e.type === 'ELLIPSE') {
+      const cx = num(e, 10), cy = num(e, 20), mx = num(e, 11), my = num(e, 21), ratio = num(e, 40, 1);
+      const t0 = num(e, 41, 0);
+      let sweep = num(e, 42, 2 * Math.PI) - t0;
+      if (sweep <= 1e-12) sweep += 2 * Math.PI;
+      const whole = Math.abs(sweep - 2 * Math.PI) < 1e-9;
+      const n = Math.max(2, Math.ceil(sweep / (2 * Math.PI) * CIRCLE_SEGMENTS));
+      const pts = Array.from({ length: n + 1 }, (_, k) => {
+        const t = t0 + sweep * k / n;
+        return [cx + mx * Math.cos(t) - my * ratio * Math.sin(t), cy + my * Math.cos(t) + mx * ratio * Math.sin(t)];
+      });
+      pieces.push({ pts: (whole ? pts.slice(0, -1) : pts).map(([x, y]) => [x * scale, y * scale]), closed: whole, layer: str(e, 8, '0') });
+
+    } else if (e.type === 'LWPOLYLINE') {
+      const vertices = [];
+      for (const [code, value] of e.codes) {
+        if (code === 10) vertices.push({ x: Number(value) || 0, y: 0, bulge: 0 });
+        else if (code === 20 && vertices.length) vertices[vertices.length - 1].y = Number(value) || 0;
+        else if (code === 42 && vertices.length) vertices[vertices.length - 1].bulge = Number(value) || 0;
+      }
+      const closed = (num(e, 70) & 1) === 1;
+      if (vertices.length > 1) addPiece(e, polyPoints(vertices, closed), closed);
+
+    } else if (e.type === 'POLYLINE') {
+      const flags = num(e, 70);
+      if (flags & (8 | 16 | 64)) skipped['3D POLYLINE'] = (skipped['3D POLYLINE'] || 0) + 1;
+      else polyline = { e, vertices: [], closed: (flags & 1) === 1 };
+
+    } else if (e.type === 'POINT') {
+      marks.push({ x: num(e, 10) * scale, y: num(e, 20) * scale });
+
+    } else if (e.type === 'TEXT') {
+      labels.push({ x: num(e, 10) * scale, y: num(e, 20) * scale, h: num(e, 40, 1) * scale, text: str(e, 1) });
+
+    } else {
+      skipped[e.type] = (skipped[e.type] || 0) + 1;
+    }
+  }
+
+  // ----- Join the open pieces end to end -----
+
+  const all = pieces.flatMap(p => p.pts);
+  if (!all.length) return { error: 'has no outlines in it' };
+
+  const box = bboxOf([all]);
+  const size = Math.max(box.xmax - box.xmin, box.ymax - box.ymin) || 1;
+  const tol = Math.max(1e-6, size * 1e-5);
+  const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+  const loops = pieces.filter(p => p.closed).map(p => ({ ring: p.pts, layer: p.layer }));
+  const loose = pieces.filter(p => !p.closed);
+  const used = loose.map(() => false);
+  let open = 0;
+
+  for (let i = 0; i < loose.length; i++) {
+
+    if (used[i]) continue;
+    used[i] = true;
+
+    const chain = loose[i].pts.slice();
+    let count = 1;
+
+    for (;;) {
+
+      const end = chain[chain.length - 1];
+
+      if (chain.length > 2 && gap(chain[0], end) <= tol) {
+        chain.pop();
+        loops.push({ ring: chain, layer: loose[i].layer });
+        break;
+      }
+
+      let best = -1, bestGap = tol, reverse = false;
+
+      for (let j = 0; j < loose.length; j++) {
+        if (used[j]) continue;
+        const pts = loose[j].pts;
+        const d1 = gap(end, pts[0]);
+        const d2 = gap(end, pts[pts.length - 1]);
+        if (d1 <= bestGap) { best = j; bestGap = d1; reverse = false; }
+        if (d2 < bestGap)  { best = j; bestGap = d2; reverse = true; }
+      }
+
+      if (best < 0) { open += count; break; }
+
+      used[best] = true;
+      count++;
+      const next = reverse ? loose[best].pts.slice().reverse() : loose[best].pts;
+      chain.push(...next.slice(1));
+    }
+  }
+
+  // ----- Tidy the outlines, drop repeats, and work out what is inside what -----
+
+  let rings = [];
+
+  for (const loop of loops) {
+    const ring = cleanRing(loop.ring, tol / 10);
+    if (ring.length < 3) continue;
+    const area = Math.abs(signedArea(ring));
+    if (area < tol * tol) continue;
+    const bb = bboxOf([ring]);
+    const same = rings.some(r => Math.abs(r.area - area) <= 1e-9 * area &&
+      Math.abs(r.bb.xmin - bb.xmin) + Math.abs(r.bb.ymin - bb.ymin) + Math.abs(r.bb.xmax - bb.xmax) + Math.abs(r.bb.ymax - bb.ymax) <= tol);
+    if (same) continue;
+    rings.push({ ring, area, bb, layer: loop.layer, void: /void/i.test(loop.layer) });
+  }
+
+  if (!rings.length) return { error: 'has no closed outlines in it' };
+
+  rings.sort((a, b) => b.area - a.area);
+
+  const inside = (a, b) => {            // is a inside b?
+    if (a.area >= b.area * (1 - 1e-9)) return false;
+    if (a.bb.xmin < b.bb.xmin - tol || a.bb.xmax > b.bb.xmax + tol || a.bb.ymin < b.bb.ymin - tol || a.bb.ymax > b.bb.ymax + tol) return false;
+    const step = Math.max(1, Math.floor(a.ring.length / 48));
+    for (let i = 0; i < a.ring.length; i += step) {
+      const [x, y] = a.ring[i];
+      if (!pointInRing(x, y, b.ring) && distToRing(x, y, b.ring) > tol) return false;
+    }
+    return true;
+  };
+
+  const solids = rings.filter(r => !r.void);
+
+  solids.forEach((r, i) => {
+    // sorted largest first, so the nearest one before it that holds it is its parent
+    r.parent = null;
+    for (let j = i - 1; j >= 0; j--) {
+      if (inside(r, solids[j])) { r.parent = solids[j]; break; }
+    }
+    r.depth = r.parent ? r.parent.depth + 1 : 0;
+  });
+
+  const parts = [];
+
+  for (const r of rings) {
+    if (r.void) parts.push({ void: true, layer: r.layer, outer: r.ring, holes: [] });
+    else if (r.depth % 2 === 0) {
+      r.part = { void: false, layer: r.layer, outer: r.ring, holes: [] };
+      parts.push(r.part);
+    }
+  }
+
+  for (const r of solids) if (r.depth % 2 === 1) r.parent.part.holes.push(r.ring);
+
+  // ----- Marked points, named by the nearest text -----
+
+  const points = marks.slice(0, 200).map((m, i) => {
+    let name = '';
+    let near = Infinity;
+    for (const t of labels) {
+      const d = Math.hypot(t.x - m.x, t.y - m.y);
+      if (d < near && d <= 3 * t.h) { near = d; name = t.text; }
+    }
+    return { name: name || 'P' + (i + 1), x: m.x, y: m.y };
+  });
+
+  return { parts, points, unit: unit ? unit[0] : 'millimetres', unitKnown: !!unit, open, skipped };
+}
+
+
+// A ring as the text of a polygon part
+function polygonTextFor(outer, holes, heading) {
+
+  const n = v => String(Math.round(v * 1e4) / 1e4);
+  const block = ring => ring.map(([x, y]) => n(x) + ', ' + n(y)).join('\n');
+
+  return (heading ? '# ' + heading + '\n' : '') + block(outer) + '\n' + holes.map(h => '\nhole\n' + block(h) + '\n').join('');
+}
+
+
 /* ===== CALC: end ===== */
 
 
@@ -6470,7 +6777,7 @@ function renderSidebar() {
     head.innerHTML =
       '<button class="mini-btn" data-act="back" title="All projects" aria-label="All projects">' + ICON.back + '</button>' +
       '<span class="title" title="' + esc(project.name) + '">' + esc(project.name) + '</span>' +
-      '<button class="btn sm" data-act="open-file" title="Open a section or project file. It is added as a copy: nothing here is replaced.">Open…</button>' +
+      '<button class="btn sm" data-act="open-file" title="Open a section or project file, or a DXF drawing of a section. It is added as a new copy: nothing here is replaced.">Open…</button>' +
       '<button class="btn sm" data-act="new-doc">New</button>';
 
     const docs = [...state.docs.values()]
@@ -6490,7 +6797,7 @@ function renderSidebar() {
 
   head.innerHTML =
     '<span class="title">Projects</span>' +
-    '<button class="btn sm" data-act="open-file" title="Open a section or project file. It is added as a copy: nothing here is replaced.">Open…</button>' +
+    '<button class="btn sm" data-act="open-file" title="Open a section or project file, or a DXF drawing of a section. It is added as a new copy: nothing here is replaced.">Open…</button>' +
     '<button class="btn sm" data-act="new-project">New</button>';
 
   const projects = [...state.projects.values()]
@@ -9644,10 +9951,62 @@ function projectForLooseSections() {
 }
 
 
+// Turns a DXF drawing into a section: one polygon part per outline.
+// Returns { entry, notes: [text] } or { error }.
+function sectionFromDxf(text, fileName) {
+
+  const found = parseSectionDxf(text);
+
+  if (found.error) return found;
+
+  const data = newSectionData();
+  let solids = 0;
+  let voids = 0;
+
+  for (const p of found.parts) {
+    data.parts.push({
+      id: uid(),
+      name: p.void ? 'Void ' + (++voids) : 'Outline ' + (++solids),
+      shape: 'polygon',
+      params: { text: polygonTextFor(p.outer, p.holes, 'from ' + fileName + (p.layer && p.layer !== '0' ? ', layer ' + p.layer : '')) },
+      material: data.refMaterial,
+      void: p.void,
+      x: 0, y: 0, rot: 0, anchor: 'origin', mirror: false,
+    });
+  }
+
+  for (const p of found.points) {
+    data.points.push({ id: uid(), name: p.name, x: Math.round(p.x * 1e4) / 1e4, y: Math.round(p.y * 1e4) / 1e4 });
+  }
+
+  const count = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+  const holes = found.parts.reduce((n, p) => n + p.holes.length, 0);
+  const notes = [];
+
+  notes.push('"' + fileName + '": ' + [
+    count(solids, 'outline'),
+    holes ? count(holes, 'hole') : '',
+    voids ? count(voids, 'void') : '',
+    found.points.length ? count(found.points.length, 'point') : '',
+  ].filter(Boolean).join(', ') + ', read in ' + found.unit +
+    (found.unitKnown ? '.' : ' (the drawing does not say its units).'));
+
+  const left = [];
+  if (found.open) left.push(found.open + (found.open === 1 ? ' line or arc' : ' lines or arcs') + ' not part of a closed outline');
+  for (const [type, n] of Object.entries(found.skipped)) {
+    if (!['MTEXT', 'DIMENSION', 'HATCH', 'VIEWPORT', 'ATTDEF', 'LEADER'].includes(type)) left.push(n + ' × ' + type);
+  }
+  if (left.length) notes.push('Left out of "' + fileName + '": ' + left.join(', ') + '.');
+
+  return { entry: { name: fileName.replace(/\.dxf$/i, ''), data }, notes };
+}
+
+
 async function openFiles(files) {
 
   const problems = [];
   const unknown = [];
+  const dxfNotes = [];
   let newer = 0;
   let lastDoc = null;
   let lastProject = null;
@@ -9662,10 +10021,21 @@ async function openFiles(files) {
 
     let found;
 
-    try {
-      found = readFilePayload(JSON.parse(await file.text()));
-    } catch (err) {
-      found = { error: 'is not valid JSON' };
+    if (/\.dwg$/i.test(file.name)) {
+      found = { error: 'is a DWG, which this cannot read. Save it as a DXF from the CAD program and open that' };
+    } else if (/\.dxf$/i.test(file.name)) {
+      const drawing = sectionFromDxf(await file.text(), file.name);
+      if (drawing.error) found = drawing;
+      else {
+        found = { projects: [], loose: [drawing.entry], newer: 0 };
+        dxfNotes.push(...drawing.notes);
+      }
+    } else {
+      try {
+        found = readFilePayload(JSON.parse(await file.text()));
+      } catch (err) {
+        found = { error: 'is not valid JSON' };
+      }
     }
 
     if (found.error) {
@@ -9716,6 +10086,8 @@ async function openFiles(files) {
       looseCount ? count(looseCount, 'section') + (looseCount === 1 ? ': "' + lastDoc.name + '"' : '') : '',
     ].filter(Boolean).join(', and ') + '.');
   }
+
+  dxfNotes.forEach(note => toast(note, note.startsWith('Left out') || note.includes('does not say') ? 'warn' : ''));
 
   if (newer) {
     toast('That file was saved by a newer version of this tool (v' + newer + '). Some of it may not be understood.', 'warn');
