@@ -1825,7 +1825,7 @@ html, body { height: 100%; }
 <script>
 'use strict';
 
-const APP_VERSION = 3;
+const APP_VERSION = 4;
 
 document.getElementById('appVer').textContent = 'v' + APP_VERSION;
 
@@ -1898,7 +1898,11 @@ const SP={};for(const[k,[t,sp,len]]of Object.entries(LTM)){CR[k]=t;LEN[k]=len;SP
 /* NR/GN/CIV/025 Issue 3, Figure 4.1: 20 units of Type RA1 loading (RA10), static. Axle loads in kN,
    spacings in m; the 65 kN/m starts 1.524 m behind the last axle. "Short lengths" is the 2 x 250 kN alternative. */
 const RAIL={'RA1 train, 20 units':[[200,200,200,200,150,150,150,150,200,200,200,200,150,150,150,150],[1.524,1.524,1.524,2.743,1.829,1.829,1.829,3.962,1.524,1.524,1.524,2.743,1.829,1.829,1.829],{q:65,gap:1.524}],
-'RA1 short lengths, 20 units':[[250,250],[1.829],null]};
+'RA1 short lengths, 20 units':[[250,250],[1.829],null],
+/* Figure 4.2: the Assessment Load Wagon, one wagon. Two bogies of 2 x 250 kN; 11.596 m over the ends (1.464 m beyond each outer axle). */
+'Assessment Load Wagon, single':[[250,250,250,250],[1.829,5.010,1.829],null]};
+const RA1=Object.keys(RAIL).filter(k=>k.startsWith('RA1'));
+LEN['Assessment Load Wagon, single']=11.596;
 const UDL={};
 for(const[k,[t,sp,u]]of Object.entries(RAIL)){CR[k]=t;SP[k]=sp;UDL[k]=u}
 const presetAxles=(k,fb)=>CR[k].map((t,i)=>({t,s:SP[k]?(SP[k][i]??0):fb}));
@@ -2176,13 +2180,13 @@ const SN=j=>String.fromCharCode(65+j);
 const spanName=k=>`span ${k+1} (${SN(k)}–${SN(k+1)})`;
 let R=null;
 
-$('crane').innerHTML='<optgroup label="Worst case of several">'+Object.entries(ALL).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')+'</optgroup><optgroup label="Liebherr LTM — loads and spacings">'+Object.keys(LTM).map(k=>`<option value="${k}">${k}</option>`).join('')+'</optgroup><optgroup label="Rail — NR/GN/CIV/025 Type RA1">'+Object.keys(RAIL).map(k=>`<option value="${k}">${k}</option>`).join('')+'</optgroup><option value="custom">Custom</option>';
+$('crane').innerHTML='<optgroup label="Worst case of several">'+Object.entries(ALL).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')+'</optgroup><optgroup label="Liebherr LTM — loads and spacings">'+Object.keys(LTM).map(k=>`<option value="${k}">${k}</option>`).join('')+'</optgroup><optgroup label="Rail — NR/GN/CIV/025">'+Object.keys(RAIL).map(k=>`<option value="${k}">${k}</option>`).join('')+'</optgroup><option value="custom">Custom</option>';
 for(const id of ['w','f','g'])$(id).value=st[id];
 $('sall').value=st.sall;
 
 function vehicles(){
   const fb=st.sall>0?st.sall:1.65;
-  if(isAll())return Object.keys(st.crane==='ALL_RA1'?RAIL:LTM).map(k=>({name:k,axles:presetAxles(k,fb),unit:presetUnit(k),udl:presetUdl(k)}));
+  if(isAll())return (st.crane==='ALL_RA1'?RA1:Object.keys(LTM)).map(k=>({name:k,axles:presetAxles(k,fb),unit:presetUnit(k),udl:presetUdl(k)}));
   return [{name:st.crane==='custom'?'Custom':st.crane,axles:st.axles,unit:st.unit,udl:st.udl}];
 }
 function renderSpans(){
@@ -2197,7 +2201,7 @@ function renderAxles(){
   const n=st.axles.length,all=isAll();
   $('axwrap').hidden=all;$('add').hidden=all;$('udlrow').hidden=all;
   $('axunit').textContent=st.unit;$('uq').value=st.udl.q||0;$('ugap').value=st.udl.gap||0;
-  $('vnote').textContent=st.crane==='ALL_RA1'||RAIL[st.crane]||st.unit==='kN'?'Type RA1 loading is from NR/GN/CIV/025 Issue 3, Figure 4.1: 20 units (RA10), static. For another number of units set the vehicle factor to units ÷ 20, times any dynamic factor. The train is never split; its uniform load follows the last axle and runs for whatever length is worst.':'Presets use the axle loads and centre-to-centre spacings from the Liebherr LTM spec table. Edit any value to make a custom vehicle. Axle 1 is the cab end.';
+  $('vnote').textContent=st.crane.startsWith('Assessment')?'The Assessment Load Wagon is from NR/GN/CIV/025 Issue 3, Figure 4.2, applied here as one wagon; static, in kN. Put any dynamic factor in the vehicle factor (the standard bases it on the lesser of 60 mph and the permissible speed).':st.crane==='ALL_RA1'||RAIL[st.crane]||st.unit==='kN'?'Type RA1 loading is from NR/GN/CIV/025 Issue 3, Figure 4.1: 20 units (RA10), static. For another number of units set the vehicle factor to units ÷ 20, times any dynamic factor. The train is never split; its uniform load follows the last axle and runs for whatever length is worst.':'Presets use the axle loads and centre-to-centre spacings from the Liebherr LTM spec table. Edit any value to make a custom vehicle. Axle 1 is the cab end.';
   $('axb').innerHTML=st.axles.map((a,i)=>`<tr><td>${i+1}</td><td><div class="inp"><input type="number" step="0.01" min="0" data-i="${i}" data-k="t" value="${a.t}" aria-label="Axle ${i+1} load"></div></td><td class="num">${i<n-1?`<div class="inp"><input type="number" step="0.01" min="0" data-i="${i}" data-k="s" value="${a.s}" aria-label="Spacing axle ${i+1} to ${i+2}"></div>`:'<span class="muted">—</span>'}</td><td><button class="row-btn" type="button" data-del="${i}" aria-label="Remove axle ${i+1}" title="Remove axle ${i+1}" ${n<2?'disabled':''}>${X16}</button></td></tr>`).join('');
   $('crane').value=st.crane;
 }
