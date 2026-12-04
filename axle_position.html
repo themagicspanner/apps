@@ -1145,7 +1145,7 @@ kbd {
 
    AXLE POSITION — rules specific to this tool
 
-   One or more spans, continuous or simply supported.
+   One span, or several continuous over their supports.
    Inputs in a left column, the diagram and results in a right column;
    each column scrolls on its own on a wide screen. The diagram's colours
    are the --ax-* variables on .fig, so GitHub dark is one block of
@@ -1705,10 +1705,6 @@ html, body { height: 100%; }
               </div>
               <div class="row ax-add">
                 <button class="btn sm" id="addspan" type="button">Add span</button>
-                <div class="seg" id="contSeg" role="group" aria-label="Spans are" hidden>
-                  <button type="button" data-cont="1" aria-pressed="true">Continuous</button>
-                  <button type="button" data-cont="0" aria-pressed="false">Simply supported</button>
-                </div>
               </div>
               <div class="fields three">
                 <div class="field">
@@ -1825,7 +1821,7 @@ html, body { height: 100%; }
 <script>
 'use strict';
 
-const APP_VERSION = 4;
+const APP_VERSION = 5;
 
 document.getElementById('appVer').textContent = 'v' + APP_VERSION;
 
@@ -1910,9 +1906,8 @@ const presetUdl=k=>UDL[k]?Object.assign({},UDL[k]):{q:0,gap:0};
 const presetUnit=k=>RAIL[k]?'kN':'t';
 
 /*ENGINE
-  A beam of one or more spans on unyielding supports, constant EI. Continuous over the
-  supports (support moments from the three-moment equations) or a row of simply supported
-  spans (support moments zero). Sagging moment positive, shear positive up on the left.
+  A beam of one span, or of several continuous over unyielding supports with constant EI
+  (support moments from the three-moment equations). Sagging moment positive, shear positive up on the left.
   A train is its axles and, optionally, a uniform load that follows the last axle after a
   gap and runs for whatever length is worst for the effect in hand (never split). */
 const ON=(x,L)=>x>=-1e-9&&x<=L+1e-9;
@@ -2163,7 +2158,7 @@ const setStatus=t=>{$('statusLeft').textContent=t};
 const KEY='axlepos.v2',MAXSPANS=8;
 const ALL={'ALL_LTM':'All LTM cranes — worst case','ALL_RA1':'Type RA1 — worse of train and short lengths'};
 const X16='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
-let st={unit:'t',udl:{q:0,gap:0},crane:'LTM 1100',L:20,spans:null,cont:true,w:0,f:1,g:9.81,sall:1.65,axles:presetAxles('LTM 1100',1.65),mode:'m',ms:0,mdir:1,mveh:0};
+let st={unit:'t',udl:{q:0,gap:0},crane:'LTM 1100',L:20,spans:null,w:0,f:1,g:9.81,sall:1.65,axles:presetAxles('LTM 1100',1.65),mode:'m',ms:0,mdir:1,mveh:0};
 try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&Array.isArray(j.axles)&&j.axles.length)st=Object.assign(st,j)}catch(e){}
 if(!CR[st.crane]&&!ALL[st.crane]&&st.crane!=='custom'){st.crane='LTM 1100';st.axles=presetAxles('LTM 1100',1.65)}
 if(!Array.isArray(st.spans)||!st.spans.length)st.spans=[st.L>0?st.L:20];   // from before there were several spans
@@ -2193,9 +2188,7 @@ function renderSpans(){
   const n=st.spans.length;
   $('spb').innerHTML=st.spans.map((l,k)=>`<tr><td>${k+1} <span class="muted">${SN(k)}–${SN(k+1)}</span></td><td><div class="inp"><input type="number" step="0.1" min="0.1" data-sp="${k}" value="${Number.isFinite(l)?l:''}" aria-label="Length of span ${k+1}"></div></td><td><button class="row-btn" type="button" data-delsp="${k}" aria-label="Remove span ${k+1}" title="Remove span ${k+1}" ${n<2?'disabled':''}>${X16}</button></td></tr>`).join('');
   $('addspan').disabled=n>=MAXSPANS;
-  $('contSeg').hidden=n<2;
-  $('contSeg').querySelectorAll('button').forEach(b=>{const on=(b.dataset.cont==='1')===(st.cont!==false);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false')});
-  $('spnote').textContent=n<2?'A moving axle train on a simply supported span.':st.cont!==false?'Continuous over the supports: constant EI, supports that do not settle.':'Each span simply supported; a pier carries the reactions of both its spans.';
+  $('spnote').textContent=n<2?'A moving axle train on a simply supported span.':'Continuous over the supports: constant EI, supports that do not settle.';
 }
 function renderAxles(){
   const n=st.axles.length,all=isAll();
@@ -2215,7 +2208,7 @@ function update(){
   save();wbNote();
   const w=Math.max(0,st.w||0);
   if(!st.spans.every(l=>l>0)||!st.axles.length){R=null;$('res').innerHTML='<section class="card"><div class="card-body flag">Enter a length greater than zero for every span.</div></section>';setStatus('No span');$('fig').innerHTML='';$('env').innerHTML='';$('rank').hidden=true;return}
-  const B=makeBeam(st.spans.map(Number),st.cont!==false);
+  const B=makeBeam(st.spans.map(Number),true);
   const runs=vehicles().map(v=>Object.assign(analyse(v.axles.map(x=>(+x.t||0)*kN(v)),v.axles.map(x=>x.s),B,w,v.udl&&v.udl.q>0?{q:v.udl.q*st.f,gap:v.udl.gap}:null),{name:v.name,axles:v.axles,unit:v.unit,udl:v.udl}));
   const best=f=>{let b=0;runs.forEach((r,i)=>{if(f(r)>f(runs[b])+1e-6)b=i});return b};
   const mi=best(r=>r.sag.M),vi=best(r=>r.shr.V),ri=best(r=>r.rea.R),hi=B.cont?best(r=>r.hog.M):-1;
@@ -2226,7 +2219,7 @@ function update(){
   R={B,runs,mi,vi,ri,hi,env};
   $('mveh').innerHTML=runs.map((r,i)=>`<option value="${i}">${r.name}</option>`).join('');
   const tt=st.axles.reduce((s,a)=>s+(+a.t||0),0);
-  setStatus((isAll()?`${runs.length} ${st.crane==='ALL_RA1'?'loadings':'vehicles'} compared`:`${runs[0].name} · ${st.axles.length} axle${st.axles.length===1?'':'s'} · ${wt(st,tt)}`)+(B.n>1?` · ${B.n} spans${B.cont?', continuous':''}, ${fx(B.Lt,2)} m`:` · span ${fx(B.Lt,2)} m`));
+  setStatus((isAll()?`${runs.length} ${st.crane==='ALL_RA1'?'loadings':'vehicles'} compared`:`${runs[0].name} · ${st.axles.length} axle${st.axles.length===1?'':'s'} · ${wt(st,tt)}`)+(B.n>1?` · ${B.n} continuous spans, ${fx(B.Lt,2)} m`:` · span ${fx(B.Lt,2)} m`));
   refresh();renderEnv();renderRank();
 }
 function cur(){return st.mode==='man'?R.runs[Math.min(st.mveh,R.runs.length-1)]:R.runs[R[IDX[st.mode]]]}
@@ -2318,7 +2311,6 @@ function draw(){
   if(govJ>=0&&multi)o+=`<line x1="${ff(X(XS[govJ]))}" x2="${ff(X(XS[govJ]))}" y1="${ff(beamY+48)}" y2="${ff(H-6)}" stroke="var(--ax-hot)" stroke-dasharray="3 4" opacity=".55"/>`;
   // beam + supports
   o+=`<rect x="${ff(X(0))}" y="${ff(beamY)}" width="${ff(Lt*sc)}" height="8" fill="var(--ax-beam)" stroke="var(--ax-beam-line)"/>`;
-  if(!B.cont)for(let j=1;j<n;j++)o+=`<line x1="${ff(X(XS[j]))}" x2="${ff(X(XS[j]))}" y1="${ff(beamY-2)}" y2="${ff(beamY+10)}" stroke="var(--ax-ink)" stroke-width="1.5"/>`;
   if(w>0)o+=`<rect x="${ff(X(0))}" y="${ff(beamY)}" width="${ff(Lt*sc)}" height="3" fill="var(--ax-sf)" opacity=".7"/>`;
   const sy=beamY+8,minPx=Math.min(...B.spans)*sc,tight=narrow||minPx<84,sfs=minPx<52?10:12;
   for(let j=0;j<=n;j++){
@@ -2361,7 +2353,6 @@ for(const id of ['w','f','g'])$(id).addEventListener('input',e=>{st[id]=parseFlo
 $('spb').addEventListener('input',e=>{const k=e.target.dataset.sp;if(k==null)return;st.spans[+k]=parseFloat(e.target.value);update()});
 $('spb').addEventListener('click',e=>{const b=e.target.closest('[data-delsp]');if(!b||st.spans.length<2)return;st.spans.splice(+b.dataset.delsp,1);renderSpans();update()});
 $('addspan').addEventListener('click',()=>{if(st.spans.length>=MAXSPANS)return;const l=st.spans[st.spans.length-1];st.spans.push(l>0?l:20);renderSpans();update();const i=$('spb').querySelector(`[data-sp="${st.spans.length-1}"]`);if(i){i.focus();i.select()}});
-$('contSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.cont=b.dataset.cont==='1';renderSpans();update()});
 $('crane').addEventListener('change',e=>{st.crane=e.target.value;if(CR[st.crane]){st.axles=presetAxles(st.crane,st.sall>0?st.sall:1.65);st.udl=presetUdl(st.crane);st.unit=presetUnit(st.crane)}st.mveh=-1;renderAxles();update()});
 $('axb').addEventListener('input',e=>{const i=+e.target.dataset.i,k=e.target.dataset.k;if(!k)return;st.axles[i][k]=parseFloat(e.target.value)||0;if((k==='t'||SP[st.crane])&&st.crane!=='custom'){st.crane='custom';$('crane').value='custom'}update()});
 $('axb').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b||st.axles.length<2)return;st.axles.splice(+b.dataset.del,1);st.crane='custom';renderAxles();update()});
