@@ -1613,6 +1613,7 @@ html, body { height: 100%; }
   <header class="titlebar">
     <div class="brand">Rail Factors<span class="ver" id="appVer"></span></div>
     <div class="spacer"></div>
+    <button class="btn" id="exportBtn" type="button" title="Saves the calculation as a Calc pad file (.calc.txt). Open it in Calc pad, or drop it on the Calc pad window.">Export to Calc pad</button>
     <button class="btn" id="printBtn" type="button">Print</button>
     <button class="icon-btn help-btn" id="helpBtn" type="button" aria-label="Help" title="Help" aria-expanded="false" aria-controls="helpCard">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.25"/><path d="M6.3 6.3a1.75 1.75 0 0 1 3.4.6c0 1.15-1.7 1.45-1.7 2.6"/><path d="M8 11.5v.05"/></svg>
@@ -1644,6 +1645,7 @@ html, body { height: 100%; }
             <li>The factors are fractions of the static load P and add up to 1. The dynamic increment (1 + φ) goes on the resulting vertical loads, but not on the horizontal load F<sub>c</sub> (Clause 4.3.5). Any dispersal factor f from Clause 4.3.3 is applied separately.</li>
             <li><b>Nosing</b> (Clause 4.3.4, Equations 4.13 and 4.14): N = (P<sub>max</sub> / 3 + 10) x, where x = (v − 20) / 40 but not less than 0.5 nor more than 1.0. It acts at rail level with no dynamic increment, so its vertical effect on a support h below the rails is 2 N h / s where P is an EUDL and N h / s where P is an end shear (Appendix F step 11a). On the rails themselves (h = 0) it has no vertical effect.</li>
             <li><b>Which governs</b>: step 11b says to take step 11a if it is greater, and nosing need not act with centrifugal load on the same track (Clause 4.3.7). The second results card compares the two with the dynamic increment in: step 11a is P (1 + φ) / 2 + nosing, step 11b is (P / 2 + V<sub>n</sub> − reduction)(1 + φ). The dispersal factor f multiplies both alike, so it does not change which governs.</li>
+            <li><b>Export to Calc pad</b> saves the calculation with the current inputs as a Calc pad file, <i>Rail factors.calc.txt</i>. In Calc pad use Open, or drop the file on the window, and it becomes a new calc in the current project that can be edited, checked and printed there.</li>
             <li>The standard does not give a train-at-rest case. The table shows it by statics for information: with cant and no centrifugal load, the low rail carries more than half.</li>
           </ul>
         </div>
@@ -1784,7 +1786,7 @@ html, body { height: 100%; }
 <script>
 'use strict';
 
-const APP_VERSION = 2;
+const APP_VERSION = 3;
 const STORE = 'rail_factors';
 
 const $ = (id) => document.getElementById(id);
@@ -2052,6 +2054,77 @@ $('kind').addEventListener('click', (e) => {
 });
 $('resetBtn').addEventListener('click', () => {
   Object.assign(state, DEFAULTS); FIELDS.forEach((k) => { $(k).value = state[k]; }); save(); render();
+});
+/* ── Export: the same calculation as Calc pad source, which Calc pad opens as a new calc ── */
+function calcPadSource(inp) {
+  const n = (x) => String(+(+x).toPrecision(10));
+  const d = new Date(), p2 = (x) => String(x).padStart(2, '0');
+  const statics = inp.mode === 'statics', eudl = inp.kind !== 'shear';
+  const rows = [], L = (code, note) => rows.push(note ? code.padEnd(38) + ' // ' + note : code);
+  L('@title Rail factors for cant and centrifugal load');
+  L('@date ' + p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + d.getFullYear());
+  L('');
+  L('# Basis');
+  L('');
+  L('The share of the vertical load from one track carried by each ' + (inp.h > 0 ? 'railbearer' : 'rail') + ' on a curve, to NR/GN/CIV/025 Issue 3. The centrifugal load is from Clause 4.3.5 and its vertical effect from Appendix F step 11b and Figure F5.7. The nosing case of step 11a is taken if it is greater. Loads are before the dispersal factor of Clause 4.3.3.');
+  L('');
+  L('# Track and supports');
+  L('');
+  L('v = ' + n(inp.v), 'Speed in mph [NR/GN/CIV/025 4.3.2.2]');
+  L('r = ' + n(inp.r), inp.r > 0 ? 'Curve radius in metres' : 'Straight track');
+  L('c = ' + n(inp.c) + ' mm', 'Cant');
+  L('P = ' + n(inp.P) + ' kN', 'Static load on one track, ' + (eudl ? 'an EUDL' : 'an end shear'));
+  L('P_max = ' + n(inp.Pmax) + ' kN', 'Greatest static axle load [NR/GN/CIV/025 4.3.4]');
+  L('phi = ' + n(inp.phi), 'Dynamic increment [NR/GN/CIV/025 4.3.2.2]');
+  L('h_b = ' + n(inp.h) + ' mm', 'Depth of the supports below rail level [NR/GN/CIV/025 Fig F5.7]');
+  L('s_b = ' + n(inp.s) + ' mm', 'Spacing of the supports');
+  L('h_c = 1.8 m', 'Height of the centrifugal load above rail level [NR/GN/CIV/025 4.3.5]');
+  L('');
+  L('# Centrifugal load');
+  L('');
+  L(inp.r > 0 ? 'k = (v + 6)^2/(50*r)' : 'k = 0', inp.r > 0 ? 'Centrifugal load as a share of P [NR/GN/CIV/025 Eq 4.15]' : 'No centrifugal load on straight track');
+  L('F_c = k*P -> kN', 'Centrifugal load, horizontal');
+  L('V_n = F_c*(h_c + h_b)/s_b -> kN', 'Vertical effect [NR/GN/CIV/025 App F step 11b]');
+  if (statics) L('V_c = 1.2*P*c/s_b -> kN', 'Reduction for cant by statics: the load line moves 1.8 c / 1.5 = 1.2 c');
+  else L('V_c = 1.2*V_n*c/s_b -> kN', 'Reduction for cant, as printed [NR/GN/CIV/025 App F step 11b]');
+  L('');
+  L('# Rail factors');
+  L('');
+  L('> f_o = 0.5 + (V_n - V_c)/P', 'Outer (high) side, share of P');
+  L('> f_i = 1 - f_o', 'Inner (low) side, share of P');
+  L('W_o = f_o*P -> kN', 'Static load on the outer side');
+  L('W_i = f_i*P -> kN', 'Static load on the inner side');
+  if (inp.c !== 0) {
+    L('');
+    L('The standard gives no case for a train at rest on the cant. By statics the inner side then carries more than half.');
+    L('');
+    L('f_rest = 0.5 + 1.2*c/s_b', 'Inner side with the train at rest, by statics');
+  }
+  L('');
+  L('# Nosing or centrifugal');
+  L('');
+  L('Step 11b says to take step 11a if it is greater. Nosing acts at rail level and takes no dynamic increment.');
+  L('');
+  L('x = min(max((v - 20)/40, 0.5), 1)', 'Speed factor [NR/GN/CIV/025 Eq 4.14]');
+  L('N_n = (P_max/3 + 10 kN)*x -> kN', 'Nosing load [NR/GN/CIV/025 Eq 4.13]');
+  L('V_N = ' + (eudl ? '2*' : '') + 'N_n*h_b/s_b -> kN', 'Vertical effect of nosing' + (eudl ? ', as an EUDL' : ', as a shear') + ' [NR/GN/CIV/025 App F step 11a]');
+  L('W_11a = P*(1 + phi)/2 + V_N -> kN', 'Step 11a, nosing');
+  L('W_11b = W_o*(1 + phi) -> kN', 'Step 11b, centrifugal, outer side');
+  L('> W = max(W_11a, W_11b) -> kN', 'Load on one support, with the dynamic increment');
+  L('');
+  return rows.join('\n');
+}
+$('exportBtn').addEventListener('click', () => {
+  const inp = { mode: state.mode, kind: state.kind };
+  for (const k of FIELDS) inp[k] = num(state[k]);
+  const bad = check(inp);
+  if (bad) { setStatus(bad + ', then export'); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([calcPadSource(inp)], { type: 'text/plain' }));
+  a.download = 'Rail factors.calc.txt';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  setStatus('Saved Rail factors.calc.txt. In Calc pad use Open, or drop the file on the window');
 });
 $('printBtn').addEventListener('click', () => window.print());
 $('helpBtn').addEventListener('click', () => {
