@@ -1,0 +1,2313 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rail Factors</title>
+<script>
+/* Work Tools theme: Soft Platinum (default), GitHub light or GitHub dark.
+   Each tool keeps its own choice (localStorage "worktools.theme:<file name>",
+   value "github" or "github-dark"; anything else means Platinum). A tool
+   that has never been set falls back to the old shared "worktools.theme".
+   Runs in the <head> so the page draws in the right theme straight away.
+   The tool's settings menu holds an element with [data-theme-choice];
+   this script fills it with the Platinum / Light / Dark switch. */
+(function () {
+  var file = (location.pathname.split('/').pop() || 'index').replace(/\.html?$/i, '');
+  var KEY = 'worktools.theme:' + file, OLD = 'worktools.theme';
+  function valid(v) { return v === 'github' || v === 'github-dark' ? v : 'platinum'; }
+  function read() {
+    try {
+      var v = localStorage.getItem(KEY);
+      return valid(v !== null ? v : localStorage.getItem(OLD));
+    } catch (e) { return 'platinum'; }
+  }
+  function apply(theme) {
+    var root = document.documentElement;
+    if (theme === 'platinum') { if (root.hasAttribute('data-theme')) root.removeAttribute('data-theme'); }
+    else if (root.getAttribute('data-theme') !== theme) root.setAttribute('data-theme', theme);
+    var buttons = document.querySelectorAll('[data-theme-choice] button');
+    for (var i = 0; i < buttons.length; i++) {
+      var on = buttons[i].getAttribute('data-choice') === theme;
+      buttons[i].classList.toggle('on', on);
+      buttons[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+  function set(theme) {
+    theme = valid(theme);
+    try { localStorage.setItem(KEY, theme); } catch (e) {}
+    apply(theme);
+  }
+  window.WorkToolsTheme = { get: read, set: set, key: KEY };
+  apply(read());
+  // The same tool open in another tab changed its theme
+  window.addEventListener('storage', function (e) { if (e.key === KEY) apply(read()); });
+  document.addEventListener('DOMContentLoaded', function () {
+    var slots = document.querySelectorAll('[data-theme-choice]');
+    for (var i = 0; i < slots.length; i++) {
+      var slot = slots[i];
+      if (slot.querySelector('button')) continue;
+      slot.classList.add('seg', 'theme-choice');
+      slot.setAttribute('role', 'group');
+      slot.setAttribute('aria-label', 'Theme');
+      slot.innerHTML = '<button type="button" data-choice="platinum">Platinum</button>' +
+                       '<button type="button" data-choice="github">Light</button>' +
+                       '<button type="button" data-choice="github-dark">Dark</button>';
+      slot.addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-choice]');
+        if (!b) return;
+        e.stopPropagation();          // choosing a theme keeps the menu open
+        set(b.getAttribute('data-choice'));
+      });
+    }
+    apply(read());
+  });
+})();
+</script>
+<style>
+
+/* ==========================================================================
+
+   SOFT PLATINUM THEME — v2.1 (Nov 2026)
+
+   Shared look for the Work Tools suite. GitHub light colours and type,
+   with a gently physical finish borrowed from Mac OS 9 "Platinum":
+   raised buttons and panels, sunken wells and fields, a ring round the
+   default button, a plain left-aligned title bar, striped meters.
+
+   v2: title bar is left-aligned with no grooves or logo; sidebar toggle
+   (.side-toggle) stays held down while the sidebar is showing.
+   v2.1: frames sit 8px apart and 8px in from the window (--sp-frame-gap).
+
+   --------------------------------------------------------------------------
+   HOW TO USE
+   --------------------------------------------------------------------------
+
+   The tools are single files with no build step, so this whole file is
+   pasted into the tool's <style> block, at the top, before the tool's own
+   rules. Keep the version line above so it is clear which theme a tool is
+   on. When the theme changes, bump the version and re-paste.
+
+   Everything is driven by the --sp-* variables in section 1. Change a
+   colour there, not in the component rules.
+
+   Class names are plain and readable (.btn, .card, .well ...). When
+   converting an older tool, remove its own rules for those classes so
+   the two sets do not fight.
+
+   Light source: from above. Two recipes are used throughout:
+
+     raised  = white top highlight + soft shadow underneath
+     sunken  = soft inner shadow at the top
+
+   Keep FLAT (do not theme): 3D viewports, canvases, very dense data
+   tables, and printed output (section 16 strips the finish for print).
+
+   --------------------------------------------------------------------------
+   MARKUP CHEAT SHEET
+   --------------------------------------------------------------------------
+
+   App shell
+
+     <div class="app">
+       <header class="titlebar">
+         <button class="btn side-toggle" aria-expanded="true" aria-controls="side"
+                 aria-label="Show or hide the sidebar" title="Sidebar"> svg </button>
+         <div class="brand">Tool name<span class="ver">v12</span></div>
+         ... tool controls ...
+         <div class="spacer"></div>
+         <button class="btn">Export</button>
+       </header>
+       <div class="body">
+         <nav class="side"> ... </nav>
+         <main class="main"> ... </main>
+       </div>
+       <footer class="status"><span>Saved</span><span>Code ref</span></footer>
+     </div>
+
+     The title bar reads left to right: sidebar toggle (only if the tool
+     has a sidebar), name and version, then the tool's controls. No logo,
+     no grooves. Every tool has a status bar.
+
+   Sidebar toggle (the panel icon; keep aria-expanded in step with the sidebar)
+
+     <button class="btn side-toggle" aria-expanded="true" aria-controls="side"
+             aria-label="Show or hide the sidebar" title="Sidebar">
+       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
+            aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+     </button>
+
+   Buttons
+
+     <button class="btn">Reset</button>
+     <button class="btn primary">Calculate</button>
+     <button class="btn danger">Delete</button>
+     <button class="btn sm">New</button>
+     <span class="ring"><button class="btn primary">Calculate</button></span>
+                                            ^ default button (what Enter does)
+
+   Switches (segmented control)
+
+     <div class="seg" role="group" aria-label="Member type">
+       <button class="on" aria-pressed="true">Beam</button>
+       <button aria-pressed="false">Slab</button>
+     </div>
+
+   Sidebar list
+
+     <nav class="side">
+       <div class="side-head"><span>Projects</span><button class="btn sm">New</button></div>
+       <div class="well">
+         <div class="proj">Project name</div>
+         <a class="doc active" href="#">Document</a>
+       </div>
+     </nav>
+
+   Card with fields
+
+     <section class="card">
+       <h3>Section</h3>
+       <div class="card-body">
+         <div class="fields">
+           <div class="field">
+             <label for="b">Width b</label>
+             <div class="inp"><input id="b" value="300"><span class="unit">mm</span></div>
+           </div>
+         </div>
+       </div>
+     </section>
+
+   Results table in a well, with a meter and status badge
+
+     <h3>Results<span class="badge ok"><span class="lamp"></span>All checks pass</span></h3>
+     <div class="well">
+       <table class="table">
+         <tr><td>Bending</td><td class="num">0.79<div class="meter"><span style="width: 79%"></span></div></td></tr>
+       </table>
+     </div>
+
+     Badge / meter states:  ok (green, default) · warn (amber) · fail (red)
+       <span class="badge warn"> ... </span>      <div class="meter fail"> ... </div>
+
+   Tabs
+
+     <div class="tabs" role="tablist">
+       <button class="tab on" role="tab" aria-selected="true">Inputs</button>
+       <button class="tab" role="tab" aria-selected="false">Results</button>
+     </div>
+     <div class="tab-panel"> ... </div>
+
+   Menu (dropdown / popover)
+
+     <div class="menu" role="menu">
+       <button role="menuitem">Open…</button>
+       <div class="menu-sep"></div>
+       <button role="menuitem">Export DXF</button>
+     </div>
+
+   Dialog
+
+     <div class="backdrop">
+       <div class="dialog" role="dialog" aria-labelledby="dlg-title">
+         <div class="dialog-head"><h2 id="dlg-title">Save as</h2></div>
+         <div class="dialog-body"> ... </div>
+         <div class="dialog-foot">
+           <button class="btn">Cancel</button>
+           <span class="ring"><button class="btn primary">Save</button></span>
+         </div>
+       </div>
+     </div>
+
+   ========================================================================== */
+
+
+
+
+/* ==========================================================================
+   1. VARIABLES
+   ========================================================================== */
+
+:root {
+
+  /* ----- Type ----- */
+
+  --sp-font:       -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  --sp-font-mono:  ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sp-size:       14px;
+  --sp-size-small: 13px;
+  --sp-size-tiny:  12px;
+
+
+  /* ----- Surfaces (back to front) ----- */
+
+  --sp-ground:     #e4e8ec;   /* behind everything                        */
+  --sp-chrome:     #eceff2;   /* sidebars, title / status bars            */
+  --sp-panel:      #f7f8fa;   /* cards, dialogs                           */
+  --sp-well:       #ffffff;   /* sunken lists, tables, fields             */
+  --sp-pressed:    #dfe4e9;   /* a button or switch that is held down     */
+
+
+  /* ----- Spacing ----- */
+
+  --sp-frame-gap:   8px;     /* between frames, and around them          */
+
+
+  /* ----- Outlines ----- */
+
+  --sp-line:        #c3cad2;  /* panels, wells, bars                      */
+  --sp-line-card:   #c8ced5;  /* cards                                    */
+  --sp-line-ctrl:   #aab2bb;  /* buttons, switches                        */
+  --sp-line-field:  #b4bcc6;  /* text fields                              */
+  --sp-line-soft:   #d5dbe1;  /* etched divider under card headings       */
+  --sp-line-row:    #eef1f4;  /* table rows                               */
+  --sp-ring:        #8f99a4;  /* default-button ring                      */
+
+
+  /* ----- Text ----- */
+
+  --sp-text:        #1f2328;
+  --sp-text-label:  #3d4650;  /* headings in chrome, table headers        */
+  --sp-text-muted:  #59636e;
+
+
+  /* ----- Accents (GitHub) ----- */
+
+  --sp-accent:        #0969da;   /* links, focus, checkboxes              */
+  --sp-accent-text:   #0550ae;   /* the chosen switch, link hover         */
+  --sp-selection:     #d6e7fb;   /* selected list row                     */
+  --sp-selection-hov: #f0f4f8;   /* hovered list row                      */
+
+  --sp-green:         #1f883d;   /* primary action                        */
+  --sp-green-top:     #2c974b;
+  --sp-green-line:    #1a7536;
+  --sp-green-text:    #116329;
+
+  --sp-amber:         #bf8700;
+  --sp-amber-text:    #7d4e00;
+
+  --sp-red:           #cf222e;
+  --sp-red-text:      #a40e26;
+
+
+  /* ----- Depth ----- */
+
+  --sp-highlight:     inset 0 1px 0 #ffffff;
+
+  --sp-raised:        inset 0 1px 0 #ffffff,
+                      0 1px 2px rgba(20, 30, 40, 0.12);
+
+  --sp-sunken:        inset 0 1px 2px rgba(20, 30, 40, 0.10);
+
+  --sp-held:          inset 0 1px 3px rgba(20, 30, 40, 0.16);
+
+  --sp-card-shadow:   inset 0 1px 0 #ffffff,
+                      0 1px 2px rgba(20, 30, 40, 0.06),
+                      0 3px 8px rgba(20, 30, 40, 0.06);
+
+  --sp-float-shadow:  inset 0 1px 0 #ffffff,
+                      0 6px 16px rgba(20, 30, 40, 0.18);
+
+  --sp-dialog-shadow: inset 0 1px 0 #ffffff,
+                      0 12px 32px rgba(20, 30, 40, 0.25);
+
+  --sp-focus:         0 0 0 3px rgba(9, 105, 218, 0.2);
+
+  --sp-face:          linear-gradient(#ffffff, #eef1f4);   /* button face */
+  --sp-face-hover:    linear-gradient(#ffffff, #f4f6f8);
+
+
+  /* ----- Corners ----- */
+
+  --sp-r-ctrl:   5px;   /* buttons, switches, wells */
+  --sp-r-card:   6px;   /* cards, menus             */
+  --sp-r-field:  4px;   /* text fields              */
+  --sp-r-dialog: 8px;
+}
+
+
+
+
+/* ==========================================================================
+   2. BASE
+   ========================================================================== */
+
+body {
+  margin: 0;
+  font-family: var(--sp-font);
+  font-size: var(--sp-size);
+  line-height: 1.45;
+  color: var(--sp-text);
+  background: var(--sp-ground);
+}
+
+a       { color: var(--sp-accent); }
+a:hover { color: var(--sp-accent-text); }
+
+:focus-visible {
+  outline: 2px solid var(--sp-accent);
+  outline-offset: 1px;
+}
+
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+  accent-color: var(--sp-accent);
+}
+
+code, kbd, .mono {
+  font-family: var(--sp-font-mono);
+  font-size: 0.92em;
+}
+
+kbd {
+  padding: 0 5px;
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: 4px;
+  background: var(--sp-face);
+  box-shadow: var(--sp-raised);
+}
+
+
+
+
+/* ==========================================================================
+   3. APP SHELL
+   ========================================================================== */
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--sp-ground);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.main {
+  flex: 999 1 560px;
+  min-width: 0;
+  padding: var(--sp-frame-gap);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-frame-gap);
+}
+
+.spacer { flex: 1; }
+
+
+
+
+/* ==========================================================================
+   4. TITLE BAR
+   ========================================================================== */
+
+.titlebar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 7px 12px;
+  background: linear-gradient(#f9fafb, var(--sp-chrome));
+  border-bottom: 1px solid var(--sp-line);
+  box-shadow: var(--sp-highlight), 0 1px 3px rgba(20, 30, 40, 0.06);
+}
+
+/* Name and version sit at the left, straight after the sidebar toggle */
+.brand {
+  flex: none;
+  margin-right: 6px;
+  font-weight: 600;
+  font-size: var(--sp-size);
+  padding: 0 2px;
+  white-space: nowrap;
+}
+
+.ver {
+  margin-left: 6px;
+  font-weight: 500;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+
+
+
+/* ==========================================================================
+   5. BUTTONS
+   ========================================================================== */
+
+.btn,
+.icon-btn {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  font-weight: 500;
+  color: var(--sp-text);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-ctrl);
+  padding: 4px 14px;
+  min-height: 30px;
+  box-shadow: var(--sp-raised);
+  cursor: pointer;
+}
+
+.btn:hover,
+.icon-btn:hover {
+  background: var(--sp-face-hover);
+}
+
+/* Pressed: darkens and drops 1 px */
+.btn:active,
+.icon-btn:active {
+  transform: translateY(1px);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+.btn:disabled,
+.icon-btn:disabled {
+  color: var(--sp-text-muted);
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
+  background: var(--sp-face);
+  box-shadow: var(--sp-highlight);
+}
+
+.icon-btn {
+  width: 30px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+}
+
+.btn.sm {
+  min-height: 24px;
+  padding: 1px 8px;
+  font-size: var(--sp-size-tiny);
+}
+
+
+/* ----- Sidebar toggle: held down while the sidebar is showing ----- */
+
+.btn.side-toggle,
+.icon-btn.side-toggle {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+
+.side-toggle svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.btn.side-toggle[aria-expanded="true"],
+.icon-btn.side-toggle[aria-expanded="true"] {
+  color: var(--sp-accent-text);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+
+/* ----- Primary (green) ----- */
+
+.btn.primary {
+  color: #ffffff;
+  font-weight: 600;
+  background: linear-gradient(var(--sp-green-top), var(--sp-green));
+  border-color: var(--sp-green-line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2),
+              0 1px 2px rgba(20, 30, 40, 0.18);
+}
+
+.btn.primary:hover {
+  background: linear-gradient(#30a050, #22903f);
+}
+
+.btn.primary:active {
+  background: #1c7c38;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+
+/* ----- Danger (red text, red when pressed) ----- */
+
+.btn.danger {
+  color: var(--sp-red-text);
+}
+
+.btn.danger:active {
+  color: #ffffff;
+  background: var(--sp-red);
+  border-color: #a40e26;
+}
+
+
+/* ----- Default-button ring: wrap the button that Enter triggers ----- */
+
+.ring {
+  display: inline-flex;
+  padding: 2px;
+  border: 1.5px solid var(--sp-ring);
+  border-radius: 8px;
+  box-shadow: inset 0 1px 1px rgba(20, 30, 40, 0.08), 0 1px 0 #ffffff;
+}
+
+
+
+
+/* ==========================================================================
+   6. SWITCHES (segmented control) and TOOLBAR
+   ========================================================================== */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.seg {
+  display: inline-flex;
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: 0 1px 2px rgba(20, 30, 40, 0.12);
+}
+
+.seg button {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 4px 14px;
+  min-height: 30px;
+  margin-left: -1px;
+  border: 1px solid var(--sp-line-ctrl);
+  background: var(--sp-face);
+  color: var(--sp-text);
+  box-shadow: var(--sp-highlight);
+  cursor: pointer;
+}
+
+.seg button:first-child { margin-left: 0; border-radius: var(--sp-r-ctrl) 0 0 var(--sp-r-ctrl); }
+.seg button:last-child  { border-radius: 0 var(--sp-r-ctrl) var(--sp-r-ctrl) 0; }
+
+.seg button:hover { background: var(--sp-face-hover); }
+
+/* The chosen option stays held down */
+.seg button.on {
+  color: var(--sp-accent-text);
+  font-weight: 600;
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--sp-size-small);
+}
+
+.check input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+
+
+
+
+/* ==========================================================================
+   7. SIDEBAR and LISTS
+   ========================================================================== */
+
+.side {
+  flex: 1 1 240px;
+  background: var(--sp-chrome);
+  border-right: 1px solid var(--sp-line);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.7);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-label);
+}
+
+.side .well {
+  flex: 1;
+  padding: 4px;
+}
+
+.proj {
+  padding: 8px 8px 2px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-muted);
+}
+
+.doc {
+  display: block;
+  padding: 4px 8px 4px 16px;
+  border-radius: 3px;
+  color: var(--sp-text);
+  text-decoration: none;
+}
+
+.doc:hover  { background: var(--sp-selection-hov); color: var(--sp-text); }
+.doc.active { background: var(--sp-selection); font-weight: 600; }
+
+
+
+
+/* ==========================================================================
+   8. WELLS (sunken white areas for lists and tables)
+   ========================================================================== */
+
+.well {
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line);
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+  overflow: auto;
+}
+
+
+
+
+/* ==========================================================================
+   9. CARDS
+   ========================================================================== */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--sp-frame-gap);
+  align-items: start;
+}
+
+.card {
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-card);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-card-shadow);
+}
+
+/* Heading with an etched line beneath (dark line + white line) */
+.card h3 {
+  margin: 0 12px;
+  padding: 9px 2px 7px;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+.card-body { padding: 14px; }
+
+
+
+
+/* ==========================================================================
+   10. FIELDS
+   ========================================================================== */
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.field label {
+  display: block;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+/* The box. Holds an <input> or <select>, plus an optional .unit */
+.inp {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 8px;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-field);
+  border-radius: var(--sp-r-field);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+}
+
+.inp:focus-within {
+  border-color: var(--sp-accent);
+  box-shadow: var(--sp-sunken), var(--sp-focus);
+}
+
+.inp input,
+.inp select,
+.inp textarea {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  padding: 4px 0;
+}
+
+.inp textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+
+.unit {
+  margin-left: 6px;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+/* A field that is calculated, not typed */
+.inp.readonly {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+
+
+
+/* ==========================================================================
+   11. TABLES
+   ========================================================================== */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--sp-size-small);
+}
+
+.table th {
+  text-align: left;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-label);
+  padding: 5px 12px;
+  background: linear-gradient(#fbfcfd, #eef1f4);
+  border-bottom: 1px solid #d0d6dc;
+  border-right: 1px solid #e1e5ea;
+  box-shadow: var(--sp-highlight);
+}
+
+.table th:last-child { border-right: 0; }
+
+.table td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--sp-line-row);
+}
+
+.table tr:last-child td { border-bottom: 0; }
+
+.table tbody tr:hover td { background: #f8fafc; }
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dense tables: drop the header bevel so the data stays quiet */
+.table.flat th {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+
+
+
+/* ==========================================================================
+   12. METERS and STATUS BADGES
+   ========================================================================== */
+
+/* Utilisation / progress: a groove with a striped bar in it.
+   Set the bar's width inline:  <span style="width: 79%"></span> */
+
+.meter {
+  height: 9px;
+  margin-top: 3px;
+  padding: 1px;
+  box-sizing: border-box;
+  background: #eef1f4;
+  border: 1px solid var(--sp-line);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 1px rgba(20, 30, 40, 0.08);
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  max-width: 100%;
+  border-radius: 2px;
+  background: repeating-linear-gradient(-45deg, #2ea043 0, #2ea043 5px, #3fb153 5px, #3fb153 10px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.meter.warn span {
+  background: repeating-linear-gradient(-45deg, #bf8700 0, #bf8700 5px, #d4a72c 5px, #d4a72c 10px);
+}
+
+.meter.fail span {
+  background: repeating-linear-gradient(-45deg, #cf222e 0, #cf222e 5px, #e5534b 5px, #e5534b 10px);
+}
+
+
+/* Badge: a status lamp on a small raised plate */
+
+.badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  line-height: 18px;
+  padding: 1px 8px 1px 6px;
+  border: 1px solid #c3d9c8;
+  border-radius: 4px;
+  color: var(--sp-green-text);
+  background: linear-gradient(#f8fbf9, #edf5ef);
+  box-shadow: var(--sp-highlight), 0 1px 1px rgba(20, 30, 40, 0.06);
+  white-space: nowrap;
+}
+
+.lamp {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #c3f7c8, #2ea043 65%);
+  box-shadow: 0 0 3px rgba(46, 160, 67, 0.5);
+}
+
+.badge.warn {
+  color: var(--sp-amber-text);
+  border-color: #e6d29a;
+  background: linear-gradient(#fffcf0, #fbf3d6);
+}
+
+.badge.warn .lamp {
+  background: radial-gradient(circle at 35% 35%, #fff1b3, #d4a72c 65%);
+  box-shadow: 0 0 3px rgba(191, 135, 0, 0.5);
+}
+
+.badge.fail {
+  color: var(--sp-red-text);
+  border-color: #f1b5b9;
+  background: linear-gradient(#fff8f8, #ffebe9);
+}
+
+.badge.fail .lamp {
+  background: radial-gradient(circle at 35% 35%, #ffc1c0, #cf222e 65%);
+  box-shadow: 0 0 3px rgba(207, 34, 46, 0.5);
+}
+
+
+
+
+/* ==========================================================================
+   13. TABS
+   ========================================================================== */
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--sp-line-card);
+}
+
+.tab {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 5px 14px;
+  margin-bottom: -1px;
+  color: var(--sp-text-muted);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-bottom-color: var(--sp-line-card);
+  border-radius: var(--sp-r-ctrl) var(--sp-r-ctrl) 0 0;
+  box-shadow: var(--sp-highlight);
+  cursor: pointer;
+}
+
+.tab:hover { color: var(--sp-text); }
+
+/* The open tab joins the panel beneath it */
+.tab.on {
+  position: relative;
+  z-index: 1;
+  color: var(--sp-text);
+  font-weight: 600;
+  background: var(--sp-panel);
+  border-color: var(--sp-line-card);
+  border-bottom-color: var(--sp-panel);
+}
+
+.tab-panel {
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-card);
+  border-top: 0;
+  border-radius: 0 0 var(--sp-r-card) var(--sp-r-card);
+  padding: 14px;
+}
+
+
+
+
+/* ==========================================================================
+   14. MENUS and DIALOGS (the only things with a real drop shadow)
+   ========================================================================== */
+
+.menu {
+  min-width: 180px;
+  padding: 4px;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-float-shadow);
+}
+
+.menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--sp-text);
+  cursor: pointer;
+}
+
+/* Platinum nod: menu items highlight in solid blue */
+.menu button:hover,
+.menu button:focus-visible {
+  color: #ffffff;
+  background: var(--sp-accent);
+  outline: none;
+}
+
+.menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(20, 30, 40, 0.25);
+}
+
+.dialog {
+  width: min(480px, 100%);
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-dialog);
+  box-shadow: var(--sp-dialog-shadow);
+  overflow: hidden;
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  background: linear-gradient(#f9fafb, var(--sp-chrome));
+  border-bottom: 1px solid var(--sp-line);
+}
+
+.dialog-head h2 {
+  margin: 0;
+  font-size: var(--sp-size);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dialog-body { padding: 16px; }
+
+.dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px 14px;
+}
+
+
+
+
+/* ==========================================================================
+   15. STATUS BAR
+   ========================================================================== */
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 12px;
+  font-size: var(--sp-size-tiny);
+  color: #4f5964;
+  background: linear-gradient(#eef1f4, var(--sp-ground));
+  border-top: 1px solid var(--sp-line);
+  box-shadow: var(--sp-highlight);
+}
+
+
+
+
+/* ==========================================================================
+   16. PRINT — strip the finish so calc sheets print clean
+   ========================================================================== */
+
+@media print {
+
+  body,
+  .app {
+    background: #ffffff;
+  }
+
+  .titlebar,
+  .side,
+  .status,
+  .toolbar,
+  .ring,
+  .menu,
+  .backdrop {
+    display: none !important;
+  }
+
+  .card,
+  .well,
+  .inp,
+  .btn,
+  .badge,
+  .meter,
+  .table th,
+  .tab-panel {
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  .card {
+    border-color: #999999;
+    break-inside: avoid;
+  }
+
+  .meter span {
+    background: #555555 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
+
+
+/* ==========================================================================
+
+   RAIL FACTORS — rules specific to this tool
+
+   Use the theme's classes and --sp-* tokens wherever you can. Anything
+   with a hard-coded colour here needs a matching rule in the
+   "GitHub dark: rail_factors' own colours" section at the very end.
+
+   ========================================================================== */
+
+/* Full-height app: title bar, sidebar beside a scrolling main area, status bar */
+html, body { height: 100%; }
+.app { height: 100vh; min-height: 0; }
+.body { flex-wrap: nowrap; overflow: hidden; }
+.main { overflow: auto; }
+.muted { color: var(--sp-text-muted); }
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.backdrop[hidden] { display: none; }
+
+.rf-cols { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: var(--sp-frame-gap, 8px); align-items: start; }
+.rf-col { display: grid; gap: var(--sp-frame-gap, 8px); min-width: 0; }
+@media (max-width: 860px) { .rf-cols { grid-template-columns: minmax(0, 1fr); } .rf-col { display: contents; } #workCard { order: 9; } }
+.rf-note { margin: 8px 0 0; font-size: var(--sp-size-small); color: var(--sp-text-muted); line-height: 1.45; }
+.rf-field-wide { grid-column: 1 / -1; }
+.rf-field-wide .seg { display: flex; }
+.rf-field-wide .seg button { flex: 1; }
+
+.rf-big { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.rf-big > div { padding: 10px 12px; border: 1px solid var(--sp-line); border-radius: var(--sp-r-ctrl, 4px); background: var(--sp-well); }
+.rf-big .lab { font-size: var(--sp-size-small); color: var(--sp-text-muted); }
+.rf-big .val { font: 600 28px/1.2 var(--sp-mono, ui-monospace, monospace); }
+.rf-big .sub { font-size: var(--sp-size-small); color: var(--sp-text-muted); font-family: var(--sp-mono, ui-monospace, monospace); }
+.rf-table td.num, .rf-table th.num { text-align: right; font-family: var(--sp-mono, ui-monospace, monospace); white-space: nowrap; }
+.rf-table td small { color: var(--sp-text-muted); }
+
+.rf-fig { display: block; width: 100%; max-width: 520px; height: auto; margin: 0 auto; color: var(--sp-text); }
+.rf-fig text { font: 12px var(--sp-font, system-ui, sans-serif); fill: currentColor; }
+.rf-fig .thin { stroke: currentColor; stroke-width: 1; fill: none; }
+.rf-fig .dash { stroke: var(--sp-text-muted); stroke-width: 1; stroke-dasharray: 4 3; fill: none; }
+.rf-fig .solid { fill: currentColor; stroke: none; }
+.rf-fig .load { stroke: var(--sp-accent); stroke-width: 2; fill: none; }
+.rf-fig .loadhead { fill: var(--sp-accent); }
+.rf-fig .loadtext { fill: var(--sp-accent-text, var(--sp-accent)); font-weight: 600; }
+.rf-fig .mutedtext { fill: var(--sp-text-muted); }
+
+.rf-work { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.rf-work li { display: grid; gap: 2px; }
+.rf-work .ref { font-size: var(--sp-size-small); color: var(--sp-text-muted); }
+.rf-work .eq { font-family: var(--sp-mono, ui-monospace, monospace); font-size: 13px; overflow-wrap: anywhere; }
+.rf-help ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+.rf-help p { margin: 0; }
+[hidden] { display: none !important; }
+
+@media print {
+  .titlebar .btn, .titlebar .icon-btn, .settings, .status { display: none !important; }
+  .rf-cols { grid-template-columns: 1fr 1fr; }
+  .main { overflow: visible; }
+}
+
+
+
+/* ==========================================================================
+
+   GITHUB SKIN — v2  (Nov 2026)   for Soft Platinum v2
+   Light:  <html data-theme="github">
+   Dark:   <html data-theme="github-dark">
+
+   Same layout, same class names; only the finish changes: flat surfaces,
+   hairline borders, no raised or sunken shading, GitHub's own button,
+   switch, tab and menu looks. The shared rules match both modes with
+   :root[data-theme^="github"]; each mode only sets colour values (the
+   --sp-* theme tokens plus a few --gh-* ones used below). With no
+   data-theme the Platinum look is untouched.
+
+   HOW TO USE: paste this block at the END of the tool's main <style>
+   (after the tool's own rules, so it wins ties), and paste the small
+   "Work Tools theme" <script> into the <head>. The script fills the
+   theme switch in the tool's settings menu (section 3) and keeps each
+   tool's own choice (localStorage key "worktools.theme:<file name>";
+   Platinum is the default). Tool-specific controls
+   that don't use the theme's classes get their own rules straight after
+   this block.
+
+   ========================================================================== */
+
+/* ----- 1a. GitHub light colours ----- */
+
+:root[data-theme="github"] {
+  --sp-ground:     #ffffff;
+  --sp-chrome:     #f6f8fa;
+  --sp-panel:      #ffffff;
+  --sp-well:       #ffffff;
+  --sp-pressed:    #eff2f5;
+
+  --sp-line:        #d1d9e0;
+  --sp-line-card:   #d1d9e0;
+  --sp-line-ctrl:   #d1d9e0;
+  --sp-line-field:  #d1d9e0;
+  --sp-line-soft:   #d1d9e0;
+  --sp-line-row:    #d8dee4;
+  --sp-ring:        #0969da;
+
+  --sp-text-label:  #1f2328;
+
+  --sp-selection:     #ddf4ff;
+  --sp-selection-hov: #f6f8fa;
+
+  --sp-green-top:     #1f883d;
+
+  --sp-raised:        0 1px 0 rgba(31, 35, 40, 0.04);
+  --sp-float-shadow:  0 1px 3px rgba(31, 35, 40, 0.12), 0 8px 24px rgba(66, 74, 83, 0.12);
+  --sp-dialog-shadow: 0 1px 3px rgba(31, 35, 40, 0.12), 0 8px 24px rgba(66, 74, 83, 0.12);
+
+  --sp-face:          #f6f8fa;
+  --sp-face-hover:    #eff2f5;
+
+  --gh-track:       #eff2f5;   /* switch track                         */
+  --gh-chip:        #ffffff;   /* chosen option in a switch            */
+  --gh-hover:       #e6eaef;   /* hovered switch option / menu row     */
+  --gh-sel-bg:      #ddf4ff;   /* an "on" toggle button                */
+  --gh-sel-line:    rgba(84, 174, 255, 0.4);
+  --gh-green:       #1f883d;
+  --gh-green-hover: #1c8139;
+  --gh-green-down:  #197935;
+  --gh-btn-line:    rgba(31, 35, 40, 0.15);
+  --gh-tab:         #fd8c73;   /* underline under the open tab         */
+  --gh-ok-bg:   #dafbe1;  --gh-ok-line:   rgba(26, 127, 55, 0.4);
+  --gh-warn-bg: #fff8c5;  --gh-warn-line: rgba(191, 135, 0, 0.4);
+  --gh-fail-bg: #ffebe9;  --gh-fail-line: rgba(207, 34, 46, 0.4);
+}
+
+
+/* ----- 1b. GitHub dark colours ----- */
+
+:root[data-theme="github-dark"] {
+  color-scheme: dark;
+
+  --sp-ground:     #0d1117;
+  --sp-chrome:     #151b23;
+  --sp-panel:      #0d1117;
+  --sp-well:       #0d1117;
+  --sp-pressed:    #212830;
+
+  --sp-line:        #3d444d;
+  --sp-line-card:   #3d444d;
+  --sp-line-ctrl:   #3d444d;
+  --sp-line-field:  #3d444d;
+  --sp-line-soft:   #3d444d;
+  --sp-line-row:    #262c36;
+  --sp-ring:        #4493f8;
+
+  --sp-text:        #f0f6fc;
+  --sp-text-label:  #f0f6fc;
+  --sp-text-muted:  #9198a1;
+
+  --sp-accent:        #4493f8;
+  --sp-accent-text:   #4493f8;
+  --sp-selection:     rgba(56, 139, 253, 0.15);
+  --sp-selection-hov: #151b23;
+
+  --sp-green:         #238636;
+  --sp-green-top:     #238636;
+  --sp-green-line:    rgba(240, 246, 252, 0.1);
+  --sp-green-text:    #3fb950;
+
+  --sp-amber:         #d29922;
+  --sp-amber-text:    #d29922;
+
+  --sp-red:           #da3633;
+  --sp-red-text:      #f85149;
+
+  --sp-raised:        0 0 transparent;
+  --sp-float-shadow:  0 0 0 1px #3d444d, 0 8px 24px rgba(1, 4, 9, 0.8);
+  --sp-dialog-shadow: 0 0 0 1px #3d444d, 0 8px 24px rgba(1, 4, 9, 0.8);
+  --sp-focus:         0 0 0 3px rgba(31, 111, 235, 0.4);
+
+  --sp-face:          #212830;
+  --sp-face-hover:    #262c36;
+
+  --gh-track:       #151b23;
+  --gh-chip:        #2a313c;
+  --gh-hover:       #262c36;
+  --gh-sel-bg:      rgba(56, 139, 253, 0.15);
+  --gh-sel-line:    rgba(56, 139, 253, 0.4);
+  --gh-green:       #238636;
+  --gh-green-hover: #29903b;
+  --gh-green-down:  #2e9a40;
+  --gh-btn-line:    rgba(240, 246, 252, 0.1);
+  --gh-tab:         #f78166;
+  --gh-ok-bg:   rgba(46, 160, 67, 0.15);  --gh-ok-line:   rgba(46, 160, 67, 0.4);
+  --gh-warn-bg: rgba(187, 128, 9, 0.15);  --gh-warn-line: rgba(187, 128, 9, 0.4);
+  --gh-fail-bg: rgba(248, 81, 73, 0.1);   --gh-fail-line: rgba(248, 81, 73, 0.4);
+}
+
+
+/* ----- 1c. Shared by both GitHub modes ----- */
+
+:root[data-theme^="github"] {
+  --sp-highlight:     0 0 transparent;
+  --sp-sunken:        0 0 transparent;
+  --sp-held:          0 0 transparent;
+  --sp-card-shadow:   0 0 transparent;
+
+  --sp-r-ctrl:   6px;
+  --sp-r-card:   6px;
+  --sp-r-field:  6px;
+  --sp-r-dialog: 12px;
+}
+
+
+/* ----- 2. The few places Platinum paints a finish directly ----- */
+
+/* Bars: flat, hairline border */
+:root[data-theme^="github"] .titlebar,
+:root[data-theme^="github"] .dialog-head {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+:root[data-theme^="github"] .status {
+  color: var(--sp-text-muted);
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+:root[data-theme^="github"] .side { box-shadow: none; }
+
+/* Buttons: flat face, no 1 px press */
+:root[data-theme^="github"] .btn:active,
+:root[data-theme^="github"] .icon-btn:active {
+  transform: none;
+  background: var(--gh-hover);
+}
+
+:root[data-theme^="github"] .btn.primary {
+  color: #ffffff;
+  background: var(--gh-green);
+  border-color: var(--gh-btn-line);
+  box-shadow: 0 1px 0 rgba(31, 35, 40, 0.1);
+}
+:root[data-theme^="github"] .btn.primary:hover  { background: var(--gh-green-hover); }
+:root[data-theme^="github"] .btn.primary:active { background: var(--gh-green-down); box-shadow: none; }
+
+/* No default-button ring on GitHub: drop the frame */
+:root[data-theme^="github"] .ring {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+/* Sidebar toggle "on", and any toggle button left on: GitHub's selected look */
+:root[data-theme^="github"] .btn.side-toggle[aria-expanded="true"],
+:root[data-theme^="github"] .icon-btn.side-toggle[aria-expanded="true"],
+:root[data-theme^="github"] .btn.on {
+  color: var(--sp-accent);
+  background: var(--gh-sel-bg);
+  border-color: var(--gh-sel-line);
+  box-shadow: none;
+}
+
+/* Switches: GitHub segmented control — a track, chosen option a raised chip.
+   Sizes stay exactly as Platinum has them, so no tool's layout shifts. */
+:root[data-theme^="github"] .seg {
+  background: var(--gh-track);
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--sp-line);
+}
+:root[data-theme^="github"] .seg button {
+  color: var(--sp-text);
+  border-color: transparent;
+  border-radius: 6px !important;
+  background: transparent;
+  box-shadow: none;
+}
+:root[data-theme^="github"] .seg button:hover { background: var(--gh-hover); }
+:root[data-theme^="github"] .seg button.on,
+:root[data-theme^="github"] .seg button[aria-pressed="true"] {
+  color: var(--sp-text);
+  font-weight: 600;
+  background: var(--gh-chip);
+  border-color: var(--sp-line);
+  box-shadow: 0 1px 0 rgba(31, 35, 40, 0.04);
+}
+
+/* Wells, fields, cards: flat, hairline only */
+:root[data-theme^="github"] .well,
+:root[data-theme^="github"] .inp,
+:root[data-theme^="github"] .card h3,
+:root[data-theme^="github"] .menu-sep {
+  box-shadow: none;
+}
+:root[data-theme^="github"] .inp:focus-within {
+  border-color: var(--sp-accent);
+  box-shadow: inset 0 0 0 1px var(--sp-accent);
+}
+
+/* Tables: GitHub header row */
+:root[data-theme^="github"] .table th {
+  background: var(--sp-chrome);
+  border-bottom: 1px solid var(--sp-line);
+  border-right: 0;
+  box-shadow: none;
+}
+:root[data-theme^="github"] .table tbody tr:hover td { background: var(--sp-chrome); }
+
+/* Meters: solid bar on a track, no stripes */
+:root[data-theme^="github"] .meter {
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--gh-track);
+  box-shadow: none;
+  overflow: hidden;
+}
+:root[data-theme^="github"] .meter span       { border-radius: 0; background: var(--gh-green); box-shadow: none; }
+:root[data-theme^="github"] .meter.warn span  { background: var(--sp-amber); }
+:root[data-theme^="github"] .meter.fail span  { background: var(--sp-red); }
+
+/* Badges: GitHub labels — pill, tinted, no lamp glow */
+:root[data-theme^="github"] .badge {
+  border-radius: 2em;
+  border-color: var(--gh-ok-line);
+  background: var(--gh-ok-bg);
+  box-shadow: none;
+}
+:root[data-theme^="github"] .badge.warn { color: var(--sp-amber-text); border-color: var(--gh-warn-line); background: var(--gh-warn-bg); }
+:root[data-theme^="github"] .badge.fail { color: var(--sp-red-text);   border-color: var(--gh-fail-line); background: var(--gh-fail-bg); }
+:root[data-theme^="github"] .lamp { box-shadow: none !important; background: currentColor !important; }
+
+/* Tabs: GitHub underline nav instead of folder tabs */
+:root[data-theme^="github"] .tabs {
+  border-bottom: 1px solid var(--sp-line);
+}
+:root[data-theme^="github"] .tab {
+  margin-bottom: -1px;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+:root[data-theme^="github"] .tab:hover { border-bottom-color: var(--sp-line); }
+:root[data-theme^="github"] .tab.on {
+  background: transparent;
+  border-bottom-color: var(--gh-tab);
+}
+:root[data-theme^="github"] .tab-panel {
+  border: 0;
+  border-radius: 0;
+  padding: 14px 0;
+  background: transparent;
+}
+
+/* Menus: grey hover, not the Platinum solid blue */
+:root[data-theme^="github"] .menu button:hover,
+:root[data-theme^="github"] .menu button:focus-visible {
+  color: var(--sp-text);
+  background: var(--gh-hover);
+}
+
+/* Keyboard keys */
+:root[data-theme^="github"] kbd {
+  background: var(--sp-chrome);
+  box-shadow: inset 0 -1px 0 var(--sp-line);
+}
+
+
+/* ----- 3. Settings menu: gear at the right end of the title bar (both themes) ----- */
+
+/* Markup, as the last item in the title bar:
+     <div class="settings">
+       <button class="icon-btn settings-btn" aria-haspopup="menu" aria-expanded="false"
+               aria-controls="settingsMenu" aria-label="Settings" title="Settings"> gear svg </button>
+       <div class="menu settings-menu" id="settingsMenu" role="menu" hidden>
+         <div class="menu-head">Theme</div>
+         <div data-theme-choice></div>          (filled by the theme script)
+         <div class="menu-sep"></div>
+         <div class="menu-head">Data</div>
+         <button role="menuitem">Back up…</button>  …
+       </div>
+     </div>                                                                  */
+/* Icon-only buttons in the title bar are the same size as the sidebar toggle */
+.titlebar .icon-btn,
+.titlebar .settings-btn,
+.titlebar .help-btn {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+.titlebar .icon-btn svg { display: block; width: 16px; height: 16px; }
+/* Help: one question-mark icon button, just left of the gear, in every tool that has help */
+.help-btn[aria-expanded="true"],
+.help-btn.on {
+  color: var(--sp-accent-text);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+:root[data-theme^="github"] .help-btn[aria-expanded="true"],
+:root[data-theme^="github"] .help-btn.on {
+  color: var(--sp-accent);
+  background: var(--gh-sel-bg);
+  border-color: var(--gh-sel-line);
+  box-shadow: none;
+}
+.settings { position: relative; flex: none; display: flex; align-items: center; }  /* flex, not block: a block wrapper sits the button on a text baseline, a pixel high */
+.settings-btn svg { width: 16px; height: 16px; display: block; }
+.settings-btn[aria-expanded="true"] {
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+.settings-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  min-width: 220px;
+}
+.settings-menu[hidden] { display: none; }
+.menu-head {
+  padding: 6px 10px 4px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-muted);
+}
+.menu .theme-choice { display: flex; margin: 2px 6px 6px; }
+/* Drawn in full here: the theme's ".menu button" rule (no border, flat,
+   left-aligned rows) would otherwise strip the switch's buttons */
+.menu .theme-choice button {
+  flex: 1;
+  width: auto;
+  text-align: center;
+  padding: 3px 8px;
+  min-height: 26px;
+  margin: 0 0 0 -1px;
+  font-size: var(--sp-size-small);
+  color: var(--sp-text);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: 0;
+  box-shadow: var(--sp-highlight);
+}
+.menu .theme-choice button:first-child { margin-left: 0; border-radius: var(--sp-r-ctrl) 0 0 var(--sp-r-ctrl); }
+.menu .theme-choice button:last-child  { border-radius: 0 var(--sp-r-ctrl) var(--sp-r-ctrl) 0; }
+/* menu rows hover blue in Platinum; the theme switch is a switch, not a row */
+.menu .theme-choice button:hover,
+.menu .theme-choice button:focus-visible { color: var(--sp-text); background: var(--sp-face-hover); }
+.menu .theme-choice button.on,
+.menu .theme-choice button.on:hover { color: var(--sp-accent-text); font-weight: 600; background: var(--sp-pressed); box-shadow: var(--sp-held); }
+:root[data-theme^="github"] .menu .theme-choice button:hover { background: var(--gh-hover); }
+:root[data-theme^="github"] .menu .theme-choice button.on,
+:root[data-theme^="github"] .menu .theme-choice button.on:hover { color: var(--sp-text); background: var(--gh-chip); }
+
+
+/* ----- GitHub dark: rail_factors' own colours ----- */
+
+/* Put dark-only fixes for this tool's hard-coded colours here, e.g.
+   :root[data-theme="github-dark"] .my-thing { background: var(--sp-well); }   */
+
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <header class="titlebar">
+    <div class="brand">Rail Factors<span class="ver" id="appVer"></span></div>
+    <div class="spacer"></div>
+    <button class="btn" id="exportBtn" type="button" title="Saves the calculation as a Calc pad sheet (.calc.html) with the section drawing in it. Open it in Calc pad, or drop it on the Calc pad window.">Export to Calc pad</button>
+    <button class="btn" id="printBtn" type="button">Print</button>
+    <button class="icon-btn help-btn" id="helpBtn" type="button" aria-label="Help" title="Help" aria-expanded="false" aria-controls="helpCard">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.25"/><path d="M6.3 6.3a1.75 1.75 0 0 1 3.4.6c0 1.15-1.7 1.45-1.7 2.6"/><path d="M8 11.5v.05"/></svg>
+    </button>
+    <div class="settings" id="settings">
+      <button class="icon-btn settings-btn" id="settingsBtn" type="button" aria-haspopup="menu" aria-expanded="false"
+              aria-controls="settingsMenu" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+      <div class="menu settings-menu" id="settingsMenu" role="menu" hidden>
+        <div class="menu-head">Theme</div>
+        <div data-theme-choice></div>
+        <div class="menu-sep"></div>
+        <div class="menu-head">Data</div>
+        <button type="button" role="menuitem" id="resetBtn">Reset to defaults</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="body">
+    <main class="main" id="main">
+
+      <section class="card rf-help" id="helpCard" hidden>
+        <h3>What this works out</h3>
+        <div class="card-body">
+          <p>The share of one track's vertical load carried by each rail (or by each railbearer under the track) on a curve, following NR/GN/CIV/025 Issue 3.</p>
+          <ul>
+            <li><b>Centrifugal load</b> (Clause 4.3.5, Equation 4.15): F<sub>c</sub> = P (v + 6)² / (50 r), with v in mph and r in metres, acting radially 1.8 m above rail level.</li>
+            <li><b>Vertical effect</b> (Appendix F, step 11b and Figure F5.7): V<sub>n</sub> = F<sub>c</sub> (1.8 + h) / s, added to the outer support and taken off the inner one. h is the depth from rail level down to the support and s is the spacing of the supports. For the rails themselves h = 0 and s = 1.5 m.</li>
+            <li><b>Cant</b>: step 11b prints the reduction as 1.2 V<sub>n</sub> c / s, which is the default here. By statics, cant moves the load line 1.8 c / 1.5 = 1.2 c towards the low rail, which gives a reduction of 1.2 P c / s. That is larger, and it is offered as the second choice so the two can be compared. Agree which to use with the checker.</li>
+            <li>The factors are fractions of the static load P and add up to 1. The dynamic increment (1 + φ) goes on the resulting vertical loads, but not on the horizontal load F<sub>c</sub> (Clause 4.3.5). Any dispersal factor f from Clause 4.3.3 is applied separately.</li>
+            <li><b>Nosing</b> (Clause 4.3.4, Equations 4.13 and 4.14): N = (P<sub>max</sub> / 3 + 10) x, where x = (v − 20) / 40 but not less than 0.5 nor more than 1.0. It acts at rail level with no dynamic increment, so its vertical effect on a support h below the rails is 2 N h / s where P is an EUDL and N h / s where P is an end shear (Appendix F step 11a). On the rails themselves (h = 0) it has no vertical effect.</li>
+            <li><b>Which governs</b>: step 11b says to take step 11a if it is greater, and nosing need not act with centrifugal load on the same track (Clause 4.3.7). The second results card compares the two with the dynamic increment in: step 11a is P (1 + φ) / 2 + nosing, step 11b is (P / 2 + V<sub>n</sub> − reduction)(1 + φ). The dispersal factor f multiplies both alike, so it does not change which governs.</li>
+            <li><b>Export to Calc pad</b> saves the calculation with the current inputs as a Calc pad sheet, <i>Rail factors.calc.html</i>, with the section drawing in it. In Calc pad use Open, or drop the file on the window, and it becomes a new calc in the current project that can be edited, checked and printed there. The sheet in the file is drawn by Calc pad itself, so it looks the same in a browser as it does in Calc pad. That needs <i>calc_pad.html</i> (v59 or later) in the same folder as this tool; without it the file holds a plain sheet of the same working, and still opens in Calc pad. The drawing is labelled with symbols, so it stays right if values are changed in Calc pad, but its proportions are those of the export.</li>
+            <li>The standard does not give a train-at-rest case. The table shows it by statics for information: with cant and no centrifugal load, the low rail carries more than half.</li>
+          </ul>
+        </div>
+      </section>
+
+      <div class="rf-cols">
+
+        <div class="rf-col">
+          <section class="card">
+            <h3>Track</h3>
+            <div class="card-body">
+              <div class="fields">
+                <div class="field">
+                  <label for="v">Speed v</label>
+                  <div class="inp"><input id="v" inputmode="decimal"><span class="unit">mph</span></div>
+                </div>
+                <div class="field">
+                  <label for="r">Curve radius r</label>
+                  <div class="inp"><input id="r" inputmode="decimal"><span class="unit">m</span></div>
+                </div>
+                <div class="field">
+                  <label for="c">Cant c</label>
+                  <div class="inp"><input id="c" inputmode="decimal"><span class="unit">mm</span></div>
+                </div>
+                <div class="field">
+                  <label for="P">Static load P</label>
+                  <div class="inp"><input id="P" inputmode="decimal"><span class="unit">kN</span></div>
+                </div>
+              </div>
+              <p class="rf-note">v is the speed from Clause 4.3.2.2, normally the permissible speed on the bridge. P is the static load on one track: an axle load, or the EUDL or end shear for the span. It only scales the loads in kN; the factors do not depend on it.</p>
+            </div>
+          </section>
+
+          <section class="card">
+            <h3>Supports</h3>
+            <div class="card-body">
+              <div class="fields">
+                <div class="field">
+                  <label for="h">Depth below rail level h</label>
+                  <div class="inp"><input id="h" inputmode="decimal"><span class="unit">mm</span></div>
+                </div>
+                <div class="field">
+                  <label for="s">Spacing s</label>
+                  <div class="inp"><input id="s" inputmode="decimal"><span class="unit">mm</span></div>
+                </div>
+                <div class="field rf-field-wide">
+                  <label id="cantLab">Allowance for cant</label>
+                  <div class="seg" id="cantMode" role="group" aria-labelledby="cantLab">
+                    <button type="button" data-mode="printed">As printed: 1.2 Vₙ c / s</button>
+                    <button type="button" data-mode="statics">By statics: 1.2 P c / s</button>
+                  </div>
+                </div>
+              </div>
+              <p class="rf-note">For the rails use h = 0 and s = 1500. For railbearers use the depth from rail level to the railbearer and the railbearer centres (Figure F5.7).</p>
+            </div>
+          </section>
+
+          <section class="card">
+            <h3>Nosing</h3>
+            <div class="card-body">
+              <div class="fields">
+                <div class="field">
+                  <label for="Pmax">Greatest axle load P<sub>max</sub></label>
+                  <div class="inp"><input id="Pmax" inputmode="decimal"><span class="unit">kN</span></div>
+                </div>
+                <div class="field">
+                  <label for="phi">Dynamic increment φ</label>
+                  <div class="inp"><input id="phi" inputmode="decimal"></div>
+                </div>
+                <div class="field rf-field-wide">
+                  <label id="kindLab">The static load P is</label>
+                  <div class="seg" id="kind" role="group" aria-labelledby="kindLab">
+                    <button type="button" data-kind="eudl">EUDL: 2 N h / s</button>
+                    <button type="button" data-kind="shear">End shear: N h / s</button>
+                  </div>
+                </div>
+              </div>
+              <p class="rf-note">P<sub>max</sub> is 250 kN for 20 units of Type RA1 loading. φ is from Clause 4.3.2.2; for shear enter the shear value (φ × 2/3). It goes on the vertical loads but not on the nosing load.</p>
+            </div>
+          </section>
+
+          <section class="card" id="workCard">
+            <h3>Working</h3>
+            <div class="card-body"><ol class="rf-work" id="work"></ol></div>
+          </section>
+        </div>
+
+        <div class="rf-col">
+          <section class="card">
+            <h3>Rail factors<span class="badge" id="badge"><span class="lamp"></span><span id="badgeText"></span></span></h3>
+            <div class="card-body">
+              <div class="rf-big">
+                <div><div class="lab">Outer (high) side</div><div class="val" id="fo">–</div><div class="sub" id="lo"></div></div>
+                <div><div class="lab">Inner (low) side</div><div class="val" id="fi">–</div><div class="sub" id="li"></div></div>
+              </div>
+              <div class="well">
+                <table class="table rf-table">
+                  <thead><tr><th>Quantity</th><th class="num">÷ P</th><th class="num">kN</th></tr></thead>
+                  <tbody id="tbody"></tbody>
+                </table>
+              </div>
+              <p class="rf-note" id="resNote"></p>
+            </div>
+          </section>
+
+          <section class="card">
+            <h3>Nosing or centrifugal<span class="badge" id="badge2"><span class="lamp"></span><span id="badge2Text"></span></span></h3>
+            <div class="card-body">
+              <div class="well">
+                <table class="table rf-table">
+                  <thead><tr><th>Load on one support, with dynamic increment</th><th class="num">kN</th></tr></thead>
+                  <tbody id="tbody2"></tbody>
+                </table>
+              </div>
+              <p class="rf-note" id="nosNote"></p>
+            </div>
+          </section>
+
+          <section class="card">
+            <h3>Section through the track</h3>
+            <div class="card-body"><div id="fig"></div>
+              <p class="rf-note">Looking along the track, outside of the curve on the right. Drawn to scale apart from the arrows.</p>
+            </div>
+          </section>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <footer class="status">
+    <span id="statusLeft">Ready</span>
+    <span>NR/GN/CIV/025 Issue 3: Clauses 4.3.4 and 4.3.5, Appendix F steps 11a and 11b · inputs saved in this browser</span>
+  </footer>
+
+</div>
+
+<script>
+'use strict';
+
+const APP_VERSION = 5;
+const STORE = 'rail_factors';
+
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem(STORE + '.' + k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(STORE + '.' + k, v); } catch {} },
+};
+$('appVer').textContent = 'v' + APP_VERSION;
+const setStatus = (text) => { $('statusLeft').textContent = text; };
+
+// ── Settings menu (gear at the right end of the title bar) ──
+(function () {
+  const wrap = $('settings'), btn = $('settingsBtn'), menu = $('settingsMenu');
+
+  // Up/Down stops: the theme switch (one stop, on its current choice), then each item
+  const items = () => {
+    const theme = menu.querySelector('.theme-choice button.on') || menu.querySelector('.theme-choice button');
+    return (theme ? [theme] : []).concat([...menu.querySelectorAll('[role="menuitem"]')].filter((b) => !b.disabled));
+  };
+  function place() {             // keep it on screen in a narrow window
+    menu.style.right = '';
+    const r = menu.getBoundingClientRect();
+    if (r.left < 8) menu.style.right = (r.left - 8) + 'px';
+  }
+  function openMenu() {
+    menu.hidden = false; btn.setAttribute('aria-expanded', 'true'); place();
+    const first = items()[0]; if (first) first.focus();
+  }
+  function closeMenu(refocus) {
+    if (menu.hidden) return;
+    menu.hidden = true; btn.setAttribute('aria-expanded', 'false');
+    if (refocus) btn.focus();
+  }
+
+  btn.addEventListener('click', () => { menu.hidden ? openMenu() : closeMenu(true); });
+  // Choosing an item closes the menu (theme clicks are stopped by the theme script)
+  menu.addEventListener('click', (e) => { if (e.target.closest('[role="menuitem"]')) closeMenu(true); });
+  document.addEventListener('click', (e) => {
+    if (menu.hidden || wrap.contains(e.target)) return;
+    const a = document.activeElement;
+    closeMenu(!a || a === document.body || wrap.contains(a));
+  });
+  wrap.addEventListener('focusout', (e) => { if (e.relatedTarget && !wrap.contains(e.relatedTarget)) closeMenu(false); });
+  menu.addEventListener('keydown', (e) => {
+    const list = items(), a = document.activeElement;
+    const i = a && a.closest('.theme-choice') ? 0 : list.indexOf(a);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const next = list[(i + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length] || list[0];
+      if (next) next.focus();
+    } else if (e.key === 'Home' || e.key === 'End') {
+      e.preventDefault();
+      const next = e.key === 'Home' ? list[0] : list[list.length - 1];
+      if (next) next.focus();
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !menu.hidden) { e.preventDefault(); e.stopPropagation(); closeMenu(true); }
+  }, true);
+  addEventListener('resize', () => { if (!menu.hidden) place(); });
+})();
+
+/* ── The calculation: NR/GN/CIV/025 Issue 3, Clause 4.3.5 and Appendix F step 11b (Figure F5.7) ── */
+const H_LOAD = 1.8;      // m, height of the centrifugal load above rail level (Clause 4.3.5)
+const RAIL_CRS = 1.5;    // m, rail centres over which cant is measured (Figure F5.7)
+const DEFAULTS = { v: '60', r: '400', c: '100', P: '250', h: '0', s: '1500', mode: 'printed', Pmax: '250', phi: '0', kind: 'eudl' };
+const FIELDS = ['v', 'r', 'c', 'P', 'h', 's', 'Pmax', 'phi'];
+
+/* in: v mph, r m (0 = straight), c mm, P kN, h mm, s mm, mode 'printed' | 'statics' */
+function railFactors(inp) {
+  const c = inp.c / 1000, h = inp.h / 1000, s = inp.s / 1000;
+  const k = inp.r > 0 ? Math.pow(inp.v + 6, 2) / (50 * inp.r) : 0;      // Fc / P, Equation 4.15
+  const vn = k * (H_LOAD + h) / s;                                       // Vn / P, step 11b
+  const shift = H_LOAD * c / RAIL_CRS;                                   // m, load line moves to the low rail (1.2 c)
+  const red = (inp.mode === 'statics' ? 1 : vn) * shift / s;             // cant reduction / P
+  const d = vn - red;
+  return { k, vn, red, d, outer: 0.5 + d, inner: 0.5 - d,
+           restInner: 0.5 + shift / s, restOuter: 0.5 - shift / s,
+           balance: k * RAIL_CRS * 1000 };                               // mm, cant at which statics gives 0.5 / 0.5
+}
+
+/* Nosing, Clause 4.3.4 (Equations 4.13, 4.14) and Appendix F step 11a.
+   in: v mph, Pmax kN, P kN, h mm, s mm, phi, kind 'eudl' | 'shear'; d = (Vn - cant reduction) / P from railFactors */
+function nosing(inp, d) {
+  const x = Math.min(1, Math.max(0.5, (inp.v - 20) / 40));
+  const N = (inp.Pmax / 3 + 10) * x;                                     // kN, at rail level
+  const n = inp.kind === 'shear' ? 1 : 2;
+  const vert = n * N * (inp.h / inp.s);                                  // kN, no dynamic increment
+  const w11a = inp.P * (1 + inp.phi) / 2 + vert;
+  const w11b = inp.P * (0.5 + d) * (1 + inp.phi);
+  return { x, N, n, vert, w11a, w11b };
+}
+
+const state = Object.assign({}, DEFAULTS);
+(function load() {
+  try { const o = JSON.parse(store.get('inputs') || '{}'); for (const k in DEFAULTS) if (typeof o[k] === 'string') state[k] = o[k]; } catch {}
+  if (state.mode !== 'statics') state.mode = 'printed';
+  if (state.kind !== 'shear') state.kind = 'eudl';
+})();
+
+const num = (t) => { const x = parseFloat(String(t).replace(',', '.')); return isFinite(x) ? x : NaN; };
+const f3 = (x) => x.toFixed(3);
+const f1 = (x) => x.toFixed(1);
+const esc = (t) => String(t).replace(/[&<>]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m]));
+
+function check(inp) {
+  if (isNaN(inp.v) || inp.v < 0) return 'Enter a speed of 0 mph or more';
+  if (isNaN(inp.r) || inp.r < 0) return 'Enter a radius in metres (0 for straight track)';
+  if (isNaN(inp.c)) return 'Enter the cant in mm (0 for none)';
+  if (isNaN(inp.P) || inp.P < 0) return 'Enter the static load in kN';
+  if (isNaN(inp.h) || inp.h < 0) return 'Enter the depth h in mm (0 for the rails)';
+  if (isNaN(inp.s) || inp.s <= 0) return 'Enter the spacing s in mm';
+  if (isNaN(inp.Pmax) || inp.Pmax < 0) return 'Enter the greatest axle load in kN';
+  if (isNaN(inp.phi) || inp.phi < 0) return 'Enter the dynamic increment (0 for none)';
+  return '';
+}
+
+function arrow(x1, y1, x2, y2) {
+  const a = Math.atan2(y2 - y1, x2 - x1), L = 8, w = 3.5;
+  const bx = x2 - L * Math.cos(a), by = y2 - L * Math.sin(a);
+  const p = (x, y) => x.toFixed(1) + ',' + y.toFixed(1);
+  return `<path class="load" d="M${p(x1, y1)}L${p(bx, by)}"/><path class="loadhead" d="M${p(x2, y2)}L${p(bx - w * Math.sin(a), by + w * Math.cos(a))}L${p(bx + w * Math.sin(a), by - w * Math.cos(a))}z"/>`;
+}
+
+/* sym: the picture for the exported calc. Labels are the calc's symbols, not values, so it stays
+   true when values are changed in Calc pad; colours are fixed, for paper. */
+function figure(inp, res, sym) {
+  const sb = (a, b, rest) => `${a}<tspan dy="3" font-size="10">${b}</tspan><tspan dy="-3">${rest || ''}</tspan>`;
+  const S = 95, W = 520, cx = 250, railY = 215;                 // px per metre; rail level at the track centre
+  const th = Math.asin(Math.max(-0.9, Math.min(0.9, (inp.c / 1000) / RAIL_CRS)));
+  const cos = Math.cos(th), sin = Math.sin(th);
+  // point at u metres across the track plane (outer side positive) and n metres above it
+  const pt = (u, n) => [cx + S * (u * cos - n * sin), railY - S * (u * sin + n * cos)];
+  const h = Math.min(inp.h / 1000, 1.2), s = Math.max(0.3, Math.min(inp.s / 1000, 3.2));
+  const supY = railY + S * h + (h > 0 ? 0 : 0);
+  const H = Math.round(supY + 92);
+  const g = pt(0, H_LOAD), rl = pt(-RAIL_CRS / 2, 0), rr = pt(RAIL_CRS / 2, 0);
+  const sl = pt(-1.3, 0), sr = pt(1.3, 0);
+  let o = sym
+    ? `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><style>text{font:14px Arial,Helvetica,sans-serif;fill:#1f2328}.thin{stroke:#1f2328;stroke-width:1;fill:none}.dash{stroke:#59636e;stroke-width:1;stroke-dasharray:4 3;fill:none}.solid{fill:#1f2328}.load{stroke:#0969da;stroke-width:2;fill:none}.loadhead{fill:#0969da}.loadtext{fill:#0550ae;font-weight:bold}.mutedtext{fill:#59636e}</style><rect width="${W}" height="${H}" fill="#fff"/>`
+    : `<svg class="rf-fig" viewBox="0 0 ${W} ${H}" role="img" aria-label="Section through the track showing the loads and the share on each side">`;
+  // sleeper line and rails
+  o += `<path class="thin" stroke-width="3" d="M${sl[0].toFixed(1)},${(sl[1] + 6).toFixed(1)}L${sr[0].toFixed(1)},${(sr[1] + 6).toFixed(1)}" style="stroke-width:3"/>`;
+  for (const r of [rl, rr]) o += `<rect class="solid" x="-4" y="-9" width="8" height="12" transform="translate(${r[0].toFixed(1)},${r[1].toFixed(1)}) rotate(${(-th * 180 / Math.PI).toFixed(2)})"/>`;
+  // track centre line (normal to the track) and the load line
+  o += `<path class="dash" d="M${cx},${railY}L${g[0].toFixed(1)},${g[1].toFixed(1)}"/>`;
+  o += `<circle class="solid" cx="${g[0].toFixed(1)}" cy="${g[1].toFixed(1)}" r="4.5"/>`;
+  o += arrow(g[0], g[1] + 6, g[0], g[1] + 62);
+  o += `<text class="loadtext" x="${(g[0] - 8).toFixed(1)}" y="${(g[1] + 44).toFixed(1)}" text-anchor="end">P</text>`;
+  if (res.k > 0) {
+    o += arrow(g[0] + 7, g[1], g[0] + 75, g[1]);
+    o += `<text class="loadtext" x="${(g[0] + 80).toFixed(1)}" y="${(g[1] + 4).toFixed(1)}">${sym ? sb('F', 'c') : 'Fc = ' + f3(res.k) + ' P'}</text>`;
+  }
+  // 1.8 m dimension
+  const d0 = pt(-1.05, 0), d1 = pt(-1.05, H_LOAD);
+  o += `<path class="thin" d="M${d0[0].toFixed(1)},${d0[1].toFixed(1)}L${d1[0].toFixed(1)},${d1[1].toFixed(1)}M${(d1[0] - 5).toFixed(1)},${d1[1].toFixed(1)}h10"/>`;
+  o += `<text class="mutedtext" x="${((d0[0] + d1[0]) / 2 - 8).toFixed(1)}" y="${((d0[1] + d1[1]) / 2).toFixed(1)}" text-anchor="end">${sym ? sb('h', 'c', ' = 1.8 m') : '1.8 m'}</text>`;
+  // cant
+  if (Math.abs(inp.c) > 0) {
+    const hi = inp.c > 0 ? rr : rl;
+    o += `<path class="dash" d="M${rl[0].toFixed(1)},${Math.max(rl[1], rr[1]).toFixed(1)}H${rr[0].toFixed(1)}"/>`;
+    o += `<text class="mutedtext" x="${(sr[0] + 10).toFixed(1)}" y="${(sr[1] + 4).toFixed(1)}">${sym ? 'cant c' : 'cant ' + esc(String(inp.c)) + ' mm'}</text>`;
+  }
+  // supports and their shares
+  const xl = cx - S * s / 2, xr = cx + S * s / 2;
+  if (inp.h > 0) {
+    for (const x of [xl, xr]) o += `<path class="thin" style="stroke-width:2" d="M${(x - 14).toFixed(1)},${supY}h28M${x.toFixed(1)},${supY}v26M${(x - 14).toFixed(1)},${supY + 26}h28"/>`;
+    o += `<path class="thin" d="M${(xr + 40).toFixed(1)},${railY}V${supY}M${(xr + 35).toFixed(1)},${railY}h10M${(xr + 35).toFixed(1)},${supY}h10"/>`;
+    o += `<text class="mutedtext" x="${(xr + 48).toFixed(1)}" y="${((railY + supY) / 2 + 4).toFixed(1)}">${sym ? sb('h', 'b') : 'h'}</text>`;
+  }
+  const ay = supY + (inp.h > 0 ? 30 : 14);
+  o += arrow(xl, ay + 42, xl, ay + 4) + arrow(xr, ay + 42, xr, ay + 4);
+  o += `<text class="loadtext" x="${xl.toFixed(1)}" y="${ay + 58}" text-anchor="middle">${sym ? sb('f', 'i', ' P') : f3(res.inner) + ' P'}</text>`;
+  o += `<text class="loadtext" x="${xr.toFixed(1)}" y="${ay + 58}" text-anchor="middle">${sym ? sb('f', 'o', ' P') : f3(res.outer) + ' P'}</text>`;
+  o += `<path class="thin" d="M${xl.toFixed(1)},${ay + 22}H${xr.toFixed(1)}" style="stroke-dasharray:2 3"/>`;
+  o += `<text class="mutedtext" x="${cx}" y="${ay + (sym ? 13 : 18)}" text-anchor="middle">${sym ? sb('s', 'b') : 's = ' + esc(String(inp.s)) + ' mm'}</text>`;
+  o += `<text class="mutedtext" x="${xl.toFixed(1)}" y="${ay + 74}" text-anchor="middle">inner</text><text class="mutedtext" x="${xr.toFixed(1)}" y="${ay + 74}" text-anchor="middle">outer</text>`;
+  o += '</svg>';
+  return sym ? { svg: o, w: W, h: H } : o;
+}
+
+function render() {
+  const inp = { mode: state.mode, kind: state.kind };
+  for (const k of FIELDS) inp[k] = num(state[k]);
+  $('cantMode').querySelectorAll('button').forEach((b) => { const on = b.dataset.mode === state.mode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+  $('kind').querySelectorAll('button').forEach((b) => { const on = b.dataset.kind === state.kind; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+  const bad = check(inp), badge = $('badge');
+  if (bad) {
+    $('fo').textContent = $('fi').textContent = '–'; $('lo').textContent = $('li').textContent = '';
+    $('tbody').innerHTML = ''; $('work').innerHTML = ''; $('fig').innerHTML = ''; $('resNote').textContent = '';
+    $('tbody2').innerHTML = ''; $('nosNote').textContent = ''; $('badge2').className = 'badge warn'; $('badge2Text').textContent = 'Check the inputs';
+    badge.className = 'badge warn'; $('badgeText').textContent = 'Check the inputs'; setStatus(bad); return;
+  }
+  const R = railFactors(inp), P = inp.P, kN = (x) => f1(x * P);
+  $('fo').textContent = f3(R.outer); $('fi').textContent = f3(R.inner);
+  $('lo').textContent = kN(R.outer) + ' kN'; $('li').textContent = kN(R.inner) + ' kN';
+
+  const row = (name, a, b, small) => `<tr><td>${name}${small ? ' <small>' + small + '</small>' : ''}</td><td class="num">${a}</td><td class="num">${b}</td></tr>`;
+  $('tbody').innerHTML =
+    row('Centrifugal load F<sub>c</sub>', f3(R.k), kN(R.k), 'horizontal') +
+    row('Vertical effect V<sub>n</sub>', f3(R.vn), kN(R.vn)) +
+    row('Reduction for cant', f3(R.red), kN(R.red), state.mode === 'statics' ? 'by statics' : 'as printed') +
+    row('Outer side', f3(R.outer), kN(R.outer)) +
+    row('Inner side', f3(R.inner), kN(R.inner)) +
+    (inp.c !== 0 ? row('Train at rest, inner side', f3(R.restInner), kN(R.restInner), 'statics, not in the standard') +
+                   row('Train at rest, outer side', f3(R.restOuter), kN(R.restOuter), 'statics, not in the standard') : '');
+
+  let note = 'Loads are static, before the dynamic increment and any dispersal factor.';
+  if (R.k > 0) note += ' By statics the two sides would be equal at a cant of ' + Math.round(R.balance) + ' mm.';
+  $('resNote').textContent = note;
+
+  if (Math.min(R.outer, R.inner) < 0) { badge.className = 'badge fail'; $('badgeText').textContent = 'One side lifts off'; }
+  else if (R.k === 0 && inp.c === 0) { badge.className = 'badge'; $('badgeText').textContent = 'Straight and level'; }
+  else if (R.d < 0) { badge.className = 'badge warn'; $('badgeText').textContent = 'Inner side governs'; }
+  else { badge.className = 'badge'; $('badgeText').textContent = 'Outer side governs'; }
+
+  const hm = inp.h / 1000, sm = inp.s / 1000, cm = inp.c / 1000;
+  const g = (x) => String(+x.toFixed(4));
+  const step = (ref, eq) => `<li><span class="ref">${ref}</span><span class="eq">${eq}</span></li>`;
+  $('work').innerHTML =
+    step('Centrifugal load, Clause 4.3.5, Equation 4.15',
+      inp.r > 0 ? `F<sub>c</sub> = P (v + 6)² / (50 r) = P × (${g(inp.v)} + 6)² / (50 × ${g(inp.r)}) = ${f3(R.k)} P = ${kN(R.k)} kN`
+                : 'Straight track: F<sub>c</sub> = 0') +
+    step('Vertical effect, Appendix F step 11b',
+      `V<sub>n</sub> = F<sub>c</sub> (1.8 + h) / s = ${f3(R.k)} P × (1.8 + ${g(hm)}) / ${g(sm)} = ${f3(R.vn)} P = ${kN(R.vn)} kN`) +
+    step(state.mode === 'statics' ? 'Reduction for cant, by statics (load line moves 1.8 c / 1.5 = 1.2 c)' : 'Reduction for cant, Appendix F step 11b as printed',
+      state.mode === 'statics' ? `1.2 P c / s = 1.2 × P × ${g(cm)} / ${g(sm)} = ${f3(R.red)} P = ${kN(R.red)} kN`
+                               : `1.2 V<sub>n</sub> c / s = 1.2 × ${f3(R.vn)} P × ${g(cm)} / ${g(sm)} = ${f3(R.red)} P = ${kN(R.red)} kN`) +
+    step('Outer side', `P / 2 + V<sub>n</sub> − reduction = (0.5 + ${f3(R.vn)} − ${f3(R.red)}) P = ${f3(R.outer)} P = ${kN(R.outer)} kN`) +
+    step('Inner side', `P / 2 − V<sub>n</sub> + reduction = (0.5 − ${f3(R.vn)} + ${f3(R.red)}) P = ${f3(R.inner)} P = ${kN(R.inner)} kN`) +
+    (inp.c !== 0 ? step('Train at rest, by statics (not in the standard)',
+      `inner = (0.5 + 1.2 c / s) P = (0.5 + 1.2 × ${g(cm)} / ${g(sm)}) P = ${f3(R.restInner)} P = ${kN(R.restInner)} kN`) : '');
+
+  const Nz = nosing(inp, R.d), nosGov = Nz.w11a > Nz.w11b + 1e-9, pf = '(1 + ' + g(inp.phi) + ')';
+  const row2 = (name, a, small) => `<tr><td>${name}${small ? ' <small>' + small + '</small>' : ''}</td><td class="num">${a}</td></tr>`;
+  $('tbody2').innerHTML =
+    row2('Nosing load N', f1(Nz.N), 'horizontal, at rail level') +
+    row2('Vertical effect of nosing', f1(Nz.vert), (Nz.n === 2 ? '2 N h / s' : 'N h / s')) +
+    row2('Step 11a, nosing', f1(Nz.w11a)) +
+    row2('Step 11b, centrifugal, outer side', f1(Nz.w11b)) +
+    row2('<b>Take</b>', '<b>' + f1(Math.max(Nz.w11a, Nz.w11b)) + '</b>', nosGov ? 'step 11a' : 'step 11b');
+  $('badge2').className = 'badge'; $('badge2Text').textContent = nosGov ? 'Nosing governs' : 'Centrifugal governs';
+  $('nosNote').textContent = (inp.h === 0 ? 'With h = 0 the nosing load is at the level of the supports and has no vertical effect. ' : '') +
+    'Before the dispersal factor f, which multiplies both alike.' +
+    (R.d < 0 ? ' The inner side carries more than the outer side here: see the rail factors above.' : '');
+  $('work').innerHTML +=
+    step('Nosing load, Clause 4.3.4, Equations 4.13 and 4.14',
+      `x = (v − 20) / 40 = ${g((inp.v - 20) / 40)}, taken as ${g(Nz.x)}; N = (P<sub>max</sub> / 3 + 10) x = (${g(inp.Pmax)} / 3 + 10) × ${g(Nz.x)} = ${f1(Nz.N)} kN`) +
+    step('Step 11a, nosing: load on one support',
+      `P (1 + φ) / 2 + ${Nz.n === 2 ? '2 ' : ''}N h / s = ${g(P)} × ${pf} / 2 + ${Nz.n === 2 ? '2 × ' : ''}${f1(Nz.N)} × ${g(hm)} / ${g(sm)} = ${f1(Nz.w11a)} kN`) +
+    step('Step 11b, centrifugal: load on the outer support',
+      `(P / 2 + V<sub>n</sub> − reduction)(1 + φ) = ${kN(R.outer)} × ${pf} = ${f1(Nz.w11b)} kN`) +
+    step('Take the greater', `${f1(Math.max(Nz.w11a, Nz.w11b))} kN, from step ${nosGov ? '11a (nosing)' : '11b (centrifugal)'}`);
+
+  $('fig').innerHTML = figure(inp, R);
+  setStatus('Outer ' + f3(R.outer) + ' · inner ' + f3(R.inner) + ' · ' + (nosGov ? 'nosing' : 'centrifugal') + ' governs, ' + f1(Math.max(Nz.w11a, Nz.w11b)) + ' kN');
+}
+
+function save() { store.set('inputs', JSON.stringify(state)); }
+FIELDS.forEach((k) => {
+  $(k).value = state[k];
+  $(k).addEventListener('input', () => { state[k] = $(k).value; save(); render(); });
+});
+$('cantMode').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-mode]'); if (!b) return;
+  state.mode = b.dataset.mode; save(); render();
+});
+$('kind').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-kind]'); if (!b) return;
+  state.kind = b.dataset.kind; save(); render();
+});
+$('resetBtn').addEventListener('click', () => {
+  Object.assign(state, DEFAULTS); FIELDS.forEach((k) => { $(k).value = state[k]; }); save(); render();
+});
+/* ── Export: the same calculation as Calc pad source, which Calc pad opens as a new calc ── */
+function calcPadSource(inp, imgId) {
+  const n = (x) => String(+(+x).toPrecision(10));
+  const d = new Date(), p2 = (x) => String(x).padStart(2, '0');
+  const statics = inp.mode === 'statics', eudl = inp.kind !== 'shear';
+  const rows = [], L = (code, note) => rows.push(note ? code.padEnd(38) + ' // ' + note : code);
+  L('@title Rail factors for cant and centrifugal load');
+  L('@date ' + p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + d.getFullYear());
+  L('');
+  L('# Basis');
+  L('');
+  L('The share of the vertical load from one track carried by each ' + (inp.h > 0 ? 'railbearer' : 'rail') + ' on a curve, to NR/GN/CIV/025 Issue 3. The centrifugal load is from Clause 4.3.5 and its vertical effect from Appendix F step 11b and Figure F5.7. The nosing case of step 11a is taken if it is greater. Loads are before the dispersal factor of Clause 4.3.3.');
+  L('');
+  if (imgId) { L('image ' + imgId + ' width 120 mm', 'Section through the track, looking along it, with the outside of the curve on the right'); L(''); }
+  L('# Track and supports');
+  L('');
+  L('v = ' + n(inp.v), 'Speed in mph [NR/GN/CIV/025 4.3.2.2]');
+  L('r = ' + n(inp.r), inp.r > 0 ? 'Curve radius in metres' : 'Straight track');
+  L('c = ' + n(inp.c) + ' mm', 'Cant');
+  L('P = ' + n(inp.P) + ' kN', 'Static load on one track, ' + (eudl ? 'an EUDL' : 'an end shear'));
+  L('P_max = ' + n(inp.Pmax) + ' kN', 'Greatest static axle load [NR/GN/CIV/025 4.3.4]');
+  L('phi = ' + n(inp.phi), 'Dynamic increment [NR/GN/CIV/025 4.3.2.2]');
+  L('h_b = ' + n(inp.h) + ' mm', 'Depth of the supports below rail level [NR/GN/CIV/025 Fig F5.7]');
+  L('s_b = ' + n(inp.s) + ' mm', 'Spacing of the supports');
+  L('h_c = 1.8 m', 'Height of the centrifugal load above rail level [NR/GN/CIV/025 4.3.5]');
+  L('');
+  L('# Centrifugal load');
+  L('');
+  L(inp.r > 0 ? 'k = (v + 6)^2/(50*r)' : 'k = 0', inp.r > 0 ? 'Centrifugal load as a share of P [NR/GN/CIV/025 Eq 4.15]' : 'No centrifugal load on straight track');
+  L('F_c = k*P -> kN', 'Centrifugal load, horizontal');
+  L('V_n = F_c*(h_c + h_b)/s_b -> kN', 'Vertical effect [NR/GN/CIV/025 App F step 11b]');
+  if (statics) L('V_c = 1.2*P*c/s_b -> kN', 'Reduction for cant by statics: the load line moves 1.8 c / 1.5 = 1.2 c');
+  else L('V_c = 1.2*V_n*c/s_b -> kN', 'Reduction for cant, as printed [NR/GN/CIV/025 App F step 11b]');
+  L('');
+  L('# Rail factors');
+  L('');
+  L('> f_o = 0.5 + (V_n - V_c)/P', 'Outer (high) side, share of P');
+  L('> f_i = 1 - f_o', 'Inner (low) side, share of P');
+  L('W_o = f_o*P -> kN', 'Static load on the outer side');
+  L('W_i = f_i*P -> kN', 'Static load on the inner side');
+  if (inp.c !== 0) {
+    L('');
+    L('The standard gives no case for a train at rest on the cant. By statics the inner side then carries more than half.');
+    L('');
+    L('f_rest = 0.5 + 1.2*c/s_b', 'Inner side with the train at rest, by statics');
+  }
+  L('');
+  L('# Nosing or centrifugal');
+  L('');
+  L('Step 11b says to take step 11a if it is greater. Nosing acts at rail level and takes no dynamic increment.');
+  L('');
+  L('x = min(max((v - 20)/40, 0.5), 1)', 'Speed factor [NR/GN/CIV/025 Eq 4.14]');
+  L('N_n = (P_max/3 + 10 kN)*x -> kN', 'Nosing load [NR/GN/CIV/025 Eq 4.13]');
+  L('V_N = ' + (eudl ? '2*' : '') + 'N_n*h_b/s_b -> kN', 'Vertical effect of nosing' + (eudl ? ', as an EUDL' : ', as a shear') + ' [NR/GN/CIV/025 App F step 11a]');
+  L('W_11a = P*(1 + phi)/2 + V_N -> kN', 'Step 11a, nosing');
+  L('W_11b = W_o*(1 + phi) -> kN', 'Step 11b, centrifugal, outer side');
+  L('> W = max(W_11a, W_11b) -> kN', 'Load on one support, with the dynamic increment');
+  L('');
+  return rows.join('\n');
+}
+/* The file Calc pad opens: an HTML sheet with the source in a calcpad-source block and the
+   picture as an <img data-img>, which is how Calc pad's own saved sheets carry theirs. Opened
+   in a browser it is a plain sheet of the same working. */
+function calcPadParts(inp) {
+  const rnd = crypto.getRandomValues(new Uint32Array(2));
+  const imgId = 'img-' + ((rnd[0] % 60466176) + 60466176).toString(36).slice(-5) + (rnd[1] % 36).toString(36);
+  const fig = figure(inp, railFactors(inp), true);
+  return { text: calcPadSource(inp, imgId), image: { id: imgId, data: 'data:image/svg+xml;base64,' + btoa(fig.svg), w: fig.w, h: fig.h } };
+}
+function calcPadSheet(inp, parts) {
+  const imgId = parts.image.id, data = parts.image.data, fig = parts.image;
+  const src = JSON.stringify(parts.text).replace(/</g, '\\u003c');
+  const d = new Date(), p2 = (x) => String(x).padStart(2, '0');
+  const date = p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + d.getFullYear();
+  const u = (k) => ({ v: 'mph', r: 'm', c: 'mm', P: 'kN', h: 'mm', s: 'mm', Pmax: 'kN', phi: '' }[k]);
+  const names = { v: 'Speed v', r: 'Curve radius r', c: 'Cant c', P: 'Static load P (' + (inp.kind === 'shear' ? 'an end shear' : 'an EUDL') + ')',
+                  h: 'Depth of the supports below rail level h', s: 'Spacing of the supports s', Pmax: 'Greatest axle load P<sub>max</sub>', phi: 'Dynamic increment φ' };
+  const inputs = FIELDS.map((k) => `<tr><td>${names[k]}</td><td class="num">${esc(String(inp[k]))} ${u(k)}</td></tr>`).join('');
+  return `<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="Rail Factors v${APP_VERSION}">
+<title>Rail factors for cant and centrifugal load</title>
+<style>
+body{margin:0;background:#f6f8fa;color:#1f2328;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+.sheet{box-sizing:border-box;max-width:190mm;margin:24px auto;padding:26px 30px 36px;background:#fff;border:1px solid #d1d9e0}
+h1{font-size:20px;margin:0 0 2px}h2{font-size:15px;margin:22px 0 8px}
+.sub{color:#59636e;margin:0}
+table{border-collapse:collapse;width:100%}td,th{padding:5px 8px;border-bottom:1px solid #d1d9e0;text-align:left;vertical-align:baseline}
+.num{text-align:right;font-family:ui-monospace,Consolas,monospace;white-space:nowrap}small{color:#59636e}
+ol{margin:0;padding:0;list-style:none}li{margin:0 0 10px}.ref{display:block;color:#59636e;font-size:12px}.eq{font-family:ui-monospace,Consolas,monospace;font-size:13px}
+figure{margin:12px 0;text-align:center}figure img{width:120mm;max-width:100%;height:auto}figcaption{color:#59636e;font-size:12px}
+.open{margin-top:22px;padding-top:10px;border-top:1px solid #d1d9e0;color:#59636e;font-size:12px}
+@media print{body{background:#fff}.sheet{margin:0;border:0;padding:0;max-width:none}}
+</style>
+</head>
+<body>
+<div class="sheet">
+<h1>Rail factors for cant and centrifugal load</h1>
+<p class="sub">NR/GN/CIV/025 Issue 3, Clauses 4.3.4 and 4.3.5, Appendix F steps 11a and 11b · ${date}</p>
+<figure><img data-img="${imgId}" data-w="${fig.w}" data-h="${fig.h}" src="${data}" alt="Section through the track">
+<figcaption>Section through the track, looking along it, with the outside of the curve on the right</figcaption></figure>
+<h2>Inputs</h2>
+<table><tbody>${inputs}<tr><td>Allowance for cant</td><td class="num">${inp.mode === 'statics' ? 'by statics, 1.2 P c / s' : 'as printed, 1.2 V<sub>n</sub> c / s'}</td></tr></tbody></table>
+<h2>Rail factors</h2>
+<table><thead><tr><th>Quantity</th><th class="num">÷ P</th><th class="num">kN</th></tr></thead><tbody>${$('tbody').innerHTML}</tbody></table>
+<h2>Nosing or centrifugal</h2>
+<table><thead><tr><th>Load on one support, with dynamic increment</th><th class="num">kN</th></tr></thead><tbody>${$('tbody2').innerHTML}</tbody></table>
+<h2>Working</h2>
+<ol>${$('work').innerHTML}</ol>
+<p class="open">Made with Rail Factors. Open this file in Calc pad (Open, or drop it on the window) to get the calculation as a calc that can be edited and checked there.</p>
+</div>
+<script type="application/json" id="calcpad-source">${src}<\/script>
+</body>
+</html>
+`;
+}
+/* Calc pad draws the sheet itself where it can, so the file looks the same in a browser as it
+   does in Calc pad: calc_pad.html (v59 or later, in the same folder) is loaded in a hidden frame
+   and asked for the sheet. See startRender() in Calc pad. Resolves to the sheet's HTML, or null. */
+function askCalcPad(parts) {
+  return new Promise((done) => {
+    const fr = document.createElement('iframe'), id = String(Date.now()) + Math.random();
+    let timer = setTimeout(() => finish(null), 6000);
+    function finish(html) { clearTimeout(timer); removeEventListener('message', onMsg); fr.remove(); done(html); }
+    function onMsg(e) {
+      const m = e.data;
+      if (e.source !== fr.contentWindow || !m) return;
+      if (m.type === 'calcpad-render-ready') {
+        clearTimeout(timer); timer = setTimeout(() => finish(null), 15000);
+        fr.contentWindow.postMessage({ type: 'calcpad-render', id, text: parts.text, images: [parts.image] }, '*');
+      } else if (m.type === 'calcpad-rendered' && m.id === id) finish(typeof m.html === 'string' ? m.html : null);
+    }
+    addEventListener('message', onMsg);
+    fr.setAttribute('aria-hidden', 'true'); fr.tabIndex = -1;
+    fr.style.cssText = 'position:fixed;left:-20000px;top:0;width:1200px;height:900px;border:0;visibility:hidden';
+    fr.onerror = () => finish(null);
+    fr.src = 'calc_pad.html?render=1';
+    document.body.appendChild(fr);
+  });
+}
+let exporting = false;
+$('exportBtn').addEventListener('click', async () => {
+  if (exporting) return;
+  const inp = { mode: state.mode, kind: state.kind };
+  for (const k of FIELDS) inp[k] = num(state[k]);
+  const bad = check(inp);
+  if (bad) { setStatus(bad + ', then export'); return; }
+  exporting = true; $('exportBtn').disabled = true; setStatus('Calc pad is drawing the sheet…');
+  const parts = calcPadParts(inp), plain = calcPadSheet(inp, parts);   // the plain sheet uses what is on screen now
+  let html = null;
+  try { html = await askCalcPad(parts); } catch {}
+  exporting = false; $('exportBtn').disabled = false;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([html || plain], { type: 'text/html' }));
+  a.download = 'Rail factors.calc.html';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  setStatus(html ? 'Saved Rail factors.calc.html, drawn by Calc pad. In Calc pad use Open, or drop the file on the window'
+                 : 'Saved Rail factors.calc.html as a plain sheet: calc_pad.html (v59 or later) was not found beside this tool');
+});
+$('printBtn').addEventListener('click', () => window.print());
+$('helpBtn').addEventListener('click', () => {
+  const on = $('helpCard').hidden;
+  $('helpCard').hidden = !on; $('helpBtn').setAttribute('aria-expanded', on ? 'true' : 'false'); store.set('help', on ? '1' : '0');
+});
+if (store.get('help') === '1') { $('helpCard').hidden = false; $('helpBtn').setAttribute('aria-expanded', 'true'); }
+render();
+</script>
+
+<script>
+/* Work Tools update check — v1
+   Every 12 hours or so the tool asks GitHub (the public repo's main branch) for its own file,
+   reads the version in it, and if that is newer puts an "Update" link beside the version in the
+   header. It only reads; the tool never replaces itself. Nothing from the tool is sent.
+   Off with  localStorage.setItem('worktools_update_off', '1')  in the browser console. */
+(function () {
+  var REPO = 'themagicspanner/apps', BRANCH = 'main', EVERY = 12 * 3600e3;
+  var file = decodeURIComponent(location.pathname.split('/').pop() || '');
+  if (!/^[\w.\-]+\.html$/.test(file) || !/^(https?|file):$/.test(location.protocol)) return;
+  var ls = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  if (ls.get('worktools_update_off') === '1') return;
+  var KEY = 'worktools_update_' + file;
+  function parts(s) {
+    var m = /^\s*v?(\d+(?:\.\d+)*)\s*$/.exec(s || '');
+    return m ? m[1].split('.').map(Number) : null;
+  }
+  function newer(a, b) {
+    for (var i = 0; i < Math.max(a.length, b.length); i++) {
+      var x = a[i] || 0, y = b[i] || 0;
+      if (x !== y) return x > y;
+    }
+    return false;
+  }
+  function remoteVersion(text) {
+    var m = /\bAPP_VERSION\s*=\s*(\d+)/.exec(text);
+    if (m) return m[1];
+    var all = text.match(/<span class="ver"[^>]*>v?\d[\d.]*<\/span>/g);  // the last one: earlier ones sit in comments
+    return all ? /(\d[\d.]*)<\/span>$/.exec(all[all.length - 1])[1] : null;
+  }
+  function show(v, tries) {
+    var el = document.querySelector('.brand .ver'), mine = el && parts(el.textContent);
+    if (!mine) { if ((tries || 0) < 5) setTimeout(function () { show(v, (tries || 0) + 1); }, 800); return; }
+    if (!parts(v) || !newer(parts(v), mine) || document.querySelector('.wtu-update')) return;
+    if (!document.getElementById('wtuStyle')) {
+      var st = document.createElement('style');
+      st.id = 'wtuStyle';
+      st.textContent =
+        '.wtu-update{margin-left:8px;padding:2px 7px;border:1px solid var(--sp-accent,#0969da);border-radius:999px;' +
+        'font:600 11px/1.3 var(--sp-font,system-ui,sans-serif);color:var(--sp-accent-text,var(--sp-accent,#0969da));' +
+        'text-decoration:none;white-space:nowrap}.wtu-update:hover,.wtu-update:focus-visible{background:color-mix(in srgb,var(--sp-accent,#0969da) 12%,transparent)}' +
+        '@media print{.wtu-update{display:none}}';
+      document.head.appendChild(st);
+    }
+    var a = document.createElement('a');
+    a.className = 'wtu-update';
+    a.href = 'https://github.com/' + REPO + '/blob/' + BRANCH + '/' + encodeURIComponent(file);
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.textContent = 'Update v' + v;
+    a.title = 'Version ' + v + ' is on GitHub (this is ' + el.textContent.trim() + '). Opens the file; use Download raw file there, then replace your copy. Your saved data stays in the browser.';
+    el.after(a);
+  }
+  function check() {
+    var saved = null;
+    try { saved = JSON.parse(ls.get(KEY)); } catch (e) {}
+    if (saved && saved.v) show(saved.v);
+    if (saved && Date.now() - saved.t < EVERY) return;
+    if (!window.fetch) return;
+    fetch('https://raw.githubusercontent.com/' + REPO + '/' + BRANCH + '/' + encodeURIComponent(file), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.text() : Promise.reject(); })
+      .then(function (t) {
+        var v = remoteVersion(t);
+        if (!v) return;
+        ls.set(KEY, JSON.stringify({ t: Date.now(), v: v }));
+        show(v);
+      })
+      .catch(function () {});
+  }
+  if (document.readyState === 'complete') setTimeout(check, 1500);
+  else window.addEventListener('load', function () { setTimeout(check, 1500); });
+})();
+</script>
+</body>
+</html>
