@@ -1494,6 +1494,24 @@ body {
 }
 
 
+/* ---------- Footpath: a row of settings for each leg ---------- */
+
+.fp-list {
+  max-height: 220px;
+  margin-top: 8px;
+}
+
+.fp-table td,
+.fp-table th { padding: 2px 4px; }
+
+.fp-table td.n { color: var(--sp-text); }
+
+.fp-table .num-in {
+  width: 54px;
+  height: 22px;
+}
+
+
 /* ---------- Sections list ---------- */
 
 .sec-list { max-height: 280px; }
@@ -2298,6 +2316,7 @@ body {
   --ts-aln:       #4493f8;   /* alignment, long section */
   --ts-aln-soft:  #1f6feb;
   --ts-aln-deep:  #79c0ff;
+  --ts-des:       #ab7df8;   /* proposed footpath */
 
   /* AutoCAD colours 1 to 9, as they read on a dark ground */
   --ts-aci-1: #f85149;
@@ -2381,7 +2400,7 @@ body {
   <div class="body">
 
     <!-- ── Sidebar: surface, layers, alignment, sections ── -->
-    <nav class="side" id="side" aria-label="Surface, layers, alignment and sections">
+    <nav class="side" id="side" aria-label="Surface, layers, alignment, footpath and sections">
 
       <details class="card" open>
         <summary>Surface</summary>
@@ -2451,6 +2470,33 @@ body {
       </details>
 
       <details class="card" open>
+        <summary>Footpath</summary>
+        <div class="card-body">
+          <p class="note" id="fpInfo" style="margin: 0 0 8px"></p>
+          <div id="fpForm" hidden>
+            <div class="frow">
+              <label for="fpZ0">Level at start</label>
+              <div class="inp"><input type="number" id="fpZ0" step="0.01"><span class="unit">m</span></div>
+            </div>
+            <div class="well fp-list">
+              <table class="layers fp-table">
+                <thead><tr><th title="Each straight of the centreline, in the order drawn">Leg</th><th class="n">Length</th><th class="n" title="Percent. Rising is positive, in the direction the centreline was drawn">Grad %</th><th class="n" title="Metres, centred on the centreline">Width</th><th class="n" title="Level at the end of the leg">End</th></tr></thead>
+                <tbody id="fpRows"></tbody>
+              </table>
+            </div>
+            <p class="note">The path is level across its width. Sections that cross it show it over the ground, with a row of proposed levels.</p>
+          </div>
+          <div class="btn-row">
+            <button class="btn sm" id="fpFromAln" type="button" disabled title="Use the alignment as the centreline">Use alignment</button>
+            <button class="btn sm" id="fpToAln" type="button" disabled title="Make the centreline the alignment, to generate cross sections and a long section along the path">Set as alignment</button>
+            <button class="btn sm" id="fpGround" type="button" disabled title="Reset the start level and gradients so the path meets the ground at every vertex">Follow ground</button>
+            <button class="btn sm" id="fpSame" type="button" disabled hidden title="Give every leg the gradient and width of leg 1">Leg 1 to all</button>
+            <button class="btn sm ico" id="fpClr" type="button" disabled aria-label="Remove the footpath" title="Remove footpath"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+          </div>
+        </div>
+      </details>
+
+      <details class="card" open>
         <summary>Sections<span class="count" id="secCount"></span></summary>
         <div class="card-body">
           <div class="well sec-list"><ul class="secs" id="secList"></ul></div>
@@ -2485,6 +2531,7 @@ body {
             <button type="button" aria-pressed="false" data-tool="section" title="Draw a section: click the start and the end (S)">Section</button>
             <button type="button" aria-pressed="false" data-tool="align" title="Draw an alignment: click points, double-click or Enter to finish (A)">Alignment</button>
             <button type="button" aria-pressed="false" data-tool="pick" title="Use a line in the drawing as the alignment (P)">Pick line</button>
+            <button type="button" aria-pressed="false" data-tool="path" title="Draw the centreline of a proposed footpath: click points, double-click or Enter to finish (W)">Footpath</button>
           </div>
           </div>
 
@@ -2553,6 +2600,7 @@ body {
       <div class="dialog-head"><h2 id="helpTitle">Help</h2></div>
       <div class="dialog-body">
         <p>Open a 3D survey DXF. Tick the layers that make up the ground under <b>Surface</b>, then draw a <b>Section</b> across the plan, or set an <b>Alignment</b> and generate cross sections and a long section. <b>Export</b> writes them out.</p>
+        <p>For a proposed path, draw its centreline with <b>Footpath</b>, then set the level at its start and a gradient and width for each leg in the sidebar. Sections that cross it show the new surface.</p>
         <h3>Plan</h3>
         <table>
           <tr><td>Drag</td><td>Pan</td></tr>
@@ -2574,6 +2622,7 @@ body {
         <table>
           <tr><td><kbd>2</kbd> <kbd>3</kbd></td><td>Plan, 3D</td></tr>
           <tr><td><kbd>V</kbd> <kbd>S</kbd> <kbd>A</kbd> <kbd>P</kbd></td><td>Select, Section, Alignment, Pick line</td></tr>
+          <tr><td><kbd>W</kbd></td><td>Footpath</tr>
           <tr><td><kbd>F</kbd></td><td>Fit the whole surface</td></tr>
           <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>Previous, next section</td></tr>
           <tr><td>Shift + click</td><td>Add bends to a section</td></tr>
@@ -3035,7 +3084,7 @@ if (typeof module !== 'undefined') module.exports = Core;
 /* ===== Topo Sections app ===== */
 (() => {
 'use strict';
-const APP_VERSION = 2;
+const APP_VERSION = 3;
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const PX_PER_MM = 96 / 25.4;
@@ -3043,7 +3092,7 @@ const PX_PER_MM = 96 / 25.4;
 const S = {
   dxf: null, fileName: '', fileKey: '', surf: null, ox: 0, oy: 0,
   layers: [], lines: [], points: [], texts: [],
-  sections: [], selId: null, alignment: null,
+  sections: [], selId: null, alignment: null, fp: null, fpG: null,
   view: { cx: 0, cy: 0, k: 1, rot: 0 }, tool: 'select', draft: [], mouse: null,
   nextId: 1,
 };
@@ -3096,7 +3145,7 @@ const baseName = () => (S.fileName || 'topo').replace(/\.dxf$/i, '');
 const LIGHT = {
   plan: '#fbfcfd', paper: '#ffffff', ink: '#1f2328', muted: '#59636e', faint: '#818b98', grid: '#eaeef2', band: '#afb8c1',
   ground: '#f4ecdc', gap: '#fff8c5', gapText: '#9a6700', tipLine: '#d0d7de', plate: 'rgba(255,255,255,.88)', tin: 'rgba(110,119,129,.35)', bare: '#e8e3d9',
-  sec: '#cf222e', secSoft: '#ff8182', secDeep: '#a40e26', aln: '#0969da', alnSoft: '#54aeff', alnDeep: '#0550ae',
+  sec: '#cf222e', secSoft: '#ff8182', secDeep: '#a40e26', aln: '#0969da', alnSoft: '#54aeff', alnDeep: '#0550ae', des: '#8250df',
   // AutoCAD colour index → colour that reads on a light background
   aci1: '#cf222e', aci2: '#9a6700', aci3: '#1a7f37', aci4: '#0b7f8c', aci5: '#0969da', aci6: '#a626a4', aci7: '#24292f', aci8: '#6e7781', aci9: '#8c959f', hashL: '38%',
   // pale hypsometric ramp, low to high
@@ -3142,10 +3191,11 @@ function loadText(text, name, size) {
   S.points = dxf.points.map(p => ({ ...p, x: p.x - S.ox, y: p.y - S.oy }));
   S.texts = dxf.texts.map(t => ({ ...t, x: t.x - S.ox, y: t.y - S.oy }));
   S.faces = dxf.faces;
-  S.sections = []; S.alignment = null; S.selId = null; S.draft = []; setRot(0);
+  S.sections = []; S.alignment = null; S.fp = null; S.fpG = null; S.selId = null; S.draft = []; setRot(0);
   $('#fileName').textContent = name; $('#fileName').title = name;
   $('#drop').hidden = true;
   restoreSetup(); // may adjust layers/sections
+  renderFp();
   renderLayers();
   rebuildSurface(true);
 }
@@ -3223,6 +3273,7 @@ function annotateLines() {
 }
 function retrace(sec, ann = annotateLines()) {
   sec.res = S.surf ? Core.traceSection(S.surf, sec.path, sec.startOffset, ann) : null;
+  traceDesign(sec);
 }
 function retraceAll() { const ann = annotateLines(); S.sections.forEach(s => retrace(s, ann)); renderSecList(); renderSection(); }
 function nextLetter() {
@@ -3286,7 +3337,7 @@ function setAlignment(path, source) {
 function updateAlnUI() {
   const a = S.alignment;
   updateStatus();
-  ['btnGen', 'btnLong', 'btnRev', 'btnClrAln'].forEach(id => $('#' + id).disabled = !a);
+  ['btnGen', 'btnLong', 'btnRev', 'btnClrAln', 'fpFromAln'].forEach(id => $('#' + id).disabled = !a);
   $('#alnInfo').innerHTML = a ? `Alignment <b>${Core.polyLength(a.path).toFixed(2)} m</b>, ${a.path.length} vertices${a.source ? ` — from <b>${esc(a.source)}</b>` : ''}. Left/right are looking along the chainage.`
     : 'Draw one with <b>Alignment</b>, or use <b>Pick line</b> to adopt a kerb, wall or other line.';
 }
@@ -3320,6 +3371,163 @@ $('#btnLong').onclick = () => {
 $('#btnRev').onclick = () => { if (S.alignment) { S.alignment.path.reverse(); updateAlnUI(); draw(); saveSetup(); toast('Alignment reversed — regenerate sections to apply'); } };
 $('#btnClrAln').onclick = () => setAlignment(null);
 ['chStart', 'chInt', 'wL', 'wR'].forEach(id => $('#' + id).addEventListener('change', () => { draw(); saveSetup(); }));
+
+// ---------- footpath (proposed) ----------
+// S.fp = { path: [[x, y] …], z0, segs: [{ g, w }] }: the centreline, the level at its start, and for each
+// leg its gradient (%, rising is positive in the direction drawn) and width (m). The path is level across.
+function fpGeom() {
+  const f = S.fp; if (!f) return null;
+  let z = f.z0, ch = 0;
+  return f.path.slice(0, -1).map((a, i) => {
+    const b = f.path[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-9, s = f.segs[i];
+    const g = { a, b, L, tx: (b[0] - a[0]) / L, ty: (b[1] - a[1]) / L, z0: z, g: s.g / 100, h: s.w / 2, ch0: ch, first: i === 0, last: i === f.path.length - 2 };
+    z += g.g * L; g.z1 = z; ch += L; return g;
+  });
+}
+// proposed level at a plan point, or null off the path. Bends are rounded on the outside.
+function fpAt(x, y) {
+  let best = null, bd = Infinity;
+  for (const s of S.fpG || []) {
+    const t = (x - s.a[0]) * s.tx + (y - s.a[1]) * s.ty;
+    if ((s.first && t < 0) || (s.last && t > s.L)) continue;
+    const tc = Math.max(0, Math.min(s.L, t)), d = Math.hypot(x - s.a[0] - tc * s.tx, y - s.a[1] - tc * s.ty);
+    if (d <= s.h + 1e-9 && d < bd) { bd = d; best = { z: s.z0 + s.g * tc, ch: s.ch0 + tc }; }
+  }
+  return best;
+}
+// where a section runs over the path: sec.des = runs of { o, z, x, y }, o as in the traced ground
+function traceDesign(sec) {
+  sec.des = null;
+  if (!S.fpG || !S.fpG.length) return;
+  const runs = []; let run = null, o = sec.startOffset || 0;
+  const P = sec.path;
+  for (let k = 0; k + 1 < P.length; k++) {
+    const [x1, y1] = P[k], [x2, y2] = P[k + 1], L = Math.hypot(x2 - x1, y2 - y1); if (L < 1e-9) continue;
+    const n = Math.min(20000, Math.max(1, Math.ceil(L / 0.1))), o0 = o;
+    const at = t => { const x = x1 + (x2 - x1) * t, y = y1 + (y2 - y1) * t, h = fpAt(x, y); return h ? { o: o0 + L * t, z: h.z, x, y } : null; };
+    const edge = (tin, tout) => { for (let i = 0; i < 24; i++) { const m = (tin + tout) / 2; if (at(m)) tin = m; else tout = m; } const p = at(tin); p.keep = true; return p; };
+    let prevT = 0, prev = at(0);
+    if (prev) { prev.keep = true; if (!run) runs.push(run = [prev]); else run[run.length - 1].keep = true; }
+    for (let i = 1; i <= n; i++) {
+      const t = i / n, cur = at(t);
+      if (cur && !prev) { runs.push(run = [edge(t, prevT)]); run.push(cur); }
+      else if (cur) run.push(cur);
+      else if (prev) { run.push(edge(prevT, t)); run = null; }
+      prev = cur; prevT = t;
+    }
+    o += L;
+  }
+  // drop the points that sit on a straight between their neighbours
+  sec.des = runs.filter(r => r.length > 1).map(r => {
+    const out = [r[0]];
+    for (let i = 1; i + 1 < r.length; i++) {
+      const a = out[out.length - 1], p = r[i], b = r[i + 1];
+      if (p.keep || Math.abs(a.z + (b.z - a.z) * (p.o - a.o) / ((b.o - a.o) || 1) - p.z) > 0.0005) out.push(p);
+    }
+    out.push(r[r.length - 1]); return out;
+  }).filter(r => r[r.length - 1].o - r[0].o > 1e-4);
+  if (!sec.des.length) sec.des = null;
+}
+// the runs of a section between two offsets (the drawing only covers the surveyed ground)
+function desRuns(sec, o0, o1) {
+  const out = [];
+  for (const r of sec.des || []) {
+    const cut = (a, b, o) => { const u = (o - a.o) / ((b.o - a.o) || 1); return { o, z: a.z + (b.z - a.z) * u, x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u }; };
+    const c = [];
+    for (let i = 0; i < r.length; i++) {
+      const p = r[i], q = r[i - 1];
+      if (q && q.o < o0 && p.o > o0) c.push(cut(q, p, o0));
+      if (q && q.o < o1 && p.o > o1) c.push(cut(q, p, o1));
+      if (p.o >= o0 - 1e-9 && p.o <= o1 + 1e-9) c.push(p);
+    }
+    c.sort((a, b) => a.o - b.o);
+    if (c.length > 1) out.push(c);
+  }
+  return out;
+}
+function desZ(runs, o) {
+  for (const r of runs) {
+    if (o < r[0].o - 1e-6 || o > r[r.length - 1].o + 1e-6) continue;
+    for (let i = 0; i + 1 < r.length; i++) { const a = r[i], b = r[i + 1]; if (o <= b.o + 1e-6) return b.o - a.o < 1e-12 ? a.z : a.z + (b.z - a.z) * Math.max(0, Math.min(1, (o - a.o) / (b.o - a.o))); }
+  }
+  return null;
+}
+// band points for a section with a path on it: each has the ground level z and the proposed level pz (either may be null)
+function bandAll(res, runs, mode) {
+  const pts = bandPoints(res, mode).map(p => ({ ...p, pz: desZ(runs, p.o) }));
+  for (const r of runs) r.forEach((q, i) => pts.push({ o: q.o, z: interpZ(res, q.o), pz: q.z, pri: (i === 0 || i === r.length - 1) ? 0 : 1 }));
+  return pts;
+}
+function setFootpath(path, source) {
+  if (!path) { S.fp = null; fpChanged(true); return; }
+  // start on the ground, and fall or rise to meet the ground at each vertex; 2 m wide
+  const gz = p => S.surf ? Core.zAt(S.surf, p[0], p[1]) : null;
+  const zs = path.map(gz), w = S.fp && S.fp.segs[0] ? S.fp.segs[0].w : 2;
+  let z = zs[0] ?? (S.surf ? S.surf.zMin : 0); const z0 = +z.toFixed(3);
+  const segs = path.slice(0, -1).map((a, i) => {
+    const b = path[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-9, zt = zs[i + 1];
+    const g = zt === null || zt === undefined ? 0 : +((zt - z) / L * 100).toFixed(2);
+    z += g / 100 * L; return { g, w };
+  });
+  S.fp = { path, z0, segs, source };
+  fpChanged(true);
+}
+function fpChanged(rebuild) {
+  S.fpG = fpGeom();
+  S.sections.forEach(traceDesign);
+  if (rebuild) renderFp(); else S.fpG.forEach((s, i) => { const td = $(`#fpRows [data-end="${i}"]`); if (td) td.textContent = s.z1.toFixed(3); });
+  updateStatus(); renderSection(); draw(); saveSetup();
+}
+function renderFp() {
+  const f = S.fp, G = S.fpG || [];
+  $('#fpForm').hidden = !f;
+  ['fpToAln', 'fpGround', 'fpSame', 'fpClr'].forEach(id => $('#' + id).disabled = !f);
+  $('#fpSame').hidden = !f || f.segs.length < 2;
+  $('#fpFromAln').disabled = !S.alignment;
+  $('#fpInfo').innerHTML = f ? `Centreline <b>${Core.polyLength(f.path).toFixed(2)} m</b>, ${G.length} leg${G.length === 1 ? '' : 's'}${f.source ? ` — from <b>${esc(f.source)}</b>` : ''}. Level at the end <b>${G.length ? G[G.length - 1].z1.toFixed(3) : '–'}</b>.`
+    : 'Draw the centreline of a proposed path with <b>Footpath</b>, or use the alignment. Then set its start level, and a gradient and width for each leg.';
+  if (!f) return;
+  $('#fpZ0').value = f.z0;
+  $('#fpRows').innerHTML = G.map((s, i) => `<tr><td>${i + 1}</td><td class="n">${s.L.toFixed(2)}</td>
+    <td class="n"><input class="num-in" type="number" step="0.1" data-i="${i}" data-k="g" value="${f.segs[i].g}" aria-label="Gradient of leg ${i + 1}, percent"></td>
+    <td class="n"><input class="num-in" type="number" step="0.1" min="0.1" data-i="${i}" data-k="w" value="${f.segs[i].w}" aria-label="Width of leg ${i + 1}, metres"></td>
+    <td class="n" data-end="${i}">${s.z1.toFixed(3)}</td></tr>`).join('');
+}
+function fpInfoOnly() { const G = S.fpG, b = $('#fpInfo b:last-child'); if (b && G && G.length) b.textContent = G[G.length - 1].z1.toFixed(3); }
+$('#fpZ0').addEventListener('change', e => { if (!S.fp) return; const v = parseFloat(e.target.value); if (Number.isFinite(v)) S.fp.z0 = v; else e.target.value = S.fp.z0; fpChanged(false); fpInfoOnly(); });
+$('#fpRows').addEventListener('change', e => {
+  const el = e.target; if (!el.dataset.k || !S.fp) return;
+  const seg = S.fp.segs[+el.dataset.i]; let v = parseFloat(el.value);
+  if (!Number.isFinite(v) || (el.dataset.k === 'w' && !(v > 0))) { el.value = seg[el.dataset.k]; return; }
+  seg[el.dataset.k] = v; fpChanged(false); fpInfoOnly();
+});
+$('#fpFromAln').onclick = () => { if (S.alignment) { setFootpath(S.alignment.path.map(p => [...p]), 'the alignment'); toast('Footpath set along the alignment, following the ground. Set its level, gradients and widths'); } };
+$('#fpToAln').onclick = () => { if (S.fp) { setAlignment(S.fp.path.map(p => [...p]), 'the footpath'); toast('Alignment set along the footpath. Generate cross sections or a long section'); } };
+$('#fpGround').onclick = () => { if (S.fp) { const w = S.fp.segs.map(s => s.w), src = S.fp.source; setFootpath(S.fp.path, src); S.fp.segs.forEach((s, i) => s.w = w[i]); fpChanged(true); } };
+$('#fpSame').onclick = () => { if (S.fp) { const a = S.fp.segs[0]; S.fp.segs.forEach(s => { s.g = a.g; s.w = a.w; }); fpChanged(true); } };
+$('#fpClr').onclick = () => setFootpath(null);
+function drawFootpath() {
+  const G = S.fpG; if (!G || !G.length) return;
+  const pt = (x, y) => [sx(x, y), sy(x, y)];
+  ctx.beginPath(); let acw = null;
+  for (const s of G) {
+    const nx = -s.ty * s.h, ny = s.tx * s.h;
+    const q = [pt(s.a[0] + nx, s.a[1] + ny), pt(s.b[0] + nx, s.b[1] + ny), pt(s.b[0] - nx, s.b[1] - ny), pt(s.a[0] - nx, s.a[1] - ny)];
+    if (acw === null) { let A = 0; q.forEach((p, k) => { const r = q[(k + 1) % 4]; A += p[0] * r[1] - r[0] * p[1]; }); acw = A < 0; }   // discs wound the same way as the strips, so overlaps fill once
+    q.forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath();
+    const r = s.h * S.view.k;
+    for (const [on, v] of [[!s.first, s.a], [!s.last, s.b]]) if (on) { const c = pt(v[0], v[1]); ctx.moveTo(c[0] + r, c[1]); ctx.arc(c[0], c[1], r, 0, 2 * Math.PI, acw); ctx.closePath(); }
+  }
+  ctx.fillStyle = TH.des; ctx.globalAlpha = 0.3; ctx.fill(); ctx.globalAlpha = 1;
+  ctx.strokeStyle = TH.des; ctx.lineWidth = 1.6; ctx.setLineDash([10, 3, 2, 3]);
+  ctx.beginPath(); S.fp.path.forEach((p, i) => i ? ctx.lineTo(sx(p[0], p[1]), sy(p[0], p[1])) : ctx.moveTo(sx(p[0], p[1]), sy(p[0], p[1]))); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = TH.des; ctx.font = '600 11px ' + getComputedStyle(document.body).fontFamily; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+  S.fp.path.forEach((p, i) => {
+    const X = sx(p[0], p[1]), Y = sy(p[0], p[1]); ctx.beginPath(); ctx.arc(X, Y, 3, 0, 7); ctx.fill();
+    ctx.fillText((i ? G[i - 1].z1 : S.fp.z0).toFixed(3), X + 6, Y - 4);
+  });
+  ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+}
 
 // ---------- plan view ----------
 const cv = $('#plan'), ctx = cv.getContext('2d');
@@ -3435,13 +3643,14 @@ function drawNow() {
     }
   }
   // alignment
+  if (S.fp) drawFootpath();
   if (S.alignment) drawAlignment(S.alignment.path);
   // sections
   for (const sec of S.sections) drawSectionLine(sec, sec.id === S.selId);
   // draft
   if (S.draft.length) {
     const pts = S.mouse ? [...S.draft, [wx(S.mouse.x, S.mouse.y), wy(S.mouse.x, S.mouse.y)]] : S.draft;
-    ctx.setLineDash([6, 4]); ctx.lineWidth = 1.6; ctx.strokeStyle = S.tool === 'align' ? TH.aln : TH.sec;
+    ctx.setLineDash([6, 4]); ctx.lineWidth = 1.6; ctx.strokeStyle = draftColour();
     ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(sx(p[0], p[1]), sy(p[0], p[1])) : ctx.moveTo(sx(p[0], p[1]), sy(p[0], p[1]))); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle = ctx.strokeStyle; for (const p of S.draft) { ctx.beginPath(); ctx.arc(sx(p[0], p[1]), sy(p[0], p[1]), 3, 0, 7); ctx.fill(); }
   }
@@ -3500,11 +3709,13 @@ function drawScaleBar() {
 }
 
 // ---------- plan interaction ----------
+const draftColour = () => S.tool === 'align' ? TH.aln : S.tool === 'path' ? TH.des : TH.sec;
 const TOOL_HINT = {
   select: '',
   section: 'Click the start and end of the section. Hold <kbd>Shift</kbd> on the second click to add bends, then <kbd>Enter</kbd> or double-click. <kbd>Esc</kbd> cancels.',
   align: 'Click along the alignment in the direction of increasing chainage. <kbd>Enter</kbd> or double-click to finish, <kbd>Backspace</kbd> removes the last point.',
   pick: 'Click a line in the drawing to use it as the alignment. Its first vertex becomes the start chainage.',
+  path: 'Click along the centreline of the footpath, from its start. <kbd>Enter</kbd> or double-click to finish, <kbd>Backspace</kbd> removes the last point.',
 };
 function setTool(t) {
   S.tool = t; S.draft = []; S.pickHover = null;
@@ -3546,6 +3757,7 @@ function finishDraft() {
   if (pts.length < 2) { draw(); return; }
   if (S.tool === 'section') addSection({ kind: 'free', name: nextLetter(), path: pts, startOffset: 0 });
   else if (S.tool === 'align') { setAlignment(pts, 'drawn'); toast('Alignment set — generate cross sections or a long section'); }
+  else if (S.tool === 'path') { setFootpath(pts, 'drawn'); setTool('select'); toast('Footpath set, following the ground. Set its level, gradients and widths in the sidebar'); }
   draw();
 }
 
@@ -3582,7 +3794,7 @@ cv.addEventListener('pointerup', e => {
     let best = null, bd = 7;
     for (const s of S.sections) { const dd = distToPoly(e.offsetX, e.offsetY, s.path, false); if (dd < bd) { bd = dd; best = s; } }
     if (best) { S.selId = best.id; renderSecList(); renderSection(); draw(); const li = $(`#secList li[data-id="${S.selId}"]`); if (li) li.scrollIntoView({ block: 'nearest' }); }
-  } else if (S.tool === 'section' || S.tool === 'align') {
+  } else if (S.tool === 'section' || S.tool === 'align' || S.tool === 'path') {
     draftClick(X, Y, e.shiftKey);
   } else if (S.tool === 'pick') {
     const l = nearestLine(e.offsetX, e.offsetY);
@@ -3590,7 +3802,7 @@ cv.addEventListener('pointerup', e => {
   }
   draw();
 });
-cv.addEventListener('dblclick', e => { if (S.tool === 'section' || S.tool === 'align') { e.preventDefault(); S.draftMulti = false; finishDraft(); } });
+cv.addEventListener('dblclick', e => { if (S.tool === 'section' || S.tool === 'align' || S.tool === 'path') { e.preventDefault(); S.draftMulti = false; finishDraft(); } });
 cv.addEventListener('wheel', e => {
   if (!S.dxf) return; e.preventDefault();
   const f = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015));
@@ -3610,6 +3822,8 @@ function updateHud() {
 }
 function hudText(X, Y, z) {
   let t = `E ${(X + S.ox).toFixed(3)}  N ${(Y + S.oy).toFixed(3)}\nLevel ${z === null ? 'off surface' : z.toFixed(3) + ' m'}`;
+  const fp = fpAt(X, Y);
+  if (fp) t += `\nFootpath ${fp.z.toFixed(3)} m` + (z === null ? '' : ` (${fp.z - z >= 0 ? '+' : '−'}${Math.abs(fp.z - z).toFixed(3)})`) + `  Ch ${fp.ch.toFixed(2)}`;
   if (S.draft.length) {
     const p = S.draft[S.draft.length - 1], dx = X - p[0], dy = Y - p[1];
     const brg = (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360;
@@ -3632,6 +3846,7 @@ document.addEventListener('keydown', e => {
   else if (k === 's' || k === 'S') setTool('section');
   else if (k === 'a' || k === 'A') setTool('align');
   else if (k === 'p' || k === 'P') setTool('pick');
+  else if (k === 'w' || k === 'W') setTool('path');
   else if (k === '2') setView('plan');
   else if (k === '3') setView('3d');
   else if (V3.on && (k === 'f' || k === 'F')) frame3D(true);
@@ -3712,13 +3927,15 @@ function sectionSVG(sec, o) {
   const sv0 = res.segments[0][0].o, svL = res.segments[res.segments.length - 1], sv1 = svL[svL.length - 1].o;
   const feats = o.feat ? res.crossings.filter(c => c.o >= sv0 - 1e-6 && c.o <= sv1 + 1e-6) : [];
   for (const c of feats) { zmin = Math.min(zmin, c.z); zmax = Math.max(zmax, c.z); }
+  const des = desRuns(sec, sv0, sv1), rows = des.length ? 3 : 2;   // with a footpath on it the band gains a row of proposed levels
+  for (const r of des) for (const p of r) { zmin = Math.min(zmin, p.z); zmax = Math.max(zmax, p.z); }
   const datum = Math.floor(zmin - 0.5), top = Math.ceil((zmax + 0.3) * 2) / 2;
   const o0 = res.segments[0][0].o, lastSeg = res.segments[res.segments.length - 1], o1 = lastSeg[lastSeg.length - 1].o;
   const labelOf = c => o.featLv ? `${c.layer} ${c.z.toFixed(3)}` : c.layer;
   const maxLab = feats.reduce((m, c) => Math.max(m, labelOf(c).length), 0);
   const titleH = o.title ? 48 : 0;
   const mt = titleH + (feats.length ? Math.min(170, 24 + maxLab * 5.3) : 16);
-  const ml = 66, mr = 24, rowH = 50, mb = rowH * 2 + 10;
+  const ml = 66, mr = 24, rowH = 50, mb = rowH * rows + 10;
   let pxH, pxV, Wt, Ht;
   if (o.fit) {
     Wt = o.fit.W; Ht = o.fit.H;
@@ -3750,7 +3967,7 @@ function sectionSVG(sec, o) {
   for (let z = Math.ceil(datum / zStep) * zStep + zStep; z <= top + 1e-9; z += zStep) out.push(T(ml - 6, Y(z) + 3.5, z.toFixed(zStep < 1 ? 1 : 0)));
   out.push('</g>');
   // centre line
-  if (sec.kind === 'cross' && o0 < 0 && o1 > 0) out.push(`<line x1="${X(0).toFixed(1)}" y1="${(Y(top) - 4).toFixed(1)}" x2="${X(0).toFixed(1)}" y2="${(yD + 2 * rowH).toFixed(1)}" stroke="${P.aln}" stroke-width="1" stroke-dasharray="10 3 2 3"/>` + T(X(0) + 4, Y(top) + 10, 'CL', { fill: P.aln, 'font-weight': 600 }));
+  if (sec.kind === 'cross' && o0 < 0 && o1 > 0) out.push(`<line x1="${X(0).toFixed(1)}" y1="${(Y(top) - 4).toFixed(1)}" x2="${X(0).toFixed(1)}" y2="${(yD + rows * rowH).toFixed(1)}" stroke="${P.aln}" stroke-width="1" stroke-dasharray="10 3 2 3"/>` + T(X(0) + 4, Y(top) + 10, 'CL', { fill: P.aln, 'font-weight': 600 }));
   // ground
   for (const seg of res.segments) {
     const d = seg.map((p, i) => `${i ? 'L' : 'M'}${X(p.o).toFixed(2)} ${Y(p.z).toFixed(2)}`).join('');
@@ -3761,24 +3978,36 @@ function sectionSVG(sec, o) {
     out.push(`<rect x="${X(a).toFixed(1)}" y="${Y(top).toFixed(1)}" width="${(X(b) - X(a)).toFixed(1)}" height="${(yD - Y(top)).toFixed(1)}" fill="${P.gap}" opacity=".6"/>` + T((X(a) + X(b)) / 2, Y(top) + 12, 'no survey', { 'text-anchor': 'middle', fill: P.gapText }));
   }
   // band verticals + values
-  const bp = thin(bandPoints(res, o.band), X, 12.5);
+  const bp = thin(bandAll(res, des, o.band), X, 12.5);
   out.push('<g stroke="' + P.band + '" stroke-width=".7" stroke-dasharray="2 2">');
-  for (const p of bp) out.push(`<line x1="${X(p.o).toFixed(1)}" y1="${Y(p.z).toFixed(1)}" x2="${X(p.o).toFixed(1)}" y2="${yD.toFixed(1)}"/>`);
+  for (const p of bp) out.push(`<line x1="${X(p.o).toFixed(1)}" y1="${Y(Math.max(p.z ?? -Infinity, p.pz ?? -Infinity)).toFixed(1)}" x2="${X(p.o).toFixed(1)}" y2="${yD.toFixed(1)}"/>`);
   out.push('</g>');
   for (const seg of res.segments) out.push(`<path d="${seg.map((p, i) => `${i ? 'L' : 'M'}${X(p.o).toFixed(2)} ${Y(p.z).toFixed(2)}`).join('')}" fill="none" stroke="${P.ink}" stroke-width="1.6" stroke-linejoin="round"/>`);
   if (o.verts) { out.push('<g fill="' + P.ink + '">'); for (const seg of res.segments) for (const p of seg) out.push(`<circle cx="${X(p.o).toFixed(1)}" cy="${Y(p.z).toFixed(1)}" r="1.6"/>`); out.push('</g>'); }
+  // proposed footpath: level across, drawn over the ground line
+  for (const r of des) {
+    out.push(`<path d="${r.map((p, i) => `${i ? 'L' : 'M'}${X(p.o).toFixed(2)} ${Y(p.z).toFixed(2)}`).join('')}" fill="none" stroke="${P.des}" stroke-width="2.2" stroke-linejoin="round"/>`);
+    for (const p of [r[0], r[r.length - 1]]) out.push(`<circle cx="${X(p.o).toFixed(1)}" cy="${Y(p.z).toFixed(1)}" r="2.6" fill="${P.des}"/>`);
+    const a = r[0], b = r[r.length - 1];
+    if (X(b.o) - X(a.o) > 52) out.push(T((X(a.o) + X(b.o)) / 2, Math.min(...r.map(p => Y(p.z))) - 7, 'Footpath', { fill: P.des, 'font-weight': 600, 'text-anchor': 'middle' }));
+  }
   // datum + band
-  const bx0 = 4;
-  out.push(`<g stroke="${P.ink}" fill="none" stroke-width="1"><line x1="${bx0}" y1="${yD.toFixed(1)}" x2="${xR.toFixed(1)}" y2="${yD.toFixed(1)}"/><line x1="${bx0}" y1="${(yD + rowH).toFixed(1)}" x2="${xR.toFixed(1)}" y2="${(yD + rowH).toFixed(1)}"/><line x1="${bx0}" y1="${(yD + 2 * rowH).toFixed(1)}" x2="${xR.toFixed(1)}" y2="${(yD + 2 * rowH).toFixed(1)}"/><line x1="${bx0}" y1="${yD.toFixed(1)}" x2="${bx0}" y2="${(yD + 2 * rowH).toFixed(1)}"/><line x1="${ml - 4}" y1="${yD.toFixed(1)}" x2="${ml - 4}" y2="${(yD + 2 * rowH).toFixed(1)}"/><line x1="${xR.toFixed(1)}" y1="${yD.toFixed(1)}" x2="${xR.toFixed(1)}" y2="${(yD + 2 * rowH).toFixed(1)}"/></g>`);
+  const bx0 = 4, yB = yD + rows * rowH, rowY = k => yD + rowH * (k + 0.5);
+  out.push(`<g stroke="${P.ink}" fill="none" stroke-width="1">`);
+  for (let k = 0; k <= rows; k++) out.push(`<line x1="${bx0}" y1="${(yD + k * rowH).toFixed(1)}" x2="${xR.toFixed(1)}" y2="${(yD + k * rowH).toFixed(1)}"/>`);
+  for (const x of [bx0, ml - 4, xR]) out.push(`<line x1="${x.toFixed(1)}" y1="${yD.toFixed(1)}" x2="${x.toFixed(1)}" y2="${yB.toFixed(1)}"/>`);
+  out.push('</g>');
   out.push(T(bx0 + 4, yD - 5, `Datum ${datum.toFixed(3)}`, { fill: P.muted, 'font-size': 10 }));
-  out.push(T(bx0 + 5, yD + rowH / 2 + 3.5, 'Level', { fill: P.muted, 'font-weight': 600 }));
-  out.push(T(bx0 + 5, yD + rowH * 1.5 + 3.5, sec.kind === 'long' ? 'Chainage' : 'Offset', { fill: P.muted, 'font-weight': 600 }));
+  out.push(T(bx0 + 5, rowY(0) + 3.5, rows === 3 ? 'Existing' : 'Level', { fill: P.muted, 'font-weight': 600 }));
+  if (rows === 3) out.push(T(bx0 + 5, rowY(1) + 3.5, 'Proposed', { fill: P.des, 'font-weight': 600 }));
+  out.push(T(bx0 + 5, rowY(rows - 1) + 3.5, sec.kind === 'long' ? 'Chainage' : 'Offset', { fill: P.muted, 'font-weight': 600 }));
   out.push('<g fill="' + P.ink + '" font-family="' + "ui-monospace, Menlo, Consolas, monospace" + '" font-size="9.5" text-anchor="middle">');
   for (const p of bp) {
-    const x = X(p.o);
-    out.push(`<line x1="${x.toFixed(1)}" y1="${yD}" x2="${x.toFixed(1)}" y2="${(yD + 4).toFixed(1)}" stroke="${P.ink}"/><line x1="${x.toFixed(1)}" y1="${(yD + rowH).toFixed(1)}" x2="${x.toFixed(1)}" y2="${(yD + rowH + 4).toFixed(1)}" stroke="${P.ink}"/>`);
-    out.push(`<text transform="translate(${(x + 3.4).toFixed(1)} ${(yD + rowH / 2).toFixed(1)}) rotate(-90)">${p.z.toFixed(3)}</text>`);
-    out.push(`<text transform="translate(${(x + 3.4).toFixed(1)} ${(yD + rowH * 1.5).toFixed(1)}) rotate(-90)">${p.o.toFixed(3)}</text>`);
+    const x = X(p.o), tx = (x + 3.4).toFixed(1);
+    for (let k = 0; k < rows; k++) out.push(`<line x1="${x.toFixed(1)}" y1="${(yD + k * rowH).toFixed(1)}" x2="${x.toFixed(1)}" y2="${(yD + k * rowH + 4).toFixed(1)}" stroke="${P.ink}"/>`);
+    if (p.z !== null && p.z !== undefined) out.push(`<text transform="translate(${tx} ${rowY(0).toFixed(1)}) rotate(-90)">${p.z.toFixed(3)}</text>`);
+    if (rows === 3 && p.pz !== null) out.push(`<text transform="translate(${tx} ${rowY(1).toFixed(1)}) rotate(-90)" fill="${P.des}">${p.pz.toFixed(3)}</text>`);
+    out.push(`<text transform="translate(${tx} ${rowY(rows - 1).toFixed(1)}) rotate(-90)">${p.o.toFixed(3)}</text>`);
   }
   out.push('</g>');
   // features
@@ -3799,7 +4028,7 @@ function sectionSVG(sec, o) {
   // hover layer (screen only)
   if (o.fit) out.push(`<g id="hov" visibility="hidden" pointer-events="none"><line id="hovL" stroke="${P.aln}" stroke-width="1"/><circle id="hovC" r="3.5" fill="${P.aln}"/><rect id="hovR" rx="4" fill="${P.paper}" stroke="${P.tipLine}"/><text id="hovT" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="11" fill="${P.ink}"></text></g>`);
   out.push('</svg>');
-  return { svg: out.join(''), geom: { X, Y, ml, xR, o0, o1, pxH, top, yD, W: Wt, H: Ht } };
+  return { svg: out.join(''), geom: { X, Y, ml, xR, o0, o1, pxH, top, yD, des, W: Wt, H: Ht } };
 }
 let curGeom = null;
 function renderSection() {
@@ -3826,7 +4055,8 @@ $('#secView').addEventListener('pointermove', e => {
   const X = g.X(o), Y = g.Y(z);
   const L = hov.querySelector('#hovL'); L.setAttribute('x1', X); L.setAttribute('x2', X); L.setAttribute('y1', g.Y(g.top)); L.setAttribute('y2', g.yD);
   const C = hov.querySelector('#hovC'); C.setAttribute('cx', X); C.setAttribute('cy', Y);
-  const T = hov.querySelector('#hovT'); T.textContent = `${sec.kind === 'long' ? 'Ch' : 'Off'} ${o.toFixed(3)}  Lvl ${z.toFixed(3)}`;
+  const pz = desZ(g.des, o);
+  const T = hov.querySelector('#hovT'); T.textContent = `${sec.kind === 'long' ? 'Ch' : 'Off'} ${o.toFixed(3)}  Lvl ${z.toFixed(3)}` + (pz === null ? '' : `  Path ${pz.toFixed(3)} (${pz - z >= 0 ? '+' : '−'}${Math.abs(pz - z).toFixed(3)})`);
   const tw = T.textContent.length * 6.7 + 12; const tx = X + 10 + tw > g.xR ? X - 10 - tw : X + 10; const ty = Math.max(g.Y(g.top) + 4, Y - 30);
   T.setAttribute('x', tx + 6); T.setAttribute('y', ty + 14);
   const R = hov.querySelector('#hovR'); R.setAttribute('x', tx); R.setAttribute('y', ty); R.setAttribute('width', tw); R.setAttribute('height', 21);
@@ -3858,6 +4088,7 @@ function exportCSV(secs) {
     const items = [];
     s.res.segments.forEach(seg => seg.forEach(p => items.push(['ground', p])));
     s.res.crossings.forEach(c => items.push(['feature', c]));
+    (s.des || []).forEach(r => r.forEach(q => items.push(['proposed', { ...q, layer: 'Footpath' }])));
     items.sort((a, b) => a[1].o - b[1].o);
     for (const [t, p] of items) rows.push([s.name, ch, t, p.o.toFixed(3), (p.x + S.ox).toFixed(3), (p.y + S.oy).toFixed(3), p.z.toFixed(3), p.layer || '']);
   }
@@ -3887,7 +4118,7 @@ function DXFW() {
 function exportSheetsDXF(secs) {
   const o = secOpts(), ve = o.Hs / o.Vs, m = o.Hs / 1000; // paper mm → model m (horizontal)
   const d = DXFW();
-  const LG = d.use('SEC_GROUND', 7), LD = d.use('SEC_DATUM', 8), LT = d.use('SEC_TEXT', 7), LB = d.use('SEC_BAND', 8), LF = d.use('SEC_FEATURES', 1), LGR = d.use('SEC_GRID', 9);
+  const LG = d.use('SEC_GROUND', 7), LD = d.use('SEC_DATUM', 8), LT = d.use('SEC_TEXT', 7), LB = d.use('SEC_BAND', 8), LF = d.use('SEC_FEATURES', 1), LGR = d.use('SEC_GRID', 9), LP = d.use('SEC_PROPOSED', 6);
   const th = 2.0 * m, rowH = 14 * m;
   let y0 = 0;
   for (const s of secs) {
@@ -3897,6 +4128,8 @@ function exportSheetsDXF(secs) {
     const x0 = r.segments[0][0].o, lastSeg = r.segments[r.segments.length - 1], x1 = lastSeg[lastSeg.length - 1].o;
     const feats = o.feat ? r.crossings.filter(c => c.o >= x0 - 1e-6 && c.o <= x1 + 1e-6) : [];
     for (const c of feats) { zmin = Math.min(zmin, c.z); zmax = Math.max(zmax, c.z); }
+    const des = desRuns(s, x0, x1), rows = des.length ? 3 : 2;
+    for (const run of des) for (const q of run) { zmin = Math.min(zmin, q.z); zmax = Math.max(zmax, q.z); }
     const datum = Math.floor(zmin - 0.5), top = Math.ceil((zmax + 0.3) * 2) / 2;
     const X = v => v, Y = z => y0 + (z - datum) * ve;
     const labW = 26 * m;
@@ -3909,17 +4142,20 @@ function exportSheetsDXF(secs) {
     for (let z = Math.ceil(datum / zStep) * zStep + zStep; z <= top + 1e-9; z += zStep) { d.line(LGR, x0, Y(z), x1, Y(z)); d.text(LT, x0 - 2 * m, Y(z) - th / 2, th, z.toFixed(zStep < 1 ? 1 : 0), 0, 2); }
     // ground
     for (const seg of r.segments) d.pline(LG, seg.map(q => [X(q.o), Y(q.z)]));
+    for (const run of des) d.pline(LP, run.map(q => [X(q.o), Y(q.z)]));
     // datum and band box
-    const yb1 = y0 - rowH, yb2 = y0 - 2 * rowH;
+    const yb1 = y0 - rowH, yb2 = y0 - rows * rowH;   // yb2: foot of the band
+    if (rows === 3) { d.line(LB, x0 - labW, yb2 + rowH, x1, yb2 + rowH); d.text(LP, x0 - labW + 1.5 * m, yb1 - rowH / 2 - th / 2, th, 'PROPOSED'); }
     d.line(LD, x0 - labW, y0, x1, y0); d.line(LB, x0 - labW, yb1, x1, yb1); d.line(LB, x0 - labW, yb2, x1, yb2);
     d.line(LB, x0 - labW, y0, x0 - labW, yb2); d.line(LB, x1, y0, x1, yb2); d.line(LB, x0 - 1 * m, y0, x0 - 1 * m, yb2);
-    d.text(LT, x0 - labW + 1.5 * m, y0 - rowH / 2 - th / 2, th, 'LEVEL'); d.text(LT, x0 - labW + 1.5 * m, yb1 - rowH / 2 - th / 2, th, s.kind === 'long' ? 'CHAINAGE' : 'OFFSET');
+    d.text(LT, x0 - labW + 1.5 * m, y0 - rowH / 2 - th / 2, th, rows === 3 ? 'EXISTING' : 'LEVEL'); d.text(LT, x0 - labW + 1.5 * m, yb2 + rowH / 2 - th / 2, th, s.kind === 'long' ? 'CHAINAGE' : 'OFFSET');
     d.text(LT, x0 - labW + 1.5 * m, y0 + 1.5 * m, th, `DATUM ${datum.toFixed(3)}`);
-    const bp = thin(bandPoints(r, o.band), v => v / m, 3.2);
+    const bp = thin(bandAll(r, des, o.band), v => v / m, 3.2);
     for (const q of bp) {
-      d.line(LB, q.o, y0, q.o, Y(q.z));
-      d.text(LT, q.o + th * 0.7, y0 - rowH / 2, th, q.z.toFixed(3), 90, 4);
-      d.text(LT, q.o + th * 0.7, yb1 - rowH / 2, th, q.o.toFixed(3), 90, 4);
+      d.line(LB, q.o, y0, q.o, Y(Math.max(q.z ?? -Infinity, q.pz ?? -Infinity)));
+      if (q.z !== null && q.z !== undefined) d.text(LT, q.o + th * 0.7, y0 - rowH / 2, th, q.z.toFixed(3), 90, 4);
+      if (rows === 3 && q.pz !== null) d.text(LP, q.o + th * 0.7, yb1 - rowH / 2, th, q.pz.toFixed(3), 90, 4);
+      d.text(LT, q.o + th * 0.7, yb2 + rowH / 2, th, q.o.toFixed(3), 90, 4);
     }
     // features
     const lx = feats.map(c => c.o), g = 2.6 * m;
@@ -3941,6 +4177,11 @@ function export3DDXF(secs) {
     for (const seg of s.res.segments) d.pline(ly, seg.map(q => [q.x + S.ox, q.y + S.oy, q.z]), true);
     const p0 = s.res.segments[0][0];
     d.text(lt, p0.x + S.ox, p0.y + S.oy, 0.4, s.name);
+  }
+  if (S.fpG && S.fpG.length) {   // the footpath: centreline and both edges of each leg, at the proposed levels
+    const lf = d.use('PROPOSED_FOOTPATH', 6), G = S.fpG, w = (q, z) => [q[0] + S.ox, q[1] + S.oy, z];
+    d.pline(lf, [w(G[0].a, G[0].z0), ...G.map(g => w(g.b, g.z1))], true);
+    for (const g of G) for (const sd of [1, -1]) { const nx = -g.ty * g.h * sd, ny = g.tx * g.h * sd; d.pline(lf, [w([g.a[0] + nx, g.a[1] + ny], g.z0), w([g.b[0] + nx, g.b[1] + ny], g.z1)], true); }
   }
   download(baseName() + '_traced_3d.dxf', d.toString(), 'application/dxf');
 }
@@ -3974,6 +4215,7 @@ function setupJSON() {
     layers: Object.fromEntries(S.layers.map(l => [l.name, { show: l.show, surface: l.surface }])),
     settings: Object.fromEntries(['maxEdge', 'chStart', 'chInt', 'wL', 'wR', 'scH', 'scV', 'bandMode', 'featMode'].map(id => [id, $('#' + id).value]).concat(['ignoreZero', 'atVerts', 'showPts'].map(id => [id, $('#' + id).checked]))),
     alignment: S.alignment ? { source: S.alignment.source, path: S.alignment.path.map(w) } : null,
+    footpath: S.fp ? { source: S.fp.source, z0: S.fp.z0, segs: S.fp.segs.map(g => ({ g: g.g, w: g.w })), path: S.fp.path.map(w) } : null,
     viewRot: S.view.rot,
     sections: S.sections.map(s => ({ name: s.name, kind: s.kind, ch: s.ch, startOffset: s.startOffset, path: s.path.map(w) })),
   };
@@ -3985,6 +4227,10 @@ function applySetup(j) {
   if (j.settings) for (const [k, v] of Object.entries(j.settings)) { const el = $('#' + k); if (!el) continue; if (el.type === 'checkbox') el.checked = !!v; else el.value = v; }
   setRot(Number.isFinite(j.viewRot) ? j.viewRot : 0);
   S.alignment = j.alignment ? { source: j.alignment.source, path: j.alignment.path.map(l) } : null;
+  const f = j.footpath;
+  S.fp = f && Array.isArray(f.path) && f.path.length > 1 && Array.isArray(f.segs) && f.segs.length === f.path.length - 1
+    ? { source: f.source, z0: +f.z0 || 0, segs: f.segs.map(g => ({ g: +g.g || 0, w: +g.w > 0 ? +g.w : 2 })), path: f.path.map(l) } : null;
+  S.fpG = fpGeom();
   S.sections = (j.sections || []).map(s => ({ ...s, id: S.nextId++, path: s.path.map(l) }));
   S.selId = S.sections[0] ? S.sections[0].id : null;
   updateAlnUI();
@@ -3998,7 +4244,7 @@ function restoreSetup() {
 $('#jsonIn').onchange = e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   if (!S.dxf) { toast('Open the DXF first, then load the setup'); return; }
-  f.text().then(t => { if (applySetup(JSON.parse(t))) { renderLayers(); rebuildSurface(false); toast('Setup loaded'); } else toast('Not a Topo Sections setup file'); }).catch(() => toast('Could not read that file'));
+  f.text().then(t => { if (applySetup(JSON.parse(t))) { renderLayers(); renderFp(); rebuildSurface(false); toast('Setup loaded'); } else toast('Not a Topo Sections setup file'); }).catch(() => toast('Could not read that file'));
 };
 
 // ---------- 3D view (three.js r128, loaded on first use) ----------
@@ -4026,7 +4272,7 @@ function init3D() {
   V3.cam.up.set(0, 0, 1);
   V3.scene.add(new T.HemisphereLight(0xffffff, 0xb5ab9c, 0.78));
   const sun = new T.DirectionalLight(0xffffff, 0.5); sun.position.set(-1, 1, 1.3); V3.scene.add(sun); // light from the north-west, as in a hillshade
-  for (const k of ['surf', 'lines', 'pts', 'secs', 'aln', 'draft']) { V3.groups[k] = new T.Group(); V3.scene.add(V3.groups[k]); }
+  for (const k of ['surf', 'lines', 'pts', 'secs', 'aln', 'fp', 'draft']) { V3.groups[k] = new T.Group(); V3.scene.add(V3.groups[k]); }
   V3.target = new T.Vector3();
   V3.ray = new T.Raycaster();
   V3.ok = true;
@@ -4176,11 +4422,28 @@ function sync3D() {
     V3.keys.aln = kAln; dispose(V3.groups.aln);
     if (a && s) V3.groups.aln.add(...drape(a.path, TH.aln));
   }
+  const kFp = JSON.stringify(S.fp) + '|' + ve + '|' + (s && s.zMin);
+  if (V3.keys.fp !== kFp) {
+    V3.keys.fp = kFp; dispose(V3.groups.fp);
+    const G = S.fpG || [];
+    if (G.length) {   // a ribbon at the proposed levels; where it is in cut the ground hides it
+      const pos = [], idx = [], cl = [G[0].a[0], G[0].a[1], zz(G[0].z0) + 0.06];
+      G.forEach((g, i) => {
+        const nx = -g.ty * g.h, ny = g.tx * g.h, za = zz(g.z0) + 0.04, zb2 = zz(g.z1) + 0.04, k = 4 * i;
+        pos.push(g.a[0] + nx, g.a[1] + ny, za, g.a[0] - nx, g.a[1] - ny, za, g.b[0] + nx, g.b[1] + ny, zb2, g.b[0] - nx, g.b[1] - ny, zb2);
+        idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); cl.push(g.b[0], g.b[1], zz(g.z1) + 0.06);
+      });
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+      const rib = new T.Mesh(g, new T.MeshBasicMaterial({ color: TH.des, transparent: true, opacity: 0.8, side: T.DoubleSide, clippingPlanes: V3.clip })); rib.renderOrder = 1; V3.groups.fp.add(rib);
+      const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(cl, 3));
+      const ln = new T.Line(lg, new T.LineBasicMaterial({ color: TH.des, depthTest: false, clippingPlanes: V3.clip })); ln.renderOrder = 4; V3.groups.fp.add(ln);
+    }
+  }
   // draft (cheap; always rebuilt)
   dispose(V3.groups.draft);
   if (S.draft.length && s) {
     const pts = V3.hover ? [...S.draft, [V3.hover.x, V3.hover.y]] : S.draft;
-    if (pts.length > 1) V3.groups.draft.add(...drape(pts, S.tool === 'align' ? TH.aln : TH.sec));
+    if (pts.length > 1) V3.groups.draft.add(...drape(pts, draftColour()));
     const dp = []; for (const p of S.draft) { const z = Core.zAt(s, p[0], p[1]); if (z !== null) dp.push(p[0], p[1], zz(z) + 0.05); }
     if (dp.length) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(dp, 3)); V3.groups.draft.add(new T.Points(g, new T.PointsMaterial({ color: TH.sec, size: 7, sizeAttenuation: false, depthTest: false }))); }
   }
@@ -4292,7 +4555,7 @@ glc.addEventListener('pointerleave', () => { if (!d3) { V3.hover = null; $('#hud
 glc.addEventListener('pointerup', e => {
   const d = d3; d3 = null; glc.style.cursor = S.tool === 'select' ? 'grab' : 'crosshair';
   if (!d || d.moved || d.btn !== 0) return;
-  if (S.tool === 'section' || S.tool === 'align') {
+  if (S.tool === 'section' || S.tool === 'align' || S.tool === 'path') {
     const h = surfHit(e.offsetX, e.offsetY); if (!h) { toast('Click on the surface'); return; }
     draftClick(h.x, h.y, e.shiftKey);
   } else if (S.tool === 'select') {
@@ -4302,7 +4565,7 @@ glc.addEventListener('pointerup', e => {
 });
 glc.addEventListener('dblclick', e => {
   e.preventDefault();
-  if (S.tool === 'section' || S.tool === 'align') { S.draftMulti = false; finishDraft(); return; }
+  if (S.tool === 'section' || S.tool === 'align' || S.tool === 'path') { S.draftMulti = false; finishDraft(); return; }
   const h = surfHit(e.offsetX, e.offsetY); if (!h) return;
   V3.target.copy(h.p); req3D(); // orbit about the clicked point
 });
@@ -4340,6 +4603,7 @@ function updateStatus() {
   if (!S.dxf) { $('#statusLeft').textContent = 'No file open'; return; }
   const parts = [S.surf ? `${S.surf.tris.length.toLocaleString()} triangles` : 'No surface', `${n} section${n === 1 ? '' : 's'}`];
   if (S.alignment) parts.push(`alignment ${Core.polyLength(S.alignment.path).toFixed(1)} m`);
+  if (S.fp) parts.push(`footpath ${Core.polyLength(S.fp.path).toFixed(1)} m`);
   $('#statusLeft').textContent = parts.join(' · ');
 }
 
@@ -4432,6 +4696,7 @@ setRot(0);
 setTool('select');
 renderSecList();
 updateAlnUI();
+renderFp();
 })();
 
 </script>
