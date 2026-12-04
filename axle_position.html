@@ -1145,6 +1145,7 @@ kbd {
 
    AXLE POSITION — rules specific to this tool
 
+   One or more spans, continuous or simply supported.
    Inputs in a left column, the diagram and results in a right column;
    each column scrolls on its own on a wide screen. The diagram's colours
    are the --ax-* variables on .fig, so GitHub dark is one block of
@@ -1193,6 +1194,12 @@ html, body { height: 100%; }
 .ax .inp { min-height: 26px; padding: 0 6px; }
 .ax .inp input { padding: 2px 0; }
 .ax-add { margin-top: 10px; }
+.sp th:first-child, .sp td:first-child { width: 42%; color: var(--sp-text); white-space: nowrap; }
+.fields.three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; margin-top: 12px; }
+.fields.three label { white-space: nowrap; }
+.seg button { white-space: nowrap; }
+.card .seg button { padding: 4px 10px; }
+.data tr.first td { border-top: 1px solid var(--sp-line); }
 .ax-add .inp { width: 84px; }
 
 /* Row action button: 24×24, 16 px icon */
@@ -1690,17 +1697,26 @@ html, body { height: 100%; }
           <section class="card">
             <h3>Span</h3>
             <div class="card-body">
-              <div class="fields">
-                <div class="field">
-                  <label for="L">Span L</label>
-                  <div class="inp"><input id="L" type="number" step="0.1" min="0.1"><span class="unit">m</span></div>
+              <div class="well">
+                <table class="table ax sp">
+                  <thead><tr><th>Span</th><th class="num">Length, m</th><th></th></tr></thead>
+                  <tbody id="spb"></tbody>
+                </table>
+              </div>
+              <div class="row ax-add">
+                <button class="btn sm" id="addspan" type="button">Add span</button>
+                <div class="seg" id="contSeg" role="group" aria-label="Spans are" hidden>
+                  <button type="button" data-cont="1" aria-pressed="true">Continuous</button>
+                  <button type="button" data-cont="0" aria-pressed="false">Simply supported</button>
                 </div>
+              </div>
+              <div class="fields three">
                 <div class="field">
                   <label for="w">UDL w</label>
                   <div class="inp"><input id="w" type="number" step="0.1" min="0"><span class="unit">kN/m</span></div>
                 </div>
                 <div class="field">
-                  <label for="f">Axle load factor</label>
+                  <label for="f">Axle factor</label>
                   <div class="inp"><input id="f" type="number" step="0.01" min="0"><span class="unit">×</span></div>
                 </div>
                 <div class="field">
@@ -1708,7 +1724,7 @@ html, body { height: 100%; }
                   <div class="inp"><input id="g" type="number" step="0.01" min="0"><span class="unit">kN/t</span></div>
                 </div>
               </div>
-              <p class="note">A moving axle train on a simply supported span. Axle loads (t) × g × factor give kN. The factor applies to the axles only; the UDL is used as entered.</p>
+              <p class="note"><span id="spnote"></span> Axle loads (t) × g × factor give kN. The factor applies to the axles only; the UDL is used as entered, on every span.</p>
             </div>
           </section>
 
@@ -1747,7 +1763,9 @@ html, body { height: 100%; }
               <div class="row">
                 <div class="seg" role="group" aria-label="Position shown">
                   <button type="button" data-mode="m" aria-pressed="false">Worst moment</button>
+                  <button type="button" data-mode="h" aria-pressed="false" hidden>Worst hogging</button>
                   <button type="button" data-mode="v" aria-pressed="false">Worst shear</button>
+                  <button type="button" data-mode="r" aria-pressed="false" hidden>Worst reaction</button>
                   <button type="button" data-mode="man" aria-pressed="false">Manual</button>
                 </div>
                 <div class="manual" id="man">
@@ -1775,7 +1793,7 @@ html, body { height: 100%; }
             <div class="card-body">
               <div class="well"><table id="env" class="table data"></table></div>
               <div id="copyfb"></div>
-              <p class="note">Envelope = the maximum over every train position, both orientations and every vehicle compared; the dashed lines on the diagrams. Sagging moment is drawn below the beam; positive shear is drawn up.</p>
+              <p class="note" id="envnote"></p>
             </div>
           </section>
 
@@ -1797,7 +1815,7 @@ html, body { height: 100%; }
 <script>
 'use strict';
 
-const APP_VERSION = 1;
+const APP_VERSION = 2;
 
 document.getElementById('appVer').textContent = 'v' + APP_VERSION;
 
@@ -1869,78 +1887,182 @@ const CR={},LEN={};
 const SP={};for(const[k,[t,sp,len]]of Object.entries(LTM)){CR[k]=t;LEN[k]=len;SP[k]=sp}
 const presetAxles=(k,fb)=>CR[k].map((t,i)=>({t,s:SP[k]?(SP[k][i]??0):fb}));
 
-/*ENGINE*/
+/*ENGINE
+  A beam of one or more spans on unyielding supports, constant EI. Continuous over the
+  supports (support moments from the three-moment equations) or a row of simply supported
+  spans (support moments zero). Sagging moment positive, shear positive up on the left. */
 const ON=(x,L)=>x>=-1e-9&&x<=L+1e-9;
 const place=(ax,s)=>ax.map(a=>({P:a.P,x:s+a.d,i:a.i}));
-function RA(p,L,w){let r=w*L/2;for(const a of p)if(ON(a.x,L))r+=a.P*(L-a.x)/L;return r}
-function onSum(p,L){let t=0;for(const a of p)if(ON(a.x,L))t+=a.P;return t}
-function Mx(p,L,w,x){let m=RA(p,L,w)*x-w*x*x/2;for(const a of p)if(ON(a.x,L)&&a.x<x)m-=a.P*(x-a.x);return m}
-function Vx(p,L,w,x){let v=RA(p,L,w)-w*x;for(const a of p)if(ON(a.x,L)&&a.x<x-1e-12)v-=a.P;return v}
 function makeTrains(loadsKN,spacings){
   let d=0;const fw=loadsKN.map((P,i)=>{const o={P,d,i};d+=Math.max(0,+spacings[i]||0);return o});
   const D=fw.length?fw[fw.length-1].d:0;
   const rv=fw.map(a=>({P:a.P,d:D-a.d,i:a.i})).reverse();
   return {D,list:[{dir:1,ax:fw},{dir:-1,ax:rv}]};
 }
-function bpts(ax,L){return [...new Set(ax.flatMap(a=>[-a.d,L-a.d]))].sort((a,b)=>a-b)}
-function analyse(loadsKN,spacings,L,w,n=100){
-  const {D,list}=makeTrains(loadsKN,spacings);
-  let bm={M:-Infinity},bv={V:-Infinity};
-  for(const t of list){
-    const bp=bpts(t.ax,L);
-    for(const s of bp){
-      const p=place(t.ax,s),ra=RA(p,L,w),rb=onSum(p,L)+w*L-ra;
-      if(ra>bv.V+1e-9)bv={V:ra,s,t,side:'A'};
-      if(rb>bv.V+1e-9)bv={V:rb,s,t,side:'B'};
-      for(const a of p)if(ON(a.x,L)){const M=Mx(p,L,w,a.x);if(M>bm.M+1e-9)bm={M,s,t,k:a.i,x:a.x}}
-    }
-    for(let j=0;j<bp.length-1;j++){
-      const a=bp[j],b=bp[j+1];if(b-a<1e-7)continue;
-      const h=(b-a)/2,m=a+h,e=Math.min(1e-6,h/10),pm=place(t.ax,m);
-      for(let k=0;k<t.ax.length;k++){
-        if(!ON(pm[k].x,L))continue;
-        const f=s=>{const p=place(t.ax,s);return Mx(p,L,w,p[k].x)};
-        const x0=a+e,x2=b-e,hh=(x2-x0)/2,y0=f(x0),y1=f(m),y2=f(x2);
-        const A2=(y0-2*y1+y2)/(2*hh*hh),B=(y2-y0)/(2*hh),c=[m];
-        if(A2<-1e-12){const tv=-B/(2*A2);if(Math.abs(tv)<=hh)c.push(m+tv)}
-        for(const s of c){const p=place(t.ax,s),M=Mx(p,L,w,p[k].x);if(M>bm.M+1e-9)bm={M,s,t,k:t.ax[k].i,x:p[k].x}}
-      }
-    }
+function makeBeam(spans,cont){
+  const n=spans.length,X=[0];for(const l of spans)X.push(X[X.length-1]+l);
+  const m=n-1,inv=[],Mw=new Array(n+1).fill(0);
+  cont=!!cont&&m>0;
+  if(cont){
+    const A=[];
+    for(let i=0;i<m;i++){const r=new Array(2*m).fill(0);r[i]=2*(spans[i]+spans[i+1]);if(i>0)r[i-1]=spans[i];if(i<m-1)r[i+1]=spans[i+1];r[m+i]=1;A.push(r)}
+    for(let i=0;i<m;i++){const pv=A[i][i];for(let c=0;c<2*m;c++)A[i][c]/=pv;for(let r=0;r<m;r++)if(r!==i){const f=A[r][i];if(f)for(let c=0;c<2*m;c++)A[r][c]-=f*A[i][c]}}
+    for(let i=0;i<m;i++)inv.push(A[i].slice(m));
+    for(let j=1;j<n;j++){let r=0;for(let i=0;i<m;i++)r+=inv[j-1][i]*(spans[i]**3+spans[i+1]**3)/4;Mw[j]=-r}
   }
-  const env=[];
-  for(let j=0;j<=n;j++){
-    const x=L*j/n;let M=-Infinity,Vp=-Infinity,Vn=Infinity;
-    for(const t of list){
-      const c=bpts(t.ax,L).concat(t.ax.flatMap(a=>[x-a.d-1e-6,x-a.d,x-a.d+1e-6]));
-      for(const s of c){const p=place(t.ax,s),m=Mx(p,L,w,x),v=Vx(p,L,w,x);if(m>M)M=m;if(v>Vp)Vp=v;if(v<Vn)Vn=v}
-    }
-    env.push({x,M,Vp,Vn});
-  }
-  return {D,list,bm,bv,env};
+  return {spans,X,n,Lt:X[n],cont,inv,Mw};
 }
-function local(p,L,w){
-  const ra=RA(p,L,w),rb=onSum(p,L)+w*L-ra;let M=-Infinity,k=-1,x=0,n=0;
-  for(const a of p)if(ON(a.x,L)){n++;const m=Mx(p,L,w,a.x);if(m>M){M=m;k=a.i;x=a.x}}
-  if(k<0)M=w*L*L/8;
-  return {ra,rb,M,k,x,n};
+/* moment at support j from a unit load in span k, a from that span's left support */
+function um(B,j,k,a){
+  if(!B.cont||j<1||j>=B.n)return 0;
+  const L=B.spans[k],r=B.inv[j-1];let s=0;
+  if(k<=B.n-2)s+=r[k]*a*(L*L-a*a)/L;
+  if(k>=1){const b=L-a;s+=r[k-1]*b*(L*L-b*b)/L}
+  return -s;
+}
+/* everything about one train position: support moments, loads by span, face shears, reactions */
+function snap(B,p,w){
+  const n=B.n,X=B.X,Ms=B.Mw.map(m=>m*w),sp=B.spans.map(()=>[]),dbl=new Array(n+1).fill(0);let on=0;
+  for(const a of p){
+    if(!ON(a.x,B.Lt))continue;on++;
+    const x=Math.min(B.Lt,Math.max(0,a.x));
+    for(let k=0;k<n;k++){
+      if(x<X[k]-1e-9)break;if(x>X[k+1]+1e-9)continue;
+      const L=B.spans[k],aa=Math.min(L,Math.max(0,x-X[k]));
+      if(k>0&&x-X[k]<=1e-9)dbl[k]+=a.P;          // on a support: listed in both spans
+      sp[k].push({P:a.P,a:aa,i:a.i});
+      if(B.cont)for(let j=1;j<n;j++)Ms[j]+=a.P*um(B,j,k,aa);
+    }
+  }
+  const Vr=[],Vl=[],R=[];
+  for(let k=0;k<n;k++){
+    const L=B.spans[k];sp[k].sort((a,b)=>a.a-b.a);
+    let rl=0,rr=0;for(const q of sp[k]){rl+=q.P*(L-q.a)/L;rr+=q.P*q.a/L}
+    const sl=(Ms[k+1]-Ms[k])/L;
+    Vr.push(rl+w*L/2+sl);Vl.push(-rr-w*L/2+sl);
+  }
+  for(let j=0;j<=n;j++)R.push((j<n?Vr[j]:0)-(j>0?Vl[j-1]:0)-dbl[j]);
+  return {Ms,sp,Vr,Vl,R,on};
+}
+function Mat(S,B,w,k,xl){
+  const L=B.spans[k];let m=S.Ms[k]+(S.Ms[k+1]-S.Ms[k])*xl/L+w*xl*(L-xl)/2;
+  for(const q of S.sp[k])m+=q.P*(xl<q.a?xl*(L-q.a)/L:q.a*(L-xl)/L);
+  return m;
+}
+function Vat(S,B,w,k,xl){let v=S.Vr[k]-w*xl;for(const q of S.sp[k])if(q.a<xl-1e-12)v-=q.P;return v}
+/* largest sagging moment at this position: under an axle, or where the shear passes zero */
+function sagOf(S,B,w){
+  let b={M:0,x:0,span:0,axle:-1};
+  for(let k=0;k<B.n;k++){
+    const L=B.spans[k];let v=S.Vr[k],pos=0;
+    const zero=to=>{if(w>0&&v>0&&v-w*(to-pos)<0){const xl=pos+v/w,m=Mat(S,B,w,k,xl);if(m>b.M+1e-9)b={M:m,x:B.X[k]+xl,span:k,axle:-1}}};
+    for(const q of S.sp[k]){
+      zero(q.a);
+      const m=Mat(S,B,w,k,q.a);if(m>b.M+1e-9)b={M:m,x:B.X[k]+q.a,span:k,axle:q.i};
+      v-=w*(q.a-pos)+q.P;pos=q.a;
+    }
+    zero(L);
+  }
+  return b;
+}
+/* moment and shear at one point (span k, xl from its left support) for the train at s */
+function pt(B,ax,s,w,k,xl,out){
+  const L=B.spans[k],X=B.X,n=B.n;let m0=B.Mw[k]*w,m1=B.Mw[k+1]*w,ss=w*xl*(L-xl)/2,v=w*L/2-w*xl;
+  for(const a of ax){
+    let x=s+a.d;if(x<-1e-9||x>B.Lt+1e-9)continue;
+    x=x<0?0:x>B.Lt?B.Lt:x;
+    if(B.cont){let kk=0;while(kk<n-1&&x>X[kk+1])kk++;const aa=x-X[kk];m0+=a.P*um(B,k,kk,aa);m1+=a.P*um(B,k+1,kk,aa)}
+    if(x>=X[k]-1e-9&&x<=X[k+1]+1e-9){
+      let aa=x-X[k];aa=aa<0?0:aa>L?L:aa;
+      ss+=a.P*(xl<aa?xl*(L-aa)/L:aa*(L-xl)/L);v+=a.P*(L-aa)/L;if(aa<xl-1e-12)v-=a.P;
+    }
+  }
+  out[0]=m0+(m1-m0)*xl/L+ss;out[1]=v+(m1-m0)/L;
+}
+function gmax(f,a,b,it){
+  const g=0.6180339887498949;let c=b-g*(b-a),d=a+g*(b-a),fc=f(c),fd=f(d);
+  for(let i=0;i<it;i++){if(fc>fd){b=d;d=c;fd=fc;c=b-g*(b-a);fc=f(c)}else{a=c;c=d;fc=fd;d=a+g*(b-a);fd=f(d)}}
+  return fc>fd?[c,fc]:[d,fd];
+}
+/* best of a sample and the two stretches either side of it */
+function refine(f,c,i,v,it){
+  let b=[c[i],v];
+  if(i>0&&c[i]-c[i-1]>1e-5){const r=gmax(f,c[i-1],c[i],it);if(r[1]>b[1])b=r}
+  if(i<c.length-1&&c[i+1]-c[i]>1e-5){const r=gmax(f,c[i],c[i+1],it);if(r[1]>b[1])b=r}
+  return b;
+}
+const uniq=a=>{a.sort((x,y)=>x-y);const o=[];for(const v of a)if(!o.length||v!==o[o.length-1])o.push(v);return o};
+function baseCands(t,B,D,N){
+  const c=[];for(let i=0;i<=N;i++)c.push(-D+(B.Lt+D)*i/N);
+  for(const a of t.ax)for(const x of B.X)c.push(x-a.d);
+  return uniq(c);
+}
+const envN=n=>n===1?100:n===2?50:n<=4?40:20;
+function analyse(loadsKN,spacings,B,w){
+  const {D,list}=makeTrains(loadsKN,spacings),n=B.n,TOL=1e-6;
+  let sag={M:-Infinity},hog={M:-Infinity},shr={V:-Infinity},rea={R:-Infinity};
+  const bases=list.map(t=>baseCands(t,B,D,400));
+  list.forEach((t,ti)=>{
+    const c=bases[ti],S=c.map(s=>snap(B,place(t.ax,s),w));
+    const best=(get,top,done)=>{
+      const v=S.map(get),f=s=>get(snap(B,place(t.ax,s),w));
+      const idx=v.map((_,i)=>i).sort((a,b)=>v[b]-v[a]).slice(0,top);
+      let b=[c[idx[0]],v[idx[0]]];
+      for(const i of idx){const r=refine(f,c,i,v[i],40);if(r[1]>b[1]+1e-9)b=r}
+      done(b[1],b[0]);
+    };
+    best(s=>sagOf(s,B,w).M,5,(M,s)=>{if(M>sag.M+TOL)sag=Object.assign(sagOf(snap(B,place(t.ax,s),w),B,w),{s,t})});
+    if(B.cont)for(let j=1;j<n;j++)best(s=>-s.Ms[j],2,(M,s)=>{if(M>hog.M+TOL)hog={M,s,t,j}});
+    for(let k=0;k<n;k++){
+      best(s=>s.Vr[k],2,(V,s)=>{if(V>shr.V+TOL)shr={V,s,t,j:k,side:'R'}});
+      best(s=>-s.Vl[k],2,(V,s)=>{if(V>shr.V+TOL)shr={V,s,t,j:k+1,side:'L'}});
+    }
+    for(let j=0;j<=n;j++)best(s=>s.R[j],2,(Rj,s)=>{if(Rj>rea.R+TOL)rea={R:Rj,s,t,j}});
+  });
+  const nps=envN(n),env=[],o=[0,0];
+  for(let k=0;k<n;k++){
+    const row=[];
+    for(let j=0;j<=nps;j++){
+      const xl=B.spans[k]*j/nps,x=B.X[k]+xl;let M=-Infinity,Mn=Infinity,Vp=-Infinity,Vn=Infinity;
+      list.forEach((t,ti)=>{
+        const c=uniq(bases[ti].concat(t.ax.flatMap(a=>[x-a.d-1e-6,x-a.d,x-a.d+1e-6])));
+        let iM=0,im=0,iP=0,iN=0,vM=-Infinity,vm=Infinity,vP=-Infinity,vN=Infinity;
+        for(let i=0;i<c.length;i++){
+          pt(B,t.ax,c[i],w,k,xl,o);
+          if(o[0]>vM){vM=o[0];iM=i}if(o[0]<vm){vm=o[0];im=i}if(o[1]>vP){vP=o[1];iP=i}if(o[1]<vN){vN=o[1];iN=i}
+        }
+        const f=(q,sg)=>s=>{pt(B,t.ax,s,w,k,xl,o);return sg*o[q]};
+        M=Math.max(M,refine(f(0,1),c,iM,vM,30)[1]);Mn=Math.min(Mn,-refine(f(0,-1),c,im,-vm,30)[1]);
+        Vp=Math.max(Vp,refine(f(1,1),c,iP,vP,30)[1]);Vn=Math.min(Vn,-refine(f(1,-1),c,iN,-vN,30)[1]);
+      });
+      row.push({k,x,xl,M,Mn,Vp,Vn});
+    }
+    env.push(row);
+  }
+  return {D,list,sag,hog:B.cont?hog:null,shr,rea,env};
 }
 /*END*/
 
 const $=id=>document.getElementById(id);
 const setStatus=t=>{$('statusLeft').textContent=t};
-const KEY='axlepos.v2';
+const KEY='axlepos.v2',MAXSPANS=8;
 const ALL={'ALL_LTM':'All LTM cranes — worst case'};
-let st={crane:'LTM 1100',L:20,w:0,f:1,g:9.81,sall:1.65,axles:presetAxles('LTM 1100',1.65),mode:'m',ms:0,mdir:1,mveh:0};
+const X16='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
+let st={crane:'LTM 1100',L:20,spans:null,cont:true,w:0,f:1,g:9.81,sall:1.65,axles:presetAxles('LTM 1100',1.65),mode:'m',ms:0,mdir:1,mveh:0};
 try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&Array.isArray(j.axles)&&j.axles.length)st=Object.assign(st,j)}catch(e){}
 if(!CR[st.crane]&&!ALL[st.crane]&&st.crane!=='custom'){st.crane='LTM 1100';st.axles=presetAxles('LTM 1100',1.65)}
+if(!Array.isArray(st.spans)||!st.spans.length)st.spans=[st.L>0?st.L:20];   // from before there were several spans
+st.spans=st.spans.slice(0,MAXSPANS);
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
-const fx=(v,d=1)=>Number.isFinite(v)?v.toFixed(d):'—';
+const fx=(v,d=1)=>{if(!Number.isFinite(v))return '—';const t=v.toFixed(d);return +t===0?t.replace('-',''):t};
 const orient=t=>t.dir===1?'axle 1 at A end':'axle 1 at B end';
 const isAll=()=>!!ALL[st.crane];
+const SN=j=>String.fromCharCode(65+j);
+const spanName=k=>`span ${k+1} (${SN(k)}–${SN(k+1)})`;
 let R=null;
 
 $('crane').innerHTML='<optgroup label="Worst case of several">'+Object.entries(ALL).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')+'</optgroup><optgroup label="Liebherr LTM — loads and spacings">'+Object.keys(LTM).map(k=>`<option value="${k}">${k}</option>`).join('')+'</optgroup><option value="custom">Custom</option>';
-for(const id of ['L','w','f','g'])$(id).value=st[id];
+for(const id of ['w','f','g'])$(id).value=st[id];
 $('sall').value=st.sall;
 
 function vehicles(){
@@ -1948,82 +2070,104 @@ function vehicles(){
   if(st.crane==='ALL_LTM')return Object.keys(LTM).map(k=>({name:k,axles:presetAxles(k,fb)}));
   return [{name:st.crane==='custom'?'Custom':st.crane,axles:st.axles}];
 }
+function renderSpans(){
+  const n=st.spans.length;
+  $('spb').innerHTML=st.spans.map((l,k)=>`<tr><td>${k+1} <span class="muted">${SN(k)}–${SN(k+1)}</span></td><td><div class="inp"><input type="number" step="0.1" min="0.1" data-sp="${k}" value="${Number.isFinite(l)?l:''}" aria-label="Length of span ${k+1}"></div></td><td><button class="row-btn" type="button" data-delsp="${k}" aria-label="Remove span ${k+1}" title="Remove span ${k+1}" ${n<2?'disabled':''}>${X16}</button></td></tr>`).join('');
+  $('addspan').disabled=n>=MAXSPANS;
+  $('contSeg').hidden=n<2;
+  $('contSeg').querySelectorAll('button').forEach(b=>{const on=(b.dataset.cont==='1')===(st.cont!==false);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false')});
+  $('spnote').textContent=n<2?'A moving axle train on a simply supported span.':st.cont!==false?'Continuous over the supports: constant EI, supports that do not settle.':'Each span simply supported; a pier carries the reactions of both its spans.';
+}
 function renderAxles(){
   const n=st.axles.length,all=isAll();
   $('axwrap').hidden=all;$('add').hidden=all;
-  $('axb').innerHTML=st.axles.map((a,i)=>`<tr><td>${i+1}</td><td><div class="inp"><input type="number" step="0.01" min="0" data-i="${i}" data-k="t" value="${a.t}" aria-label="Axle ${i+1} load"></div></td><td class="num">${i<n-1?`<div class="inp"><input type="number" step="0.01" min="0" data-i="${i}" data-k="s" value="${a.s}" aria-label="Spacing axle ${i+1} to ${i+2}"></div>`:'<span class="muted">—</span>'}</td><td><button class="row-btn" type="button" data-del="${i}" aria-label="Remove axle ${i+1}" title="Remove axle ${i+1}" ${n<2?'disabled':''}><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></td></tr>`).join('');
+  $('axb').innerHTML=st.axles.map((a,i)=>`<tr><td>${i+1}</td><td><div class="inp"><input type="number" step="0.01" min="0" data-i="${i}" data-k="t" value="${a.t}" aria-label="Axle ${i+1} load"></div></td><td class="num">${i<n-1?`<div class="inp"><input type="number" step="0.01" min="0" data-i="${i}" data-k="s" value="${a.s}" aria-label="Spacing axle ${i+1} to ${i+2}"></div>`:'<span class="muted">—</span>'}</td><td><button class="row-btn" type="button" data-del="${i}" aria-label="Remove axle ${i+1}" title="Remove axle ${i+1}" ${n<2?'disabled':''}>${X16}</button></td></tr>`).join('');
   $('crane').value=st.crane;
 }
 function wbNote(){
-  if(isAll()){const n=vehicles().length;$('wb').innerHTML=`Comparing ${n} vehicles. The governing vehicle for bending and for shear is picked separately.`+' All use spec spacings.';return}
+  if(isAll()){const n=vehicles().length;$('wb').innerHTML=`Comparing ${n} vehicles. The governing vehicle is picked separately for each result.`+' All use spec spacings.';return}
   const wb=st.axles.slice(0,-1).reduce((s,a)=>s+(+a.s||0),0),tt=st.axles.reduce((s,a)=>s+(+a.t||0),0),len=LEN[st.crane];
   $('wb').innerHTML=`${st.axles.length} axles · ${fx(tt,2)} t · wheelbase ${fx(wb,2)} m`+(len?` · overall length ${fx(len,2)} m`:'')+(SP[st.crane]?' · spec spacings':CR[st.crane]?' · <span class="flag">spacings assumed</span>':'')+(len&&wb>len?' <span class="flag">— wheelbase exceeds overall length</span>':'');
 }
+const SRC={m:'sag',h:'hog',v:'shr',r:'rea'},IDX={m:'mi',h:'hi',v:'vi',r:'ri'};
 function update(){
   save();wbNote();
-  const L=st.L,w=Math.max(0,st.w||0);
-  if(!(L>0)||!st.axles.length){R=null;$('res').innerHTML='<section class="card"><div class="card-body flag">Enter a span greater than zero.</div></section>';setStatus('No span');$('fig').innerHTML='';$('env').innerHTML='';$('rank').hidden=true;return}
-  const runs=vehicles().map(v=>Object.assign(analyse(v.axles.map(x=>(+x.t||0)*st.g*st.f),v.axles.map(x=>x.s),L,w),{name:v.name,axles:v.axles}));
-  let mi=0,vi=0;runs.forEach((r,i)=>{if(r.bm.M>runs[mi].bm.M+1e-9)mi=i;if(r.bv.V>runs[vi].bv.V+1e-9)vi=i});
-  const env=runs[0].env.map((e,j)=>({x:e.x,M:Math.max(...runs.map(r=>r.env[j].M)),Vp:Math.max(...runs.map(r=>r.env[j].Vp)),Vn:Math.min(...runs.map(r=>r.env[j].Vn))}));
+  const w=Math.max(0,st.w||0);
+  if(!st.spans.every(l=>l>0)||!st.axles.length){R=null;$('res').innerHTML='<section class="card"><div class="card-body flag">Enter a length greater than zero for every span.</div></section>';setStatus('No span');$('fig').innerHTML='';$('env').innerHTML='';$('rank').hidden=true;return}
+  const B=makeBeam(st.spans.map(Number),st.cont!==false);
+  const runs=vehicles().map(v=>Object.assign(analyse(v.axles.map(x=>(+x.t||0)*st.g*st.f),v.axles.map(x=>x.s),B,w),{name:v.name,axles:v.axles}));
+  const best=f=>{let b=0;runs.forEach((r,i)=>{if(f(r)>f(runs[b])+1e-6)b=i});return b};
+  const mi=best(r=>r.sag.M),vi=best(r=>r.shr.V),ri=best(r=>r.rea.R),hi=B.cont?best(r=>r.hog.M):-1;
+  const env=runs[0].env.map((row,k)=>row.map((e,j)=>({k,x:e.x,xl:e.xl,M:Math.max(...runs.map(r=>r.env[k][j].M)),Mn:Math.min(...runs.map(r=>r.env[k][j].Mn)),Vp:Math.max(...runs.map(r=>r.env[k][j].Vp)),Vn:Math.min(...runs.map(r=>r.env[k][j].Vn))})));
   if(!(st.mveh>=0&&st.mveh<runs.length))st.mveh=mi;
-  R={runs,mi,vi,env};
+  if(st.mode==='h'&&!B.cont)st.mode='m';
+  if(st.mode==='r'&&B.n<2)st.mode='v';
+  R={B,runs,mi,vi,ri,hi,env};
   $('mveh').innerHTML=runs.map((r,i)=>`<option value="${i}">${r.name}</option>`).join('');
   const tt=st.axles.reduce((s,a)=>s+(+a.t||0),0);
-  setStatus((isAll()?`${runs.length} vehicles compared`:`${runs[0].name} · ${st.axles.length} axle${st.axles.length===1?'':'s'} · ${fx(tt,2)} t`)+` · span ${fx(L,2)} m`);
+  setStatus((isAll()?`${runs.length} vehicles compared`:`${runs[0].name} · ${st.axles.length} axle${st.axles.length===1?'':'s'} · ${fx(tt,2)} t`)+(B.n>1?` · ${B.n} spans${B.cont?', continuous':''}, ${fx(B.Lt,2)} m`:` · span ${fx(B.Lt,2)} m`));
   refresh();renderEnv();renderRank();
 }
-function cur(){return st.mode==='v'?R.runs[R.vi]:st.mode==='man'?R.runs[Math.min(st.mveh,R.runs.length-1)]:R.runs[R.mi]}
+function cur(){return st.mode==='man'?R.runs[Math.min(st.mveh,R.runs.length-1)]:R.runs[R[IDX[st.mode]]]}
 function view(){
   const r=cur();
-  if(st.mode==='v')return {r,t:r.bv.t,s:r.bv.s};
   if(st.mode==='man')return {r,t:r.list[st.mdir===1?0:1],s:st.ms};
-  return {r,t:r.bm.t,s:r.bm.s};
+  const g=r[SRC[st.mode]];
+  return {r,t:g.t,s:g.s,g};
 }
+const faceV=(S,g)=>g.side==='R'?S.Vr[g.j]:-S.Vl[g.j-1];
 function refresh(){
   if(!R)return;
-  document.querySelectorAll('[data-mode]').forEach(b=>{b.classList.toggle('on',b.dataset.mode===st.mode);b.setAttribute('aria-pressed',b.dataset.mode===st.mode?'true':'false')});
-  const multi=R.runs.length>1;
-  $('man').classList.toggle('show',st.mode==='man');$('mvehWrap').hidden=!multi;$('mveh').value=String(st.mveh);
-  const v=view(),sl=$('slide');sl.min=(-v.r.D).toFixed(2);sl.max=st.L.toFixed(2);sl.value=st.ms;$('mdir').value=String(st.mdir);
-  const p=place(v.t.ax,v.s),lc=local(p,st.L,st.w||0),RM=R.runs[R.mi],RV=R.runs[R.vi],bm=RM.bm,bv=RV.bv,L=st.L;
+  const B=R.B,multi=B.n>1,many=R.runs.length>1,w=Math.max(0,st.w||0);
+  const lab={m:multi?'Worst sagging':'Worst moment',h:'Worst hogging',v:'Worst shear',r:'Worst reaction',man:'Manual'};
+  document.querySelectorAll('[data-mode]').forEach(b=>{const m=b.dataset.mode;b.textContent=lab[m];b.hidden=(m==='h'&&!B.cont)||(m==='r'&&!multi);b.classList.toggle('on',m===st.mode);b.setAttribute('aria-pressed',m===st.mode?'true':'false')});
+  $('man').classList.toggle('show',st.mode==='man');$('mvehWrap').hidden=!many;$('mveh').value=String(st.mveh);
+  const v=view(),sl=$('slide');sl.min=(-v.r.D).toFixed(2);sl.max=B.Lt.toFixed(2);sl.value=st.ms;$('mdir').value=String(st.mdir);
+  const S=snap(B,place(v.t.ax,v.s),w),sg=sagOf(S,B,w);
   const tot=v.r.axles.reduce((s,a)=>s+(+a.t||0),0)*st.g*st.f;
-  const nOn=(t,s)=>place(t.ax,s).filter(a=>ON(a.x,L)).length;
-  const nm=r=>multi?`<strong>${r.name}</strong> governs · `:'';
-  const posTxt=(multi?`<strong>${v.r.name}</strong> · `:'')+(st.mode==='man'?`Left-most axle at x = ${fx(v.s,2)} m · ${orient(v.t)}`:`Train position for ${st.mode==='v'?'worst shear':'worst moment'} · ${orient(v.t)}`);
-  $('res').innerHTML=`
-  <section class="card"><h3>Max bending moment</h3><div class="card-body"><div class="big">${fx(bm.M,0)}<small>kNm</small></div>
-   <p>${nm(RM)}Under axle ${bm.k+1} at x = ${fx(bm.x,3)} m from A (${fx(bm.x/L,3)}L) · ${orient(bm.t)} · ${nOn(bm.t,bm.s)} axles on span</p></div></section>
-  <section class="card"><h3>Max shear (support reaction)</h3><div class="card-body"><div class="big">${fx(bv.V,0)}<small>kN</small></div>
-   <p>${nm(RV)}At support ${bv.side}, lead axle at the bearing · ${orient(bv.t)} · ${nOn(bv.t,bv.s)} axles on span</p></div></section>
-  <section class="card"><h3>Position shown</h3><div class="card-body"><div class="big">${fx(lc.M,0)}<small>kNm</small></div>
-   <p>${posTxt}<br>R<sub>A</sub> ${fx(lc.ra,1)} kN · R<sub>B</sub> ${fx(lc.rb,1)} kN · ${lc.n} on span<br>Train ${fx(tot,1)} kN incl. ×${fx(st.f,2)}${st.w>0?` · UDL ${fx(st.w,2)} kN/m`:''}</p></div></section>`;
+  const nOn=g=>place(g.t.ax,g.s).filter(a=>ON(a.x,B.Lt)).length+' axles on '+(multi?'the beam':'span');
+  const nm=i=>many?`<strong>${R.runs[i].name}</strong> governs · `:'';
+  const where=g=>{const L=B.spans[g.span],xl=g.x-B.X[g.span];return (g.axle>=0?`Under axle ${g.axle+1}`:'Between axles')+(multi?` in ${spanName(g.span)}, ${fx(xl,3)} m from ${SN(g.span)} (${fx(xl/L,3)}L)`:` at x = ${fx(xl,3)} m from A (${fx(xl/L,3)}L)`)};
+  const sag=R.runs[R.mi].sag,shr=R.runs[R.vi].shr,rea=R.runs[R.ri].rea,hog=B.cont?R.runs[R.hi].hog:null;
+  const card=(h,val,unit,txt)=>`<section class="card"><h3>${h}</h3><div class="card-body"><div class="big">${fx(val,0)}<small>${unit}</small></div><p>${txt}</p></div></section>`;
+  let o=card(multi?'Max sagging moment':'Max bending moment',sag.M,'kNm',`${nm(R.mi)}${where(sag)} · ${orient(sag.t)} · ${nOn(sag)}`);
+  if(hog)o+=card('Max hogging moment',hog.M,'kNm',`${nm(R.hi)}Over support ${SN(hog.j)} · ${orient(hog.t)} · ${nOn(hog)}`);
+  o+=multi?card('Max shear',shr.V,'kN',`${nm(R.vi)}At support ${SN(shr.j)}, ${spanName(shr.side==='R'?shr.j:shr.j-1)} side · ${orient(shr.t)} · ${nOn(shr)}`)
+          :card('Max shear (support reaction)',shr.V,'kN',`${nm(R.vi)}At support ${SN(shr.j)}, lead axle at the bearing · ${orient(shr.t)} · ${nOn(shr)}`);
+  if(multi)o+=card('Max support reaction',rea.R,'kN',`${nm(R.ri)}At support ${SN(rea.j)} · ${orient(rea.t)} · ${nOn(rea)}`);
+  const g=v.g,shown=st.mode==='h'?[-S.Ms[g.j],'kNm',`Hogging moment over support ${SN(g.j)}`]:st.mode==='v'?[faceV(S,g),'kN',`Shear at support ${SN(g.j)}`]:st.mode==='r'?[S.R[g.j],'kN',`Reaction at support ${SN(g.j)}`]:[sg.M,'kNm',st.mode==='man'?`Largest sagging moment · left-most axle at x = ${fx(v.s,2)} m`:'Train position for the worst '+(multi?'sagging moment':'moment')];
+  o+=card('Position shown',shown[0],shown[1],(many?`<strong>${v.r.name}</strong> · `:'')+`${shown[2]} · ${orient(v.t)}<br>`+S.R.map((r,j)=>`R<sub>${SN(j)}</sub> ${fx(r,1)}`).join(' · ')+` kN · ${S.on} on ${multi?'the beam':'span'}<br>Train ${fx(tot,1)} kN incl. ×${fx(st.f,2)}${w>0?` · UDL ${fx(w,2)} kN/m`:''}`);
+  $('res').innerHTML=o;
   draw();
 }
 function renderEnv(){
-  const rows=R.env.filter((e,j)=>j%10===0);
-  $('env').innerHTML='<thead><tr><th class="num">x, m</th><th class="num">x/L</th><th class="num">M max, kNm</th><th class="num">V+ max, kN</th><th class="num">V− max, kN</th></tr></thead><tbody>'+
-    rows.map(e=>`<tr><td class="num">${fx(e.x,2)}</td><td class="num">${fx(e.x/st.L,1)}</td><td class="num">${fx(e.M,1)}</td><td class="num">${fx(e.Vp,1)}</td><td class="num">${fx(e.Vn,1)}</td></tr>`).join('')+'</tbody>';
+  const B=R.B,multi=B.n>1,step=(R.env[0].length-1)/10,pts=R.env.reduce((s,r)=>s+r.length,0);
+  $('copy').textContent=`Copy envelope CSV (${pts} points)`;
+  $('env').innerHTML='<thead><tr>'+(multi?'<th>Span</th>':'')+'<th class="num">x, m</th><th class="num">x/L</th><th class="num">M max, kNm</th>'+(B.cont?'<th class="num">M min, kNm</th>':'')+'<th class="num">V+ max, kN</th><th class="num">V− max, kN</th></tr></thead><tbody>'+
+    R.env.map((row,k)=>row.filter((e,j)=>j%step===0).map((e,i)=>`<tr${multi&&i===0&&k>0?' class="first"':''}>${multi?`<td class="name">${i===0?`${k+1} <span class="muted">${SN(k)}–${SN(k+1)}</span>`:''}</td>`:''}<td class="num">${fx(e.x,2)}</td><td class="num">${fx(e.xl/B.spans[k],1)}</td><td class="num">${fx(e.M,1)}</td>${B.cont?`<td class="num">${fx(e.Mn,1)}</td>`:''}<td class="num">${fx(e.Vp,1)}</td><td class="num">${fx(e.Vn,1)}</td></tr>`).join('')).join('')+'</tbody>';
+  $('envnote').textContent='Envelope = the maximum over every train position, both orientations and every vehicle compared; the dashed lines on the diagrams. Sagging moment is positive and drawn below the beam; positive shear is drawn up.'+(multi?' x is measured from support A. At a support the shear is given just inside each span.':'');
 }
 function renderRank(){
-  const multi=R.runs.length>1;$('rank').hidden=!multi;if(!multi)return;
-  const Mg=R.runs[R.mi].bm.M,Vg=R.runs[R.vi].bv.V;
-  const order=R.runs.map((r,i)=>i).sort((a,b)=>R.runs[b].bm.M-R.runs[a].bm.M);
-  $('rtab').innerHTML='<thead><tr><th>Vehicle</th><th class="num">Axles</th><th class="num">Wheelbase, m</th><th class="num">Weight, t</th><th class="num">M max, kNm</th><th class="num">% M</th><th class="num">V max, kN</th><th class="num">% V</th><th></th></tr></thead><tbody>'+
+  const many=R.runs.length>1,B=R.B,multi=B.n>1;$('rank').hidden=!many;if(!many)return;
+  const Mg=R.runs[R.mi].sag.M,Vg=R.runs[R.vi].shr.V;
+  const order=R.runs.map((r,i)=>i).sort((a,b)=>R.runs[b].sag.M-R.runs[a].sag.M);
+  const bold=(on,s)=>on?`<b>${s}</b>`:s;
+  $('rtab').innerHTML='<thead><tr><th>Vehicle</th><th class="num">Axles</th><th class="num">Wheelbase, m</th><th class="num">Weight, t</th><th class="num">'+(multi?'M sag':'M max')+', kNm</th><th class="num">% M</th>'+(B.cont?'<th class="num">M hog, kNm</th>':'')+'<th class="num">V max, kN</th><th class="num">% V</th>'+(multi?'<th class="num">R max, kN</th>':'')+'<th></th></tr></thead><tbody>'+
     order.map(i=>{const r=R.runs[i],wb=r.axles.slice(0,-1).reduce((s,a)=>s+(+a.s||0),0),wt=r.axles.reduce((s,a)=>s+(+a.t||0),0);
-      return `<tr class="${i===R.mi||i===R.vi?'gov':''}"><td class="name">${r.name}${SP[r.name]?'':' <span class="flag">*</span>'}</td><td class="num">${r.axles.length}</td><td class="num">${fx(wb,2)}</td><td class="num">${fx(wt,2)}</td><td class="num">${i===R.mi?'<b>':''}${fx(r.bm.M,0)}${i===R.mi?'</b>':''}</td><td class="num">${fx(100*r.bm.M/Mg,0)}</td><td class="num">${i===R.vi?'<b>':''}${fx(r.bv.V,0)}${i===R.vi?'</b>':''}</td><td class="num">${fx(100*r.bv.V/Vg,0)}</td><td class="num"><button class="btn sm" type="button" data-veh="${i}">View</button></td></tr>`}).join('')+'</tbody>';
-  $('rnote').innerHTML=R.runs.some(r=>!SP[r.name])?'<span class="flag">*</span> spacings assumed at the value in the vehicle panel. Bold on a shaded row = governing.':'Bold on a shaded row = governing. View opens that vehicle at its worst-moment position in Manual.';
+      return `<tr class="${i===R.mi||i===R.vi||i===R.hi||(multi&&i===R.ri)?'gov':''}"><td class="name">${r.name}${SP[r.name]?'':' <span class="flag">*</span>'}</td><td class="num">${r.axles.length}</td><td class="num">${fx(wb,2)}</td><td class="num">${fx(wt,2)}</td><td class="num">${bold(i===R.mi,fx(r.sag.M,0))}</td><td class="num">${fx(100*r.sag.M/Mg,0)}</td>${B.cont?`<td class="num">${bold(i===R.hi,fx(r.hog.M,0))}</td>`:''}<td class="num">${bold(i===R.vi,fx(r.shr.V,0))}</td><td class="num">${fx(100*r.shr.V/Vg,0)}</td>${multi?`<td class="num">${bold(i===R.ri,fx(r.rea.R,0))}</td>`:''}<td class="num"><button class="btn sm" type="button" data-veh="${i}">View</button></td></tr>`}).join('')+'</tbody>';
+  $('rnote').innerHTML=R.runs.some(r=>!SP[r.name])?'<span class="flag">*</span> spacings assumed at the value in the vehicle panel. Bold on a shaded row = governing.':'Bold on a shaded row = governing. View opens that vehicle at its worst-'+(multi?'sagging':'moment')+' position in Manual.';
 }
 
 const svg=$('fig');
 function draw(){
   if(!R)return;
   const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
-  const narrow=W<520,L=st.L,w=st.w||0,v=view(),p=place(v.t.ax,v.s),lc=local(p,L,w);
-  const D=v.r.D,pad=Math.min(D,0.35*L)+0.6,x0=-pad,x1=L+pad,ml=narrow?34:56,mr=narrow?14:30;
-  const sc=(W-ml-mr)/(x1-x0),X=x=>ml+(x-x0)*sc,ff=n=>n.toFixed(1);
+  const B=R.B,n=B.n,multi=n>1,Lt=B.Lt,XS=B.X,narrow=W<520,w=Math.max(0,st.w||0),v=view(),p=place(v.t.ax,v.s),S=snap(B,p,w),sg=sagOf(S,B,w),g=v.g;
+  const D=v.r.D,pad=Math.min(D,0.35*Lt)+0.6,x0=-pad,x1=Lt+pad,ml=narrow?34:56,mr=narrow?14:30;
+  const sc=(W-ml-mr)/(x1-x0),X=x=>ml+(x-x0)*sc,ff=q=>q.toFixed(1);
   const h1=Math.min(H*0.42,205),h2=h1+(H-h1)/2,beamY=h1-58;
-  const hlk=st.mode==='v'?(()=>{const on=p.filter(a=>ON(a.x,L));if(!on.length)return -1;const tgt=v.r.bv.side==='A'?0:L;return on.reduce((b,a)=>Math.abs(a.x-tgt)<Math.abs(b.x-tgt)?a:b).i})():lc.k;
+  const axleMode=st.mode==='m'||st.mode==='man',govJ=axleMode?-1:g.j;
+  const hlk=axleMode?sg.axle:st.mode==='v'?(()=>{const on=p.filter(a=>ON(a.x,Lt)&&(g.side==='R'?a.x>=XS[g.j]-1e-6:a.x<=XS[g.j]+1e-6));return on.length?on.reduce((b,a)=>Math.abs(a.x-XS[g.j])<Math.abs(b.x-XS[g.j])?a:b).i:-1})():-1;
   let o=`<defs><clipPath id="cp"><rect x="0" y="0" width="${W}" height="${H}"/></clipPath></defs><g clip-path="url(#cp)">`;
   // panel rules
   o+=`<line x1="0" x2="${W}" y1="${ff(h1)}" y2="${ff(h1)}" stroke="var(--ax-rule)"/><line x1="0" x2="${W}" y1="${ff(h2)}" y2="${ff(h2)}" stroke="var(--ax-rule)"/>`;
@@ -2033,61 +2177,73 @@ function draw(){
   for(const a of p){
     const hot=a.i===hlk,col=hot?'var(--ax-hot)':'var(--ax-acc)',xx=ff(X(a.x)),top=beamY-1-aMax*a.P/Pm;
     o+=`<line x1="${xx}" x2="${xx}" y1="${ff(top)}" y2="${ff(beamY-9)}" stroke="${col}" stroke-width="${hot?2.6:1.8}"/><path d="M${xx} ${ff(beamY-1)}l-5 -9h10z" fill="${col}"/>`;
-    o+=`<text x="${xx}" y="${ff(top-5)}" text-anchor="middle" font-size="${fs}" fill="${hot?'var(--ax-hot)':'var(--ax-ink)'}">${fx(+v.r.axles[a.i].t||0,narrow?0:1)}</text>`;
+    if(sc*minSp>=12||hot)o+=`<text x="${xx}" y="${ff(top-5)}" text-anchor="middle" font-size="${fs}" fill="${hot?'var(--ax-hot)':'var(--ax-ink)'}">${fx(+v.r.axles[a.i].t||0,narrow||sc*minSp<34?0:1)}</text>`;
   }
   o+=`<text x="${ml-6}" y="${ff(lblY+3)}" text-anchor="end" font-size="10" fill="var(--ax-dim)">${narrow?'t':'axle t'}</text>`;
-  // dimension to governing axle
-  const xk=st.mode==='v'?null:lc.x;
-  if(xk!=null&&lc.k>=0){
-    const dy=lblY-17;
-    o+=`<line x1="${ff(X(0))}" x2="${ff(X(xk))}" y1="${ff(dy)}" y2="${ff(dy)}" stroke="var(--ax-hot)"/><line x1="${ff(X(0))}" x2="${ff(X(0))}" y1="${ff(dy-5)}" y2="${ff(beamY)}" stroke="var(--ax-hot)" stroke-dasharray="2 3" opacity=".6"/>`;
-    o+=`<text x="${ff((X(0)+X(xk))/2)}" y="${ff(dy-5)}" text-anchor="middle" font-size="11" fill="var(--ax-hot)">${fx(xk,2)} m</text>`;
+  // dimension to the governing axle, from the left support of its span; or a line through the governing support
+  if(axleMode&&sg.axle>=0){
+    const dy=lblY-17,xa=XS[sg.span],xk=sg.x;
+    o+=`<line x1="${ff(X(xa))}" x2="${ff(X(xk))}" y1="${ff(dy)}" y2="${ff(dy)}" stroke="var(--ax-hot)"/><line x1="${ff(X(xa))}" x2="${ff(X(xa))}" y1="${ff(dy-5)}" y2="${ff(beamY)}" stroke="var(--ax-hot)" stroke-dasharray="2 3" opacity=".6"/>`;
+    o+=`<text x="${ff((X(xa)+X(xk))/2)}" y="${ff(dy-5)}" text-anchor="middle" font-size="11" fill="var(--ax-hot)">${fx(xk-xa,2)} m</text>`;
     o+=`<line x1="${ff(X(xk))}" x2="${ff(X(xk))}" y1="${ff(dy-5)}" y2="${ff(dy+5)}" stroke="var(--ax-hot)"/><line x1="${ff(X(xk))}" x2="${ff(X(xk))}" y1="${ff(beamY+9)}" y2="${ff(H-6)}" stroke="var(--ax-hot)" stroke-dasharray="3 4" opacity=".55"/>`;
   }
+  if(govJ>=0&&multi)o+=`<line x1="${ff(X(XS[govJ]))}" x2="${ff(X(XS[govJ]))}" y1="${ff(beamY+48)}" y2="${ff(H-6)}" stroke="var(--ax-hot)" stroke-dasharray="3 4" opacity=".55"/>`;
   // beam + supports
-  o+=`<rect x="${ff(X(0))}" y="${ff(beamY)}" width="${ff(L*sc)}" height="8" fill="var(--ax-beam)" stroke="var(--ax-beam-line)"/>`;
-  if(w>0)o+=`<rect x="${ff(X(0))}" y="${ff(beamY)}" width="${ff(L*sc)}" height="3" fill="var(--ax-sf)" opacity=".7"/>`;
-  const sy=beamY+8;
-  o+=`<path d="M${ff(X(0))} ${ff(sy)}l-9 15h18z" fill="none" stroke="var(--ax-ink)"/><path d="M${ff(X(L))} ${ff(sy)}l-9 13h18z" fill="none" stroke="var(--ax-ink)"/><circle cx="${ff(X(L)-5)}" cy="${ff(sy+17)}" r="3" fill="none" stroke="var(--ax-ink)"/><circle cx="${ff(X(L)+5)}" cy="${ff(sy+17)}" r="3" fill="none" stroke="var(--ax-ink)"/>`;
-  const gov=st.mode==='v'?v.r.bv.side:'';
-  o+=`<text x="${ff(X(0))}" y="${ff(sy+36)}" text-anchor="middle" font-size="12" fill="${gov==='A'?'var(--ax-hot)':'var(--ax-ink)'}">A ${fx(lc.ra,0)}${narrow?'':' kN'}</text>`;
-  o+=`<text x="${ff(X(L))}" y="${ff(sy+36)}" text-anchor="middle" font-size="12" fill="${gov==='B'?'var(--ax-hot)':'var(--ax-ink)'}">B ${fx(lc.rb,0)}${narrow?'':' kN'}</text>`;
-  if(!narrow)o+=`<text x="${ff(X(L/2))}" y="${ff(sy+36)}" text-anchor="middle" font-size="11" fill="var(--ax-dim)">L = ${fx(L,2)} m${w>0?` · w ${fx(w,1)} kN/m`:''}</text>`;
-  // sample points
-  const S=[];for(let k=0;k<=200;k++)S.push(L*k/200);
-  const on=p.filter(a=>ON(a.x,L)).map(a=>Math.min(L,Math.max(0,a.x)));
-  // BMD
-  const bt=h1+8,y0=bt+18,dep=h2-16-y0,Ms=Math.max(...R.env.map(e=>e.M),1e-9);
-  const SM=[...S,...on].sort((a,b)=>a-b),MY=m=>y0+m/Ms*dep;
+  o+=`<rect x="${ff(X(0))}" y="${ff(beamY)}" width="${ff(Lt*sc)}" height="8" fill="var(--ax-beam)" stroke="var(--ax-beam-line)"/>`;
+  if(!B.cont)for(let j=1;j<n;j++)o+=`<line x1="${ff(X(XS[j]))}" x2="${ff(X(XS[j]))}" y1="${ff(beamY-2)}" y2="${ff(beamY+10)}" stroke="var(--ax-ink)" stroke-width="1.5"/>`;
+  if(w>0)o+=`<rect x="${ff(X(0))}" y="${ff(beamY)}" width="${ff(Lt*sc)}" height="3" fill="var(--ax-sf)" opacity=".7"/>`;
+  const sy=beamY+8,minPx=Math.min(...B.spans)*sc,tight=narrow||minPx<84,sfs=minPx<52?10:12;
+  for(let j=0;j<=n;j++){
+    const xx=X(XS[j]);
+    o+=j===0?`<path d="M${ff(xx)} ${ff(sy)}l-9 15h18z" fill="none" stroke="var(--ax-ink)"/>`
+            :`<path d="M${ff(xx)} ${ff(sy)}l-9 13h18z" fill="none" stroke="var(--ax-ink)"/><circle cx="${ff(xx-5)}" cy="${ff(sy+17)}" r="3" fill="none" stroke="var(--ax-ink)"/><circle cx="${ff(xx+5)}" cy="${ff(sy+17)}" r="3" fill="none" stroke="var(--ax-ink)"/>`;
+    o+=`<text x="${ff(xx)}" y="${ff(sy+36)}" text-anchor="middle" font-size="${sfs}" fill="${j===govJ?'var(--ax-hot)':'var(--ax-ink)'}">${SN(j)}${minPx<34?'':' '+fx(S.R[j],0)}${tight?'':' kN'}</text>`;
+  }
+  if(!multi){if(!narrow)o+=`<text x="${ff(X(Lt/2))}" y="${ff(sy+36)}" text-anchor="middle" font-size="11" fill="var(--ax-dim)">L = ${fx(Lt,2)} m${w>0?` · w ${fx(w,1)} kN/m`:''}</text>`}
+  else for(let k=0;k<n;k++)if(B.spans[k]*sc>(tight?100:150))o+=`<text x="${ff(X((XS[k]+XS[k+1])/2))}" y="${ff(sy+36)}" text-anchor="middle" font-size="11" fill="var(--ax-dim)">${fx(B.spans[k],2)} m</text>`;
+  // sample points, span by span
+  const G=Math.max(30,Math.round(200/n)),E=R.env.flat();
+  // BMD: sagging below the line, hogging above
+  const bt=h1+8,top=bt+18,dep=h2-16-top,Msg=Math.max(...E.map(e=>e.M),sg.M,1e-9),Mhg=Math.max(...E.map(e=>-e.Mn),...S.Ms.map(m=>-m),0),y0=top+dep*Mhg/(Msg+Mhg),MY=m=>y0+m/(Msg+Mhg)*dep;
   o+=`<text x="6" y="${ff(bt+10)}" font-size="11" fill="var(--ax-dim)">BM kNm</text>`;
-  o+=`<path d="M${ff(X(0))} ${ff(y0)}`+SM.map(x=>`L${ff(X(x))} ${ff(MY(Mx(p,L,w,x)))}`).join('')+`L${ff(X(L))} ${ff(y0)}Z" fill="var(--ax-acc-fill)" stroke="var(--ax-acc)" stroke-width="1.6"/>`;
-  o+=`<polyline points="${R.env.map(e=>`${ff(X(e.x))},${ff(MY(e.M))}`).join(' ')}" fill="none" stroke="var(--ax-dim)" stroke-dasharray="4 4"/>`;
-  o+=`<line x1="${ff(X(0))}" x2="${ff(X(L))}" y1="${ff(y0)}" y2="${ff(y0)}" stroke="var(--ax-ink)" opacity=".5"/>`;
-  if(lc.k>=0){const lx=Math.min(Math.max(X(lc.x),ml+30),W-mr-30);o+=`<text x="${ff(lx)}" y="${ff(MY(lc.M)+15)}" text-anchor="middle" font-size="12" fill="var(--ax-acc)">${fx(lc.M,0)}</text>`}
+  let d=`M${ff(X(0))} ${ff(y0)}`;
+  for(let k=0;k<n;k++){const L=B.spans[k],xs=[];for(let i=0;i<=G;i++)xs.push(L*i/G);for(const q of S.sp[k])xs.push(q.a);xs.sort((a,b)=>a-b);for(const xl of xs)d+=`L${ff(X(XS[k]+xl))} ${ff(MY(Mat(S,B,w,k,xl)))}`}
+  o+=`<path d="${d}L${ff(X(Lt))} ${ff(y0)}Z" fill="var(--ax-acc-fill)" stroke="var(--ax-acc)" stroke-width="1.6"/>`;
+  o+=`<polyline points="${E.map(e=>`${ff(X(e.x))},${ff(MY(e.M))}`).join(' ')}" fill="none" stroke="var(--ax-dim)" stroke-dasharray="4 4"/>`;
+  if(B.cont)o+=`<polyline points="${E.map(e=>`${ff(X(e.x))},${ff(MY(e.Mn))}`).join(' ')}" fill="none" stroke="var(--ax-dim)" stroke-dasharray="4 4"/>`;
+  o+=`<line x1="${ff(X(0))}" x2="${ff(X(Lt))}" y1="${ff(y0)}" y2="${ff(y0)}" stroke="var(--ax-ink)" opacity=".5"/>`;
+  const mlab=(x,y,t)=>{const lx=Math.min(Math.max(X(x),ml+30),W-mr-30);o+=`<text x="${ff(lx)}" y="${ff(y)}" text-anchor="middle" font-size="12" fill="var(--ax-acc)">${t}</text>`};
+  if(st.mode==='h')mlab(XS[g.j],MY(S.Ms[g.j])-5,fx(-S.Ms[g.j],0)+' hog');
+  else if(sg.M>0)mlab(sg.x,MY(sg.M)+15,fx(sg.M,0));
   // SFD
-  const st2=h2+6,mid=(st2+H-6)/2+4,half=(H-6-st2)/2-10,Vs=Math.max(...R.env.map(e=>Math.max(e.Vp,-e.Vn)),1e-9),VY=v=>mid-v/Vs*half;
-  const SV=[...S,...on.flatMap(x=>[x-1e-7,x+1e-7])].filter(x=>x>=0&&x<=L).sort((a,b)=>a-b);
-  const vv=SV.map(x=>Vx(p,L,w,x));
+  const st2=h2+6,mid=(st2+H-6)/2+4,half=(H-6-st2)/2-10,Vs=Math.max(...E.map(e=>Math.max(e.Vp,-e.Vn)),1e-9),VY=q=>mid-q/Vs*half;
+  const SV=[],vv=[];
+  for(let k=0;k<n;k++){const L=B.spans[k],xs=[];for(let i=0;i<=G;i++)xs.push(L*i/G);for(const q of S.sp[k])xs.push(q.a-1e-7,q.a+1e-7);for(const xl of xs.filter(x=>x>=0&&x<=L).sort((a,b)=>a-b)){SV.push(XS[k]+xl);vv.push(Vat(S,B,w,k,xl))}}
   o+=`<text x="6" y="${ff(st2+10)}" font-size="11" fill="var(--ax-dim)">SF kN</text>`;
-  o+=`<path d="M${ff(X(0))} ${ff(mid)}`+SV.map((x,i)=>`L${ff(X(x))} ${ff(VY(vv[i]))}`).join('')+`L${ff(X(L))} ${ff(mid)}Z" fill="var(--ax-sf-fill)" stroke="var(--ax-sf)" stroke-width="1.5"/>`;
-  o+=`<polyline points="${R.env.map(e=>`${ff(X(e.x))},${ff(VY(e.Vp))}`).join(' ')}" fill="none" stroke="var(--ax-dim)" stroke-dasharray="4 4"/><polyline points="${R.env.map(e=>`${ff(X(e.x))},${ff(VY(e.Vn))}`).join(' ')}" fill="none" stroke="var(--ax-dim)" stroke-dasharray="4 4"/>`;
-  o+=`<line x1="${ff(X(0))}" x2="${ff(X(L))}" y1="${ff(mid)}" y2="${ff(mid)}" stroke="var(--ax-ink)" opacity=".5"/>`;
+  o+=`<path d="M${ff(X(0))} ${ff(mid)}`+SV.map((x,i)=>`L${ff(X(x))} ${ff(VY(vv[i]))}`).join('')+`L${ff(X(Lt))} ${ff(mid)}Z" fill="var(--ax-sf-fill)" stroke="var(--ax-sf)" stroke-width="1.5"/>`;
+  for(const row of R.env)o+=`<polyline points="${row.map(e=>`${ff(X(e.x))},${ff(VY(e.Vp))}`).join(' ')}" fill="none" stroke="var(--ax-dim)" stroke-dasharray="4 4"/><polyline points="${row.map(e=>`${ff(X(e.x))},${ff(VY(e.Vn))}`).join(' ')}" fill="none" stroke="var(--ax-dim)" stroke-dasharray="4 4"/>`;
+  o+=`<line x1="${ff(X(0))}" x2="${ff(X(Lt))}" y1="${ff(mid)}" y2="${ff(mid)}" stroke="var(--ax-ink)" opacity=".5"/>`;
   let iv=0;vv.forEach((q,i)=>{if(Math.abs(q)>Math.abs(vv[iv]))iv=i});
-  if(vv.length){const q=vv[iv],lx=Math.min(Math.max(X(SV[iv])+(SV[iv]<L/2?24:-24),ml+24),W-mr-24);o+=`<text x="${ff(lx)}" y="${ff(VY(q)+(q>0?-4:14))}" text-anchor="middle" font-size="12" fill="var(--ax-sf)">${fx(q,0)}</text>`}
+  if(vv.length){const q=vv[iv],lx=Math.min(Math.max(X(SV[iv])+(SV[iv]<Lt/2?24:-24),ml+24),W-mr-24);o+=`<text x="${ff(lx)}" y="${ff(VY(q)+(q>0?-4:14))}" text-anchor="middle" font-size="12" fill="var(--ax-sf)">${fx(q,0)}</text>`}
   svg.innerHTML=o+'</g>';
 }
 const ro=new ResizeObserver(draw);ro.observe(svg);
 
-for(const id of ['L','w','f','g'])$(id).addEventListener('input',e=>{st[id]=parseFloat(e.target.value);update()});
+for(const id of ['w','f','g'])$(id).addEventListener('input',e=>{st[id]=parseFloat(e.target.value);update()});
+$('spb').addEventListener('input',e=>{const k=e.target.dataset.sp;if(k==null)return;st.spans[+k]=parseFloat(e.target.value);update()});
+$('spb').addEventListener('click',e=>{const b=e.target.closest('[data-delsp]');if(!b||st.spans.length<2)return;st.spans.splice(+b.dataset.delsp,1);renderSpans();update()});
+$('addspan').addEventListener('click',()=>{if(st.spans.length>=MAXSPANS)return;const l=st.spans[st.spans.length-1];st.spans.push(l>0?l:20);renderSpans();update();const i=$('spb').querySelector(`[data-sp="${st.spans.length-1}"]`);if(i){i.focus();i.select()}});
+$('contSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.cont=b.dataset.cont==='1';renderSpans();update()});
 $('crane').addEventListener('change',e=>{st.crane=e.target.value;if(CR[st.crane])st.axles=presetAxles(st.crane,st.sall>0?st.sall:1.65);st.mveh=-1;renderAxles();update()});
 $('axb').addEventListener('input',e=>{const i=+e.target.dataset.i,k=e.target.dataset.k;if(!k)return;st.axles[i][k]=parseFloat(e.target.value)||0;if((k==='t'||SP[st.crane])&&st.crane!=='custom'){st.crane='custom';$('crane').value='custom'}update()});
 $('axb').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b||st.axles.length<2)return;st.axles.splice(+b.dataset.del,1);st.crane='custom';renderAxles();update()});
 $('add').addEventListener('click',()=>{const l=st.axles[st.axles.length-1]||{t:10,s:1.65};st.axles.push({t:l.t,s:l.s});st.crane='custom';renderAxles();update()});
 $('sall').addEventListener('input',e=>{st.sall=parseFloat(e.target.value);save()});
 $('setall').addEventListener('click',()=>{const s=parseFloat($('sall').value);if(!(s>=0))return;st.sall=s;if(isAll()){update();return}st.axles.forEach(a=>a.s=s);if(SP[st.crane])st.crane='custom';renderAxles();update()});
-const toMan=i=>{const r=R.runs[i];st.mveh=i;st.ms=+r.bm.s.toFixed(2);st.mdir=r.bm.t.dir;st.mode='man';save();refresh()};
+const toMan=(i,src)=>{const g=R.runs[i][src||'sag'];st.mveh=i;st.ms=+g.s.toFixed(2);st.mdir=g.t.dir;st.mode='man';save();refresh()};
 document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{
-  const m=b.dataset.mode;if(m==='man'&&st.mode!=='man'&&R){const i=st.mode==='v'?R.vi:R.mi,src=st.mode==='v'?R.runs[i].bv:R.runs[i].bm;st.mveh=i;st.ms=+src.s.toFixed(2);st.mdir=src.t.dir}
+  const m=b.dataset.mode;
+  if(m==='man'&&st.mode!=='man'&&R){toMan(R[IDX[st.mode]],SRC[st.mode]);return}
   st.mode=m;save();refresh()}));
 $('mveh').addEventListener('change',e=>toMan(+e.target.value));
 $('rtab').addEventListener('click',e=>{const b=e.target.closest('[data-veh]');if(b&&R){toMan(+b.dataset.veh);$('fig').scrollIntoView({behavior:'smooth',block:'center'})}});
@@ -2095,11 +2251,13 @@ $('slide').addEventListener('input',e=>{st.ms=parseFloat(e.target.value);save();
 $('mdir').addEventListener('change',e=>{st.mdir=+e.target.value;save();refresh()});
 $('copy').addEventListener('click',()=>{
   if(!R)return;
-  const csv='x_m,M_max_kNm,V_pos_max_kN,V_neg_max_kN\n'+R.env.map(e=>[e.x.toFixed(3),e.M.toFixed(2),e.Vp.toFixed(2),e.Vn.toFixed(2)].join(',')).join('\n');
+  const B=R.B,E=R.env.flat(),lbl=$('copy').textContent;
+  const csv=B.n>1?'span,x_m,x_in_span_m,M_max_kNm,M_min_kNm,V_pos_max_kN,V_neg_max_kN\n'+E.map(e=>[e.k+1,e.x.toFixed(3),e.xl.toFixed(3),e.M.toFixed(2),e.Mn.toFixed(2),e.Vp.toFixed(2),e.Vn.toFixed(2)].join(',')).join('\n')
+                 :'x_m,M_max_kNm,V_pos_max_kN,V_neg_max_kN\n'+E.map(e=>[e.x.toFixed(3),e.M.toFixed(2),e.Vp.toFixed(2),e.Vn.toFixed(2)].join(',')).join('\n');
   const fb=()=>{$('copyfb').innerHTML='<div class="inp"><textarea readonly aria-label="Envelope CSV"></textarea></div>';$('copyfb').querySelector('textarea').value=csv};
-  try{navigator.clipboard.writeText(csv).then(()=>{$('copy').textContent='Copied';setTimeout(()=>$('copy').textContent='Copy envelope CSV (101 points)',1500)},fb)}catch(e){fb()}
+  try{navigator.clipboard.writeText(csv).then(()=>{$('copy').textContent='Copied';setTimeout(()=>$('copy').textContent=lbl,1500)},fb)}catch(e){fb()}
 });
-renderAxles();update();
+renderSpans();renderAxles();update();
 }
 </script>
 
