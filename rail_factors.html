@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<html lang="en-GB">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -1605,7 +1606,6 @@ html, body { height: 100%; }
 
 </style>
 </head>
-
 <body>
 
 <div class="app">
@@ -1641,8 +1641,9 @@ html, body { height: 100%; }
             <li><b>Centrifugal load</b> (Clause 4.3.5, Equation 4.15): F<sub>c</sub> = P (v + 6)² / (50 r), with v in mph and r in metres, acting radially 1.8 m above rail level.</li>
             <li><b>Vertical effect</b> (Appendix F, step 11b and Figure F5.7): V<sub>n</sub> = F<sub>c</sub> (1.8 + h) / s, added to the outer support and taken off the inner one. h is the depth from rail level down to the support and s is the spacing of the supports. For the rails themselves h = 0 and s = 1.5 m.</li>
             <li><b>Cant</b>: step 11b prints the reduction as 1.2 V<sub>n</sub> c / s, which is the default here. By statics, cant moves the load line 1.8 c / 1.5 = 1.2 c towards the low rail, which gives a reduction of 1.2 P c / s. That is larger, and it is offered as the second choice so the two can be compared. Agree which to use with the checker.</li>
-            <li>The factors are fractions of the static load P and add up to 1. Apply the dynamic increment (1 + φ) to the resulting vertical loads, but not to the horizontal load F<sub>c</sub> (Clause 4.3.5). Any dispersal factor f from Clause 4.3.3 is also applied separately.</li>
-            <li>Step 11b says to take the nosing case (step 11a) if it is greater. Nosing and centrifugal load need not act together on the same track (Clause 4.3.7). Nosing is not worked out here.</li>
+            <li>The factors are fractions of the static load P and add up to 1. The dynamic increment (1 + φ) goes on the resulting vertical loads, but not on the horizontal load F<sub>c</sub> (Clause 4.3.5). Any dispersal factor f from Clause 4.3.3 is applied separately.</li>
+            <li><b>Nosing</b> (Clause 4.3.4, Equations 4.13 and 4.14): N = (P<sub>max</sub> / 3 + 10) x, where x = (v − 20) / 40 but not less than 0.5 nor more than 1.0. It acts at rail level with no dynamic increment, so its vertical effect on a support h below the rails is 2 N h / s where P is an EUDL and N h / s where P is an end shear (Appendix F step 11a). On the rails themselves (h = 0) it has no vertical effect.</li>
+            <li><b>Which governs</b>: step 11b says to take step 11a if it is greater, and nosing need not act with centrifugal load on the same track (Clause 4.3.7). The second results card compares the two with the dynamic increment in: step 11a is P (1 + φ) / 2 + nosing, step 11b is (P / 2 + V<sub>n</sub> − reduction)(1 + φ). The dispersal factor f multiplies both alike, so it does not change which governs.</li>
             <li>The standard does not give a train-at-rest case. The table shows it by statics for information: with cant and no centrifugal load, the low rail carries more than half.</li>
           </ul>
         </div>
@@ -1700,6 +1701,30 @@ html, body { height: 100%; }
             </div>
           </section>
 
+          <section class="card">
+            <h3>Nosing</h3>
+            <div class="card-body">
+              <div class="fields">
+                <div class="field">
+                  <label for="Pmax">Greatest axle load P<sub>max</sub></label>
+                  <div class="inp"><input id="Pmax" inputmode="decimal"><span class="unit">kN</span></div>
+                </div>
+                <div class="field">
+                  <label for="phi">Dynamic increment φ</label>
+                  <div class="inp"><input id="phi" inputmode="decimal"></div>
+                </div>
+                <div class="field rf-field-wide">
+                  <label id="kindLab">The static load P is</label>
+                  <div class="seg" id="kind" role="group" aria-labelledby="kindLab">
+                    <button type="button" data-kind="eudl">EUDL: 2 N h / s</button>
+                    <button type="button" data-kind="shear">End shear: N h / s</button>
+                  </div>
+                </div>
+              </div>
+              <p class="rf-note">P<sub>max</sub> is 250 kN for 20 units of Type RA1 loading. φ is from Clause 4.3.2.2; for shear enter the shear value (φ × 2/3). It goes on the vertical loads but not on the nosing load.</p>
+            </div>
+          </section>
+
           <section class="card" id="workCard">
             <h3>Working</h3>
             <div class="card-body"><ol class="rf-work" id="work"></ol></div>
@@ -1725,6 +1750,19 @@ html, body { height: 100%; }
           </section>
 
           <section class="card">
+            <h3>Nosing or centrifugal<span class="badge" id="badge2"><span class="lamp"></span><span id="badge2Text"></span></span></h3>
+            <div class="card-body">
+              <div class="well">
+                <table class="table rf-table">
+                  <thead><tr><th>Load on one support, with dynamic increment</th><th class="num">kN</th></tr></thead>
+                  <tbody id="tbody2"></tbody>
+                </table>
+              </div>
+              <p class="rf-note" id="nosNote"></p>
+            </div>
+          </section>
+
+          <section class="card">
             <h3>Section through the track</h3>
             <div class="card-body"><div id="fig"></div>
               <p class="rf-note">Looking along the track, outside of the curve on the right. Drawn to scale apart from the arrows.</p>
@@ -1738,7 +1776,7 @@ html, body { height: 100%; }
 
   <footer class="status">
     <span id="statusLeft">Ready</span>
-    <span>NR/GN/CIV/025 Issue 3: Clause 4.3.5, Appendix F step 11b · inputs saved in this browser</span>
+    <span>NR/GN/CIV/025 Issue 3: Clauses 4.3.4 and 4.3.5, Appendix F steps 11a and 11b · inputs saved in this browser</span>
   </footer>
 
 </div>
@@ -1746,7 +1784,7 @@ html, body { height: 100%; }
 <script>
 'use strict';
 
-const APP_VERSION = 1;
+const APP_VERSION = 2;
 const STORE = 'rail_factors';
 
 const $ = (id) => document.getElementById(id);
@@ -1812,8 +1850,8 @@ const setStatus = (text) => { $('statusLeft').textContent = text; };
 /* ── The calculation: NR/GN/CIV/025 Issue 3, Clause 4.3.5 and Appendix F step 11b (Figure F5.7) ── */
 const H_LOAD = 1.8;      // m, height of the centrifugal load above rail level (Clause 4.3.5)
 const RAIL_CRS = 1.5;    // m, rail centres over which cant is measured (Figure F5.7)
-const DEFAULTS = { v: '60', r: '400', c: '100', P: '250', h: '0', s: '1500', mode: 'printed' };
-const FIELDS = ['v', 'r', 'c', 'P', 'h', 's'];
+const DEFAULTS = { v: '60', r: '400', c: '100', P: '250', h: '0', s: '1500', mode: 'printed', Pmax: '250', phi: '0', kind: 'eudl' };
+const FIELDS = ['v', 'r', 'c', 'P', 'h', 's', 'Pmax', 'phi'];
 
 /* in: v mph, r m (0 = straight), c mm, P kN, h mm, s mm, mode 'printed' | 'statics' */
 function railFactors(inp) {
@@ -1828,10 +1866,23 @@ function railFactors(inp) {
            balance: k * RAIL_CRS * 1000 };                               // mm, cant at which statics gives 0.5 / 0.5
 }
 
+/* Nosing, Clause 4.3.4 (Equations 4.13, 4.14) and Appendix F step 11a.
+   in: v mph, Pmax kN, P kN, h mm, s mm, phi, kind 'eudl' | 'shear'; d = (Vn - cant reduction) / P from railFactors */
+function nosing(inp, d) {
+  const x = Math.min(1, Math.max(0.5, (inp.v - 20) / 40));
+  const N = (inp.Pmax / 3 + 10) * x;                                     // kN, at rail level
+  const n = inp.kind === 'shear' ? 1 : 2;
+  const vert = n * N * (inp.h / inp.s);                                  // kN, no dynamic increment
+  const w11a = inp.P * (1 + inp.phi) / 2 + vert;
+  const w11b = inp.P * (0.5 + d) * (1 + inp.phi);
+  return { x, N, n, vert, w11a, w11b };
+}
+
 const state = Object.assign({}, DEFAULTS);
 (function load() {
   try { const o = JSON.parse(store.get('inputs') || '{}'); for (const k in DEFAULTS) if (typeof o[k] === 'string') state[k] = o[k]; } catch {}
   if (state.mode !== 'statics') state.mode = 'printed';
+  if (state.kind !== 'shear') state.kind = 'eudl';
 })();
 
 const num = (t) => { const x = parseFloat(String(t).replace(',', '.')); return isFinite(x) ? x : NaN; };
@@ -1846,6 +1897,8 @@ function check(inp) {
   if (isNaN(inp.P) || inp.P < 0) return 'Enter the static load in kN';
   if (isNaN(inp.h) || inp.h < 0) return 'Enter the depth h in mm (0 for the rails)';
   if (isNaN(inp.s) || inp.s <= 0) return 'Enter the spacing s in mm';
+  if (isNaN(inp.Pmax) || inp.Pmax < 0) return 'Enter the greatest axle load in kN';
+  if (isNaN(inp.phi) || inp.phi < 0) return 'Enter the dynamic increment (0 for none)';
   return '';
 }
 
@@ -1908,13 +1961,15 @@ function figure(inp, res) {
 }
 
 function render() {
-  const inp = { mode: state.mode };
+  const inp = { mode: state.mode, kind: state.kind };
   for (const k of FIELDS) inp[k] = num(state[k]);
   $('cantMode').querySelectorAll('button').forEach((b) => { const on = b.dataset.mode === state.mode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+  $('kind').querySelectorAll('button').forEach((b) => { const on = b.dataset.kind === state.kind; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
   const bad = check(inp), badge = $('badge');
   if (bad) {
     $('fo').textContent = $('fi').textContent = '–'; $('lo').textContent = $('li').textContent = '';
     $('tbody').innerHTML = ''; $('work').innerHTML = ''; $('fig').innerHTML = ''; $('resNote').textContent = '';
+    $('tbody2').innerHTML = ''; $('nosNote').textContent = ''; $('badge2').className = 'badge warn'; $('badge2Text').textContent = 'Check the inputs';
     badge.className = 'badge warn'; $('badgeText').textContent = 'Check the inputs'; setStatus(bad); return;
   }
   const R = railFactors(inp), P = inp.P, kN = (x) => f1(x * P);
@@ -1935,7 +1990,6 @@ function render() {
   if (R.k > 0) note += ' By statics the two sides would be equal at a cant of ' + Math.round(R.balance) + ' mm.';
   $('resNote').textContent = note;
 
-  const worst = Math.max(R.outer, R.inner, inp.c !== 0 ? R.restInner : 0, inp.c !== 0 ? R.restOuter : 0);
   if (Math.min(R.outer, R.inner) < 0) { badge.className = 'badge fail'; $('badgeText').textContent = 'One side lifts off'; }
   else if (R.k === 0 && inp.c === 0) { badge.className = 'badge'; $('badgeText').textContent = 'Straight and level'; }
   else if (R.d < 0) { badge.className = 'badge warn'; $('badgeText').textContent = 'Inner side governs'; }
@@ -1958,8 +2012,29 @@ function render() {
     (inp.c !== 0 ? step('Train at rest, by statics (not in the standard)',
       `inner = (0.5 + 1.2 c / s) P = (0.5 + 1.2 × ${g(cm)} / ${g(sm)}) P = ${f3(R.restInner)} P = ${kN(R.restInner)} kN`) : '');
 
+  const Nz = nosing(inp, R.d), nosGov = Nz.w11a > Nz.w11b + 1e-9, pf = '(1 + ' + g(inp.phi) + ')';
+  const row2 = (name, a, small) => `<tr><td>${name}${small ? ' <small>' + small + '</small>' : ''}</td><td class="num">${a}</td></tr>`;
+  $('tbody2').innerHTML =
+    row2('Nosing load N', f1(Nz.N), 'horizontal, at rail level') +
+    row2('Vertical effect of nosing', f1(Nz.vert), (Nz.n === 2 ? '2 N h / s' : 'N h / s')) +
+    row2('Step 11a, nosing', f1(Nz.w11a)) +
+    row2('Step 11b, centrifugal, outer side', f1(Nz.w11b)) +
+    row2('<b>Take</b>', '<b>' + f1(Math.max(Nz.w11a, Nz.w11b)) + '</b>', nosGov ? 'step 11a' : 'step 11b');
+  $('badge2').className = 'badge'; $('badge2Text').textContent = nosGov ? 'Nosing governs' : 'Centrifugal governs';
+  $('nosNote').textContent = (inp.h === 0 ? 'With h = 0 the nosing load is at the level of the supports and has no vertical effect. ' : '') +
+    'Before the dispersal factor f, which multiplies both alike.' +
+    (R.d < 0 ? ' The inner side carries more than the outer side here: see the rail factors above.' : '');
+  $('work').innerHTML +=
+    step('Nosing load, Clause 4.3.4, Equations 4.13 and 4.14',
+      `x = (v − 20) / 40 = ${g((inp.v - 20) / 40)}, taken as ${g(Nz.x)}; N = (P<sub>max</sub> / 3 + 10) x = (${g(inp.Pmax)} / 3 + 10) × ${g(Nz.x)} = ${f1(Nz.N)} kN`) +
+    step('Step 11a, nosing: load on one support',
+      `P (1 + φ) / 2 + ${Nz.n === 2 ? '2 ' : ''}N h / s = ${g(P)} × ${pf} / 2 + ${Nz.n === 2 ? '2 × ' : ''}${f1(Nz.N)} × ${g(hm)} / ${g(sm)} = ${f1(Nz.w11a)} kN`) +
+    step('Step 11b, centrifugal: load on the outer support',
+      `(P / 2 + V<sub>n</sub> − reduction)(1 + φ) = ${kN(R.outer)} × ${pf} = ${f1(Nz.w11b)} kN`) +
+    step('Take the greater', `${f1(Math.max(Nz.w11a, Nz.w11b))} kN, from step ${nosGov ? '11a (nosing)' : '11b (centrifugal)'}`);
+
   $('fig').innerHTML = figure(inp, R);
-  setStatus('Outer ' + f3(R.outer) + ' · inner ' + f3(R.inner) + ' · greatest ' + f3(worst));
+  setStatus('Outer ' + f3(R.outer) + ' · inner ' + f3(R.inner) + ' · ' + (nosGov ? 'nosing' : 'centrifugal') + ' governs, ' + f1(Math.max(Nz.w11a, Nz.w11b)) + ' kN');
 }
 
 function save() { store.set('inputs', JSON.stringify(state)); }
@@ -1970,6 +2045,10 @@ FIELDS.forEach((k) => {
 $('cantMode').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-mode]'); if (!b) return;
   state.mode = b.dataset.mode; save(); render();
+});
+$('kind').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-kind]'); if (!b) return;
+  state.kind = b.dataset.kind; save(); render();
 });
 $('resetBtn').addEventListener('click', () => {
   Object.assign(state, DEFAULTS); FIELDS.forEach((k) => { $(k).value = state[k]; }); save(); render();
