@@ -1613,7 +1613,7 @@ html, body { height: 100%; }
   <header class="titlebar">
     <div class="brand">Rail Factors<span class="ver" id="appVer"></span></div>
     <div class="spacer"></div>
-    <button class="btn" id="exportBtn" type="button" title="Saves the calculation as a Calc pad file (.calc.txt). Open it in Calc pad, or drop it on the Calc pad window.">Export to Calc pad</button>
+    <button class="btn" id="exportBtn" type="button" title="Saves the calculation as a Calc pad sheet (.calc.html) with the section drawing in it. Open it in Calc pad, or drop it on the Calc pad window.">Export to Calc pad</button>
     <button class="btn" id="printBtn" type="button">Print</button>
     <button class="icon-btn help-btn" id="helpBtn" type="button" aria-label="Help" title="Help" aria-expanded="false" aria-controls="helpCard">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.25"/><path d="M6.3 6.3a1.75 1.75 0 0 1 3.4.6c0 1.15-1.7 1.45-1.7 2.6"/><path d="M8 11.5v.05"/></svg>
@@ -1645,7 +1645,7 @@ html, body { height: 100%; }
             <li>The factors are fractions of the static load P and add up to 1. The dynamic increment (1 + φ) goes on the resulting vertical loads, but not on the horizontal load F<sub>c</sub> (Clause 4.3.5). Any dispersal factor f from Clause 4.3.3 is applied separately.</li>
             <li><b>Nosing</b> (Clause 4.3.4, Equations 4.13 and 4.14): N = (P<sub>max</sub> / 3 + 10) x, where x = (v − 20) / 40 but not less than 0.5 nor more than 1.0. It acts at rail level with no dynamic increment, so its vertical effect on a support h below the rails is 2 N h / s where P is an EUDL and N h / s where P is an end shear (Appendix F step 11a). On the rails themselves (h = 0) it has no vertical effect.</li>
             <li><b>Which governs</b>: step 11b says to take step 11a if it is greater, and nosing need not act with centrifugal load on the same track (Clause 4.3.7). The second results card compares the two with the dynamic increment in: step 11a is P (1 + φ) / 2 + nosing, step 11b is (P / 2 + V<sub>n</sub> − reduction)(1 + φ). The dispersal factor f multiplies both alike, so it does not change which governs.</li>
-            <li><b>Export to Calc pad</b> saves the calculation with the current inputs as a Calc pad file, <i>Rail factors.calc.txt</i>. In Calc pad use Open, or drop the file on the window, and it becomes a new calc in the current project that can be edited, checked and printed there.</li>
+            <li><b>Export to Calc pad</b> saves the calculation with the current inputs as a Calc pad sheet, <i>Rail factors.calc.html</i>, with the section drawing in it. In Calc pad use Open, or drop the file on the window, and it becomes a new calc in the current project that can be edited, checked and printed there. Opened in a browser instead, the file is a plain sheet of the same working. The drawing is labelled with symbols, so it stays right if values are changed in Calc pad, but its proportions are those of the export.</li>
             <li>The standard does not give a train-at-rest case. The table shows it by statics for information: with cant and no centrifugal load, the low rail carries more than half.</li>
           </ul>
         </div>
@@ -1786,7 +1786,7 @@ html, body { height: 100%; }
 <script>
 'use strict';
 
-const APP_VERSION = 3;
+const APP_VERSION = 4;
 const STORE = 'rail_factors';
 
 const $ = (id) => document.getElementById(id);
@@ -1911,7 +1911,10 @@ function arrow(x1, y1, x2, y2) {
   return `<path class="load" d="M${p(x1, y1)}L${p(bx, by)}"/><path class="loadhead" d="M${p(x2, y2)}L${p(bx - w * Math.sin(a), by + w * Math.cos(a))}L${p(bx + w * Math.sin(a), by - w * Math.cos(a))}z"/>`;
 }
 
-function figure(inp, res) {
+/* sym: the picture for the exported calc. Labels are the calc's symbols, not values, so it stays
+   true when values are changed in Calc pad; colours are fixed, for paper. */
+function figure(inp, res, sym) {
+  const sb = (a, b, rest) => `${a}<tspan dy="3" font-size="10">${b}</tspan><tspan dy="-3">${rest || ''}</tspan>`;
   const S = 95, W = 520, cx = 250, railY = 215;                 // px per metre; rail level at the track centre
   const th = Math.asin(Math.max(-0.9, Math.min(0.9, (inp.c / 1000) / RAIL_CRS)));
   const cos = Math.cos(th), sin = Math.sin(th);
@@ -1922,7 +1925,9 @@ function figure(inp, res) {
   const H = Math.round(supY + 92);
   const g = pt(0, H_LOAD), rl = pt(-RAIL_CRS / 2, 0), rr = pt(RAIL_CRS / 2, 0);
   const sl = pt(-1.3, 0), sr = pt(1.3, 0);
-  let o = `<svg class="rf-fig" viewBox="0 0 ${W} ${H}" role="img" aria-label="Section through the track showing the loads and the share on each side">`;
+  let o = sym
+    ? `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><style>text{font:14px Arial,Helvetica,sans-serif;fill:#1f2328}.thin{stroke:#1f2328;stroke-width:1;fill:none}.dash{stroke:#59636e;stroke-width:1;stroke-dasharray:4 3;fill:none}.solid{fill:#1f2328}.load{stroke:#0969da;stroke-width:2;fill:none}.loadhead{fill:#0969da}.loadtext{fill:#0550ae;font-weight:bold}.mutedtext{fill:#59636e}</style><rect width="${W}" height="${H}" fill="#fff"/>`
+    : `<svg class="rf-fig" viewBox="0 0 ${W} ${H}" role="img" aria-label="Section through the track showing the loads and the share on each side">`;
   // sleeper line and rails
   o += `<path class="thin" stroke-width="3" d="M${sl[0].toFixed(1)},${(sl[1] + 6).toFixed(1)}L${sr[0].toFixed(1)},${(sr[1] + 6).toFixed(1)}" style="stroke-width:3"/>`;
   for (const r of [rl, rr]) o += `<rect class="solid" x="-4" y="-9" width="8" height="12" transform="translate(${r[0].toFixed(1)},${r[1].toFixed(1)}) rotate(${(-th * 180 / Math.PI).toFixed(2)})"/>`;
@@ -1933,33 +1938,34 @@ function figure(inp, res) {
   o += `<text class="loadtext" x="${(g[0] - 8).toFixed(1)}" y="${(g[1] + 44).toFixed(1)}" text-anchor="end">P</text>`;
   if (res.k > 0) {
     o += arrow(g[0] + 7, g[1], g[0] + 75, g[1]);
-    o += `<text class="loadtext" x="${(g[0] + 80).toFixed(1)}" y="${(g[1] + 4).toFixed(1)}">Fc = ${f3(res.k)} P</text>`;
+    o += `<text class="loadtext" x="${(g[0] + 80).toFixed(1)}" y="${(g[1] + 4).toFixed(1)}">${sym ? sb('F', 'c') : 'Fc = ' + f3(res.k) + ' P'}</text>`;
   }
   // 1.8 m dimension
   const d0 = pt(-1.05, 0), d1 = pt(-1.05, H_LOAD);
   o += `<path class="thin" d="M${d0[0].toFixed(1)},${d0[1].toFixed(1)}L${d1[0].toFixed(1)},${d1[1].toFixed(1)}M${(d1[0] - 5).toFixed(1)},${d1[1].toFixed(1)}h10"/>`;
-  o += `<text class="mutedtext" x="${((d0[0] + d1[0]) / 2 - 8).toFixed(1)}" y="${((d0[1] + d1[1]) / 2).toFixed(1)}" text-anchor="end">1.8 m</text>`;
+  o += `<text class="mutedtext" x="${((d0[0] + d1[0]) / 2 - 8).toFixed(1)}" y="${((d0[1] + d1[1]) / 2).toFixed(1)}" text-anchor="end">${sym ? sb('h', 'c', ' = 1.8 m') : '1.8 m'}</text>`;
   // cant
   if (Math.abs(inp.c) > 0) {
     const hi = inp.c > 0 ? rr : rl;
     o += `<path class="dash" d="M${rl[0].toFixed(1)},${Math.max(rl[1], rr[1]).toFixed(1)}H${rr[0].toFixed(1)}"/>`;
-    o += `<text class="mutedtext" x="${(sr[0] + 10).toFixed(1)}" y="${(sr[1] + 4).toFixed(1)}">cant ${esc(String(inp.c))} mm</text>`;
+    o += `<text class="mutedtext" x="${(sr[0] + 10).toFixed(1)}" y="${(sr[1] + 4).toFixed(1)}">${sym ? 'cant c' : 'cant ' + esc(String(inp.c)) + ' mm'}</text>`;
   }
   // supports and their shares
   const xl = cx - S * s / 2, xr = cx + S * s / 2;
   if (inp.h > 0) {
     for (const x of [xl, xr]) o += `<path class="thin" style="stroke-width:2" d="M${(x - 14).toFixed(1)},${supY}h28M${x.toFixed(1)},${supY}v26M${(x - 14).toFixed(1)},${supY + 26}h28"/>`;
     o += `<path class="thin" d="M${(xr + 40).toFixed(1)},${railY}V${supY}M${(xr + 35).toFixed(1)},${railY}h10M${(xr + 35).toFixed(1)},${supY}h10"/>`;
-    o += `<text class="mutedtext" x="${(xr + 48).toFixed(1)}" y="${((railY + supY) / 2 + 4).toFixed(1)}">h</text>`;
+    o += `<text class="mutedtext" x="${(xr + 48).toFixed(1)}" y="${((railY + supY) / 2 + 4).toFixed(1)}">${sym ? sb('h', 'b') : 'h'}</text>`;
   }
   const ay = supY + (inp.h > 0 ? 30 : 14);
   o += arrow(xl, ay + 42, xl, ay + 4) + arrow(xr, ay + 42, xr, ay + 4);
-  o += `<text class="loadtext" x="${xl.toFixed(1)}" y="${ay + 58}" text-anchor="middle">${f3(res.inner)} P</text>`;
-  o += `<text class="loadtext" x="${xr.toFixed(1)}" y="${ay + 58}" text-anchor="middle">${f3(res.outer)} P</text>`;
+  o += `<text class="loadtext" x="${xl.toFixed(1)}" y="${ay + 58}" text-anchor="middle">${sym ? sb('f', 'i', ' P') : f3(res.inner) + ' P'}</text>`;
+  o += `<text class="loadtext" x="${xr.toFixed(1)}" y="${ay + 58}" text-anchor="middle">${sym ? sb('f', 'o', ' P') : f3(res.outer) + ' P'}</text>`;
   o += `<path class="thin" d="M${xl.toFixed(1)},${ay + 22}H${xr.toFixed(1)}" style="stroke-dasharray:2 3"/>`;
-  o += `<text class="mutedtext" x="${cx}" y="${ay + 18}" text-anchor="middle">s = ${esc(String(inp.s))} mm</text>`;
+  o += `<text class="mutedtext" x="${cx}" y="${ay + (sym ? 13 : 18)}" text-anchor="middle">${sym ? sb('s', 'b') : 's = ' + esc(String(inp.s)) + ' mm'}</text>`;
   o += `<text class="mutedtext" x="${xl.toFixed(1)}" y="${ay + 74}" text-anchor="middle">inner</text><text class="mutedtext" x="${xr.toFixed(1)}" y="${ay + 74}" text-anchor="middle">outer</text>`;
-  return o + '</svg>';
+  o += '</svg>';
+  return sym ? { svg: o, w: W, h: H } : o;
 }
 
 function render() {
@@ -2056,7 +2062,7 @@ $('resetBtn').addEventListener('click', () => {
   Object.assign(state, DEFAULTS); FIELDS.forEach((k) => { $(k).value = state[k]; }); save(); render();
 });
 /* ── Export: the same calculation as Calc pad source, which Calc pad opens as a new calc ── */
-function calcPadSource(inp) {
+function calcPadSource(inp, imgId) {
   const n = (x) => String(+(+x).toPrecision(10));
   const d = new Date(), p2 = (x) => String(x).padStart(2, '0');
   const statics = inp.mode === 'statics', eudl = inp.kind !== 'shear';
@@ -2068,6 +2074,7 @@ function calcPadSource(inp) {
   L('');
   L('The share of the vertical load from one track carried by each ' + (inp.h > 0 ? 'railbearer' : 'rail') + ' on a curve, to NR/GN/CIV/025 Issue 3. The centrifugal load is from Clause 4.3.5 and its vertical effect from Appendix F step 11b and Figure F5.7. The nosing case of step 11a is taken if it is greater. Loads are before the dispersal factor of Clause 4.3.3.');
   L('');
+  if (imgId) { L('image ' + imgId + ' width 120 mm', 'Section through the track, looking along it, with the outside of the curve on the right'); L(''); }
   L('# Track and supports');
   L('');
   L('v = ' + n(inp.v), 'Speed in mph [NR/GN/CIV/025 4.3.2.2]');
@@ -2114,17 +2121,73 @@ function calcPadSource(inp) {
   L('');
   return rows.join('\n');
 }
+/* The file Calc pad opens: an HTML sheet with the source in a calcpad-source block and the
+   picture as an <img data-img>, which is how Calc pad's own saved sheets carry theirs. Opened
+   in a browser it is a plain sheet of the same working. */
+function calcPadSheet(inp) {
+  const rnd = crypto.getRandomValues(new Uint32Array(2));
+  const imgId = 'img-' + ((rnd[0] % 60466176) + 60466176).toString(36).slice(-5) + (rnd[1] % 36).toString(36);
+  const fig = figure(inp, railFactors(inp), true);
+  const data = 'data:image/svg+xml;base64,' + btoa(fig.svg);
+  const src = JSON.stringify(calcPadSource(inp, imgId)).replace(/</g, '\\u003c');
+  const d = new Date(), p2 = (x) => String(x).padStart(2, '0');
+  const date = p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + d.getFullYear();
+  const u = (k) => ({ v: 'mph', r: 'm', c: 'mm', P: 'kN', h: 'mm', s: 'mm', Pmax: 'kN', phi: '' }[k]);
+  const names = { v: 'Speed v', r: 'Curve radius r', c: 'Cant c', P: 'Static load P (' + (inp.kind === 'shear' ? 'an end shear' : 'an EUDL') + ')',
+                  h: 'Depth of the supports below rail level h', s: 'Spacing of the supports s', Pmax: 'Greatest axle load P<sub>max</sub>', phi: 'Dynamic increment φ' };
+  const inputs = FIELDS.map((k) => `<tr><td>${names[k]}</td><td class="num">${esc(String(inp[k]))} ${u(k)}</td></tr>`).join('');
+  return `<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="Rail Factors v${APP_VERSION}">
+<title>Rail factors for cant and centrifugal load</title>
+<style>
+body{margin:0;background:#f6f8fa;color:#1f2328;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+.sheet{box-sizing:border-box;max-width:190mm;margin:24px auto;padding:26px 30px 36px;background:#fff;border:1px solid #d1d9e0}
+h1{font-size:20px;margin:0 0 2px}h2{font-size:15px;margin:22px 0 8px}
+.sub{color:#59636e;margin:0}
+table{border-collapse:collapse;width:100%}td,th{padding:5px 8px;border-bottom:1px solid #d1d9e0;text-align:left;vertical-align:baseline}
+.num{text-align:right;font-family:ui-monospace,Consolas,monospace;white-space:nowrap}small{color:#59636e}
+ol{margin:0;padding:0;list-style:none}li{margin:0 0 10px}.ref{display:block;color:#59636e;font-size:12px}.eq{font-family:ui-monospace,Consolas,monospace;font-size:13px}
+figure{margin:12px 0;text-align:center}figure img{width:120mm;max-width:100%;height:auto}figcaption{color:#59636e;font-size:12px}
+.open{margin-top:22px;padding-top:10px;border-top:1px solid #d1d9e0;color:#59636e;font-size:12px}
+@media print{body{background:#fff}.sheet{margin:0;border:0;padding:0;max-width:none}}
+</style>
+</head>
+<body>
+<div class="sheet">
+<h1>Rail factors for cant and centrifugal load</h1>
+<p class="sub">NR/GN/CIV/025 Issue 3, Clauses 4.3.4 and 4.3.5, Appendix F steps 11a and 11b · ${date}</p>
+<figure><img data-img="${imgId}" data-w="${fig.w}" data-h="${fig.h}" src="${data}" alt="Section through the track">
+<figcaption>Section through the track, looking along it, with the outside of the curve on the right</figcaption></figure>
+<h2>Inputs</h2>
+<table><tbody>${inputs}<tr><td>Allowance for cant</td><td class="num">${inp.mode === 'statics' ? 'by statics, 1.2 P c / s' : 'as printed, 1.2 V<sub>n</sub> c / s'}</td></tr></tbody></table>
+<h2>Rail factors</h2>
+<table><thead><tr><th>Quantity</th><th class="num">÷ P</th><th class="num">kN</th></tr></thead><tbody>${$('tbody').innerHTML}</tbody></table>
+<h2>Nosing or centrifugal</h2>
+<table><thead><tr><th>Load on one support, with dynamic increment</th><th class="num">kN</th></tr></thead><tbody>${$('tbody2').innerHTML}</tbody></table>
+<h2>Working</h2>
+<ol>${$('work').innerHTML}</ol>
+<p class="open">Made with Rail Factors. Open this file in Calc pad (Open, or drop it on the window) to get the calculation as a calc that can be edited and checked there.</p>
+</div>
+<script type="application/json" id="calcpad-source">${src}<\/script>
+</body>
+</html>
+`;
+}
 $('exportBtn').addEventListener('click', () => {
   const inp = { mode: state.mode, kind: state.kind };
   for (const k of FIELDS) inp[k] = num(state[k]);
   const bad = check(inp);
   if (bad) { setStatus(bad + ', then export'); return; }
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([calcPadSource(inp)], { type: 'text/plain' }));
-  a.download = 'Rail factors.calc.txt';
+  a.href = URL.createObjectURL(new Blob([calcPadSheet(inp)], { type: 'text/html' }));
+  a.download = 'Rail factors.calc.html';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  setStatus('Saved Rail factors.calc.txt. In Calc pad use Open, or drop the file on the window');
+  setStatus('Saved Rail factors.calc.html. In Calc pad use Open, or drop the file on the window');
 });
 $('printBtn').addEventListener('click', () => window.print());
 $('helpBtn').addEventListener('click', () => {
