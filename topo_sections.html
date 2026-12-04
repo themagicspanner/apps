@@ -1231,7 +1231,7 @@ body {
 .menu button:focus-visible small { color: inherit; opacity: 0.85; }
 
 
-/* ---------- Tool strip under the title bar ---------- */
+/* ---------- Tool strip over the work area: view on the left, drawing tool on the right ---------- */
 
 .toolstrip {
   padding: 6px 12px;
@@ -1246,11 +1246,12 @@ body {
   color: var(--sp-text-label);
 }
 
-.toolstrip .divider {
-  width: 2px;
-  height: 22px;
-  border-left: 1px solid var(--sp-line);
-  border-right: 1px solid #ffffff;
+/* The drawing tools keep to the right, and stay with their label when the strip wraps */
+.toolstrip .tool-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
 }
 
 /* A plain button that stays held down while its mode is on */
@@ -1539,7 +1540,7 @@ body {
   min-width: 0;
   min-height: 0;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) 7px var(--secH, 44%);
+  grid-template-rows: auto minmax(0, 1fr) 7px var(--secH, 44%);
 }
 
 .viewport {
@@ -2264,7 +2265,6 @@ body {
 /* Flat: no etched white lines */
 :root[data-theme^="github"] .toolstrip,
 :root[data-theme^="github"] .card[open] > summary { box-shadow: none; }
-:root[data-theme^="github"] .toolstrip .divider { border-right-color: transparent; }
 
 /* Menu rows hover grey here, so the second line stays muted */
 :root[data-theme^="github"] .menu button:hover small,
@@ -2378,32 +2378,6 @@ body {
   </header>
 
 
-  <!-- ── Tool strip: view, drawing tool, fit ── -->
-  <div class="toolstrip">
-    <div class="toolbar">
-
-      <span class="group-label">View</span>
-      <div class="seg" id="views" role="group" aria-label="View">
-        <button type="button" class="on" aria-pressed="true" data-view="plan" title="Plan view (2)">Plan</button>
-        <button type="button" aria-pressed="false" data-view="3d" title="3D view (3)">3D</button>
-      </div>
-
-      <button class="btn" id="btnFit" type="button" title="Zoom to the whole surface (F)">Fit</button>
-
-      <span class="divider"></span>
-
-      <span class="group-label">Tool</span>
-      <div class="seg" id="tools" role="group" aria-label="Tool">
-        <button type="button" class="on" aria-pressed="true" data-tool="select" title="Select a section, or drag to pan (V)">Select</button>
-        <button type="button" aria-pressed="false" data-tool="section" title="Draw a section: click the start and the end (S)">Section</button>
-        <button type="button" aria-pressed="false" data-tool="align" title="Draw an alignment: click points, double-click or Enter to finish (A)">Alignment</button>
-        <button type="button" aria-pressed="false" data-tool="pick" title="Use a line in the drawing as the alignment (P)">Pick line</button>
-      </div>
-
-    </div>
-  </div>
-
-
   <div class="body">
 
     <!-- ── Sidebar: surface, layers, alignment, sections ── -->
@@ -2491,6 +2465,31 @@ body {
 
     <!-- ── Work area: plan or 3D view, then the section ── -->
     <main class="work" id="work">
+
+      <!-- ── Tool strip: view on the left, drawing tool on the right ── -->
+      <div class="toolstrip">
+        <div class="toolbar">
+
+          <span class="group-label">View</span>
+          <div class="seg" id="views" role="group" aria-label="View">
+            <button type="button" class="on" aria-pressed="true" data-view="plan" title="Plan view (2)">Plan</button>
+            <button type="button" aria-pressed="false" data-view="3d" title="3D view (3)">3D</button>
+          </div>
+
+          <button class="btn" id="btnFit" type="button" title="Zoom to the whole surface (F)">Fit</button>
+
+          <div class="tool-group">
+          <span class="group-label">Tool</span>
+          <div class="seg" id="tools" role="group" aria-label="Tool">
+            <button type="button" class="on" aria-pressed="true" data-tool="select" title="Select a section, or drag to pan (V)">Select</button>
+            <button type="button" aria-pressed="false" data-tool="section" title="Draw a section: click the start and the end (S)">Section</button>
+            <button type="button" aria-pressed="false" data-tool="align" title="Draw an alignment: click points, double-click or Enter to finish (A)">Alignment</button>
+            <button type="button" aria-pressed="false" data-tool="pick" title="Use a line in the drawing as the alignment (P)">Pick line</button>
+          </div>
+          </div>
+
+        </div>
+      </div>
 
       <div class="viewport" id="planWrap">
         <canvas id="plan"></canvas>
@@ -3036,7 +3035,7 @@ if (typeof module !== 'undefined') module.exports = Core;
 /* ===== Topo Sections app ===== */
 (() => {
 'use strict';
-const APP_VERSION = 1;
+const APP_VERSION = 2;
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const PX_PER_MM = 96 / 25.4;
