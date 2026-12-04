@@ -1,0 +1,2183 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Axle Position</title>
+<script>
+/* Work Tools theme: Soft Platinum (default), GitHub light or GitHub dark.
+   Each tool keeps its own choice (localStorage "worktools.theme:<file name>",
+   value "github" or "github-dark"; anything else means Platinum). A tool
+   that has never been set falls back to the old shared "worktools.theme".
+   Runs in the <head> so the page draws in the right theme straight away.
+   The tool's settings menu holds an element with [data-theme-choice];
+   this script fills it with the Platinum / Light / Dark switch. */
+(function () {
+  var file = (location.pathname.split('/').pop() || 'index').replace(/\.html?$/i, '');
+  var KEY = 'worktools.theme:' + file, OLD = 'worktools.theme';
+  function valid(v) { return v === 'github' || v === 'github-dark' ? v : 'platinum'; }
+  function read() {
+    try {
+      var v = localStorage.getItem(KEY);
+      return valid(v !== null ? v : localStorage.getItem(OLD));
+    } catch (e) { return 'platinum'; }
+  }
+  function apply(theme) {
+    var root = document.documentElement;
+    if (theme === 'platinum') { if (root.hasAttribute('data-theme')) root.removeAttribute('data-theme'); }
+    else if (root.getAttribute('data-theme') !== theme) root.setAttribute('data-theme', theme);
+    var buttons = document.querySelectorAll('[data-theme-choice] button');
+    for (var i = 0; i < buttons.length; i++) {
+      var on = buttons[i].getAttribute('data-choice') === theme;
+      buttons[i].classList.toggle('on', on);
+      buttons[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+  function set(theme) {
+    theme = valid(theme);
+    try { localStorage.setItem(KEY, theme); } catch (e) {}
+    apply(theme);
+  }
+  window.WorkToolsTheme = { get: read, set: set, key: KEY };
+  apply(read());
+  // The same tool open in another tab changed its theme
+  window.addEventListener('storage', function (e) { if (e.key === KEY) apply(read()); });
+  document.addEventListener('DOMContentLoaded', function () {
+    var slots = document.querySelectorAll('[data-theme-choice]');
+    for (var i = 0; i < slots.length; i++) {
+      var slot = slots[i];
+      if (slot.querySelector('button')) continue;
+      slot.classList.add('seg', 'theme-choice');
+      slot.setAttribute('role', 'group');
+      slot.setAttribute('aria-label', 'Theme');
+      slot.innerHTML = '<button type="button" data-choice="platinum">Platinum</button>' +
+                       '<button type="button" data-choice="github">Light</button>' +
+                       '<button type="button" data-choice="github-dark">Dark</button>';
+      slot.addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-choice]');
+        if (!b) return;
+        e.stopPropagation();          // choosing a theme keeps the menu open
+        set(b.getAttribute('data-choice'));
+      });
+    }
+    apply(read());
+  });
+})();
+</script>
+<style>
+
+/* ==========================================================================
+
+   SOFT PLATINUM THEME — v2.1 (Nov 2026)
+
+   Shared look for the Work Tools suite. GitHub light colours and type,
+   with a gently physical finish borrowed from Mac OS 9 "Platinum":
+   raised buttons and panels, sunken wells and fields, a ring round the
+   default button, a plain left-aligned title bar, striped meters.
+
+   v2: title bar is left-aligned with no grooves or logo; sidebar toggle
+   (.side-toggle) stays held down while the sidebar is showing.
+   v2.1: frames sit 8px apart and 8px in from the window (--sp-frame-gap).
+
+   --------------------------------------------------------------------------
+   HOW TO USE
+   --------------------------------------------------------------------------
+
+   The tools are single files with no build step, so this whole file is
+   pasted into the tool's <style> block, at the top, before the tool's own
+   rules. Keep the version line above so it is clear which theme a tool is
+   on. When the theme changes, bump the version and re-paste.
+
+   Everything is driven by the --sp-* variables in section 1. Change a
+   colour there, not in the component rules.
+
+   Class names are plain and readable (.btn, .card, .well ...). When
+   converting an older tool, remove its own rules for those classes so
+   the two sets do not fight.
+
+   Light source: from above. Two recipes are used throughout:
+
+     raised  = white top highlight + soft shadow underneath
+     sunken  = soft inner shadow at the top
+
+   Keep FLAT (do not theme): 3D viewports, canvases, very dense data
+   tables, and printed output (section 16 strips the finish for print).
+
+   --------------------------------------------------------------------------
+   MARKUP CHEAT SHEET
+   --------------------------------------------------------------------------
+
+   App shell
+
+     <div class="app">
+       <header class="titlebar">
+         <button class="btn side-toggle" aria-expanded="true" aria-controls="side"
+                 aria-label="Show or hide the sidebar" title="Sidebar"> svg </button>
+         <div class="brand">Tool name<span class="ver">v12</span></div>
+         ... tool controls ...
+         <div class="spacer"></div>
+         <button class="btn">Export</button>
+       </header>
+       <div class="body">
+         <nav class="side"> ... </nav>
+         <main class="main"> ... </main>
+       </div>
+       <footer class="status"><span>Saved</span><span>Code ref</span></footer>
+     </div>
+
+     The title bar reads left to right: sidebar toggle (only if the tool
+     has a sidebar), name and version, then the tool's controls. No logo,
+     no grooves. Every tool has a status bar.
+
+   Sidebar toggle (the panel icon; keep aria-expanded in step with the sidebar)
+
+     <button class="btn side-toggle" aria-expanded="true" aria-controls="side"
+             aria-label="Show or hide the sidebar" title="Sidebar">
+       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
+            aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+     </button>
+
+   Buttons
+
+     <button class="btn">Reset</button>
+     <button class="btn primary">Calculate</button>
+     <button class="btn danger">Delete</button>
+     <button class="btn sm">New</button>
+     <span class="ring"><button class="btn primary">Calculate</button></span>
+                                            ^ default button (what Enter does)
+
+   Switches (segmented control)
+
+     <div class="seg" role="group" aria-label="Member type">
+       <button class="on" aria-pressed="true">Beam</button>
+       <button aria-pressed="false">Slab</button>
+     </div>
+
+   Sidebar list
+
+     <nav class="side">
+       <div class="side-head"><span>Projects</span><button class="btn sm">New</button></div>
+       <div class="well">
+         <div class="proj">Project name</div>
+         <a class="doc active" href="#">Document</a>
+       </div>
+     </nav>
+
+   Card with fields
+
+     <section class="card">
+       <h3>Section</h3>
+       <div class="card-body">
+         <div class="fields">
+           <div class="field">
+             <label for="b">Width b</label>
+             <div class="inp"><input id="b" value="300"><span class="unit">mm</span></div>
+           </div>
+         </div>
+       </div>
+     </section>
+
+   Results table in a well, with a meter and status badge
+
+     <h3>Results<span class="badge ok"><span class="lamp"></span>All checks pass</span></h3>
+     <div class="well">
+       <table class="table">
+         <tr><td>Bending</td><td class="num">0.79<div class="meter"><span style="width: 79%"></span></div></td></tr>
+       </table>
+     </div>
+
+     Badge / meter states:  ok (green, default) · warn (amber) · fail (red)
+       <span class="badge warn"> ... </span>      <div class="meter fail"> ... </div>
+
+   Tabs
+
+     <div class="tabs" role="tablist">
+       <button class="tab on" role="tab" aria-selected="true">Inputs</button>
+       <button class="tab" role="tab" aria-selected="false">Results</button>
+     </div>
+     <div class="tab-panel"> ... </div>
+
+   Menu (dropdown / popover)
+
+     <div class="menu" role="menu">
+       <button role="menuitem">Open…</button>
+       <div class="menu-sep"></div>
+       <button role="menuitem">Export DXF</button>
+     </div>
+
+   Dialog
+
+     <div class="backdrop">
+       <div class="dialog" role="dialog" aria-labelledby="dlg-title">
+         <div class="dialog-head"><h2 id="dlg-title">Save as</h2></div>
+         <div class="dialog-body"> ... </div>
+         <div class="dialog-foot">
+           <button class="btn">Cancel</button>
+           <span class="ring"><button class="btn primary">Save</button></span>
+         </div>
+       </div>
+     </div>
+
+   ========================================================================== */
+
+
+
+
+/* ==========================================================================
+   1. VARIABLES
+   ========================================================================== */
+
+:root {
+
+  /* ----- Type ----- */
+
+  --sp-font:       -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  --sp-font-mono:  ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sp-size:       14px;
+  --sp-size-small: 13px;
+  --sp-size-tiny:  12px;
+
+
+  /* ----- Surfaces (back to front) ----- */
+
+  --sp-ground:     #e4e8ec;   /* behind everything                        */
+  --sp-chrome:     #eceff2;   /* sidebars, title / status bars            */
+  --sp-panel:      #f7f8fa;   /* cards, dialogs                           */
+  --sp-well:       #ffffff;   /* sunken lists, tables, fields             */
+  --sp-pressed:    #dfe4e9;   /* a button or switch that is held down     */
+
+
+  /* ----- Spacing ----- */
+
+  --sp-frame-gap:   8px;     /* between frames, and around them          */
+
+
+  /* ----- Outlines ----- */
+
+  --sp-line:        #c3cad2;  /* panels, wells, bars                      */
+  --sp-line-card:   #c8ced5;  /* cards                                    */
+  --sp-line-ctrl:   #aab2bb;  /* buttons, switches                        */
+  --sp-line-field:  #b4bcc6;  /* text fields                              */
+  --sp-line-soft:   #d5dbe1;  /* etched divider under card headings       */
+  --sp-line-row:    #eef1f4;  /* table rows                               */
+  --sp-ring:        #8f99a4;  /* default-button ring                      */
+
+
+  /* ----- Text ----- */
+
+  --sp-text:        #1f2328;
+  --sp-text-label:  #3d4650;  /* headings in chrome, table headers        */
+  --sp-text-muted:  #59636e;
+
+
+  /* ----- Accents (GitHub) ----- */
+
+  --sp-accent:        #0969da;   /* links, focus, checkboxes              */
+  --sp-accent-text:   #0550ae;   /* the chosen switch, link hover         */
+  --sp-selection:     #d6e7fb;   /* selected list row                     */
+  --sp-selection-hov: #f0f4f8;   /* hovered list row                      */
+
+  --sp-green:         #1f883d;   /* primary action                        */
+  --sp-green-top:     #2c974b;
+  --sp-green-line:    #1a7536;
+  --sp-green-text:    #116329;
+
+  --sp-amber:         #bf8700;
+  --sp-amber-text:    #7d4e00;
+
+  --sp-red:           #cf222e;
+  --sp-red-text:      #a40e26;
+
+
+  /* ----- Depth ----- */
+
+  --sp-highlight:     inset 0 1px 0 #ffffff;
+
+  --sp-raised:        inset 0 1px 0 #ffffff,
+                      0 1px 2px rgba(20, 30, 40, 0.12);
+
+  --sp-sunken:        inset 0 1px 2px rgba(20, 30, 40, 0.10);
+
+  --sp-held:          inset 0 1px 3px rgba(20, 30, 40, 0.16);
+
+  --sp-card-shadow:   inset 0 1px 0 #ffffff,
+                      0 1px 2px rgba(20, 30, 40, 0.06),
+                      0 3px 8px rgba(20, 30, 40, 0.06);
+
+  --sp-float-shadow:  inset 0 1px 0 #ffffff,
+                      0 6px 16px rgba(20, 30, 40, 0.18);
+
+  --sp-dialog-shadow: inset 0 1px 0 #ffffff,
+                      0 12px 32px rgba(20, 30, 40, 0.25);
+
+  --sp-focus:         0 0 0 3px rgba(9, 105, 218, 0.2);
+
+  --sp-face:          linear-gradient(#ffffff, #eef1f4);   /* button face */
+  --sp-face-hover:    linear-gradient(#ffffff, #f4f6f8);
+
+
+  /* ----- Corners ----- */
+
+  --sp-r-ctrl:   5px;   /* buttons, switches, wells */
+  --sp-r-card:   6px;   /* cards, menus             */
+  --sp-r-field:  4px;   /* text fields              */
+  --sp-r-dialog: 8px;
+}
+
+
+
+
+/* ==========================================================================
+   2. BASE
+   ========================================================================== */
+
+body {
+  margin: 0;
+  font-family: var(--sp-font);
+  font-size: var(--sp-size);
+  line-height: 1.45;
+  color: var(--sp-text);
+  background: var(--sp-ground);
+}
+
+a       { color: var(--sp-accent); }
+a:hover { color: var(--sp-accent-text); }
+
+:focus-visible {
+  outline: 2px solid var(--sp-accent);
+  outline-offset: 1px;
+}
+
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+  accent-color: var(--sp-accent);
+}
+
+code, kbd, .mono {
+  font-family: var(--sp-font-mono);
+  font-size: 0.92em;
+}
+
+kbd {
+  padding: 0 5px;
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: 4px;
+  background: var(--sp-face);
+  box-shadow: var(--sp-raised);
+}
+
+
+
+
+/* ==========================================================================
+   3. APP SHELL
+   ========================================================================== */
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--sp-ground);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.main {
+  flex: 999 1 560px;
+  min-width: 0;
+  padding: var(--sp-frame-gap);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-frame-gap);
+}
+
+.spacer { flex: 1; }
+
+
+
+
+/* ==========================================================================
+   4. TITLE BAR
+   ========================================================================== */
+
+.titlebar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 7px 12px;
+  background: linear-gradient(#f9fafb, var(--sp-chrome));
+  border-bottom: 1px solid var(--sp-line);
+  box-shadow: var(--sp-highlight), 0 1px 3px rgba(20, 30, 40, 0.06);
+}
+
+/* Name and version sit at the left, straight after the sidebar toggle */
+.brand {
+  flex: none;
+  margin-right: 6px;
+  font-weight: 600;
+  font-size: var(--sp-size);
+  padding: 0 2px;
+  white-space: nowrap;
+}
+
+.ver {
+  margin-left: 6px;
+  font-weight: 500;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+
+
+
+/* ==========================================================================
+   5. BUTTONS
+   ========================================================================== */
+
+.btn,
+.icon-btn {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  font-weight: 500;
+  color: var(--sp-text);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-ctrl);
+  padding: 4px 14px;
+  min-height: 30px;
+  box-shadow: var(--sp-raised);
+  cursor: pointer;
+}
+
+.btn:hover,
+.icon-btn:hover {
+  background: var(--sp-face-hover);
+}
+
+/* Pressed: darkens and drops 1 px */
+.btn:active,
+.icon-btn:active {
+  transform: translateY(1px);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+.btn:disabled,
+.icon-btn:disabled {
+  color: var(--sp-text-muted);
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
+  background: var(--sp-face);
+  box-shadow: var(--sp-highlight);
+}
+
+.icon-btn {
+  width: 30px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+}
+
+.btn.sm {
+  min-height: 24px;
+  padding: 1px 8px;
+  font-size: var(--sp-size-tiny);
+}
+
+
+/* ----- Sidebar toggle: held down while the sidebar is showing ----- */
+
+.btn.side-toggle,
+.icon-btn.side-toggle {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+
+.side-toggle svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.btn.side-toggle[aria-expanded="true"],
+.icon-btn.side-toggle[aria-expanded="true"] {
+  color: var(--sp-accent-text);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+
+/* ----- Primary (green) ----- */
+
+.btn.primary {
+  color: #ffffff;
+  font-weight: 600;
+  background: linear-gradient(var(--sp-green-top), var(--sp-green));
+  border-color: var(--sp-green-line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2),
+              0 1px 2px rgba(20, 30, 40, 0.18);
+}
+
+.btn.primary:hover {
+  background: linear-gradient(#30a050, #22903f);
+}
+
+.btn.primary:active {
+  background: #1c7c38;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+
+/* ----- Danger (red text, red when pressed) ----- */
+
+.btn.danger {
+  color: var(--sp-red-text);
+}
+
+.btn.danger:active {
+  color: #ffffff;
+  background: var(--sp-red);
+  border-color: #a40e26;
+}
+
+
+/* ----- Default-button ring: wrap the button that Enter triggers ----- */
+
+.ring {
+  display: inline-flex;
+  padding: 2px;
+  border: 1.5px solid var(--sp-ring);
+  border-radius: 8px;
+  box-shadow: inset 0 1px 1px rgba(20, 30, 40, 0.08), 0 1px 0 #ffffff;
+}
+
+
+
+
+/* ==========================================================================
+   6. SWITCHES (segmented control) and TOOLBAR
+   ========================================================================== */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.seg {
+  display: inline-flex;
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: 0 1px 2px rgba(20, 30, 40, 0.12);
+}
+
+.seg button {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 4px 14px;
+  min-height: 30px;
+  margin-left: -1px;
+  border: 1px solid var(--sp-line-ctrl);
+  background: var(--sp-face);
+  color: var(--sp-text);
+  box-shadow: var(--sp-highlight);
+  cursor: pointer;
+}
+
+.seg button:first-child { margin-left: 0; border-radius: var(--sp-r-ctrl) 0 0 var(--sp-r-ctrl); }
+.seg button:last-child  { border-radius: 0 var(--sp-r-ctrl) var(--sp-r-ctrl) 0; }
+
+.seg button:hover { background: var(--sp-face-hover); }
+
+/* The chosen option stays held down */
+.seg button.on {
+  color: var(--sp-accent-text);
+  font-weight: 600;
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--sp-size-small);
+}
+
+.check input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+
+
+
+
+/* ==========================================================================
+   7. SIDEBAR and LISTS
+   ========================================================================== */
+
+.side {
+  flex: 1 1 240px;
+  background: var(--sp-chrome);
+  border-right: 1px solid var(--sp-line);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.7);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-label);
+}
+
+.side .well {
+  flex: 1;
+  padding: 4px;
+}
+
+.proj {
+  padding: 8px 8px 2px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-muted);
+}
+
+.doc {
+  display: block;
+  padding: 4px 8px 4px 16px;
+  border-radius: 3px;
+  color: var(--sp-text);
+  text-decoration: none;
+}
+
+.doc:hover  { background: var(--sp-selection-hov); color: var(--sp-text); }
+.doc.active { background: var(--sp-selection); font-weight: 600; }
+
+
+
+
+/* ==========================================================================
+   8. WELLS (sunken white areas for lists and tables)
+   ========================================================================== */
+
+.well {
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line);
+  border-radius: var(--sp-r-ctrl);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+  overflow: auto;
+}
+
+
+
+
+/* ==========================================================================
+   9. CARDS
+   ========================================================================== */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--sp-frame-gap);
+  align-items: start;
+}
+
+.card {
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-card);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-card-shadow);
+}
+
+/* Heading with an etched line beneath (dark line + white line) */
+.card h3 {
+  margin: 0 12px;
+  padding: 9px 2px 7px;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+.card-body { padding: 14px; }
+
+
+
+
+/* ==========================================================================
+   10. FIELDS
+   ========================================================================== */
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.field label {
+  display: block;
+  font-size: var(--sp-size-small);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+/* The box. Holds an <input> or <select>, plus an optional .unit */
+.inp {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 8px;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-field);
+  border-radius: var(--sp-r-field);
+  box-shadow: var(--sp-sunken), 0 1px 0 #ffffff;
+}
+
+.inp:focus-within {
+  border-color: var(--sp-accent);
+  box-shadow: var(--sp-sunken), var(--sp-focus);
+}
+
+.inp input,
+.inp select,
+.inp textarea {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  padding: 4px 0;
+}
+
+.inp textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+
+.unit {
+  margin-left: 6px;
+  font-size: var(--sp-size-tiny);
+  color: var(--sp-text-muted);
+}
+
+/* A field that is calculated, not typed */
+.inp.readonly {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+
+
+
+/* ==========================================================================
+   11. TABLES
+   ========================================================================== */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--sp-size-small);
+}
+
+.table th {
+  text-align: left;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-label);
+  padding: 5px 12px;
+  background: linear-gradient(#fbfcfd, #eef1f4);
+  border-bottom: 1px solid #d0d6dc;
+  border-right: 1px solid #e1e5ea;
+  box-shadow: var(--sp-highlight);
+}
+
+.table th:last-child { border-right: 0; }
+
+.table td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--sp-line-row);
+}
+
+.table tr:last-child td { border-bottom: 0; }
+
+.table tbody tr:hover td { background: #f8fafc; }
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dense tables: drop the header bevel so the data stays quiet */
+.table.flat th {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+
+
+
+/* ==========================================================================
+   12. METERS and STATUS BADGES
+   ========================================================================== */
+
+/* Utilisation / progress: a groove with a striped bar in it.
+   Set the bar's width inline:  <span style="width: 79%"></span> */
+
+.meter {
+  height: 9px;
+  margin-top: 3px;
+  padding: 1px;
+  box-sizing: border-box;
+  background: #eef1f4;
+  border: 1px solid var(--sp-line);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 1px rgba(20, 30, 40, 0.08);
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  max-width: 100%;
+  border-radius: 2px;
+  background: repeating-linear-gradient(-45deg, #2ea043 0, #2ea043 5px, #3fb153 5px, #3fb153 10px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.meter.warn span {
+  background: repeating-linear-gradient(-45deg, #bf8700 0, #bf8700 5px, #d4a72c 5px, #d4a72c 10px);
+}
+
+.meter.fail span {
+  background: repeating-linear-gradient(-45deg, #cf222e 0, #cf222e 5px, #e5534b 5px, #e5534b 10px);
+}
+
+
+/* Badge: a status lamp on a small raised plate */
+
+.badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  line-height: 18px;
+  padding: 1px 8px 1px 6px;
+  border: 1px solid #c3d9c8;
+  border-radius: 4px;
+  color: var(--sp-green-text);
+  background: linear-gradient(#f8fbf9, #edf5ef);
+  box-shadow: var(--sp-highlight), 0 1px 1px rgba(20, 30, 40, 0.06);
+  white-space: nowrap;
+}
+
+.lamp {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #c3f7c8, #2ea043 65%);
+  box-shadow: 0 0 3px rgba(46, 160, 67, 0.5);
+}
+
+.badge.warn {
+  color: var(--sp-amber-text);
+  border-color: #e6d29a;
+  background: linear-gradient(#fffcf0, #fbf3d6);
+}
+
+.badge.warn .lamp {
+  background: radial-gradient(circle at 35% 35%, #fff1b3, #d4a72c 65%);
+  box-shadow: 0 0 3px rgba(191, 135, 0, 0.5);
+}
+
+.badge.fail {
+  color: var(--sp-red-text);
+  border-color: #f1b5b9;
+  background: linear-gradient(#fff8f8, #ffebe9);
+}
+
+.badge.fail .lamp {
+  background: radial-gradient(circle at 35% 35%, #ffc1c0, #cf222e 65%);
+  box-shadow: 0 0 3px rgba(207, 34, 46, 0.5);
+}
+
+
+
+
+/* ==========================================================================
+   13. TABS
+   ========================================================================== */
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--sp-line-card);
+}
+
+.tab {
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 5px 14px;
+  margin-bottom: -1px;
+  color: var(--sp-text-muted);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-bottom-color: var(--sp-line-card);
+  border-radius: var(--sp-r-ctrl) var(--sp-r-ctrl) 0 0;
+  box-shadow: var(--sp-highlight);
+  cursor: pointer;
+}
+
+.tab:hover { color: var(--sp-text); }
+
+/* The open tab joins the panel beneath it */
+.tab.on {
+  position: relative;
+  z-index: 1;
+  color: var(--sp-text);
+  font-weight: 600;
+  background: var(--sp-panel);
+  border-color: var(--sp-line-card);
+  border-bottom-color: var(--sp-panel);
+}
+
+.tab-panel {
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-card);
+  border-top: 0;
+  border-radius: 0 0 var(--sp-r-card) var(--sp-r-card);
+  padding: 14px;
+}
+
+
+
+
+/* ==========================================================================
+   14. MENUS and DIALOGS (the only things with a real drop shadow)
+   ========================================================================== */
+
+.menu {
+  min-width: 180px;
+  padding: 4px;
+  background: var(--sp-well);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-card);
+  box-shadow: var(--sp-float-shadow);
+}
+
+.menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-size: var(--sp-size-small);
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--sp-text);
+  cursor: pointer;
+}
+
+/* Platinum nod: menu items highlight in solid blue */
+.menu button:hover,
+.menu button:focus-visible {
+  color: #ffffff;
+  background: var(--sp-accent);
+  outline: none;
+}
+
+.menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--sp-line-soft);
+  box-shadow: 0 1px 0 #ffffff;
+}
+
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(20, 30, 40, 0.25);
+}
+
+.dialog {
+  width: min(480px, 100%);
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: var(--sp-r-dialog);
+  box-shadow: var(--sp-dialog-shadow);
+  overflow: hidden;
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  background: linear-gradient(#f9fafb, var(--sp-chrome));
+  border-bottom: 1px solid var(--sp-line);
+}
+
+.dialog-head h2 {
+  margin: 0;
+  font-size: var(--sp-size);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dialog-body { padding: 16px; }
+
+.dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px 14px;
+}
+
+
+
+
+/* ==========================================================================
+   15. STATUS BAR
+   ========================================================================== */
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 12px;
+  font-size: var(--sp-size-tiny);
+  color: #4f5964;
+  background: linear-gradient(#eef1f4, var(--sp-ground));
+  border-top: 1px solid var(--sp-line);
+  box-shadow: var(--sp-highlight);
+}
+
+
+
+
+/* ==========================================================================
+   16. PRINT — strip the finish so calc sheets print clean
+   ========================================================================== */
+
+@media print {
+
+  body,
+  .app {
+    background: #ffffff;
+  }
+
+  .titlebar,
+  .side,
+  .status,
+  .toolbar,
+  .ring,
+  .menu,
+  .backdrop {
+    display: none !important;
+  }
+
+  .card,
+  .well,
+  .inp,
+  .btn,
+  .badge,
+  .meter,
+  .table th,
+  .tab-panel {
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  .card {
+    border-color: #999999;
+    break-inside: avoid;
+  }
+
+  .meter span {
+    background: #555555 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
+
+
+/* ==========================================================================
+
+   AXLE POSITION — rules specific to this tool
+
+   Inputs in a left column, the diagram and results in a right column;
+   each column scrolls on its own on a wide screen. The diagram's colours
+   are the --ax-* variables on .fig, so GitHub dark is one block of
+   overrides at the very end.
+
+   ========================================================================== */
+
+html, body { height: 100%; }
+.app { height: 100vh; min-height: 0; }
+.body { flex-wrap: nowrap; overflow: hidden; }
+.main { overflow: hidden; }
+[hidden] { display: none !important; }
+
+.cols {
+  flex: 1; min-height: 0;
+  display: grid; grid-template-columns: 350px minmax(0, 1fr); gap: var(--sp-frame-gap);
+}
+.col { min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--sp-frame-gap); padding-bottom: 4px; }
+.col > * { flex: none; }
+
+/* Narrow: one column, the diagram first, and the page scrolls */
+@media (max-width: 900px) {
+  .main { overflow: auto; }
+  .cols { display: flex; flex-direction: column; flex: none; }
+  .col { overflow: visible; }
+  #out { order: -1; }
+}
+
+.muted { color: var(--sp-text-muted); }
+.note { margin: 10px 0 0; font-size: var(--sp-size-small); color: var(--sp-text-muted); }
+.note:first-child { margin-top: 0; }
+.flag { color: var(--sp-red-text); }
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.card h3 .btn { margin-left: auto; }
+
+.inp input[type="number"] { text-align: right; font-family: var(--sp-font-mono); font-size: var(--sp-size-small); }
+.fields.one { grid-template-columns: minmax(0, 1fr); }
+
+/* Axle table: a field in each cell */
+.table th.num { text-align: right; }
+.ax { table-layout: fixed; }
+.ax th, .ax td { padding: 4px 6px; }
+.ax th:first-child, .ax td:first-child { width: 44px; padding-left: 10px; color: var(--sp-text-muted); }
+.ax th:last-child, .ax td:last-child { width: 36px; padding-left: 0; }
+.ax th { white-space: normal; }
+.ax .inp { min-height: 26px; padding: 0 6px; }
+.ax .inp input { padding: 2px 0; }
+.ax-add { margin-top: 10px; }
+.ax-add .inp { width: 84px; }
+
+/* Row action button: 24×24, 16 px icon */
+.row-btn {
+  width: 24px; height: 24px; padding: 0; display: inline-grid; place-items: center; vertical-align: middle;
+  border: 1px solid transparent; border-radius: 4px; background: transparent;
+  color: var(--sp-text-muted); cursor: pointer;
+}
+.row-btn:hover:not(:disabled) { color: var(--sp-text); border-color: var(--sp-line-ctrl); background: var(--sp-face); box-shadow: var(--sp-raised); }
+.row-btn:disabled { opacity: 0.35; cursor: default; }
+.row-btn svg { width: 16px; height: 16px; display: block; }
+
+/* Manual position: slider, vehicle and orientation */
+.manual { display: none; flex: 1 1 100%; align-items: center; gap: 10px; flex-wrap: wrap; }
+.manual.show { display: flex; }
+.manual input[type="range"] { flex: 1 1 240px; min-width: 0; margin: 0; }
+.manual .inp { flex: 0 1 190px; }
+
+/* The diagram: kept flat, on the well's surface */
+.fig {
+  position: relative; height: clamp(440px, 58vh, 600px); margin-top: 10px; overflow: hidden;
+  --ax-ink: var(--sp-text);
+  --ax-dim: var(--sp-text-muted);
+  --ax-rule: var(--sp-line-row);
+  --ax-acc: var(--sp-accent);
+  --ax-acc-fill: rgba(9, 105, 218, 0.12);
+  --ax-hot: var(--sp-red);
+  --ax-sf: #8250df;
+  --ax-sf-fill: rgba(130, 80, 223, 0.10);
+  --ax-beam: #afb8c1;
+  --ax-beam-line: #8c959f;
+}
+.fig > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fig text { font-family: var(--sp-font-mono); }
+
+/* Headline results */
+.res { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--sp-frame-gap); }
+.res .card-body { padding: 10px 14px 12px; }
+.big { font: 600 clamp(26px, 3vw, 34px)/1.15 var(--sp-font-mono); letter-spacing: -0.02em; white-space: nowrap; }
+.big small { margin-left: 6px; font: 500 var(--sp-size-small) var(--sp-font); letter-spacing: 0; color: var(--sp-text-muted); }
+.res p { margin: 6px 0 0; font-size: var(--sp-size-small); color: var(--sp-text-muted); }
+
+/* Data tables: numbers in the mono face */
+.data td { font-family: var(--sp-font-mono); white-space: nowrap; }
+.data th { white-space: nowrap; }
+.data td:first-child.name { font-family: var(--sp-font); }
+.data tr.gov td { background: var(--sp-selection); }
+.data td .btn.sm { min-height: 24px; padding: 2px 10px; font-family: var(--sp-font); }
+#copyfb .inp { margin-top: 10px; }
+#copyfb textarea { height: 120px; font-family: var(--sp-font-mono); font-size: var(--sp-size-tiny); }
+
+
+
+/* ==========================================================================
+
+   GITHUB SKIN — v2  (Nov 2026)   for Soft Platinum v2
+   Light:  <html data-theme="github">
+   Dark:   <html data-theme="github-dark">
+
+   Same layout, same class names; only the finish changes: flat surfaces,
+   hairline borders, no raised or sunken shading, GitHub's own button,
+   switch, tab and menu looks. The shared rules match both modes with
+   :root[data-theme^="github"]; each mode only sets colour values (the
+   --sp-* theme tokens plus a few --gh-* ones used below). With no
+   data-theme the Platinum look is untouched.
+
+   HOW TO USE: paste this block at the END of the tool's main <style>
+   (after the tool's own rules, so it wins ties), and paste the small
+   "Work Tools theme" <script> into the <head>. The script fills the
+   theme switch in the tool's settings menu (section 3) and keeps each
+   tool's own choice (localStorage key "worktools.theme:<file name>";
+   Platinum is the default). Tool-specific controls
+   that don't use the theme's classes get their own rules straight after
+   this block.
+
+   ========================================================================== */
+
+/* ----- 1a. GitHub light colours ----- */
+
+:root[data-theme="github"] {
+  --sp-ground:     #ffffff;
+  --sp-chrome:     #f6f8fa;
+  --sp-panel:      #ffffff;
+  --sp-well:       #ffffff;
+  --sp-pressed:    #eff2f5;
+
+  --sp-line:        #d1d9e0;
+  --sp-line-card:   #d1d9e0;
+  --sp-line-ctrl:   #d1d9e0;
+  --sp-line-field:  #d1d9e0;
+  --sp-line-soft:   #d1d9e0;
+  --sp-line-row:    #d8dee4;
+  --sp-ring:        #0969da;
+
+  --sp-text-label:  #1f2328;
+
+  --sp-selection:     #ddf4ff;
+  --sp-selection-hov: #f6f8fa;
+
+  --sp-green-top:     #1f883d;
+
+  --sp-raised:        0 1px 0 rgba(31, 35, 40, 0.04);
+  --sp-float-shadow:  0 1px 3px rgba(31, 35, 40, 0.12), 0 8px 24px rgba(66, 74, 83, 0.12);
+  --sp-dialog-shadow: 0 1px 3px rgba(31, 35, 40, 0.12), 0 8px 24px rgba(66, 74, 83, 0.12);
+
+  --sp-face:          #f6f8fa;
+  --sp-face-hover:    #eff2f5;
+
+  --gh-track:       #eff2f5;   /* switch track                         */
+  --gh-chip:        #ffffff;   /* chosen option in a switch            */
+  --gh-hover:       #e6eaef;   /* hovered switch option / menu row     */
+  --gh-sel-bg:      #ddf4ff;   /* an "on" toggle button                */
+  --gh-sel-line:    rgba(84, 174, 255, 0.4);
+  --gh-green:       #1f883d;
+  --gh-green-hover: #1c8139;
+  --gh-green-down:  #197935;
+  --gh-btn-line:    rgba(31, 35, 40, 0.15);
+  --gh-tab:         #fd8c73;   /* underline under the open tab         */
+  --gh-ok-bg:   #dafbe1;  --gh-ok-line:   rgba(26, 127, 55, 0.4);
+  --gh-warn-bg: #fff8c5;  --gh-warn-line: rgba(191, 135, 0, 0.4);
+  --gh-fail-bg: #ffebe9;  --gh-fail-line: rgba(207, 34, 46, 0.4);
+}
+
+
+/* ----- 1b. GitHub dark colours ----- */
+
+:root[data-theme="github-dark"] {
+  color-scheme: dark;
+
+  --sp-ground:     #0d1117;
+  --sp-chrome:     #151b23;
+  --sp-panel:      #0d1117;
+  --sp-well:       #0d1117;
+  --sp-pressed:    #212830;
+
+  --sp-line:        #3d444d;
+  --sp-line-card:   #3d444d;
+  --sp-line-ctrl:   #3d444d;
+  --sp-line-field:  #3d444d;
+  --sp-line-soft:   #3d444d;
+  --sp-line-row:    #262c36;
+  --sp-ring:        #4493f8;
+
+  --sp-text:        #f0f6fc;
+  --sp-text-label:  #f0f6fc;
+  --sp-text-muted:  #9198a1;
+
+  --sp-accent:        #4493f8;
+  --sp-accent-text:   #4493f8;
+  --sp-selection:     rgba(56, 139, 253, 0.15);
+  --sp-selection-hov: #151b23;
+
+  --sp-green:         #238636;
+  --sp-green-top:     #238636;
+  --sp-green-line:    rgba(240, 246, 252, 0.1);
+  --sp-green-text:    #3fb950;
+
+  --sp-amber:         #d29922;
+  --sp-amber-text:    #d29922;
+
+  --sp-red:           #da3633;
+  --sp-red-text:      #f85149;
+
+  --sp-raised:        0 0 transparent;
+  --sp-float-shadow:  0 0 0 1px #3d444d, 0 8px 24px rgba(1, 4, 9, 0.8);
+  --sp-dialog-shadow: 0 0 0 1px #3d444d, 0 8px 24px rgba(1, 4, 9, 0.8);
+  --sp-focus:         0 0 0 3px rgba(31, 111, 235, 0.4);
+
+  --sp-face:          #212830;
+  --sp-face-hover:    #262c36;
+
+  --gh-track:       #151b23;
+  --gh-chip:        #2a313c;
+  --gh-hover:       #262c36;
+  --gh-sel-bg:      rgba(56, 139, 253, 0.15);
+  --gh-sel-line:    rgba(56, 139, 253, 0.4);
+  --gh-green:       #238636;
+  --gh-green-hover: #29903b;
+  --gh-green-down:  #2e9a40;
+  --gh-btn-line:    rgba(240, 246, 252, 0.1);
+  --gh-tab:         #f78166;
+  --gh-ok-bg:   rgba(46, 160, 67, 0.15);  --gh-ok-line:   rgba(46, 160, 67, 0.4);
+  --gh-warn-bg: rgba(187, 128, 9, 0.15);  --gh-warn-line: rgba(187, 128, 9, 0.4);
+  --gh-fail-bg: rgba(248, 81, 73, 0.1);   --gh-fail-line: rgba(248, 81, 73, 0.4);
+}
+
+
+/* ----- 1c. Shared by both GitHub modes ----- */
+
+:root[data-theme^="github"] {
+  --sp-highlight:     0 0 transparent;
+  --sp-sunken:        0 0 transparent;
+  --sp-held:          0 0 transparent;
+  --sp-card-shadow:   0 0 transparent;
+
+  --sp-r-ctrl:   6px;
+  --sp-r-card:   6px;
+  --sp-r-field:  6px;
+  --sp-r-dialog: 12px;
+}
+
+
+/* ----- 2. The few places Platinum paints a finish directly ----- */
+
+/* Bars: flat, hairline border */
+:root[data-theme^="github"] .titlebar,
+:root[data-theme^="github"] .dialog-head {
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+:root[data-theme^="github"] .status {
+  color: var(--sp-text-muted);
+  background: var(--sp-chrome);
+  box-shadow: none;
+}
+
+:root[data-theme^="github"] .side { box-shadow: none; }
+
+/* Buttons: flat face, no 1 px press */
+:root[data-theme^="github"] .btn:active,
+:root[data-theme^="github"] .icon-btn:active {
+  transform: none;
+  background: var(--gh-hover);
+}
+
+:root[data-theme^="github"] .btn.primary {
+  color: #ffffff;
+  background: var(--gh-green);
+  border-color: var(--gh-btn-line);
+  box-shadow: 0 1px 0 rgba(31, 35, 40, 0.1);
+}
+:root[data-theme^="github"] .btn.primary:hover  { background: var(--gh-green-hover); }
+:root[data-theme^="github"] .btn.primary:active { background: var(--gh-green-down); box-shadow: none; }
+
+/* No default-button ring on GitHub: drop the frame */
+:root[data-theme^="github"] .ring {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+/* Sidebar toggle "on", and any toggle button left on: GitHub's selected look */
+:root[data-theme^="github"] .btn.side-toggle[aria-expanded="true"],
+:root[data-theme^="github"] .icon-btn.side-toggle[aria-expanded="true"],
+:root[data-theme^="github"] .btn.on {
+  color: var(--sp-accent);
+  background: var(--gh-sel-bg);
+  border-color: var(--gh-sel-line);
+  box-shadow: none;
+}
+
+/* Switches: GitHub segmented control — a track, chosen option a raised chip.
+   Sizes stay exactly as Platinum has them, so no tool's layout shifts. */
+:root[data-theme^="github"] .seg {
+  background: var(--gh-track);
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--sp-line);
+}
+:root[data-theme^="github"] .seg button {
+  color: var(--sp-text);
+  border-color: transparent;
+  border-radius: 6px !important;
+  background: transparent;
+  box-shadow: none;
+}
+:root[data-theme^="github"] .seg button:hover { background: var(--gh-hover); }
+:root[data-theme^="github"] .seg button.on,
+:root[data-theme^="github"] .seg button[aria-pressed="true"] {
+  color: var(--sp-text);
+  font-weight: 600;
+  background: var(--gh-chip);
+  border-color: var(--sp-line);
+  box-shadow: 0 1px 0 rgba(31, 35, 40, 0.04);
+}
+
+/* Wells, fields, cards: flat, hairline only */
+:root[data-theme^="github"] .well,
+:root[data-theme^="github"] .inp,
+:root[data-theme^="github"] .card h3,
+:root[data-theme^="github"] .menu-sep {
+  box-shadow: none;
+}
+:root[data-theme^="github"] .inp:focus-within {
+  border-color: var(--sp-accent);
+  box-shadow: inset 0 0 0 1px var(--sp-accent);
+}
+
+/* Tables: GitHub header row */
+:root[data-theme^="github"] .table th {
+  background: var(--sp-chrome);
+  border-bottom: 1px solid var(--sp-line);
+  border-right: 0;
+  box-shadow: none;
+}
+:root[data-theme^="github"] .table tbody tr:hover td { background: var(--sp-chrome); }
+
+/* Meters: solid bar on a track, no stripes */
+:root[data-theme^="github"] .meter {
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--gh-track);
+  box-shadow: none;
+  overflow: hidden;
+}
+:root[data-theme^="github"] .meter span       { border-radius: 0; background: var(--gh-green); box-shadow: none; }
+:root[data-theme^="github"] .meter.warn span  { background: var(--sp-amber); }
+:root[data-theme^="github"] .meter.fail span  { background: var(--sp-red); }
+
+/* Badges: GitHub labels — pill, tinted, no lamp glow */
+:root[data-theme^="github"] .badge {
+  border-radius: 2em;
+  border-color: var(--gh-ok-line);
+  background: var(--gh-ok-bg);
+  box-shadow: none;
+}
+:root[data-theme^="github"] .badge.warn { color: var(--sp-amber-text); border-color: var(--gh-warn-line); background: var(--gh-warn-bg); }
+:root[data-theme^="github"] .badge.fail { color: var(--sp-red-text);   border-color: var(--gh-fail-line); background: var(--gh-fail-bg); }
+:root[data-theme^="github"] .lamp { box-shadow: none !important; background: currentColor !important; }
+
+/* Tabs: GitHub underline nav instead of folder tabs */
+:root[data-theme^="github"] .tabs {
+  border-bottom: 1px solid var(--sp-line);
+}
+:root[data-theme^="github"] .tab {
+  margin-bottom: -1px;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+:root[data-theme^="github"] .tab:hover { border-bottom-color: var(--sp-line); }
+:root[data-theme^="github"] .tab.on {
+  background: transparent;
+  border-bottom-color: var(--gh-tab);
+}
+:root[data-theme^="github"] .tab-panel {
+  border: 0;
+  border-radius: 0;
+  padding: 14px 0;
+  background: transparent;
+}
+
+/* Menus: grey hover, not the Platinum solid blue */
+:root[data-theme^="github"] .menu button:hover,
+:root[data-theme^="github"] .menu button:focus-visible {
+  color: var(--sp-text);
+  background: var(--gh-hover);
+}
+
+/* Keyboard keys */
+:root[data-theme^="github"] kbd {
+  background: var(--sp-chrome);
+  box-shadow: inset 0 -1px 0 var(--sp-line);
+}
+
+
+/* ----- 3. Settings menu: gear at the right end of the title bar (both themes) ----- */
+
+/* Markup, as the last item in the title bar:
+     <div class="settings">
+       <button class="icon-btn settings-btn" aria-haspopup="menu" aria-expanded="false"
+               aria-controls="settingsMenu" aria-label="Settings" title="Settings"> gear svg </button>
+       <div class="menu settings-menu" id="settingsMenu" role="menu" hidden>
+         <div class="menu-head">Theme</div>
+         <div data-theme-choice></div>          (filled by the theme script)
+         <div class="menu-sep"></div>
+         <div class="menu-head">Data</div>
+         <button role="menuitem">Back up…</button>  …
+       </div>
+     </div>                                                                  */
+/* Icon-only buttons in the title bar are the same size as the sidebar toggle */
+.titlebar .icon-btn,
+.titlebar .settings-btn,
+.titlebar .help-btn {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+}
+.titlebar .icon-btn svg { display: block; width: 16px; height: 16px; }
+/* Help: one question-mark icon button, just left of the gear, in every tool that has help */
+.help-btn[aria-expanded="true"],
+.help-btn.on {
+  color: var(--sp-accent-text);
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+:root[data-theme^="github"] .help-btn[aria-expanded="true"],
+:root[data-theme^="github"] .help-btn.on {
+  color: var(--sp-accent);
+  background: var(--gh-sel-bg);
+  border-color: var(--gh-sel-line);
+  box-shadow: none;
+}
+.settings { position: relative; flex: none; display: flex; align-items: center; }  /* flex, not block: a block wrapper sits the button on a text baseline, a pixel high */
+.settings-btn svg { width: 16px; height: 16px; display: block; }
+.settings-btn[aria-expanded="true"] {
+  background: var(--sp-pressed);
+  box-shadow: var(--sp-held);
+}
+.settings-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  min-width: 220px;
+}
+.settings-menu[hidden] { display: none; }
+.menu-head {
+  padding: 6px 10px 4px;
+  font-size: var(--sp-size-tiny);
+  font-weight: 600;
+  color: var(--sp-text-muted);
+}
+.menu .theme-choice { display: flex; margin: 2px 6px 6px; }
+/* Drawn in full here: the theme's ".menu button" rule (no border, flat,
+   left-aligned rows) would otherwise strip the switch's buttons */
+.menu .theme-choice button {
+  flex: 1;
+  width: auto;
+  text-align: center;
+  padding: 3px 8px;
+  min-height: 26px;
+  margin: 0 0 0 -1px;
+  font-size: var(--sp-size-small);
+  color: var(--sp-text);
+  background: var(--sp-face);
+  border: 1px solid var(--sp-line-ctrl);
+  border-radius: 0;
+  box-shadow: var(--sp-highlight);
+}
+.menu .theme-choice button:first-child { margin-left: 0; border-radius: var(--sp-r-ctrl) 0 0 var(--sp-r-ctrl); }
+.menu .theme-choice button:last-child  { border-radius: 0 var(--sp-r-ctrl) var(--sp-r-ctrl) 0; }
+/* menu rows hover blue in Platinum; the theme switch is a switch, not a row */
+.menu .theme-choice button:hover,
+.menu .theme-choice button:focus-visible { color: var(--sp-text); background: var(--sp-face-hover); }
+.menu .theme-choice button.on,
+.menu .theme-choice button.on:hover { color: var(--sp-accent-text); font-weight: 600; background: var(--sp-pressed); box-shadow: var(--sp-held); }
+:root[data-theme^="github"] .menu .theme-choice button:hover { background: var(--gh-hover); }
+:root[data-theme^="github"] .menu .theme-choice button.on,
+:root[data-theme^="github"] .menu .theme-choice button.on:hover { color: var(--sp-text); background: var(--gh-chip); }
+
+
+/* ----- GitHub dark: axle_position's own colours ----- */
+
+:root[data-theme="github-dark"] .fig {
+  --ax-acc-fill: rgba(68, 147, 248, 0.16);
+  --ax-hot: #f85149;
+  --ax-sf: #ab7df8;
+  --ax-sf-fill: rgba(171, 125, 248, 0.14);
+  --ax-beam: #3d444d;
+  --ax-beam-line: #9198a1;
+  --ax-rule: var(--sp-line);
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+  <header class="titlebar">
+
+    <div class="brand">Axle Position<span class="ver" id="appVer"></span></div>
+
+    <div class="spacer"></div>
+
+    <div class="settings" id="settings">
+      <button class="icon-btn settings-btn" id="settingsBtn" type="button" aria-haspopup="menu" aria-expanded="false"
+              aria-controls="settingsMenu" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+      <div class="menu settings-menu" id="settingsMenu" role="menu" hidden>
+        <div class="menu-head">Theme</div>
+        <div data-theme-choice></div>
+      </div>
+    </div>
+
+  </header>
+
+
+  <div class="body">
+    <main class="main" id="main">
+      <div class="cols">
+
+        <!-- ── Inputs ── -->
+        <div class="col" id="in">
+
+          <section class="card">
+            <h3>Span</h3>
+            <div class="card-body">
+              <div class="fields">
+                <div class="field">
+                  <label for="L">Span L</label>
+                  <div class="inp"><input id="L" type="number" step="0.1" min="0.1"><span class="unit">m</span></div>
+                </div>
+                <div class="field">
+                  <label for="w">UDL w</label>
+                  <div class="inp"><input id="w" type="number" step="0.1" min="0"><span class="unit">kN/m</span></div>
+                </div>
+                <div class="field">
+                  <label for="f">Axle load factor</label>
+                  <div class="inp"><input id="f" type="number" step="0.01" min="0"><span class="unit">×</span></div>
+                </div>
+                <div class="field">
+                  <label for="g">g</label>
+                  <div class="inp"><input id="g" type="number" step="0.01" min="0"><span class="unit">kN/t</span></div>
+                </div>
+              </div>
+              <p class="note">A moving axle train on a simply supported span. Axle loads (t) × g × factor give kN. The factor applies to the axles only; the UDL is used as entered.</p>
+            </div>
+          </section>
+
+          <section class="card">
+            <h3>Vehicle</h3>
+            <div class="card-body">
+              <div class="fields one">
+                <div class="field">
+                  <label for="crane">Preset</label>
+                  <div class="inp"><select id="crane"></select></div>
+                </div>
+              </div>
+              <p class="note" id="wb"></p>
+              <div class="well ax-add" id="axwrap">
+                <table class="table ax">
+                  <thead><tr><th>Axle</th><th class="num">Load, t</th><th class="num">Spacing to next, m</th><th></th></tr></thead>
+                  <tbody id="axb"></tbody>
+                </table>
+              </div>
+              <div class="row ax-add">
+                <button class="btn sm" id="add" type="button">Add axle</button>
+                <div class="inp"><input id="sall" type="number" step="0.01" min="0" value="1.65" aria-label="Spacing for all axles"><span class="unit">m</span></div>
+                <button class="btn sm" id="setall" type="button">Set all spacings</button>
+              </div>
+              <p class="note">Presets use the axle loads and centre-to-centre spacings from the Liebherr LTM spec table. Edit any value to make a custom vehicle. Axle 1 is the cab end.</p>
+            </div>
+          </section>
+
+        </div>
+
+        <!-- ── Diagram and results ── -->
+        <div class="col" id="out">
+
+          <section class="card">
+            <div class="card-body">
+              <div class="row">
+                <div class="seg" role="group" aria-label="Position shown">
+                  <button type="button" data-mode="m" aria-pressed="false">Worst moment</button>
+                  <button type="button" data-mode="v" aria-pressed="false">Worst shear</button>
+                  <button type="button" data-mode="man" aria-pressed="false">Manual</button>
+                </div>
+                <div class="manual" id="man">
+                  <input id="slide" type="range" step="0.01" aria-label="Train position">
+                  <div class="inp" id="mvehWrap" hidden><select id="mveh" aria-label="Vehicle"></select></div>
+                  <div class="inp"><select id="mdir" aria-label="Orientation"><option value="1">Axle 1 at A end</option><option value="-1">Axle 1 at B end</option></select></div>
+                </div>
+              </div>
+              <div class="well fig"><svg id="fig" role="img" aria-label="Beam with axle train, bending moment and shear force diagrams"></svg></div>
+            </div>
+          </section>
+
+          <div class="res" id="res"></div>
+
+          <section class="card" id="rank" hidden>
+            <h3>Vehicle comparison</h3>
+            <div class="card-body">
+              <div class="well"><table id="rtab" class="table data"></table></div>
+              <p class="note" id="rnote"></p>
+            </div>
+          </section>
+
+          <section class="card">
+            <h3>Envelope at tenth points<button class="btn sm" id="copy" type="button">Copy envelope CSV (101 points)</button></h3>
+            <div class="card-body">
+              <div class="well"><table id="env" class="table data"></table></div>
+              <div id="copyfb"></div>
+              <p class="note">Envelope = the maximum over every train position, both orientations and every vehicle compared; the dashed lines on the diagrams. Sagging moment is drawn below the beam; positive shear is drawn up.</p>
+            </div>
+          </section>
+
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+
+  <footer class="status">
+    <span id="statusLeft">Ready</span>
+    <span>Inputs saved in this browser</span>
+  </footer>
+
+</div>
+
+
+<script>
+'use strict';
+
+const APP_VERSION = 1;
+
+document.getElementById('appVer').textContent = 'v' + APP_VERSION;
+
+// ── Settings menu (gear at the right end of the title bar) ──
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const wrap = $('settings'), btn = $('settingsBtn'), menu = $('settingsMenu');
+
+  // Up/Down stops: the theme switch (one stop, on its current choice), then each item
+  const items = () => {
+    const theme = menu.querySelector('.theme-choice button.on') || menu.querySelector('.theme-choice button');
+    return (theme ? [theme] : []).concat([...menu.querySelectorAll('[role="menuitem"]')].filter((b) => !b.disabled));
+  };
+  function place() {             // keep it on screen in a narrow window
+    menu.style.right = '';
+    const r = menu.getBoundingClientRect();
+    if (r.left < 8) menu.style.right = (r.left - 8) + 'px';
+  }
+  function openMenu() {
+    menu.hidden = false; btn.setAttribute('aria-expanded', 'true'); place();
+    const first = items()[0]; if (first) first.focus();
+  }
+  function closeMenu(refocus) {
+    if (menu.hidden) return;
+    menu.hidden = true; btn.setAttribute('aria-expanded', 'false');
+    if (refocus) btn.focus();
+  }
+
+  btn.addEventListener('click', () => { menu.hidden ? openMenu() : closeMenu(true); });
+  // Choosing an item closes the menu (theme clicks are stopped by the theme script)
+  menu.addEventListener('click', (e) => { if (e.target.closest('[role="menuitem"]')) closeMenu(true); });
+  document.addEventListener('click', (e) => {
+    if (menu.hidden || wrap.contains(e.target)) return;
+    const a = document.activeElement;
+    closeMenu(!a || a === document.body || wrap.contains(a));
+  });
+  wrap.addEventListener('focusout', (e) => { if (e.relatedTarget && !wrap.contains(e.relatedTarget)) closeMenu(false); });
+  menu.addEventListener('keydown', (e) => {
+    const list = items(), a = document.activeElement;
+    const i = a && a.closest('.theme-choice') ? 0 : list.indexOf(a);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const next = list[(i + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length] || list[0];
+      if (next) next.focus();
+    } else if (e.key === 'Home' || e.key === 'End') {
+      e.preventDefault();
+      const next = e.key === 'Home' ? list[0] : list[list.length - 1];
+      if (next) next.focus();
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !menu.hidden) { e.preventDefault(); e.stopPropagation(); closeMenu(true); }
+  }, true);
+  addEventListener('resize', () => { if (!menu.hidden) place(); });
+})();
+</script>
+
+<script>
+{
+/* Liebherr LTM: axle loads (t), axle c/c spacings (m) from the spec table, overall length (m) */
+const LTM={'LTM 1040':[[13.75,15.9],[3.58],10.52],'LTM 1055':[[13.3,13.98,14.34],[1.65,2.95],11.36],
+'LTM 1060':[[14.37,15.81,15.97],[3.00,1.65],11.53],'LTM 1070':[[14,14,14,14],[1.65,2.05,1.65],12.52],
+'LTM 1090':[[16.07,16.18,16.49,16.36],[2.48,2.86,1.67],12.89],'LTM 1100':[[15,15,16,16,16],[2.50,1.65,2.33,1.65],13.63],
+'LTM 1300':[[15.06,15.14,16.31,16.29,16.45,16.29],[1.65,2.70,1.65,2.95,1.7],17.45],
+'LTM 1450':[[15,15,15,15,15,16,16,16],[1.65,1.65,2.8,1.65,1.65,2.45,1.65],19.95],
+'LTM 1500':[[18.46,18.49,18.26,17.57,14.35,14.50,15.14,15.39],[1.65,1.65,2.8,1.65,1.65,2.25,1.65],21.34],
+'LTM 1750':[[15.5,15.5,15.5,15.5,15.5,15.5,15.5,15.5,15.5],[1.61,1.59,2.15,1.6,1.65,3.37,3.4,1.6],21.96]};
+const CR={},LEN={};
+const SP={};for(const[k,[t,sp,len]]of Object.entries(LTM)){CR[k]=t;LEN[k]=len;SP[k]=sp}
+const presetAxles=(k,fb)=>CR[k].map((t,i)=>({t,s:SP[k]?(SP[k][i]??0):fb}));
+
+/*ENGINE*/
+const ON=(x,L)=>x>=-1e-9&&x<=L+1e-9;
+const place=(ax,s)=>ax.map(a=>({P:a.P,x:s+a.d,i:a.i}));
+function RA(p,L,w){let r=w*L/2;for(const a of p)if(ON(a.x,L))r+=a.P*(L-a.x)/L;return r}
+function onSum(p,L){let t=0;for(const a of p)if(ON(a.x,L))t+=a.P;return t}
+function Mx(p,L,w,x){let m=RA(p,L,w)*x-w*x*x/2;for(const a of p)if(ON(a.x,L)&&a.x<x)m-=a.P*(x-a.x);return m}
+function Vx(p,L,w,x){let v=RA(p,L,w)-w*x;for(const a of p)if(ON(a.x,L)&&a.x<x-1e-12)v-=a.P;return v}
+function makeTrains(loadsKN,spacings){
+  let d=0;const fw=loadsKN.map((P,i)=>{const o={P,d,i};d+=Math.max(0,+spacings[i]||0);return o});
+  const D=fw.length?fw[fw.length-1].d:0;
+  const rv=fw.map(a=>({P:a.P,d:D-a.d,i:a.i})).reverse();
+  return {D,list:[{dir:1,ax:fw},{dir:-1,ax:rv}]};
+}
+function bpts(ax,L){return [...new Set(ax.flatMap(a=>[-a.d,L-a.d]))].sort((a,b)=>a-b)}
+function analyse(loadsKN,spacings,L,w,n=100){
+  const {D,list}=makeTrains(loadsKN,spacings);
+  let bm={M:-Infinity},bv={V:-Infinity};
+  for(const t of list){
+    const bp=bpts(t.ax,L);
+    for(const s of bp){
+      const p=place(t.ax,s),ra=RA(p,L,w),rb=onSum(p,L)+w*L-ra;
+      if(ra>bv.V+1e-9)bv={V:ra,s,t,side:'A'};
+      if(rb>bv.V+1e-9)bv={V:rb,s,t,side:'B'};
+      for(const a of p)if(ON(a.x,L)){const M=Mx(p,L,w,a.x);if(M>bm.M+1e-9)bm={M,s,t,k:a.i,x:a.x}}
+    }
+    for(let j=0;j<bp.length-1;j++){
+      const a=bp[j],b=bp[j+1];if(b-a<1e-7)continue;
+      const h=(b-a)/2,m=a+h,e=Math.min(1e-6,h/10),pm=place(t.ax,m);
+      for(let k=0;k<t.ax.length;k++){
+        if(!ON(pm[k].x,L))continue;
+        const f=s=>{const p=place(t.ax,s);return Mx(p,L,w,p[k].x)};
+        const x0=a+e,x2=b-e,hh=(x2-x0)/2,y0=f(x0),y1=f(m),y2=f(x2);
+        const A2=(y0-2*y1+y2)/(2*hh*hh),B=(y2-y0)/(2*hh),c=[m];
+        if(A2<-1e-12){const tv=-B/(2*A2);if(Math.abs(tv)<=hh)c.push(m+tv)}
+        for(const s of c){const p=place(t.ax,s),M=Mx(p,L,w,p[k].x);if(M>bm.M+1e-9)bm={M,s,t,k:t.ax[k].i,x:p[k].x}}
+      }
+    }
+  }
+  const env=[];
+  for(let j=0;j<=n;j++){
+    const x=L*j/n;let M=-Infinity,Vp=-Infinity,Vn=Infinity;
+    for(const t of list){
+      const c=bpts(t.ax,L).concat(t.ax.flatMap(a=>[x-a.d-1e-6,x-a.d,x-a.d+1e-6]));
+      for(const s of c){const p=place(t.ax,s),m=Mx(p,L,w,x),v=Vx(p,L,w,x);if(m>M)M=m;if(v>Vp)Vp=v;if(v<Vn)Vn=v}
+    }
+    env.push({x,M,Vp,Vn});
+  }
+  return {D,list,bm,bv,env};
+}
+function local(p,L,w){
+  const ra=RA(p,L,w),rb=onSum(p,L)+w*L-ra;let M=-Infinity,k=-1,x=0,n=0;
+  for(const a of p)if(ON(a.x,L)){n++;const m=Mx(p,L,w,a.x);if(m>M){M=m;k=a.i;x=a.x}}
+  if(k<0)M=w*L*L/8;
+  return {ra,rb,M,k,x,n};
+}
+/*END*/
+
+const $=id=>document.getElementById(id);
+const setStatus=t=>{$('statusLeft').textContent=t};
+const KEY='axlepos.v2';
+const ALL={'ALL_LTM':'All LTM cranes — worst case'};
+let st={crane:'LTM 1100',L:20,w:0,f:1,g:9.81,sall:1.65,axles:presetAxles('LTM 1100',1.65),mode:'m',ms:0,mdir:1,mveh:0};
+try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&Array.isArray(j.axles)&&j.axles.length)st=Object.assign(st,j)}catch(e){}
+if(!CR[st.crane]&&!ALL[st.crane]&&st.crane!=='custom'){st.crane='LTM 1100';st.axles=presetAxles('LTM 1100',1.65)}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const fx=(v,d=1)=>Number.isFinite(v)?v.toFixed(d):'—';
+const orient=t=>t.dir===1?'axle 1 at A end':'axle 1 at B end';
+const isAll=()=>!!ALL[st.crane];
+let R=null;
+
+$('crane').innerHTML='<optgroup label="Worst case of several">'+Object.entries(ALL).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')+'</optgroup><optgroup label="Liebherr LTM — loads and spacings">'+Object.keys(LTM).map(k=>`<option value="${k}">${k}</option>`).join('')+'</optgroup><option value="custom">Custom</option>';
+for(const id of ['L','w','f','g'])$(id).value=st[id];
+$('sall').value=st.sall;
+
+function vehicles(){
+  const fb=st.sall>0?st.sall:1.65;
+  if(st.crane==='ALL_LTM')return Object.keys(LTM).map(k=>({name:k,axles:presetAxles(k,fb)}));
+  return [{name:st.crane==='custom'?'Custom':st.crane,axles:st.axles}];
+}
+function renderAxles(){
+  const n=st.axles.length,all=isAll();
+  $('axwrap').hidden=all;$('add').hidden=all;
+  $('axb').innerHTML=st.axles.map((a,i)=>`<tr><td>${i+1}</td><td><div class="inp"><input type="number" step="0.01" min="0" data-i="${i}" data-k="t" value="${a.t}" aria-label="Axle ${i+1} load"></div></td><td class="num">${i<n-1?`<div class="inp"><input type="number" step="0.01" min="0" data-i="${i}" data-k="s" value="${a.s}" aria-label="Spacing axle ${i+1} to ${i+2}"></div>`:'<span class="muted">—</span>'}</td><td><button class="row-btn" type="button" data-del="${i}" aria-label="Remove axle ${i+1}" title="Remove axle ${i+1}" ${n<2?'disabled':''}><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></td></tr>`).join('');
+  $('crane').value=st.crane;
+}
+function wbNote(){
+  if(isAll()){const n=vehicles().length;$('wb').innerHTML=`Comparing ${n} vehicles. The governing vehicle for bending and for shear is picked separately.`+' All use spec spacings.';return}
+  const wb=st.axles.slice(0,-1).reduce((s,a)=>s+(+a.s||0),0),tt=st.axles.reduce((s,a)=>s+(+a.t||0),0),len=LEN[st.crane];
+  $('wb').innerHTML=`${st.axles.length} axles · ${fx(tt,2)} t · wheelbase ${fx(wb,2)} m`+(len?` · overall length ${fx(len,2)} m`:'')+(SP[st.crane]?' · spec spacings':CR[st.crane]?' · <span class="flag">spacings assumed</span>':'')+(len&&wb>len?' <span class="flag">— wheelbase exceeds overall length</span>':'');
+}
+function update(){
+  save();wbNote();
+  const L=st.L,w=Math.max(0,st.w||0);
+  if(!(L>0)||!st.axles.length){R=null;$('res').innerHTML='<section class="card"><div class="card-body flag">Enter a span greater than zero.</div></section>';setStatus('No span');$('fig').innerHTML='';$('env').innerHTML='';$('rank').hidden=true;return}
+  const runs=vehicles().map(v=>Object.assign(analyse(v.axles.map(x=>(+x.t||0)*st.g*st.f),v.axles.map(x=>x.s),L,w),{name:v.name,axles:v.axles}));
+  let mi=0,vi=0;runs.forEach((r,i)=>{if(r.bm.M>runs[mi].bm.M+1e-9)mi=i;if(r.bv.V>runs[vi].bv.V+1e-9)vi=i});
+  const env=runs[0].env.map((e,j)=>({x:e.x,M:Math.max(...runs.map(r=>r.env[j].M)),Vp:Math.max(...runs.map(r=>r.env[j].Vp)),Vn:Math.min(...runs.map(r=>r.env[j].Vn))}));
+  if(!(st.mveh>=0&&st.mveh<runs.length))st.mveh=mi;
+  R={runs,mi,vi,env};
+  $('mveh').innerHTML=runs.map((r,i)=>`<option value="${i}">${r.name}</option>`).join('');
+  const tt=st.axles.reduce((s,a)=>s+(+a.t||0),0);
+  setStatus((isAll()?`${runs.length} vehicles compared`:`${runs[0].name} · ${st.axles.length} axle${st.axles.length===1?'':'s'} · ${fx(tt,2)} t`)+` · span ${fx(L,2)} m`);
+  refresh();renderEnv();renderRank();
+}
+function cur(){return st.mode==='v'?R.runs[R.vi]:st.mode==='man'?R.runs[Math.min(st.mveh,R.runs.length-1)]:R.runs[R.mi]}
+function view(){
+  const r=cur();
+  if(st.mode==='v')return {r,t:r.bv.t,s:r.bv.s};
+  if(st.mode==='man')return {r,t:r.list[st.mdir===1?0:1],s:st.ms};
+  return {r,t:r.bm.t,s:r.bm.s};
+}
+function refresh(){
+  if(!R)return;
+  document.querySelectorAll('[data-mode]').forEach(b=>{b.classList.toggle('on',b.dataset.mode===st.mode);b.setAttribute('aria-pressed',b.dataset.mode===st.mode?'true':'false')});
+  const multi=R.runs.length>1;
+  $('man').classList.toggle('show',st.mode==='man');$('mvehWrap').hidden=!multi;$('mveh').value=String(st.mveh);
+  const v=view(),sl=$('slide');sl.min=(-v.r.D).toFixed(2);sl.max=st.L.toFixed(2);sl.value=st.ms;$('mdir').value=String(st.mdir);
+  const p=place(v.t.ax,v.s),lc=local(p,st.L,st.w||0),RM=R.runs[R.mi],RV=R.runs[R.vi],bm=RM.bm,bv=RV.bv,L=st.L;
+  const tot=v.r.axles.reduce((s,a)=>s+(+a.t||0),0)*st.g*st.f;
+  const nOn=(t,s)=>place(t.ax,s).filter(a=>ON(a.x,L)).length;
+  const nm=r=>multi?`<strong>${r.name}</strong> governs · `:'';
+  const posTxt=(multi?`<strong>${v.r.name}</strong> · `:'')+(st.mode==='man'?`Left-most axle at x = ${fx(v.s,2)} m · ${orient(v.t)}`:`Train position for ${st.mode==='v'?'worst shear':'worst moment'} · ${orient(v.t)}`);
+  $('res').innerHTML=`
+  <section class="card"><h3>Max bending moment</h3><div class="card-body"><div class="big">${fx(bm.M,0)}<small>kNm</small></div>
+   <p>${nm(RM)}Under axle ${bm.k+1} at x = ${fx(bm.x,3)} m from A (${fx(bm.x/L,3)}L) · ${orient(bm.t)} · ${nOn(bm.t,bm.s)} axles on span</p></div></section>
+  <section class="card"><h3>Max shear (support reaction)</h3><div class="card-body"><div class="big">${fx(bv.V,0)}<small>kN</small></div>
+   <p>${nm(RV)}At support ${bv.side}, lead axle at the bearing · ${orient(bv.t)} · ${nOn(bv.t,bv.s)} axles on span</p></div></section>
+  <section class="card"><h3>Position shown</h3><div class="card-body"><div class="big">${fx(lc.M,0)}<small>kNm</small></div>
+   <p>${posTxt}<br>R<sub>A</sub> ${fx(lc.ra,1)} kN · R<sub>B</sub> ${fx(lc.rb,1)} kN · ${lc.n} on span<br>Train ${fx(tot,1)} kN incl. ×${fx(st.f,2)}${st.w>0?` · UDL ${fx(st.w,2)} kN/m`:''}</p></div></section>`;
+  draw();
+}
+function renderEnv(){
+  const rows=R.env.filter((e,j)=>j%10===0);
+  $('env').innerHTML='<thead><tr><th class="num">x, m</th><th class="num">x/L</th><th class="num">M max, kNm</th><th class="num">V+ max, kN</th><th class="num">V− max, kN</th></tr></thead><tbody>'+
+    rows.map(e=>`<tr><td class="num">${fx(e.x,2)}</td><td class="num">${fx(e.x/st.L,1)}</td><td class="num">${fx(e.M,1)}</td><td class="num">${fx(e.Vp,1)}</td><td class="num">${fx(e.Vn,1)}</td></tr>`).join('')+'</tbody>';
+}
+function renderRank(){
+  const multi=R.runs.length>1;$('rank').hidden=!multi;if(!multi)return;
+  const Mg=R.runs[R.mi].bm.M,Vg=R.runs[R.vi].bv.V;
+  const order=R.runs.map((r,i)=>i).sort((a,b)=>R.runs[b].bm.M-R.runs[a].bm.M);
+  $('rtab').innerHTML='<thead><tr><th>Vehicle</th><th class="num">Axles</th><th class="num">Wheelbase, m</th><th class="num">Weight, t</th><th class="num">M max, kNm</th><th class="num">% M</th><th class="num">V max, kN</th><th class="num">% V</th><th></th></tr></thead><tbody>'+
+    order.map(i=>{const r=R.runs[i],wb=r.axles.slice(0,-1).reduce((s,a)=>s+(+a.s||0),0),wt=r.axles.reduce((s,a)=>s+(+a.t||0),0);
+      return `<tr class="${i===R.mi||i===R.vi?'gov':''}"><td class="name">${r.name}${SP[r.name]?'':' <span class="flag">*</span>'}</td><td class="num">${r.axles.length}</td><td class="num">${fx(wb,2)}</td><td class="num">${fx(wt,2)}</td><td class="num">${i===R.mi?'<b>':''}${fx(r.bm.M,0)}${i===R.mi?'</b>':''}</td><td class="num">${fx(100*r.bm.M/Mg,0)}</td><td class="num">${i===R.vi?'<b>':''}${fx(r.bv.V,0)}${i===R.vi?'</b>':''}</td><td class="num">${fx(100*r.bv.V/Vg,0)}</td><td class="num"><button class="btn sm" type="button" data-veh="${i}">View</button></td></tr>`}).join('')+'</tbody>';
+  $('rnote').innerHTML=R.runs.some(r=>!SP[r.name])?'<span class="flag">*</span> spacings assumed at the value in the vehicle panel. Bold on a shaded row = governing.':'Bold on a shaded row = governing. View opens that vehicle at its worst-moment position in Manual.';
+}
+
+const svg=$('fig');
+function draw(){
+  if(!R)return;
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+  const narrow=W<520,L=st.L,w=st.w||0,v=view(),p=place(v.t.ax,v.s),lc=local(p,L,w);
+  const D=v.r.D,pad=Math.min(D,0.35*L)+0.6,x0=-pad,x1=L+pad,ml=narrow?34:56,mr=narrow?14:30;
+  const sc=(W-ml-mr)/(x1-x0),X=x=>ml+(x-x0)*sc,ff=n=>n.toFixed(1);
+  const h1=Math.min(H*0.42,205),h2=h1+(H-h1)/2,beamY=h1-58;
+  const hlk=st.mode==='v'?(()=>{const on=p.filter(a=>ON(a.x,L));if(!on.length)return -1;const tgt=v.r.bv.side==='A'?0:L;return on.reduce((b,a)=>Math.abs(a.x-tgt)<Math.abs(b.x-tgt)?a:b).i})():lc.k;
+  let o=`<defs><clipPath id="cp"><rect x="0" y="0" width="${W}" height="${H}"/></clipPath></defs><g clip-path="url(#cp)">`;
+  // panel rules
+  o+=`<line x1="0" x2="${W}" y1="${ff(h1)}" y2="${ff(h1)}" stroke="var(--ax-rule)"/><line x1="0" x2="${W}" y1="${ff(h2)}" y2="${ff(h2)}" stroke="var(--ax-rule)"/>`;
+  // scaled axle load arrows
+  const minSp=p.length>1?Math.min(...v.r.axles.slice(0,-1).map(a=>+a.s||0)):9;
+  const Pm=Math.max(...R.runs.flatMap(r=>r.list[0].ax.map(a=>a.P)),1e-9),aMax=Math.max(40,Math.min(90,beamY-60)),fs=sc*minSp<30?9.5:11,lblY=beamY-aMax-8;
+  for(const a of p){
+    const hot=a.i===hlk,col=hot?'var(--ax-hot)':'var(--ax-acc)',xx=ff(X(a.x)),top=beamY-1-aMax*a.P/Pm;
+    o+=`<line x1="${xx}" x2="${xx}" y1="${ff(top)}" y2="${ff(beamY-9)}" stroke="${col}" stroke-width="${hot?2.6:1.8}"/><path d="M${xx} ${ff(beamY-1)}l-5 -9h10z" fill="${col}"/>`;
+    o+=`<text x="${xx}" y="${ff(top-5)}" text-anchor="middle" font-size="${fs}" fill="${hot?'var(--ax-hot)':'var(--ax-ink)'}">${fx(+v.r.axles[a.i].t||0,narrow?0:1)}</text>`;
+  }
+  o+=`<text x="${ml-6}" y="${ff(lblY+3)}" text-anchor="end" font-size="10" fill="var(--ax-dim)">${narrow?'t':'axle t'}</text>`;
+  // dimension to governing axle
+  const xk=st.mode==='v'?null:lc.x;
+  if(xk!=null&&lc.k>=0){
+    const dy=lblY-17;
+    o+=`<line x1="${ff(X(0))}" x2="${ff(X(xk))}" y1="${ff(dy)}" y2="${ff(dy)}" stroke="var(--ax-hot)"/><line x1="${ff(X(0))}" x2="${ff(X(0))}" y1="${ff(dy-5)}" y2="${ff(beamY)}" stroke="var(--ax-hot)" stroke-dasharray="2 3" opacity=".6"/>`;
+    o+=`<text x="${ff((X(0)+X(xk))/2)}" y="${ff(dy-5)}" text-anchor="middle" font-size="11" fill="var(--ax-hot)">${fx(xk,2)} m</text>`;
+    o+=`<line x1="${ff(X(xk))}" x2="${ff(X(xk))}" y1="${ff(dy-5)}" y2="${ff(dy+5)}" stroke="var(--ax-hot)"/><line x1="${ff(X(xk))}" x2="${ff(X(xk))}" y1="${ff(beamY+9)}" y2="${ff(H-6)}" stroke="var(--ax-hot)" stroke-dasharray="3 4" opacity=".55"/>`;
+  }
+  // beam + supports
+  o+=`<rect x="${ff(X(0))}" y="${ff(beamY)}" width="${ff(L*sc)}" height="8" fill="var(--ax-beam)" stroke="var(--ax-beam-line)"/>`;
+  if(w>0)o+=`<rect x="${ff(X(0))}" y="${ff(beamY)}" width="${ff(L*sc)}" height="3" fill="var(--ax-sf)" opacity=".7"/>`;
+  const sy=beamY+8;
+  o+=`<path d="M${ff(X(0))} ${ff(sy)}l-9 15h18z" fill="none" stroke="var(--ax-ink)"/><path d="M${ff(X(L))} ${ff(sy)}l-9 13h18z" fill="none" stroke="var(--ax-ink)"/><circle cx="${ff(X(L)-5)}" cy="${ff(sy+17)}" r="3" fill="none" stroke="var(--ax-ink)"/><circle cx="${ff(X(L)+5)}" cy="${ff(sy+17)}" r="3" fill="none" stroke="var(--ax-ink)"/>`;
+  const gov=st.mode==='v'?v.r.bv.side:'';
+  o+=`<text x="${ff(X(0))}" y="${ff(sy+36)}" text-anchor="middle" font-size="12" fill="${gov==='A'?'var(--ax-hot)':'var(--ax-ink)'}">A ${fx(lc.ra,0)}${narrow?'':' kN'}</text>`;
+  o+=`<text x="${ff(X(L))}" y="${ff(sy+36)}" text-anchor="middle" font-size="12" fill="${gov==='B'?'var(--ax-hot)':'var(--ax-ink)'}">B ${fx(lc.rb,0)}${narrow?'':' kN'}</text>`;
+  if(!narrow)o+=`<text x="${ff(X(L/2))}" y="${ff(sy+36)}" text-anchor="middle" font-size="11" fill="var(--ax-dim)">L = ${fx(L,2)} m${w>0?` · w ${fx(w,1)} kN/m`:''}</text>`;
+  // sample points
+  const S=[];for(let k=0;k<=200;k++)S.push(L*k/200);
+  const on=p.filter(a=>ON(a.x,L)).map(a=>Math.min(L,Math.max(0,a.x)));
+  // BMD
+  const bt=h1+8,y0=bt+18,dep=h2-16-y0,Ms=Math.max(...R.env.map(e=>e.M),1e-9);
+  const SM=[...S,...on].sort((a,b)=>a-b),MY=m=>y0+m/Ms*dep;
+  o+=`<text x="6" y="${ff(bt+10)}" font-size="11" fill="var(--ax-dim)">BM kNm</text>`;
+  o+=`<path d="M${ff(X(0))} ${ff(y0)}`+SM.map(x=>`L${ff(X(x))} ${ff(MY(Mx(p,L,w,x)))}`).join('')+`L${ff(X(L))} ${ff(y0)}Z" fill="var(--ax-acc-fill)" stroke="var(--ax-acc)" stroke-width="1.6"/>`;
+  o+=`<polyline points="${R.env.map(e=>`${ff(X(e.x))},${ff(MY(e.M))}`).join(' ')}" fill="none" stroke="var(--ax-dim)" stroke-dasharray="4 4"/>`;
+  o+=`<line x1="${ff(X(0))}" x2="${ff(X(L))}" y1="${ff(y0)}" y2="${ff(y0)}" stroke="var(--ax-ink)" opacity=".5"/>`;
+  if(lc.k>=0){const lx=Math.min(Math.max(X(lc.x),ml+30),W-mr-30);o+=`<text x="${ff(lx)}" y="${ff(MY(lc.M)+15)}" text-anchor="middle" font-size="12" fill="var(--ax-acc)">${fx(lc.M,0)}</text>`}
+  // SFD
+  const st2=h2+6,mid=(st2+H-6)/2+4,half=(H-6-st2)/2-10,Vs=Math.max(...R.env.map(e=>Math.max(e.Vp,-e.Vn)),1e-9),VY=v=>mid-v/Vs*half;
+  const SV=[...S,...on.flatMap(x=>[x-1e-7,x+1e-7])].filter(x=>x>=0&&x<=L).sort((a,b)=>a-b);
+  const vv=SV.map(x=>Vx(p,L,w,x));
+  o+=`<text x="6" y="${ff(st2+10)}" font-size="11" fill="var(--ax-dim)">SF kN</text>`;
+  o+=`<path d="M${ff(X(0))} ${ff(mid)}`+SV.map((x,i)=>`L${ff(X(x))} ${ff(VY(vv[i]))}`).join('')+`L${ff(X(L))} ${ff(mid)}Z" fill="var(--ax-sf-fill)" stroke="var(--ax-sf)" stroke-width="1.5"/>`;
+  o+=`<polyline points="${R.env.map(e=>`${ff(X(e.x))},${ff(VY(e.Vp))}`).join(' ')}" fill="none" stroke="var(--ax-dim)" stroke-dasharray="4 4"/><polyline points="${R.env.map(e=>`${ff(X(e.x))},${ff(VY(e.Vn))}`).join(' ')}" fill="none" stroke="var(--ax-dim)" stroke-dasharray="4 4"/>`;
+  o+=`<line x1="${ff(X(0))}" x2="${ff(X(L))}" y1="${ff(mid)}" y2="${ff(mid)}" stroke="var(--ax-ink)" opacity=".5"/>`;
+  let iv=0;vv.forEach((q,i)=>{if(Math.abs(q)>Math.abs(vv[iv]))iv=i});
+  if(vv.length){const q=vv[iv],lx=Math.min(Math.max(X(SV[iv])+(SV[iv]<L/2?24:-24),ml+24),W-mr-24);o+=`<text x="${ff(lx)}" y="${ff(VY(q)+(q>0?-4:14))}" text-anchor="middle" font-size="12" fill="var(--ax-sf)">${fx(q,0)}</text>`}
+  svg.innerHTML=o+'</g>';
+}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+
+for(const id of ['L','w','f','g'])$(id).addEventListener('input',e=>{st[id]=parseFloat(e.target.value);update()});
+$('crane').addEventListener('change',e=>{st.crane=e.target.value;if(CR[st.crane])st.axles=presetAxles(st.crane,st.sall>0?st.sall:1.65);st.mveh=-1;renderAxles();update()});
+$('axb').addEventListener('input',e=>{const i=+e.target.dataset.i,k=e.target.dataset.k;if(!k)return;st.axles[i][k]=parseFloat(e.target.value)||0;if((k==='t'||SP[st.crane])&&st.crane!=='custom'){st.crane='custom';$('crane').value='custom'}update()});
+$('axb').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b||st.axles.length<2)return;st.axles.splice(+b.dataset.del,1);st.crane='custom';renderAxles();update()});
+$('add').addEventListener('click',()=>{const l=st.axles[st.axles.length-1]||{t:10,s:1.65};st.axles.push({t:l.t,s:l.s});st.crane='custom';renderAxles();update()});
+$('sall').addEventListener('input',e=>{st.sall=parseFloat(e.target.value);save()});
+$('setall').addEventListener('click',()=>{const s=parseFloat($('sall').value);if(!(s>=0))return;st.sall=s;if(isAll()){update();return}st.axles.forEach(a=>a.s=s);if(SP[st.crane])st.crane='custom';renderAxles();update()});
+const toMan=i=>{const r=R.runs[i];st.mveh=i;st.ms=+r.bm.s.toFixed(2);st.mdir=r.bm.t.dir;st.mode='man';save();refresh()};
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{
+  const m=b.dataset.mode;if(m==='man'&&st.mode!=='man'&&R){const i=st.mode==='v'?R.vi:R.mi,src=st.mode==='v'?R.runs[i].bv:R.runs[i].bm;st.mveh=i;st.ms=+src.s.toFixed(2);st.mdir=src.t.dir}
+  st.mode=m;save();refresh()}));
+$('mveh').addEventListener('change',e=>toMan(+e.target.value));
+$('rtab').addEventListener('click',e=>{const b=e.target.closest('[data-veh]');if(b&&R){toMan(+b.dataset.veh);$('fig').scrollIntoView({behavior:'smooth',block:'center'})}});
+$('slide').addEventListener('input',e=>{st.ms=parseFloat(e.target.value);save();refresh()});
+$('mdir').addEventListener('change',e=>{st.mdir=+e.target.value;save();refresh()});
+$('copy').addEventListener('click',()=>{
+  if(!R)return;
+  const csv='x_m,M_max_kNm,V_pos_max_kN,V_neg_max_kN\n'+R.env.map(e=>[e.x.toFixed(3),e.M.toFixed(2),e.Vp.toFixed(2),e.Vn.toFixed(2)].join(',')).join('\n');
+  const fb=()=>{$('copyfb').innerHTML='<div class="inp"><textarea readonly aria-label="Envelope CSV"></textarea></div>';$('copyfb').querySelector('textarea').value=csv};
+  try{navigator.clipboard.writeText(csv).then(()=>{$('copy').textContent='Copied';setTimeout(()=>$('copy').textContent='Copy envelope CSV (101 points)',1500)},fb)}catch(e){fb()}
+});
+renderAxles();update();
+}
+</script>
+
+<script>
+/* Work Tools update check — v1
+   Every 12 hours or so the tool asks GitHub (the public repo's main branch) for its own file,
+   reads the version in it, and if that is newer puts an "Update" link beside the version in the
+   header. It only reads; the tool never replaces itself. Nothing from the tool is sent.
+   Off with  localStorage.setItem('worktools_update_off', '1')  in the browser console. */
+(function () {
+  var REPO = 'themagicspanner/apps', BRANCH = 'main', EVERY = 12 * 3600e3;
+  var file = decodeURIComponent(location.pathname.split('/').pop() || '');
+  if (!/^[\w.\-]+\.html$/.test(file) || !/^(https?|file):$/.test(location.protocol)) return;
+  var ls = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  if (ls.get('worktools_update_off') === '1') return;
+  var KEY = 'worktools_update_' + file;
+  function parts(s) {
+    var m = /^\s*v?(\d+(?:\.\d+)*)\s*$/.exec(s || '');
+    return m ? m[1].split('.').map(Number) : null;
+  }
+  function newer(a, b) {
+    for (var i = 0; i < Math.max(a.length, b.length); i++) {
+      var x = a[i] || 0, y = b[i] || 0;
+      if (x !== y) return x > y;
+    }
+    return false;
+  }
+  function remoteVersion(text) {
+    var m = /\bAPP_VERSION\s*=\s*(\d+)/.exec(text);
+    if (m) return m[1];
+    var all = text.match(/<span class="ver"[^>]*>v?\d[\d.]*<\/span>/g);  // the last one: earlier ones sit in comments
+    return all ? /(\d[\d.]*)<\/span>$/.exec(all[all.length - 1])[1] : null;
+  }
+  function show(v, tries) {
+    var el = document.querySelector('.brand .ver'), mine = el && parts(el.textContent);
+    if (!mine) { if ((tries || 0) < 5) setTimeout(function () { show(v, (tries || 0) + 1); }, 800); return; }
+    if (!parts(v) || !newer(parts(v), mine) || document.querySelector('.wtu-update')) return;
+    if (!document.getElementById('wtuStyle')) {
+      var st = document.createElement('style');
+      st.id = 'wtuStyle';
+      st.textContent =
+        '.wtu-update{margin-left:8px;padding:2px 7px;border:1px solid var(--sp-accent,#0969da);border-radius:999px;' +
+        'font:600 11px/1.3 var(--sp-font,system-ui,sans-serif);color:var(--sp-accent-text,var(--sp-accent,#0969da));' +
+        'text-decoration:none;white-space:nowrap}.wtu-update:hover,.wtu-update:focus-visible{background:color-mix(in srgb,var(--sp-accent,#0969da) 12%,transparent)}' +
+        '@media print{.wtu-update{display:none}}';
+      document.head.appendChild(st);
+    }
+    var a = document.createElement('a');
+    a.className = 'wtu-update';
+    a.href = 'https://github.com/' + REPO + '/blob/' + BRANCH + '/' + encodeURIComponent(file);
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.textContent = 'Update v' + v;
+    a.title = 'Version ' + v + ' is on GitHub (this is ' + el.textContent.trim() + '). Opens the file; use Download raw file there, then replace your copy. Your saved data stays in the browser.';
+    el.after(a);
+  }
+  function check() {
+    var saved = null;
+    try { saved = JSON.parse(ls.get(KEY)); } catch (e) {}
+    if (saved && saved.v) show(saved.v);
+    if (saved && Date.now() - saved.t < EVERY) return;
+    if (!window.fetch) return;
+    fetch('https://raw.githubusercontent.com/' + REPO + '/' + BRANCH + '/' + encodeURIComponent(file), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.text() : Promise.reject(); })
+      .then(function (t) {
+        var v = remoteVersion(t);
+        if (!v) return;
+        ls.set(KEY, JSON.stringify({ t: Date.now(), v: v }));
+        show(v);
+      })
+      .catch(function () {});
+  }
+  if (document.readyState === 'complete') setTimeout(check, 1500);
+  else window.addEventListener('load', function () { setTimeout(check, 1500); });
+})();
+</script>
+</body>
+</html>
