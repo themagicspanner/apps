@@ -1645,7 +1645,7 @@ html, body { height: 100%; }
             <li>The factors are fractions of the static load P and add up to 1. The dynamic increment (1 + φ) goes on the resulting vertical loads, but not on the horizontal load F<sub>c</sub> (Clause 4.3.5). Any dispersal factor f from Clause 4.3.3 is applied separately.</li>
             <li><b>Nosing</b> (Clause 4.3.4, Equations 4.13 and 4.14): N = (P<sub>max</sub> / 3 + 10) x, where x = (v − 20) / 40 but not less than 0.5 nor more than 1.0. It acts at rail level with no dynamic increment, so its vertical effect on a support h below the rails is 2 N h / s where P is an EUDL and N h / s where P is an end shear (Appendix F step 11a). On the rails themselves (h = 0) it has no vertical effect.</li>
             <li><b>Which governs</b>: step 11b says to take step 11a if it is greater, and nosing need not act with centrifugal load on the same track (Clause 4.3.7). The second results card compares the two with the dynamic increment in: step 11a is P (1 + φ) / 2 + nosing, step 11b is (P / 2 + V<sub>n</sub> − reduction)(1 + φ). The dispersal factor f multiplies both alike, so it does not change which governs.</li>
-            <li><b>Export to Calc pad</b> saves the calculation with the current inputs as a Calc pad sheet, <i>Rail factors.calc.html</i>, with the section drawing in it. In Calc pad use Open, or drop the file on the window, and it becomes a new calc in the current project that can be edited, checked and printed there. Opened in a browser instead, the file is a plain sheet of the same working. The drawing is labelled with symbols, so it stays right if values are changed in Calc pad, but its proportions are those of the export.</li>
+            <li><b>Export to Calc pad</b> saves the calculation with the current inputs as a Calc pad sheet, <i>Rail factors.calc.html</i>, with the section drawing in it. In Calc pad use Open, or drop the file on the window, and it becomes a new calc in the current project that can be edited, checked and printed there. The sheet in the file is drawn by Calc pad itself, so it looks the same in a browser as it does in Calc pad. That needs <i>calc_pad.html</i> (v59 or later) in the same folder as this tool; without it the file holds a plain sheet of the same working, and still opens in Calc pad. The drawing is labelled with symbols, so it stays right if values are changed in Calc pad, but its proportions are those of the export.</li>
             <li>The standard does not give a train-at-rest case. The table shows it by statics for information: with cant and no centrifugal load, the low rail carries more than half.</li>
           </ul>
         </div>
@@ -1786,7 +1786,7 @@ html, body { height: 100%; }
 <script>
 'use strict';
 
-const APP_VERSION = 4;
+const APP_VERSION = 5;
 const STORE = 'rail_factors';
 
 const $ = (id) => document.getElementById(id);
@@ -2124,12 +2124,15 @@ function calcPadSource(inp, imgId) {
 /* The file Calc pad opens: an HTML sheet with the source in a calcpad-source block and the
    picture as an <img data-img>, which is how Calc pad's own saved sheets carry theirs. Opened
    in a browser it is a plain sheet of the same working. */
-function calcPadSheet(inp) {
+function calcPadParts(inp) {
   const rnd = crypto.getRandomValues(new Uint32Array(2));
   const imgId = 'img-' + ((rnd[0] % 60466176) + 60466176).toString(36).slice(-5) + (rnd[1] % 36).toString(36);
   const fig = figure(inp, railFactors(inp), true);
-  const data = 'data:image/svg+xml;base64,' + btoa(fig.svg);
-  const src = JSON.stringify(calcPadSource(inp, imgId)).replace(/</g, '\\u003c');
+  return { text: calcPadSource(inp, imgId), image: { id: imgId, data: 'data:image/svg+xml;base64,' + btoa(fig.svg), w: fig.w, h: fig.h } };
+}
+function calcPadSheet(inp, parts) {
+  const imgId = parts.image.id, data = parts.image.data, fig = parts.image;
+  const src = JSON.stringify(parts.text).replace(/</g, '\\u003c');
   const d = new Date(), p2 = (x) => String(x).padStart(2, '0');
   const date = p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + d.getFullYear();
   const u = (k) => ({ v: 'mph', r: 'm', c: 'mm', P: 'kN', h: 'mm', s: 'mm', Pmax: 'kN', phi: '' }[k]);
@@ -2177,17 +2180,49 @@ figure{margin:12px 0;text-align:center}figure img{width:120mm;max-width:100%;hei
 </html>
 `;
 }
-$('exportBtn').addEventListener('click', () => {
+/* Calc pad draws the sheet itself where it can, so the file looks the same in a browser as it
+   does in Calc pad: calc_pad.html (v59 or later, in the same folder) is loaded in a hidden frame
+   and asked for the sheet. See startRender() in Calc pad. Resolves to the sheet's HTML, or null. */
+function askCalcPad(parts) {
+  return new Promise((done) => {
+    const fr = document.createElement('iframe'), id = String(Date.now()) + Math.random();
+    let timer = setTimeout(() => finish(null), 6000);
+    function finish(html) { clearTimeout(timer); removeEventListener('message', onMsg); fr.remove(); done(html); }
+    function onMsg(e) {
+      const m = e.data;
+      if (e.source !== fr.contentWindow || !m) return;
+      if (m.type === 'calcpad-render-ready') {
+        clearTimeout(timer); timer = setTimeout(() => finish(null), 15000);
+        fr.contentWindow.postMessage({ type: 'calcpad-render', id, text: parts.text, images: [parts.image] }, '*');
+      } else if (m.type === 'calcpad-rendered' && m.id === id) finish(typeof m.html === 'string' ? m.html : null);
+    }
+    addEventListener('message', onMsg);
+    fr.setAttribute('aria-hidden', 'true'); fr.tabIndex = -1;
+    fr.style.cssText = 'position:fixed;left:-20000px;top:0;width:1200px;height:900px;border:0;visibility:hidden';
+    fr.onerror = () => finish(null);
+    fr.src = 'calc_pad.html?render=1';
+    document.body.appendChild(fr);
+  });
+}
+let exporting = false;
+$('exportBtn').addEventListener('click', async () => {
+  if (exporting) return;
   const inp = { mode: state.mode, kind: state.kind };
   for (const k of FIELDS) inp[k] = num(state[k]);
   const bad = check(inp);
   if (bad) { setStatus(bad + ', then export'); return; }
+  exporting = true; $('exportBtn').disabled = true; setStatus('Calc pad is drawing the sheet…');
+  const parts = calcPadParts(inp), plain = calcPadSheet(inp, parts);   // the plain sheet uses what is on screen now
+  let html = null;
+  try { html = await askCalcPad(parts); } catch {}
+  exporting = false; $('exportBtn').disabled = false;
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([calcPadSheet(inp)], { type: 'text/html' }));
+  a.href = URL.createObjectURL(new Blob([html || plain], { type: 'text/html' }));
   a.download = 'Rail factors.calc.html';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  setStatus('Saved Rail factors.calc.html. In Calc pad use Open, or drop the file on the window');
+  setStatus(html ? 'Saved Rail factors.calc.html, drawn by Calc pad. In Calc pad use Open, or drop the file on the window'
+                 : 'Saved Rail factors.calc.html as a plain sheet: calc_pad.html (v59 or later) was not found beside this tool');
 });
 $('printBtn').addEventListener('click', () => window.print());
 $('helpBtn').addEventListener('click', () => {

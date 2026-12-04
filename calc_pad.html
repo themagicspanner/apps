@@ -5299,6 +5299,10 @@ body.canvas-mode .cv-pane {
 // A copy of this page's own markup, taken before anything changes it, so a live sheet (this
 // app with one calc built in and only its inputs editable) can be written out later.
 const APP_HTML = '<!doctype html>\n' + document.documentElement.outerHTML;
+// True when another Work Tools page has loaded this one in a hidden frame (calc_pad.html?render=1)
+// to draw a calc sheet for it: see startRender(). It runs as a live sheet, so nothing is stored.
+const RENDER = window.parent !== window && /[?&]render=1(&|$)/.test(location.search);
+if (RENDER) document.body.classList.add('live');
 // True when this page is a live sheet: the calc is built in and there is no editor or storage.
 const LIVE = document.body.classList.contains('live');
 let liveIssued = ''; // the source as issued, to show what has been changed and to reset to
@@ -10249,7 +10253,7 @@ function update() {
   fitHL();
   syncCursor(true);
   refreshOutline();
-  if (LIVE) {
+  if (LIVE && !RENDER) {
     const changed = ta.value !== liveIssued;
     $('#liveChanged').hidden = !changed;
     $('#btnLiveReset').disabled = !changed;
@@ -10801,7 +10805,9 @@ function exportHTML() {
     const pic = images.get(im.dataset.img);
     if (pic && pic.data) im.src = pic.data;
   });
-  const css = document.querySelector('style').textContent;
+  // The app's own stylesheet is the one with no id. The shared blocks (projects, canvas, update
+  // check) add theirs with an id, and the canvas's comes first in the page.
+  const css = document.querySelector('style:not([id])').textContent;
   const title = esc(doc?.meta.title || fileBase());
   const src = JSON.stringify(text).replace(/</g, '\\u003c');
   return `<!doctype html>
@@ -10904,6 +10910,33 @@ function startLive() {
     if (ta.value !== liveIssued) e.preventDefault();
   });
   loadText(src);
+}
+
+/* ---- Drawing a sheet for another tool ----
+   A Work Tools page that exports to Calc pad loads calc_pad.html?render=1 in a hidden frame and
+   posts { type: 'calcpad-render', id, text, images } once this page has posted
+   { type: 'calcpad-render-ready', version }. The answer is { type: 'calcpad-rendered', id, html },
+   where html is the calc sheet exactly as Save writes it, or { …, error }. `images` are picture
+   records { id, data, w, h } for the image lines in the text. Nothing here reads or writes the
+   user's calcs: the page runs as a live sheet. */
+function startRender() {
+  main.dataset.pane = 'view';
+  window.addEventListener('message', async e => {
+    const m = e.data;
+    if (!m || m.type !== 'calcpad-render' || typeof m.text !== 'string' || e.source !== window.parent) return;
+    const answer = { type: 'calcpad-rendered', id: m.id };
+    try {
+      await adoptImages(m.images);
+      liveIssued = m.text.replace(/\r\n?/g, '\n');
+      loadText(liveIssued);
+      if (updateFailed) throw new Error('Calc pad could not draw that calc');
+      answer.html = exportHTML();
+    } catch (err) {
+      answer.error = String((err && err.message) || err);
+    }
+    window.parent.postMessage(answer, '*');
+  });
+  window.parent.postMessage({ type: 'calcpad-render-ready', version: APP_VERSION }, '*');
 }
 
 function readCalcFile(raw) {
@@ -12858,7 +12891,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 58;
+const APP_VERSION = 59;
 $('#appVersion').textContent = 'v' + APP_VERSION;
 $('#appVersion').title = 'Calc pad version ' + APP_VERSION;
 
@@ -15886,7 +15919,8 @@ const CanvasView = (() => {
 })();
 
 // A live sheet starts from its built-in calc; otherwise the sidebar is connected to the editor.
-if (LIVE) startLive();
+if (RENDER) startRender();
+else if (LIVE) startLive();
 else FHSidebar.init({
   storageKey: 'calcpad',
   toolName: 'Calc pad',
