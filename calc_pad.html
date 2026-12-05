@@ -13525,6 +13525,20 @@ const FHSidebar = (() => {
     reportUsage();
     cfg.onRender && cfg.onRender();
   }
+  // The breadcrumb starts level with the left edge of the main pane (the canvas or the editor),
+  // so it sits over what it describes whatever the sidebar's width. With the sidebar closed, or
+  // on a narrow screen, it simply follows the title.
+  function alignCrumb() {
+    const c = $('#crumb');
+    c.style.marginLeft = '';
+    if (c.hidden || !c.offsetParent || narrow()) return;
+    const pane = document.body.classList.contains('canvas-mode') ? $('#cvPane') : document.querySelector('main');
+    if (!pane || !pane.offsetParent) return;
+    const by = pane.getBoundingClientRect().left - c.getBoundingClientRect().left;
+    if (by > 0) c.style.marginLeft = by + 'px';
+  }
+  new ResizeObserver(() => alignCrumb()).observe(side);
+  window.addEventListener('resize', alignCrumb);
   // Where you are, in the toolbar while a calc is open: its project (a button back to the
   // project's canvas) › the calc. The status bar says the same.
   function renderCrumb() {
@@ -13544,6 +13558,7 @@ const FHSidebar = (() => {
     $('#crumbUp').innerHTML = above
       .map(x => `<button type="button" class="btn sm crumb-proj" data-p="${x.id}" title="The canvas of ${esc(x.name)}">${esc(x.name)}</button><span class="crumb-sep" aria-hidden="true">›</span>`)
       .join('');
+    alignCrumb();
     $('#crumbProj').textContent = p ? p.name : 'Canvas';
     $('#crumbProj').title = onCalc ? `Back to the canvas of ${p ? p.name : 'this project'} (Esc)` : p ? p.name : '';
     $('#crumbCalc').textContent = label;
@@ -14648,7 +14663,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 65;
+const APP_VERSION = 66;
 $('#appVersion').textContent = 'v' + APP_VERSION;
 $('#appVersion').title = 'Calc pad version ' + APP_VERSION;
 
