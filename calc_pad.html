@@ -5338,7 +5338,7 @@ let liveIssued = ''; // the source as issued, to show what has been changed and 
                             where a single value is needed (checks, if tests,
                             table cells and row calcs, graphs, lookups).
      Unit       {label, f, d}  e.g. kN = {label:'kN', f:1000, d:[1,1,-2,0]}
-     AST node   {t:'num'|'qty'|'var'|'neg'|'bin'|'cmp'|'call'|'mat'|'idx'|'tr', ...}
+     AST node   {t:'num'|'qty'|'var'|'neg'|'bin'|'cmp'|'call'|'fref'|'mat'|'idx'|'tr', ...}
                  'mat' is [a, b; c, d] (values in .args), 'idx' is v[i] or
                  A[i, j], 'tr' is A^T. Vector maths is arrBin() and vecFn().
      Statement  {type:'calc'|'check'|'table'|'lookup'|'plot'|'heading'|
@@ -5724,9 +5724,9 @@ const FUNCS = {
   log: [1, 1],
   log10: [1, 1],
   exp: [1, 1],
-  floor: [1, 1],
-  ceil: [1, 1],
-  round: [1, 1],
+  floor: [1, 2],
+  ceil: [1, 2],
+  round: [1, 2],
   if: [3, 3],
   // Vectors and matrices (v41). A function the calc defines with one of these names takes its
   // place, so a calc written before they existed keeps working.
@@ -5753,15 +5753,50 @@ const FUNCS = {
   reverse: [1, 1],
   sort: [1, 1],
   row: [2, 2],
-  col: [2, 2]
+  col: [2, 2],
+  // Engineering maths (v60). These too give way to a function of the same name in the calc.
+  sinh: [1, 1],
+  cosh: [1, 1],
+  tanh: [1, 1],
+  asinh: [1, 1],
+  acosh: [1, 1],
+  atanh: [1, 1],
+  sign: [1, 1],
+  mod: [2, 2],
+  clamp: [3, 3],
+  hypot: [1, 99],
+  integrate: [3, 3],
+  deriv: [2, 3],
+  trapz: [2, 2],
+  cumtrapz: [2, 2],
+  argmax: [1, 1],
+  argmin: [1, 1],
+  roots: [1, 99],
+  eig: [1, 1],
+  eigvec: [1, 1],
+  polyfit: [3, 3],
+  polyval: [2, 2],
+  median: [1, 99],
+  percentile: [2, 2]
 };
 // The vector and matrix functions added in v41, which a function the calc defines may replace.
 const VEC_FUNCS = new Set(['sum', 'mean', 'count', 'stdev', 'product', 'cumsum', 'det', 'inv', 'transpose', 'solve', 'identity', 'zeros', 'ones', 'dot', 'cross', 'norm', 'rows', 'cols', 'length', 'range', 'reverse', 'sort', 'row', 'col']);
+// The functions added in v60, which a function the calc defines may replace in the same way.
+const V60_FUNCS = new Set(['sinh', 'cosh', 'tanh', 'asinh', 'acosh', 'atanh', 'sign', 'mod', 'clamp', 'hypot', 'integrate', 'deriv', 'trapz', 'cumtrapz', 'argmax', 'argmin', 'roots', 'eig', 'eigvec', 'polyfit', 'polyval', 'median', 'percentile']);
+// Those of them that take whole vectors or matrices, rather than working on each value in turn.
+const V60_ARRAY_FUNCS = new Set(['hypot', 'trapz', 'cumtrapz', 'argmax', 'argmin', 'roots', 'eig', 'eigvec', 'polyfit', 'polyval', 'median', 'percentile']);
+// integrate() and deriv() take a function by name as their first value.
+const FN_ARG_FUNCS = new Set(['integrate', 'deriv']);
+// True for a built-in name that a function of the calc's own may take over.
+const softFn = name => VEC_FUNCS.has(name) || V60_FUNCS.has(name);
 // The [min, max] arguments of the built-in function a call to `name` means, or undefined when
 // there is none (or the calc's own function of that name replaces it).
-const builtinFn = name => (Object.hasOwn(FUNCS, name) && !(VEC_FUNCS.has(name) && userFns.has(name)) ? FUNCS[name] : undefined);
+const builtinFn = name => (Object.hasOwn(FUNCS, name) && !(softFn(name) && userFns.has(name)) ? FUNCS[name] : undefined);
 // True for a built-in function name the calc can't use for a function of its own.
-const fixedFn = name => Object.hasOwn(FUNCS, name) && !VEC_FUNCS.has(name);
+const fixedFn = name => Object.hasOwn(FUNCS, name) && !softFn(name);
+// 'f() takes 2 values', 'f() takes 1 or 2 values', 'f() takes 1 or more values'.
+const arityText = (f, ar) =>
+  `${f}() takes ${ar[0] === ar[1] ? ar[0] : ar[1] >= 99 ? ar[0] + ' or more' : ar[1] === ar[0] + 1 ? ar[0] + ' or ' + ar[1] : ar[0] + ' to ' + ar[1]} value${ar[1] === 1 ? '' : 's'}`;
 
 // Functions the user defines with `name(a, b) = expression`, by name. Rebuilt on every parse.
 // A definition line is: name, then a bracketed list of value names, then = and the expression.
@@ -5996,10 +6031,11 @@ function parseExpr(src, vars) {
         // Built-in functions are checked for the right number of values here, so a definition
         // such as f(x) = sqrt() is refused on its own line rather than failing when drawn.
         const ar = builtinFn(t.v);
-        if (ar && (args.length < ar[0] || args.length > ar[1]))
-          throw new CalcError(
-            `${t.v}() takes ${ar[0] === ar[1] ? ar[0] : ar[0] + ' or more'} value${ar[1] === 1 ? '' : 's'}`
-          );
+        if (ar && (args.length < ar[0] || args.length > ar[1])) throw new CalcError(arityText(t.v, ar));
+        // integrate(f, a, b) and deriv(f, x) take a function by its name alone (node 'fref').
+        const a0 = args[0];
+        if (ar && FN_ARG_FUNCS.has(t.v) && a0.t === 'var' && !vars.has(a0.name) && (userFns.has(a0.name) || Object.hasOwn(FUNCS, a0.name)))
+          args[0] = { t: 'fref', fn: a0.name };
         return { t: 'call', fn: t.v, args };
       }
       // v[2] or A[2, 1]: one value of a vector or matrix. A table reference such as t.p[C]
@@ -7134,6 +7170,8 @@ function ev(n, env) {
     }
     case 'call':
       return callFn(n, env);
+    case 'fref':
+      throw new CalcError(`${n.fn} is a function, so it needs a value in brackets, like ${n.fn}(x)`);
     case 'bin': {
       const a = ev(n.a, env);
       // A^T, where the calc also defines a value T: a matrix is transposed.
@@ -7406,10 +7444,8 @@ function callFn(n, env) {
   if (userFns.has(n.fn) && !builtinFn(n.fn)) return callUser(n, env);
   const f = n.fn,
     ar = FUNCS[f];
-  if (n.args.length < ar[0] || n.args.length > ar[1])
-    throw new CalcError(
-      `${f}() takes ${ar[0] === ar[1] ? ar[0] : ar[0] + ' or more'} value${ar[1] === 1 ? '' : 's'}`
-    );
+  if (n.args.length < ar[0] || n.args.length > ar[1]) throw new CalcError(arityText(f, ar));
+  if (FN_ARG_FUNCS.has(f)) return calculusFn(f, n, env);
   // interp(x, table.xcol, table.ycol): linear interpolation, refusing to extrapolate. The two
   // columns can also be vectors, and x a vector of values to look up.
   if (f === 'interp') {
@@ -7460,12 +7496,21 @@ function callFn(n, env) {
   }
   if (!args.length) throw new CalcError('That table has no rows');
   if (VEC_FUNCS.has(f)) return vecFn(f, args, n);
+  if (V60_ARRAY_FUNCS.has(f)) return arrayFn(f, args, n);
   // min() and max() take the largest or smallest value of any vectors among their values.
   if (f === 'min' || f === 'max') return scalarFn(f, args.flatMap(elems));
-  // The other functions work on each value of a vector or matrix in turn.
-  if (isArr(args[0]) && f !== 'atan2') return mapArr(args[0], e => scalarFn(f, [e]));
-  args.forEach(a => one(a, `${f}() needs single values, not ${shapeName(a)}`));
+  // The other functions work on each value of a vector or matrix in turn. Any further values,
+  // such as the step of round(v, 5 mm), are single and apply to every one.
+  args.slice(isArr(args[0]) && f !== 'atan2' ? 1 : 0).forEach(a => one(a, `${f}() needs single values, not ${shapeName(a)}`));
+  if (isArr(args[0])) return mapArr(args[0], e => scalarFn(f, [e, ...args.slice(1)]));
   return scalarFn(f, args);
+}
+
+// A ratio that is a whole number but for rounding error (0.3 / 0.1 is 2.9999999999999996) as
+// that whole number, so that floor(0.3 m, 0.1 m) is 0.3 m and mod(0.3 m, 0.1 m) is zero.
+function snapWhole(r) {
+  const k = Math.round(r);
+  return Math.abs(r - k) <= 1e-9 * Math.max(1, Math.abs(k)) ? k : r;
 }
 
 // The built-in functions of single values: sqrt, abs, min, max, sin ... round.
@@ -7499,6 +7544,34 @@ function scalarFn(f, args) {
     case 'log10':
       plain(0);
       return { v: Math.log10(x.v), d: D0, h: null };
+    case 'floor':
+    case 'ceil':
+    case 'round': {
+      // With a step, the value is rounded to a multiple of it and keeps its units: ceil(L, 25 mm).
+      if (args.length < 2) {
+        plain(0);
+        return { v: Math[f](x.v), d: D0, h: null };
+      }
+      const st = args[1];
+      if (!dimEq(x.d, st.d)) throw new CalcError(`${f}() is rounding ${qname(x.d)} to a step of ${qname(st.d)}`);
+      if (!(st.v > 0)) throw new CalcError(`${f}() needs a step greater than zero`);
+      return { v: Math[f](snapWhole(x.v / st.v)) * st.v, d: x.d, h: x.h || st.h };
+    }
+    case 'sign':
+      return { v: Math.sign(x.v), d: D0, h: null };
+    case 'mod': {
+      const b = args[1];
+      if (!dimEq(x.d, b.d)) throw new CalcError('mod() values must be the same kind of quantity');
+      if (b.v === 0) throw new CalcError('Division by zero');
+      const r = snapWhole(x.v / b.v);
+      return { v: Number.isInteger(r) ? 0 : x.v - b.v * Math.floor(r), d: x.d, h: x.h || b.h };
+    }
+    case 'clamp': {
+      const [, lo, hi] = args;
+      if (!dimEq(x.d, lo.d) || !dimEq(x.d, hi.d)) throw new CalcError('clamp() values must all be the same kind of quantity');
+      if (lo.v > hi.v) throw new CalcError('clamp() needs its lower limit first: clamp(x, lowest, highest)');
+      return { v: Math.min(Math.max(x.v, lo.v), hi.v), d: x.d, h: x.h || lo.h || hi.h };
+    }
     default:
       plain(0);
       return { v: Math[f](x.v), d: D0, h: null };
@@ -7642,6 +7715,628 @@ function vecFn(f, args, n) {
   throw new CalcError(`There's no function called ${f}()`);
 }
 
+/* ---- Engineering maths (v60): calculus, roots, eigenvalues, fitting, statistics ---- */
+// The name a function passed to integrate() or deriv() is given its value under. It can't be
+// typed, so it never clashes with a name in the calc.
+const FN_X = '\u0001x';
+
+// integrate(f, a, b) and deriv(f, x): f is the name of a function of one value, either one the
+// calc defines or a built-in one. Units go through as usual: the integral of kN/m over m is kN.
+function calculusFn(f, n, env) {
+  const ref = n.args[0];
+  if (ref.t !== 'fref')
+    throw new CalcError(
+      `${f}() needs the name of a function first, like ${f === 'integrate' ? 'integrate(f, 0 m, L)' : 'deriv(f, x)'}, where the calc defines f(x) = ...`
+    );
+  const own = userFns.has(ref.fn) && !builtinFn(ref.fn) ? userFns.get(ref.fn) : null;
+  if (own && own.params.length !== 1)
+    throw new CalcError(`${f}() needs a function of one value, but ${ref.fn}() takes ${own.params.length}`);
+  const call = { t: 'call', fn: ref.fn, args: [{ t: 'var', name: FN_X }] },
+    local = new Map(env.local || []),
+    fenv = { ...env, local };
+  let first = null,
+    evals = 0;
+  // The function's value at x (in SI units), checked to be one finite value of one kind.
+  const at = (x, like) => {
+    if (++evals > 200000) throw new CalcError(`${f}() couldn't settle on a value for ${ref.fn}()`);
+    local.set(FN_X, { v: x, d: like.d, h: like.h });
+    const q = ev(call, fenv);
+    if (isArr(q)) throw new CalcError(`${f}() needs ${ref.fn}() to give a single value, not ${shapeName(q)}`);
+    if (!isFinite(q.v)) throw new CalcError(`${ref.fn}() is not a finite number at some points`);
+    if (!first) first = q;
+    else if (!dimEq(q.d, first.d)) throw new CalcError(`${ref.fn}() gives ${qname(first.d)} at some points and ${qname(q.d)} at others`);
+    return q.v;
+  };
+  const arg = i => one(ev(n.args[i], env), `${f}() needs single values after the function`);
+
+  if (f === 'deriv') {
+    // Ridders' method: central differences at shrinking steps, extrapolated to a step of zero.
+    const x = arg(1);
+    let h = Math.abs(x.v) * 1e-3 || 1e-3;
+    if (n.args[2]) {
+      const st = arg(2);
+      if (!dimEq(st.d, x.d)) throw new CalcError(`deriv() is at ${qname(x.d)}, but its step is ${qname(st.d)}`);
+      if (!(Math.abs(st.v) > 0)) throw new CalcError("deriv() needs a step that isn't zero");
+      h = Math.abs(st.v);
+    }
+    const diff = h => (at(x.v + h, x) - at(x.v - h, x)) / (2 * h);
+    const T = [[diff(h)]];
+    let best = T[0][0],
+      err = Infinity;
+    for (let i = 1; i < 10; i++) {
+      h /= 1.4;
+      T.push([diff(h)]);
+      let fac = 1.96;
+      for (let j = 1; j <= i; j++) {
+        T[i][j] = (T[i][j - 1] * fac - T[i - 1][j - 1]) / (fac - 1);
+        fac *= 1.96;
+        const e = Math.max(Math.abs(T[i][j] - T[i][j - 1]), Math.abs(T[i][j] - T[i - 1][j - 1]));
+        if (e <= err) {
+          err = e;
+          best = T[i][j];
+        }
+      }
+      if (Math.abs(T[i][i] - T[i - 1][i - 1]) >= 2 * err) break;
+    }
+    const d = ddiv(first.d, x.d);
+    return { v: best, d, h: compose(first, x, '/', d) };
+  }
+
+  // Adaptive Simpson's rule: each strip is halved until halving it stops changing its area.
+  const a = arg(1),
+    b = arg(2);
+  if (!dimEq(a.d, b.d)) throw new CalcError(`integrate() runs from ${qname(a.d)} to ${qname(b.d)}`);
+  if (!isFinite(a.v) || !isFinite(b.v)) throw new CalcError('integrate() needs limits that are finite numbers');
+  const lim = { v: 0, d: a.d, h: a.h || b.h },
+    y = x => at(x, lim);
+  const N = 16,
+    w = (b.v - a.v) / N,
+    ys = [];
+  for (let k = 0; k <= 2 * N; k++) ys.push(y(a.v + (k * w) / 2));
+  const strips = [];
+  let size = 0;
+  for (let k = 0; k < N; k++) {
+    const s = (w / 6) * (ys[2 * k] + 4 * ys[2 * k + 1] + ys[2 * k + 2]);
+    strips.push(s);
+    size += Math.abs((w / 6) * (Math.abs(ys[2 * k]) + 4 * Math.abs(ys[2 * k + 1]) + Math.abs(ys[2 * k + 2])));
+  }
+  const refine = (x0, x1, f0, fm, f1, whole, tol, depth) => {
+    const xm = (x0 + x1) / 2,
+      fl = y((x0 + xm) / 2),
+      fr = y((xm + x1) / 2);
+    const left = ((xm - x0) / 6) * (f0 + 4 * fl + fm),
+      right = ((x1 - xm) / 6) * (fm + 4 * fr + f1),
+      e = left + right - whole;
+    if (depth <= 0 || Math.abs(e) <= 15 * tol) return left + right + e / 15;
+    return refine(x0, xm, f0, fl, fm, left, tol / 2, depth - 1) + refine(xm, x1, fm, fr, f1, right, tol / 2, depth - 1);
+  };
+  let total = 0;
+  const tol = (1e-10 * size) / N;
+  for (let k = 0; k < N; k++)
+    total += refine(a.v + k * w, a.v + (k + 1) * w, ys[2 * k], ys[2 * k + 1], ys[2 * k + 2], strips[k], tol, 40);
+  const d = dmul(first.d, a.d);
+  return { v: total, d, h: compose(first, lim, '*', d) };
+}
+
+// The real roots of a polynomial, smallest first. c holds its coefficients as plain numbers,
+// highest power first, and c[0] isn't zero. A repeated root is listed as often as it repeats.
+function polyRoots(c) {
+  const n = c.length - 1;
+  if (n === 1) return [-c[1] / c[0] + 0];
+  if (n === 2) {
+    const [a, b, k] = c;
+    let disc = b * b - 4 * a * k;
+    if (Math.abs(disc) <= 1e-14 * Math.max(b * b, Math.abs(4 * a * k))) disc = 0;
+    if (disc < 0) return [];
+    const q = -(b + (b < 0 ? -1 : 1) * Math.sqrt(disc)) / 2;
+    return [q / a + 0, q === 0 ? 0 : k / q + 0].sort((x, y) => x - y);
+  }
+  // Higher powers: the Durand-Kerner iteration finds every root at once, in complex numbers,
+  // on the polynomial rescaled so that its roots are no larger than about 2.
+  const p = c.map(x => x / c[0]);
+  let s = 0;
+  for (let k = 1; k <= n; k++) s = Math.max(s, Math.abs(p[k]) ** (1 / k));
+  if (s === 0) return new Array(n).fill(0);
+  const q = p.map((x, k) => x / s ** k);
+  // The polynomial at the complex number xr + xi i, by Horner's rule.
+  const at = (xr, xi) => {
+    let pr = 1,
+      pi = 0;
+    for (let k = 1; k <= n; k++) {
+      const t = pr * xr - pi * xi + q[k];
+      pi = pr * xi + pi * xr;
+      pr = t;
+    }
+    return [pr, pi];
+  };
+  const re = [],
+    im = [];
+  for (let j = 0; j < n; j++) {
+    const ang = (2 * Math.PI * j) / n + 0.4,
+      rad = 0.5 + j / n;
+    re.push(rad * Math.cos(ang));
+    im.push(rad * Math.sin(ang));
+  }
+  for (let it = 0; it < 2000; it++) {
+    let move = 0;
+    for (let j = 0; j < n; j++) {
+      // The polynomial at root j over the product of its distances to the others.
+      const [pr, pi] = at(re[j], im[j]);
+      let dr = 1,
+        di = 0;
+      for (let m = 0; m < n; m++) {
+        if (m === j) continue;
+        const xr = re[j] - re[m],
+          xi = im[j] - im[m];
+        const t = dr * xr - di * xi;
+        di = dr * xi + di * xr;
+        dr = t;
+      }
+      const den = dr * dr + di * di;
+      if (den === 0) continue;
+      const sr = (pr * dr + pi * di) / den,
+        si = (pi * dr - pr * di) / den;
+      re[j] -= sr;
+      im[j] -= si;
+      move = Math.max(move, Math.abs(sr) + Math.abs(si));
+    }
+    if (move < 1e-15) break;
+  }
+  // Newton's method on the polynomial with coefficients k[], starting from x.
+  const horner = (k, x) => k.reduce((t, v) => t * x + v, 0),
+    slopeOf = k => k.slice(0, -1).map((v, i) => v * (k.length - 1 - i));
+  const newton = (k, x) => {
+    const dk = slopeOf(k);
+    for (let it = 0; it < 30; it++) {
+      const g = horner(dk, x);
+      if (g === 0) break;
+      const x2 = x - horner(k, x) / g;
+      if (!(Math.abs(horner(k, x2)) < Math.abs(horner(k, x)))) break;
+      x = x2;
+    }
+    return x;
+  };
+  // A root repeated m times comes out as a tight cluster of m poor values. It is a single
+  // root of the polynomial's slope taken m - 1 times, where Newton's method finds it exactly.
+  // That value replaces the cluster where it is a root, which it isn't for roots that are
+  // merely close together.
+  const done = new Array(n).fill(false);
+  for (let j = 0; j < n; j++) {
+    if (done[j]) continue;
+    const group = [];
+    for (let m = j; m < n; m++) if (!done[m] && Math.hypot(re[m] - re[j], im[m] - im[j]) <= 3e-3) group.push(m);
+    if (group.length < 2 || Math.abs(group.reduce((t, m) => t + im[m], 0) / group.length) > 1e-4) continue;
+    let k = q;
+    for (let m = 1; m < group.length; m++) k = slopeOf(k);
+    const x = newton(k, group.reduce((t, m) => t + re[m], 0) / group.length);
+    if (Math.abs(horner(q, x)) > 1e-12 * q.reduce((t, v) => t * Math.abs(x) + Math.abs(v), 0)) continue;
+    group.forEach(m => {
+      done[m] = true;
+      re[m] = x;
+      im[m] = 0;
+    });
+  }
+  const out = [];
+  for (let j = 0; j < n; j++) if (Math.abs(im[j]) <= 1e-6) out.push((done[j] ? re[j] : newton(q, re[j])) * s + 0);
+  return out.sort((x, y) => x - y);
+}
+
+// Eigenvalues and eigenvectors of the n×n matrix a[] (row by row), which must have real
+// eigenvalues. Returns {vals, vecs}: the values smallest first, and vecs[k] the unit vector
+// of vals[k] with its largest part positive; or {complex: true}.
+function eigen(n, a0) {
+  const big = Math.max(...a0.map(Math.abs));
+  if (big === 0) return { vals: new Array(n).fill(0), vecs: Array.from({ length: n }, (_, k) => Array.from({ length: n }, (_, i) => (i === k ? 1 : 0))) };
+  const a = a0.map(x => x / big);
+  let sym = true;
+  for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) if (Math.abs(a[i * n + j] - a[j * n + i]) > 1e-9) sym = false;
+  const tidy = v => {
+    const len = Math.hypot(...v) || 1;
+    let m = 0;
+    v.forEach((x, i) => {
+      if (Math.abs(x) > Math.abs(v[m]) * (1 + 1e-9)) m = i;
+    });
+    const sg = v[m] < 0 ? -len : len;
+    return v.map(x => x / sg + 0);
+  };
+  let vals, vecs;
+  if (sym) {
+    // Jacobi's method: rotations that clear one off-diagonal pair at a time.
+    const A = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (a[i * n + j] + a[j * n + i]) / 2)),
+      V = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)));
+    for (let sweep = 0; sweep < 100; sweep++) {
+      let off = 0;
+      for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) off += A[i][j] ** 2;
+      if (off < 1e-30) break;
+      for (let p = 0; p < n - 1; p++)
+        for (let q = p + 1; q < n; q++) {
+          if (Math.abs(A[p][q]) < 1e-300) continue;
+          const th = (A[q][q] - A[p][p]) / (2 * A[p][q]),
+            t = (th < 0 ? -1 : 1) / (Math.abs(th) + Math.sqrt(th * th + 1)),
+            c = 1 / Math.sqrt(t * t + 1),
+            s = t * c;
+          for (let k = 0; k < n; k++) {
+            const kp = A[k][p],
+              kq = A[k][q];
+            A[k][p] = c * kp - s * kq;
+            A[k][q] = s * kp + c * kq;
+            const vp = V[k][p],
+              vq = V[k][q];
+            V[k][p] = c * vp - s * vq;
+            V[k][q] = s * vp + c * vq;
+          }
+          for (let k = 0; k < n; k++) {
+            const pk = A[p][k],
+              qk = A[q][k];
+            A[p][k] = c * pk - s * qk;
+            A[q][k] = s * pk + c * qk;
+          }
+        }
+    }
+    vals = A.map((r, i) => r[i]);
+    vecs = vals.map((_, k) => V.map(r => r[k]));
+  } else {
+    vals = hessenbergEig(n, a);
+    if (!vals) return { complex: true };
+    // Each vector by inverse iteration: solving (A - λI) x = b turns any b towards the vector.
+    vecs = vals.map(lam => {
+      let x = Array.from({ length: n }, (_, i) => 1 + i / (2 * n));
+      for (let shift = 1e-10; shift < 1e-3; shift *= 100) {
+        const B = { r: n, c: n, a: a.map((v, k) => (k % (n + 1) === 0 ? v - lam - shift : v)) };
+        let ok = true,
+          y = x;
+        for (let it = 0; it < 4 && ok; it++) {
+          const g = gauss(B, { r: n, c: 1, a: y });
+          if (!g.det || !g.x.every(isFinite)) ok = false;
+          else {
+            const len = Math.hypot(...g.x);
+            y = g.x.map(v => v / len);
+          }
+        }
+        if (ok) {
+          x = y;
+          break;
+        }
+      }
+      return x;
+    });
+  }
+  const order = vals.map((_, k) => k).sort((i, j) => vals[i] - vals[j]);
+  return { vals: order.map(k => vals[k] * big), vecs: order.map(k => tidy(vecs[k])) };
+}
+
+// The eigenvalues of a matrix that isn't symmetric: it is reduced to Hessenberg form (zero
+// below the first subdiagonal), then the shifted QR algorithm brings the eigenvalues onto the
+// diagonal one or two at a time. Returns null if any is a complex number.
+function hessenbergEig(n, flat) {
+  const a = Array.from({ length: n }, (_, i) => flat.slice(i * n, i * n + n));
+  for (let m = 1; m < n - 1; m++) {
+    let x = 0,
+      i = m;
+    for (let j = m; j < n; j++)
+      if (Math.abs(a[j][m - 1]) > Math.abs(x)) {
+        x = a[j][m - 1];
+        i = j;
+      }
+    if (i !== m) {
+      for (let j = m - 1; j < n; j++) [a[i][j], a[m][j]] = [a[m][j], a[i][j]];
+      for (let j = 0; j < n; j++) [a[j][i], a[j][m]] = [a[j][m], a[j][i]];
+    }
+    if (x !== 0)
+      for (i = m + 1; i < n; i++) {
+        let y = a[i][m - 1];
+        if (y === 0) continue;
+        y /= x;
+        a[i][m - 1] = y;
+        for (let j = m; j < n; j++) a[i][j] -= y * a[m][j];
+        for (let j = 0; j < n; j++) a[j][m] += y * a[j][i];
+      }
+  }
+  for (let i = 2; i < n; i++) for (let j = 0; j < i - 1; j++) a[i][j] = 0;
+
+  const EPS = 2.3e-16,
+    wr = new Array(n).fill(0),
+    wi = new Array(n).fill(0);
+  let anorm = 0;
+  for (let i = 0; i < n; i++) for (let j = Math.max(i - 1, 0); j < n; j++) anorm += Math.abs(a[i][j]);
+  let nn = n - 1,
+    t = 0,
+    p = 0,
+    q = 0,
+    r = 0,
+    s,
+    x,
+    y,
+    z,
+    w,
+    l,
+    m;
+  while (nn >= 0) {
+    let its = 0;
+    do {
+      for (l = nn; l > 0; l--) {
+        s = Math.abs(a[l - 1][l - 1]) + Math.abs(a[l][l]);
+        if (s === 0) s = anorm;
+        if (Math.abs(a[l][l - 1]) <= EPS * s) {
+          a[l][l - 1] = 0;
+          break;
+        }
+      }
+      x = a[nn][nn];
+      if (l === nn) {
+        // One eigenvalue found.
+        wr[nn] = x + t;
+        wi[nn--] = 0;
+      } else {
+        y = a[nn - 1][nn - 1];
+        w = a[nn][nn - 1] * a[nn - 1][nn];
+        if (l === nn - 1) {
+          // Two found: a real pair or a complex pair.
+          p = 0.5 * (y - x);
+          q = p * p + w;
+          z = Math.sqrt(Math.abs(q));
+          x += t;
+          if (q >= 0) {
+            z = p + (p >= 0 ? z : -z);
+            wr[nn - 1] = wr[nn] = x + z;
+            if (z !== 0) wr[nn] = x - w / z;
+            wi[nn - 1] = wi[nn] = 0;
+          } else {
+            wr[nn - 1] = wr[nn] = x + p;
+            wi[nn] = z;
+            wi[nn - 1] = -z;
+          }
+          nn -= 2;
+        } else {
+          if (its === 60) throw new CalcError("eig() couldn't settle on the eigenvalues");
+          if (its === 10 || its === 20) {
+            // An exceptional shift, when the usual one is getting nowhere.
+            t += x;
+            for (let i = 0; i <= nn; i++) a[i][i] -= x;
+            s = Math.abs(a[nn][nn - 1]) + Math.abs(a[nn - 1][nn - 2]);
+            y = x = 0.75 * s;
+            w = -0.4375 * s * s;
+          }
+          its++;
+          for (m = nn - 2; m >= l; m--) {
+            z = a[m][m];
+            r = x - z;
+            s = y - z;
+            p = (r * s - w) / a[m + 1][m] + a[m][m + 1];
+            q = a[m + 1][m + 1] - z - r - s;
+            r = a[m + 2][m + 1];
+            s = Math.abs(p) + Math.abs(q) + Math.abs(r);
+            p /= s;
+            q /= s;
+            r /= s;
+            if (m === l) break;
+            const u = Math.abs(a[m][m - 1]) * (Math.abs(q) + Math.abs(r)),
+              v = Math.abs(p) * (Math.abs(a[m - 1][m - 1]) + Math.abs(z) + Math.abs(a[m + 1][m + 1]));
+            if (u <= EPS * v) break;
+          }
+          for (let i = m; i < nn - 1; i++) {
+            a[i + 2][i] = 0;
+            if (i !== m) a[i + 2][i - 1] = 0;
+          }
+          // A double QR step on rows l to nn and columns m to nn.
+          for (let k = m; k < nn; k++) {
+            if (k !== m) {
+              p = a[k][k - 1];
+              q = a[k + 1][k - 1];
+              r = k + 1 !== nn ? a[k + 2][k - 1] : 0;
+              x = Math.abs(p) + Math.abs(q) + Math.abs(r);
+              if (x !== 0) {
+                p /= x;
+                q /= x;
+                r /= x;
+              }
+            }
+            s = Math.sqrt(p * p + q * q + r * r);
+            if (p < 0) s = -s;
+            if (s !== 0) {
+              if (k === m) {
+                if (l !== m) a[k][k - 1] = -a[k][k - 1];
+              } else a[k][k - 1] = -s * x;
+              p += s;
+              x = p / s;
+              y = q / s;
+              z = r / s;
+              q /= p;
+              r /= p;
+              for (let j = k; j <= nn; j++) {
+                p = a[k][j] + q * a[k + 1][j];
+                if (k + 1 !== nn) {
+                  p += r * a[k + 2][j];
+                  a[k + 2][j] -= p * z;
+                }
+                a[k + 1][j] -= p * y;
+                a[k][j] -= p * x;
+              }
+              const mmin = nn < k + 3 ? nn : k + 3;
+              for (let i = l; i <= mmin; i++) {
+                p = x * a[i][k] + y * a[i][k + 1];
+                if (k + 1 !== nn) {
+                  p += z * a[i][k + 2];
+                  a[i][k + 2] -= p * r;
+                }
+                a[i][k + 1] -= p * q;
+                a[i][k] -= p;
+              }
+            }
+          }
+        }
+      }
+    } while (l + 1 < nn);
+  }
+  const size = Math.max(...wr.map(Math.abs), ...wi.map(Math.abs));
+  return wi.some(v => Math.abs(v) > 1e-7 * size) ? null : wr;
+}
+
+// The least-squares answer x to A x = b, for the rows A (more rows than columns), by
+// Householder reflections. Returns null when the columns of A aren't independent.
+function leastSquares(rows, rhs) {
+  const A = rows.map(r => r.slice()),
+    b = rhs.slice(),
+    m = A.length,
+    n = A[0].length;
+  for (let k = 0; k < n; k++) {
+    let norm = 0;
+    for (let i = k; i < m; i++) norm = Math.hypot(norm, A[i][k]);
+    if (!(norm > 1e-10)) return null;
+    const alpha = A[k][k] > 0 ? -norm : norm,
+      v = [];
+    for (let i = k; i < m; i++) v.push(A[i][k]);
+    v[0] -= alpha;
+    const vv = v.reduce((t, x) => t + x * x, 0);
+    const reflect = get => {
+      let dotp = 0;
+      for (let i = k; i < m; i++) dotp += v[i - k] * get(i);
+      return (2 * dotp) / vv;
+    };
+    for (let j = k + 1; j < n; j++) {
+      const f = reflect(i => A[i][j]);
+      for (let i = k; i < m; i++) A[i][j] -= f * v[i - k];
+    }
+    const f = reflect(i => b[i]);
+    for (let i = k; i < m; i++) b[i] -= f * v[i - k];
+    A[k][k] = alpha;
+  }
+  const x = new Array(n).fill(0);
+  for (let i = n - 1; i >= 0; i--) {
+    let t = b[i];
+    for (let j = i + 1; j < n; j++) t -= A[i][j] * x[j];
+    x[i] = t / A[i][i];
+  }
+  return x;
+}
+
+// The functions added in v60 that take whole vectors or matrices. `args` are the worked-out
+// values, `n` the call's AST node (for the names in messages).
+function arrayFn(f, args, n) {
+  const nameOf = i => matName(n.args[i]);
+  // Value i as a vector of at least `least` values, named `what` in the message.
+  const vec = (i, what, least = 1) => {
+    const q = args[i];
+    if (isArr(q) && !isVec(q)) throw new CalcError(`${f}() needs a vector for ${what}, but ${nameOf(i)} is ${q.r}×${q.c}`);
+    if ((isArr(q) ? q.a.length : 1) < least) throw new CalcError(`${f}() needs at least ${least} values for ${what}`);
+    return q;
+  };
+  const nums = q => (isArr(q) ? q.a : [q.v]);
+  const plainQ = (q, what) => {
+    if (!isDimless(q.d)) throw new CalcError(`${f}() needs ${what}, not ${qname(q.d)}`);
+    return q;
+  };
+  // Every value of every argument, all of one kind.
+  const flat = () => {
+    const list = args.flatMap(elems);
+    for (const q of list) if (!dimEq(q.d, list[0].d)) throw new CalcError(`${f}() values must all be the same kind of quantity`);
+    return list;
+  };
+  switch (f) {
+    case 'hypot': {
+      const list = flat();
+      return { v: Math.hypot(...list.map(q => q.v)), d: list[0].d, h: (list.find(q => q.h) || list[0]).h };
+    }
+    case 'median': {
+      const list = flat(),
+        s = list.map(q => q.v).sort((x, y) => x - y),
+        k = s.length >> 1;
+      return { v: s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2, d: list[0].d, h: list[0].h };
+    }
+    case 'percentile': {
+      // The value a given percentage of the way up the sorted list, between two values if need be.
+      const s = [...nums(args[0])].sort((x, y) => x - y),
+        p = plainQ(one(args[1], 'percentile() needs a single percentage, like percentile(v, 5)'), 'a percentage from 0 to 100');
+      const pc = p.h && p.h.label === '%' ? p.v * 100 : p.v;
+      if (!(pc >= 0 && pc <= 100)) throw new CalcError('percentile() needs a percentage from 0 to 100');
+      const pos = (pc / 100) * (s.length - 1),
+        k = Math.floor(pos);
+      return { v: k + 1 < s.length ? s[k] + (s[k + 1] - s[k]) * (pos - k) : s[k], d: args[0].d, h: args[0].h };
+    }
+    case 'argmax':
+    case 'argmin': {
+      const a = nums(vec(0, 'its values'));
+      let k = 0;
+      a.forEach((x, i) => {
+        if (f === 'argmax' ? x > a[k] : x < a[k]) k = i;
+      });
+      return { v: k + 1, d: D0, h: null };
+    }
+    case 'trapz':
+    case 'cumtrapz': {
+      const x = vec(0, 'x', 2),
+        y = vec(1, 'y', 2);
+      if (x.a.length !== y.a.length) throw new CalcError(`${f}() needs as many x values as y values, not ${x.a.length} and ${y.a.length}`);
+      const d = dmul(x.d, y.d),
+        h = compose(x, y, '*', d),
+        run = [0];
+      for (let i = 1; i < x.a.length; i++) run.push(run[i - 1] + ((x.a[i] - x.a[i - 1]) * (y.a[i] + y.a[i - 1])) / 2);
+      return f === 'trapz' ? { v: run[run.length - 1], d, h } : mkArr(run.length, 1, run, d, h);
+    }
+    case 'roots': {
+      // roots([a, b, c]) for plain coefficients, or roots(a, b, c) where they carry units:
+      // each is then the one before it times the unit of x, which is how x gets its unit.
+      let c,
+        xd = D0,
+        xh = null;
+      if (args.length === 1) c = nums(vec(0, 'the coefficients'));
+      else {
+        args.forEach(a => one(a, 'roots() takes one vector of coefficients, or each coefficient as a single value'));
+        c = args.map(a => a.v);
+        const free = a => a.v === 0 && isDimless(a.d),
+          k1 = args.findIndex((a, k) => k > 0 && !free(a));
+        if (k1 > 0 && !free(args[0])) {
+          xd = dpow(ddiv(args[k1].d, args[0].d), 1 / k1);
+          const bad = hasFrac(xd) || args.some((a, k) => !free(a) && !dimEq(a.d, dmul(args[0].d, dpow(xd, k))));
+          if (bad) throw new CalcError("The units of the coefficients in roots() don't fit together: each should be the one before it times the unit of x");
+          if (k1 === 1) xh = compose(args[1], args[0], '/', xd);
+        }
+      }
+      if (c.length < 2) throw new CalcError('roots() needs at least two coefficients, highest power first, like roots(1, -3, 2)');
+      if (c.length > 21) throw new CalcError('roots() takes at most 21 coefficients');
+      if (c[0] === 0) throw new CalcError("roots() needs a first coefficient that isn't zero");
+      const r = polyRoots(c);
+      if (!r.length) throw new CalcError('That polynomial has no real roots');
+      return mkArr(r.length, 1, r, xd, isDimless(xd) ? null : xh);
+    }
+    case 'eig':
+    case 'eigvec': {
+      const A = args[0];
+      if (!isArr(A)) return f === 'eig' ? A : { v: 1, d: D0, h: null };
+      if (A.r !== A.c) throw new CalcError(`${f}() needs a square matrix; ${nameOf(0)} is ${A.r}×${A.c}`);
+      if (A.r > 40) throw new CalcError(`${f}() takes a matrix of up to 40×40`);
+      const e = eigen(A.r, A.a);
+      if (e.complex) throw new CalcError(`${nameOf(0)} has eigenvalues that aren't real numbers`);
+      if (f === 'eig') return mkArr(A.r, 1, e.vals, A.d, A.h);
+      // One eigenvector to a column, in the order of eig().
+      return mkArr(A.r, A.r, Array.from({ length: A.r * A.r }, (_, k) => e.vecs[k % A.r][Math.floor(k / A.r)]), D0, null);
+    }
+    case 'polyfit': {
+      const x = plainQ(vec(0, 'x', 2), 'plain numbers for x (divide by a unit first, like x/(1 m))'),
+        y = vec(1, 'y', 2),
+        deg = one(args[2], 'polyfit() needs a whole number for the power');
+      if (x.a.length !== y.a.length) throw new CalcError(`polyfit() needs as many x values as y values, not ${x.a.length} and ${y.a.length}`);
+      const k = Math.round(deg.v);
+      if (!isDimless(deg.d) || Math.abs(deg.v - k) > 1e-9 || k < 0 || k > 12) throw new CalcError('polyfit() needs a whole number from 0 to 12 for the power');
+      if (k + 1 > x.a.length) throw new CalcError(`A power of ${k} needs at least ${k + 1} points, and there are ${x.a.length}`);
+      // Fitted on x scaled to within ±1, which keeps the high powers in proportion.
+      const s = Math.max(...x.a.map(Math.abs)) || 1;
+      const c = leastSquares(x.a.map(v => Array.from({ length: k + 1 }, (_, j) => (v / s) ** (k - j))), y.a);
+      if (!c) throw new CalcError(`A power of ${k} needs at least ${k + 1} different x values`);
+      // A coefficient that is only rounding error is zero.
+      const noise = 1e-13 * Math.max(...y.a.map(Math.abs));
+      return mkArr(k + 1, 1, c.map((v, j) => (Math.abs(v) <= noise ? 0 : v / s ** (k - j))), y.d, y.h);
+    }
+    case 'polyval': {
+      const c = vec(0, 'the coefficients'),
+        x = plainQ(args[1], 'plain numbers for x (divide by a unit first, like x/(1 m))');
+      const at = q => ({ v: nums(c).reduce((t, k) => t * q.v + k, 0), d: c.d, h: c.h });
+      return isArr(x) ? mapArr(x, at) : at(x);
+    }
+  }
+  throw new CalcError(`There's no function called ${f}()`);
+}
+
 let curTables = new Map(),
   curLocal = null,
   curEnv = null;
@@ -7701,7 +8396,7 @@ function lookupNotes(n, out = []) {
 // The names of the user functions an expression calls.
 function callsOf(n, out = new Set()) {
   if (!n) return out;
-  if (n.t === 'call' && userFns.has(n.fn)) out.add(n.fn);
+  if ((n.t === 'call' || n.t === 'fref') && userFns.has(n.fn)) out.add(n.fn);
   for (const c of [n.a, n.b]) if (c) callsOf(c, out);
   if (n.args) n.args.forEach(a => callsOf(a, out));
   return out;
@@ -7917,7 +8612,7 @@ function evaluateDoc(doc) {
         }
         return defs.has(n.name) && stmt(defFor(n.name, line));
       }
-      if (n.t === 'call' && userFns.has(n.fn) && !fnBusy.has(n.fn)) {
+      if ((n.t === 'call' || n.t === 'fref') && userFns.has(n.fn) && !fnBusy.has(n.fn)) {
         const fn = userFns.get(n.fn);
         fnBusy.add(n.fn);
         const hit = !!fn.ast && ast(fn.ast, line, new Set(fn.params));
@@ -8824,6 +9519,8 @@ function R(n, mode, ctx = {}) {
       const fname = nameHTML(n.table) + (n.mode === 'interp' ? '' : `<span class="fn">.${n.mode}</span>`);
       return { h: `${fname}${paren({ h: args.map(a => a.h).join(', ') })}`, p: 5 };
     }
+    case 'fref':
+      return { h: userFns.has(n.fn) ? nameHTML(n.fn) : `<span class="fn">${n.fn}</span>`, p: 5 };
     case 'call': {
       const args = n.args.map(x => R(x, mode, ctx));
       if (n.fn === 'sqrt') {
@@ -12891,7 +13588,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 59;
+const APP_VERSION = 60;
 $('#appVersion').textContent = 'v' + APP_VERSION;
 $('#appVersion').title = 'Calc pad version ' + APP_VERSION;
 
@@ -12987,7 +13684,9 @@ const REF_SECTIONS = [
           ['Order of lines', 'Any order; a value defined again lower down applies to the lines below it', 'Source format'],
           ['Names and units', 'A name you define beats a unit, so ~2 t~ is 2 × t. Write ~0.5 m~, not ~1/2 m~ (that is 1 ÷ 2 m)', 'Units'],
           ['Save and back up', 'Save gives an HTML sheet with the source inside; its arrow offers the source (Ctrl+Shift+S). Calcs also save as you type, in this browser; Back up and Restore are in Settings', 'Saving and print'],
-          ['Functions', 'sqrt abs min max sin cos tan asin acos atan atan2 ln log exp floor ceil round ~if(test, a, b)~ interp', 'Functions'],
+          ['Functions', 'sqrt abs min max sin cos tan asin acos atan atan2 sinh cosh tanh asinh acosh atanh ln log exp floor ceil round sign mod clamp hypot ~if(test, a, b)~ interp', 'Functions'],
+          ['Round to a step', '~ceil(L, 25 mm)~, ~round(x, 0.5 kN)~, ~floor(t, 5 mm)~', 'Functions'],
+          ['Calculus, roots and fitting', 'integrate deriv trapz cumtrapz roots eig eigvec polyfit polyval argmax argmin median percentile', 'Functions'],
           ['Vector functions', 'sum mean stdev count product cumsum det inv transpose solve identity zeros ones dot cross norm rows cols length range reverse sort row col', 'Functions'],
           ['Private note', '~// text~ at the start of a line', 'Source format']
         ]
@@ -13450,11 +14149,18 @@ const REF_SECTIONS = [
           ['~log(x)~ ~log10(x)~', '1', 'Log to base 10', 'Same function under two names.'],
           ['~exp(x)~', '1', 'e to the power x', 'Plain number.'],
           ['~floor(x)~ ~ceil(x)~ ~round(x)~', '1', 'Rounded value', 'Plain number. ~round~ rounds halves up.'],
+          ['~floor(x, step)~ ~ceil(x, step)~ ~round(x, step)~', '2', 'Rounded to a multiple of ~step~', 'Keeps the units: ~ceil(1210 mm, 25 mm)~ is 1225 mm. ~x~ and ~step~ the same kind of quantity, ~step~ more than zero.'],
+          ['~sinh(x)~ ~cosh(x)~ ~tanh(x)~', '1', 'Plain number', 'Hyperbolic functions of a plain number.'],
+          ['~asinh(x)~ ~acosh(x)~ ~atanh(x)~', '1', 'Plain number', 'Their inverses.'],
+          ['~sign(x)~', '1', '−1, 0 or 1', 'A plain number, whatever the units of ~x~.'],
+          ['~mod(a, b)~', '2', 'Remainder of a ÷ b', 'Same kind of quantity; keeps the units. Takes the sign of ~b~, so ~mod(-10 deg, 360 deg)~ is 350°.'],
+          ['~clamp(x, lo, hi)~', '3', '~x~ kept between ~lo~ and ~hi~', 'For “not less than, nor more than” rules. All three the same kind of quantity.'],
+          ['~hypot(a, b, ...)~', '1 or more', 'Square root of the sum of squares', 'The resultant of forces at right angles. Keeps the units. Takes vectors too.'],
           ['~if(test, a, b)~', '3', '~a~ if ~test~ is true, else ~b~', 'See below.'],
           ['~interp(x, t.xcol, t.ycol)~', '3', 'Linear interpolation', 'See below. The columns can be vectors, and ~x~ a vector of values to look up.']
         ]
       ),
-      P('The functions above take a vector or matrix too: ~sqrt~, ~abs~, the trigonometric functions, ~ln~, ~log~, ~exp~, ~floor~, ~ceil~ and ~round~ work on each value in turn, and ~min~ and ~max~ give the smallest or largest value.'),
+      P('The functions above take a vector or matrix too: ~sqrt~, ~abs~, the trigonometric and hyperbolic functions, ~ln~, ~log~, ~exp~, ~floor~, ~ceil~, ~round~, ~sign~, ~mod~ and ~clamp~ work on each value in turn (the step or limits apply to every value), and ~min~, ~max~ and ~hypot~ take all the values together.'),
       H('Vector and matrix functions'),
       TBL(
         ['Function', 'Args', 'Returns', 'Notes'],
@@ -13481,7 +14187,55 @@ const REF_SECTIONS = [
           ['~row(A, i)~ ~col(A, j)~', '2', 'One row or column', 'Counting from 1.']
         ]
       ),
-      P('A function you define with the name of one of these takes its place, so a calc that already had its own ~sum()~ keeps working.'),
+      H('Calculus, roots and fitting'),
+      TBL(
+        ['Function', 'Args', 'Returns', 'Notes'],
+        [
+          ['~integrate(f, a, b)~', '3', 'Area under ~f~ from ~a~ to ~b~', '~f~ is the name of a function of one value. Unit of ~f~ × unit of ~a~. See below.'],
+          ['~deriv(f, x)~ ~deriv(f, x, step)~', '2 or 3', 'Slope of ~f~ at ~x~', 'Unit of ~f~ ÷ unit of ~x~. See below.'],
+          ['~trapz(x, y)~', '2', 'Area under the points', 'Trapezium rule on two vectors or table columns of the same length. Unit of ~x~ × unit of ~y~.'],
+          ['~cumtrapz(x, y)~', '2', 'Running area', 'A vector the same length, starting at zero.'],
+          ['~argmax(v)~ ~argmin(v)~', '1', 'Position of the largest or smallest value', 'Counting from 1, the first if there are several. ~x[argmax(M)]~ is where ~M~ peaks.'],
+          ['~roots(a, b, c, ...)~', '2 or more', 'Real roots of a polynomial', 'Coefficients, highest power first. A vector, smallest first, or a single value when there is only one. See below.'],
+          ['~eig(A)~', '1', 'Eigenvalues', 'Square matrix. A vector, smallest first, in the units of ~A~. “A has eigenvalues that aren’t real numbers” when it has.'],
+          ['~eigvec(A)~', '1', 'Eigenvectors', 'A matrix with one vector to a column, in the order of ~eig(A)~. Each has length 1 and its largest part positive.'],
+          ['~polyfit(x, y, n)~', '3', 'Best-fit polynomial of power ~n~', 'The coefficients, highest power first, in the units of ~y~. ~x~ in plain numbers. ~polyfit(x, y, 1)~ is the best straight line: slope, then intercept.'],
+          ['~polyval(c, x)~', '2', 'The polynomial ~c~ at ~x~', '~c~ as from ~polyfit~. ~x~ a plain number or a vector of them.'],
+          ['~median(v)~', '1 or more', 'Middle value', 'Vectors, matrices, table columns or single values. Keeps the unit.'],
+          ['~percentile(v, p)~', '2', 'Value ~p~ % of the way up the sorted values', '~p~ from 0 to 100. Between two values it interpolates, as a spreadsheet’s PERCENTILE does.']
+        ]
+      ),
+      P('A function you define with the name of one of the vector, matrix, calculus or fitting functions, or of ~sinh~ to ~hypot~, takes its place, so a calc that already had its own ~sum()~ or ~sign()~ keeps working.'),
+      H('integrate(f, a, b) and deriv(f, x)'),
+      P('Both take a function by its name alone: one you have defined with a single value in its brackets, or a built-in one such as ~sin~. Units go through as usual, so the integral of a load in kN/m along a length is a force, and the slope of a moment in kNm along a length is a shear.'),
+      EX([
+        'w_0 = 12 kN/m',
+        'L = 6 m',
+        'w(x) = w_0*x/L                 // Triangular load',
+        'W = integrate(w, 0 m, L)       // Total load',
+        'wx(x) = w(x)*x',
+        'x_bar = integrate(wx, 0 m, L)/W   // Its centroid, 2L/3',
+        'M(x) = W*x/3 - w_0*x^3/(6*L)   // Bending moment',
+        'V_2 = deriv(M, 2 m)            // Shear at 2 m'
+      ]),
+      P('~integrate~ halves each strip until halving stops changing its area, so steps and kinks in the function (an ~if()~, a lookup, a ~min~) are followed closely. ~deriv~ compares the function a small step either side of ~x~: a thousandth of ~x~, or 0.001 in base units (1 mm, 1 N) when ~x~ is zero. Give the step as a third value where that doesn’t suit, such as at the edge of a table or next to a kink.'),
+      H('roots(a, b, c, ...)'),
+      P('The real roots of a x² + b x + c = 0, or of any higher power, with the coefficients highest power first. Write them as separate values and they can carry units: each must be the one before it times the unit of x, which is how the roots get their unit. A power with no term needs a ~0~. Or give one vector, ~roots([1, -6, 11, -6])~, such as the result of ~polyfit~. A repeated root is listed as often as it repeats, and “That polynomial has no real roots” means just that.'),
+      EX([
+        'b = 300 mm',
+        'd = 450 mm',
+        'A_s = 1500 mm^2',
+        'alpha_e = 15',
+        '// Neutral axis of a cracked section: b x²/2 + α A_s x − α A_s d = 0',
+        'x = max(roots(b/2, alpha_e*A_s, -alpha_e*A_s*d))'
+      ]),
+      H('eig(A) and eigvec(A)'),
+      EX([
+        'sigma = [50, 30, 0; 30, -20, 0; 0, 0, 10] MPa   // Stress tensor',
+        'sigma_p = eig(sigma)                            // Principal stresses',
+        'n_p = eigvec(sigma)                             // Their directions, one to a column',
+        'sigma_1 = max(sigma_p)'
+      ]),
       H('if(test, a, b)'),
       P('The test is a comparison or plain number (non-zero is true), and must be a single value. The results can be vectors or matrices. Only the branch that is taken is calculated, so a guard like ~if(Q > 0 m^3/h, V/Q, 0)~ is safe when ~Q~ is zero. A bare ~0~ as either result takes the other result’s units. Otherwise the other branch is still tried quietly so that mismatched units between the two branches are reported: “if() needs both results to be the same kind of quantity”.'),
       H('interp(x, t.xcol, t.ycol)'),
@@ -14511,10 +15265,10 @@ let fbMatches = [],
   fbIndex = -1,
   fbError = '';
 
-// The vector functions added in v41 count as built in only where the calc doesn't already use
+// The functions added in v41 and v60 count as built in only where the calc doesn't already use
 // the name for something of its own, so an older calc can still rename its 'count' or 'length'.
 const isBuiltinName = n =>
-  fixedFn(n) || (VEC_FUNCS.has(n) && !(doc && nameTaken(n))) || KEYWORDS.includes(n) || n === 'pi' || n === 'π' || n === 'pick';
+  fixedFn(n) || (softFn(n) && !(doc && nameTaken(n))) || KEYWORDS.includes(n) || n === 'pi' || n === 'π' || n === 'pick';
 
 // Is this name already used for something in the calc?
 function nameTaken(name) {
