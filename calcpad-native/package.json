@@ -1,0 +1,45 @@
+{
+  "name": "calcpad-native",
+  "productName": "Calc pad",
+  "version": "0.1.0",
+  "description": "Calc pad as a native Linux app",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --linux AppImage"
+  },
+  "build": {
+    "appId": "io.github.themagicspanner.calcpad",
+    "productName": "Calc pad",
+    "artifactName": "Calc-pad-${version}-${arch}.AppImage",
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "..",
+        "to": "tools",
+        "filter": [
+          "calc_pad.html",
+          "projects.html"
+        ]
+      }
+    ],
+    "linux": {
+      "target": "AppImage",
+      "category": "Office",
+      "executableName": "calcpad",
+      "icon": "build/icon.png",
+      "syncDesktopName": true
+    },
+    "publish": null
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "desktopName": "calcpad.desktop"
+}
