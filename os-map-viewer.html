@@ -1800,7 +1800,7 @@ kbd {
 <body>
 <div class="app">
 <header class="titlebar">
-  <div class="brand">OS Map Viewer<span class="ver">v2</span></div>
+  <div class="brand">OS Map Viewer<span class="ver">v3</span></div>
 
   <div id="search" role="search">
     <div class="inp search-row">
@@ -1836,6 +1836,9 @@ kbd {
     <div class="menu settings-menu" id="settingsMenu" role="menu" aria-label="Settings" hidden>
       <div class="menu-head">Theme</div>
       <div data-theme-choice></div>
+      <div class="menu-sep"></div>
+      <div class="menu-head">OS Data Hub</div>
+      <button role="menuitem" id="apiKeyBtn" type="button">API key…</button>
     </div>
   </div>
 </header>
@@ -1882,7 +1885,8 @@ kbd {
   const LS = {
     style: 'osviewer.style',
     hills: 'osviewer.hills',
-    view: 'osviewer.view'
+    view: 'osviewer.view',
+    key: 'osviewer.apikey'
   };
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -1960,9 +1964,10 @@ kbd {
   let savedView = null;
   try { savedView = JSON.parse(store.get(LS.view)); } catch {}
 
-  // Personal OS Data Hub key. Anyone with this file has the key,
-  // so keep it off public repos, shared drives and hosted pages.
-  const apiKey = 'TyEmOk2cNqoVYT5xVRlPQlvL0a918Pq5';
+  // OS Data Hub key. Never built into this file: each user enters their own
+  // (Settings > API key…) and it is kept only in this browser's localStorage.
+  let apiKey = (store.get(LS.key) || '').trim();
+  const NO_KEY_MSG = 'Add your OS Data Hub API key to load OS maps: Settings (gear) > API key…';
   const storedStyle = store.get(LS.style);
   let styleName = hash.s || (STYLES[storedStyle] ? storedStyle : 'Leisure');
 
@@ -2172,6 +2177,7 @@ kbd {
       })).addTo(map);
       return;
     }
+    if (!apiKey) setStatus(NO_KEY_MSG, 0);
     const attribution = `Contains OS data &copy; Crown copyright and database rights ${new Date().getFullYear()} &middot; Hill data <a href="https://www.hills-database.co.uk/" target="_blank" rel="noopener">DoBIH</a> CC BY 4.0`;
     const parts = s.layers.map((def, i) => {
       const lyr = new CachedTileLayer(
@@ -2187,7 +2193,7 @@ kbd {
       );
       lyr.on('tileerror', () => {
         errorCount++;
-        if (errorCount === 3) setStatus('Some map tiles failed to load. Check the connection, or that the OS Maps API is enabled for this key.', 8000);
+        if (errorCount === 3 && apiKey) setStatus('Some map tiles failed to load. Check the connection, or that the OS Maps API is enabled for this key.', 8000);
       });
       lyr.on('tileload', () => { errorCount = 0; });
       lyr.on('tileunload', revokeTile);
@@ -2667,6 +2673,7 @@ kbd {
     // Cancel the previous request rather than just ignoring its answer
     if (searchAbort) searchAbort.abort();
     searchAbort = new AbortController();
+    if (!apiKey) { renderResults(hillHitsOut.length ? null : 'Place search needs an OS Data Hub API key (Settings > API key…).', !hillHitsOut.length); return; }
     try {
       const url = `https://api.os.uk/search/names/v1/find?query=${encodeURIComponent(q)}&maxresults=15&key=${encodeURIComponent(apiKey)}`;
       const res = await fetch(url, { signal: searchAbort.signal });
@@ -2826,6 +2833,7 @@ kbd {
   async function saveArea() {
     if (saveJob) return;
     if (STYLES[styleName].noCache) { setStatus('Aerial imagery can’t be saved offline. Switch to Road or Leisure first.', 6000); return; }
+    if (!apiKey) { setStatus(NO_KEY_MSG, 8000); return; }
     if (tileFetchBlocked) { setStatus('Tile caching is not available: the tile server does not allow it from this page.', 8000); return; }
     const s = STYLES[styleName];
     const cur = map.getZoom();
@@ -2982,6 +2990,14 @@ kbd {
 
   // --- Settings menu (gear, last in the title bar): theme switch ---
   const settingsBtn = document.getElementById('settingsBtn');
+  document.getElementById('apiKeyBtn').addEventListener('click', () => {
+    const v = prompt('OS Data Hub API key (Project API Key from osdatahub.os.uk, with OS Maps API and OS Names API added).\n\nIt is stored only in this browser. Leave blank to remove it.', apiKey);
+    if (v === null) return;
+    apiKey = v.trim();
+    if (apiKey) store.set(LS.key, apiKey); else store.del(LS.key);
+    if (map && !STYLES[styleName].merc) buildLayer();
+    if (apiKey) setStatus('API key saved in this browser.', 4000);
+  });
   const settingsMenu = document.getElementById('settingsMenu');
   const settingsItems = () => [...settingsMenu.querySelectorAll('button')];
   function openSettings() {
