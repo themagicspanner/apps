@@ -31,7 +31,8 @@ async function launch() {
   await w.waitForTimeout(1500);
   return { app, w };
 }
-const rows = w => w.evaluate(() => [...document.querySelectorAll('#sideList .it')].map(li => (li.style.paddingLeft || '0') + ' ' + li.querySelector('.it-name').textContent + ' [' + li.querySelector('.it-sub').textContent + ']' + (li.classList.contains('active') ? ' *' : '')));
+const rows = w => w.evaluate(() => [...document.querySelectorAll('#sideList .it')].map(li => li.querySelector('.it-name').textContent + (li.classList.contains('active') ? ' *' : '')));
+const shown = w => w.evaluate(() => FHSidebar.list().projects.find(p => p.id === FHSidebar.activeProjectId())?.name);
 const tree = w => w.evaluate(() => { const { projects, docs } = FHSidebar.list(); return projects.filter(p => p.folder).map(p => p.folder.split('/Job 77')[1] + ':' + docs.filter(d => d.projectId === p.id).map(d => d.name).sort().join(',')).sort(); });
 const pidOf = (w, rel) => w.evaluate(rel => FHSidebar.list().projects.find(p => p.folder && p.folder.endsWith('/Job 77' + rel))?.id, rel);
 const act = (w, id, a) => w.evaluate(([id, a]) => document.querySelector(`#sideList .it[data-id="${id}"] [data-act="${a}"]`).click(), [id, a]);
@@ -43,7 +44,8 @@ const act = (w, id, a) => w.evaluate(([id, a]) => document.querySelector(`#sideL
   let t = await tree(w);
   check('tree read: sub folders are projects, hidden and linked ones are not', JSON.stringify(t) === JSON.stringify(['/Docs/Photos/2026:', '/Docs/Photos:', '/Docs:', '/Empty:', '/Sub1/Deep:C', '/Sub1:B', ':A']), t);
   let r = await rows(w);
-  check('list: folders with calcs inside are opened out, others closed', r.length === 6 && r.some(x => x.startsWith('28px Deep')) && !r.some(x => x.includes('Photos')), r);
+  check('the list shows only the picked folder and projects', JSON.stringify(r) === '["Job 77 *","My calcs"]', r);
+  check('and counts every calc in the folder', (await w.evaluate(() => document.querySelector('#sideList .it.active .it-sub').textContent)).startsWith('3 calcs'));
 
   // the app shell must refuse anything outside the picked folder
   const bad = await w.evaluate(async ([dir, out]) => {
@@ -67,11 +69,11 @@ const act = (w, id, a) => w.evaluate(([id, a]) => document.querySelector(`#sideL
 
   // new folder inside Sub1, from its row
   const sub1 = await pidOf(w, '/Sub1');
-  await act(w, sub1, 'newFolder');
+  await w.evaluate(id => { FHSidebar.newFolder(id); }, sub1);
   await sleep(200); await w.fill('#nameIn', 'Deck: slab'); await w.keyboard.press('Enter'); await sleep(500);
   check('new folder made on disk', has('Sub1/Deck slab'), fs.readdirSync(path.join(DIR, 'Sub1')));
   r = await rows(w);
-  check('new folder is in the list and showing', r.some(x => x.startsWith('28px Deck slab') && x.endsWith('*')), r);
+  check('new folder is showing, and the list still marks the picked folder', (await shown(w)) === 'Deck slab' && JSON.stringify(r) === '["Job 77 *","My calcs"]', [await shown(w), r]);
   // a new calc there
   await w.getByRole('button', { name: 'New calc' }).first().click();
   await sleep(200); await w.fill('#nameIn', 'Slab'); await w.keyboard.press('Enter'); await sleep(300);
@@ -94,10 +96,8 @@ const act = (w, id, a) => w.evaluate(([id, a]) => document.querySelector(`#sideL
   check('undo moves it back', has('Sub1/B.calc.html') && !has('Sub1/Deep/B.calc.html'), await tree(w));
 
   // rename Sub1 while a calc inside it is open in the editor
-  await act(w, sub1, 'rename');
-  await sleep(200);
-  await w.evaluate(() => { const i = document.querySelector('#sideList input'); i.value = 'Calcs'; });
-  await w.keyboard.press('Enter');
+  await w.evaluate(id => { FHSidebar.renameItem('project', id); }, sub1);
+  await sleep(200); await w.fill('#nameIn', 'Calcs'); await w.keyboard.press('Enter');
   await sleep(1200);
   check('rename renames the folder on disk', has('Calcs/Deck slab/Slab.calc.html') && has('Calcs/Deep/C.calc.html') && !has('Sub1'), fs.readdirSync(DIR));
   t = await tree(w);
@@ -119,7 +119,7 @@ const act = (w, id, a) => w.evaluate(([id, a]) => document.querySelector(`#sideL
   // delete: the question says what goes
   fs.writeFileSync(path.join(DIR, 'Calcs/Deep/photo.jpg'), 'x');
   const calcs = await pidOf(w, '/Calcs');
-  await act(w, calcs, 'delete');
+  await w.evaluate(id => { FHSidebar.deleteItem('project', id); }, calcs);
   await sleep(400);
   const q = await w.textContent('#dlgMsg');
   check('delete says what is inside', /2 folders, 3 calcs and 2 other files/.test(q), q);
@@ -127,32 +127,21 @@ const act = (w, id, a) => w.evaluate(([id, a]) => document.querySelector(`#sideL
   await sleep(200);
   check('cancel leaves it', has('Calcs/B.calc.html'));
   const empty = await pidOf(w, '/Empty');
-  await act(w, empty, 'delete');
+  await w.evaluate(id => { FHSidebar.deleteItem('project', id); }, empty);
   await sleep(400);
   check('an empty folder says so', /It is empty/.test(await w.textContent('#dlgMsg')), await w.textContent('#dlgMsg'));
   await w.click('#dlgOk'); await sleep(800);
   check('folder deleted to the wastebasket', !has('Empty') && !(await tree(w)).includes('/Empty:'), fs.readdirSync(DIR));
   const deep2 = await pidOf(w, '/Calcs/Deep');
-  await act(w, deep2, 'delete'); await sleep(400); await w.click('#dlgOk'); await sleep(800);
+  await w.evaluate(id => { FHSidebar.deleteItem('project', id); }, deep2); await sleep(400); await w.click('#dlgOk'); await sleep(800);
   check('folder with calcs deleted', !has('Calcs/Deep') && !(await w.evaluate(() => FHSidebar.list().docs.some(d => d.name === 'C'))));
 
-  // the twisty (the picked folder is chosen first, so nothing below Calcs is showing)
-  await act(w, await pidOf(w, ''), 'open'); await sleep(300);
-  r = await rows(w);
-  const wasShown = r.some(x => x.includes('Deck slab'));
-  await act(w, calcs, 'fold'); await sleep(200);
-  const r2 = await rows(w);
-  check('the twisty hides and shows the folders inside', wasShown !== r2.some(x => x.includes('Deck slab')), [r, r2]);
-  await act(w, calcs, 'fold'); await sleep(200);
-  await act(w, calcs, 'fold'); await sleep(200);
-  const foldState = (await rows(w)).some(x => x.includes('Deck slab'));
   check('no page errors', w.errs.length === 0, w.errs);
   await app.close();
 
   ({ app, w } = await launch());
   t = await tree(w);
   check('next run reads the tree', t.includes('/Calcs/Deck slab:Slab') && t.includes('/Outside/Inner:O') && t.includes(':A'), t);
-  check('next run keeps the twisty', (await w.evaluate(id => JSON.parse(localStorage.getItem('calcpad_folds'))[id], calcs)) === !foldState, await w.evaluate(() => localStorage.getItem('calcpad_folds')));
   check('no page errors on second run', w.errs.length === 0, w.errs);
   // taking the picked folder off the list takes the whole tree off and leaves the files
   await act(w, await pidOf(w, ''), 'delete'); await sleep(300); await w.click('#dlgOk'); await sleep(900);

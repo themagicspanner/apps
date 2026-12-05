@@ -22,8 +22,9 @@ copied in from the folder above. Make it executable and run it.
 ## Folder projects
 
 **Open folder** in the sidebar makes a folder a project: each `*.calc.html` file directly in it is
-a calc, and a new calc is a new file there. The folders inside it are projects in the same way and
-come under it in the list. The page does this itself (see "folder projects" in `calc_pad.html`)
+a calc, and a new calc is a new file there. The folders inside it are projects in the same way:
+they are cards on its canvas, and the breadcrumb leads back up. The sidebar lists only the folder
+that was opened. The page does this itself (see "folder projects" in `calc_pad.html`)
 through `window.calcpadNative.folders`, which `preload.js` passes to `main.js`. `main.js` only
 works in folders picked in the folder dialog and the folders inside them, and only on calc files,
 the layout file (`.calcpad.json`) and sub folders. A picked folder itself is never renamed or
@@ -39,7 +40,7 @@ since it last read it: the page asks which version to keep.
 npm test
 ```
 
-Three end-to-end runs (`test/`) drive the real app against temporary folders. They need
+Four end-to-end runs (`test/`) drive the real app against temporary folders. They need
 Playwright available to Node and a display (`xvfb-run -a npm test` without one). Set `CP_EXE` to
 an unpacked build's `calcpad` binary to test the packaged app instead of the source.
 

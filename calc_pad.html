@@ -2730,24 +2730,6 @@ select {
   cursor: pointer;
   border-radius: 6px;
 }
-.it-fold {
-  flex: none;
-  width: 16px;
-  height: 24px;
-  padding: 0;
-  background: none;
-  border: 0;
-  color: var(--muted);
-  font-size: 10px;
-  line-height: 1;
-  cursor: pointer;
-}
-.it-fold:disabled {
-  visibility: hidden;
-}
-.it-fold + .it-main {
-  padding-left: 3px;
-}
 .it-name {
   font-size: 13.5px;
   max-width: 100%;
@@ -2931,6 +2913,55 @@ dialog p {
 body.canvas-mode .crumb,
 body.live .crumb {
   display: none;
+}
+/* On the canvas the crumb only shows inside a folder project's sub folder: the folders above,
+   then the one that is showing */
+body.canvas-mode .crumb.crumb-tree {
+  display: flex;
+}
+body.canvas-mode .crumb .crumb-calc-sep,
+body.canvas-mode .crumb .crumb-calc {
+  display: none;
+}
+body.canvas-mode .crumb #crumbProj {
+  font-weight: 600;
+}
+.crumb-up {
+  display: contents;
+}
+/* A sub folder's card on the canvas: what is in it */
+.cv-folder-body {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  width: 17rem;
+  padding: 14px 16px;
+  font: 13px var(--sp-font);
+  color: var(--ink-2);
+}
+.cv-folder-body svg {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  color: var(--muted);
+}
+.cv-folder-body ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.cv-folder-body li {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.5;
+}
+.cv-folder-body .cv-fd {
+  font-weight: 600;
+}
+.cv-folder-body .cv-more {
+  color: var(--muted);
 }
 .crumb-proj {
   flex: 0 1 auto;
@@ -5157,10 +5188,12 @@ body.canvas-mode .cv-pane {
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
   </button>
   <div class="brand">Calc pad<span class="ver" id="appVersion"></span></div>
-  <!-- While a calc is open: its project (back to the project's canvas, as Esc does) › the calc -->
+  <!-- While a calc is open: its project (back to the project's canvas, as Esc does) › the calc.
+       In a folder inside a folder project, the folders above it come first (on the canvas too). -->
   <nav class="crumb" id="crumb" aria-label="Where you are" hidden>
+    <span class="crumb-up" id="crumbUp"></span>
     <button type="button" class="btn sm crumb-proj" id="crumbProj"></button>
-    <span class="crumb-sep" aria-hidden="true">›</span>
+    <span class="crumb-sep crumb-calc-sep" aria-hidden="true">›</span>
     <span class="crumb-calc" id="crumbCalc"></span>
   </nav>
   <div class="pane-tabs cv-hide" id="viewSeg" role="group" aria-label="View">
@@ -12160,7 +12193,6 @@ const FHSidebar = (() => {
     edit: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11.2 2.6l2.2 2.2L6 12.2l-3 .8.8-3z"/></svg>',
     del: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>',
     folder: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 4v8.2h12.4V5.6H8L6.6 4z"/></svg>',
-    newFolder: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 4v8.2h12.4V5.6H8L6.6 4z"/><path d="M8 7.4v3M6.5 8.9h3"/></svg>',
     link: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6.8 9.2a2.5 2.5 0 0 0 3.5 0l2.2-2.2a2.5 2.5 0 0 0-3.5-3.5l-.9.9"/><path d="M9.2 6.8a2.5 2.5 0 0 0-3.5 0L3.5 9a2.5 2.5 0 0 0 3.5 3.5l.9-.9"/></svg>'
   };
   let cfg,
@@ -12397,7 +12429,9 @@ const FHSidebar = (() => {
      In the native app a project can be a folder on disk: the project record has `folder` (its
      path) and each *.calc.html file in the folder is one of its calcs. Every folder inside it
      is a project as well, found by looking each time and never stored: it has `root` (the
-     picked folder's project), `parentId` and `depth`, and its id comes from its path. Those calcs are kept in
+     picked folder's project), `parentId` and `depth`, and its id comes from its path. Those
+     are not in the sidebar: they are cards on the canvas of the folder they are in, and the
+     breadcrumb leads back up. Those calcs are kept in
      memory like any other, with `file` (the file's name), but they are stored by writing the
      file, not in browser storage: dGet, dSet and dDel choose between the two. A calc's id comes
      from where its file is, so it is the same on every run. The file's name is the user's: the
@@ -12494,15 +12528,22 @@ const FHSidebar = (() => {
     }
     missing.delete(root.folder);
     if (res.more) setTimeout(() => toast(`${root.name} has more folders inside it than Calc pad shows`), 800);
-    const found = [];
+    const found = [],
+      read = new Map(), // folder -> what was read there
+      ps = [];
     for (const f of res.folders) {
       const p = f.rel ? subProject(root, f.rel) : root;
-      if (f.rel) upsert(projects, p);
+      if (f.rel) {
+        p.canvas = folderPlace(read.get(parentOf(p.folder)), p.name);
+        upsert(projects, p);
+      }
+      read.set(p.folder, f);
+      ps.push(p);
       const ds = readFolder(p, f);
       docs.push(...ds);
       found.push(...ds);
-      lastMeta.set(p.folder, JSON.stringify(metaOf(p)));
     }
+    ps.forEach(p => lastMeta.set(p.folder, JSON.stringify(metaOf(p))));
     return found;
   }
   const inTree = (p, top) => p.folder === top.folder || p.folder.startsWith(top.folder + '/');
@@ -12513,16 +12554,30 @@ const FHSidebar = (() => {
     return names.join(' / ');
   }
   // The folder's layout file: where each card sits and each calc's summary
-  const metaOf = p => ({
-    app: 'calcpad',
-    version: 1,
-    calcs: Object.fromEntries(
-      docs
-        .filter(d => d.projectId === p.id && d.file)
-        .sort(byName)
-        .map(d => [d.file, { ...(d.canvas ? { canvas: d.canvas } : {}), info: d.info || {} }])
-    )
-  });
+  // (and where the cards of the folders inside it sit on its canvas)
+  const metaOf = p => {
+    const inside = projects.filter(x => x.parentId === p.id && x.canvas).sort(byName);
+    return {
+      app: 'calcpad',
+      version: 1,
+      calcs: Object.fromEntries(
+        docs
+          .filter(d => d.projectId === p.id && d.file)
+          .sort(byName)
+          .map(d => [d.file, { ...(d.canvas ? { canvas: d.canvas } : {}), info: d.info || {} }])
+      ),
+      ...(inside.length ? { folders: Object.fromEntries(inside.map(x => [x.name, { canvas: x.canvas }])) } : {})
+    };
+  };
+  // Where a folder's card sits, from its parent folder's layout file as read
+  function folderPlace(f, name) {
+    const set = f && f.meta && f.meta.folders,
+      c = set && typeof set === 'object' && Object.prototype.hasOwnProperty.call(set, name) && set[name] && set[name].canvas;
+    return c && Number.isFinite(c.x) && Number.isFinite(c.y)
+      ? { x: Math.round(c.x), y: Math.round(c.y), ...(Number.isFinite(c.z) ? { z: c.z } : {}) }
+      : undefined;
+  }
+  const parentOf = folder => folder.slice(0, folder.lastIndexOf('/'));
   function queueMeta(p) {
     if (metaTimers.has(p.folder)) return;
     metaTimers.set(
@@ -12853,6 +12908,7 @@ const FHSidebar = (() => {
           let p = f.rel ? projects.find(x => x.folder === folder) : root;
           if (!p) {
             p = subProject(root, f.rel);
+            p.canvas = folderPlace(there.get(parentOf(p.folder)), p.name);
             projects.push(p);
             lastMeta.set(p.folder, JSON.stringify({ app: 'calcpad', version: 1, calcs: {} }));
             changed = true;
@@ -13059,16 +13115,6 @@ const FHSidebar = (() => {
     if (!quiet) toast(`Moved ${name} to ${projLabel(to)}`, undo(nd.id));
   }
   /* ---- folders inside a folder project ---- */
-  // Which folders have their sub folders hidden. Until one is clicked, a folder shows what is
-  // inside it only if there are calcs somewhere in there.
-  let folds = null;
-  const foldsOf = () => folds || (folds = ls.get(P + 'folds') || {});
-  function setFold(id, on) {
-    foldsOf()[id] = on;
-    const live = new Set(projects.map(p => p.id));
-    for (const k of Object.keys(folds)) if (!live.has(k)) delete folds[k]; // folders that have gone
-    ls.set(P + 'folds', folds);
-  }
   async function newFolder(id) {
     const parent = proj(id);
     if (!parent || !parent.folder) return;
@@ -13083,7 +13129,6 @@ const FHSidebar = (() => {
     const sp = subProject(root, (parent.folder + '/' + base).slice(root.folder.length + 1));
     upsert(projects, sp);
     lastMeta.set(sp.folder, JSON.stringify(metaOf(sp)));
-    setFold(parent.id, false);
     state.proj = sp.id;
     persistState();
     render();
@@ -13122,15 +13167,9 @@ const FHSidebar = (() => {
         }
       x.folder = nf;
     }
-    const f = foldsOf();
     for (const x of ps) {
-      const old = x.id;
-      x.id = ids2.get(old);
+      x.id = ids2.get(x.id);
       if (ids2.has(x.parentId)) x.parentId = ids2.get(x.parentId);
-      if (old in f) {
-        f[x.id] = f[old];
-        delete f[old];
-      }
     }
     p.name = base;
     for (const d of ds) {
@@ -13138,8 +13177,8 @@ const FHSidebar = (() => {
       reId(d, fileId(proj(d.projectId).folder, d.file));
     }
     if (ids2.has(state.proj)) state.proj = ids2.get(state.proj);
-    ls.set(P + 'folds', f);
     persistState();
+    if (proj(p.parentId)) queueMeta(proj(p.parentId));
     render();
   }
   // Deleting a sub folder moves it to the wastebasket with everything in it.
@@ -13180,6 +13219,7 @@ const FHSidebar = (() => {
     docs = docs.filter(d => !ids.has(d.projectId));
     if (ids.has(state.proj)) state.proj = p.parentId;
     persistState();
+    if (proj(p.parentId)) queueMeta(proj(p.parentId));
     toast(`Moved the folder ${p.name} to the wastebasket`);
     if (activeGone) closeDoc();
     render();
@@ -13431,36 +13471,20 @@ const FHSidebar = (() => {
           `<button class="btn sm" style="flex:1" data-act="openFolder" title="Use a folder on this computer as a project: its calc files are its calcs">Open folder</button>` +
           `<button class="btn sm" style="flex:1" data-act="newProject">New project</button>`
         : `<h2>Projects</h2><button class="btn sm" data-act="newProject">New project</button>`);
-    // Folders inside a folder project come under it, each level a step in. A folder's sub
-    // folders show if it has been opened out, or (until it is clicked) if calcs are in them.
-    const kids = new Map(),
-      holds = new Set(), // folders with calcs somewhere inside their sub folders
-      onPath = new Set(); // the folders above the one that is showing
-    projects.filter(p => p.root).forEach(p => kids.set(p.parentId, [...(kids.get(p.parentId) || []), p]));
-    const up = (id, set) => {
-      for (let x = proj(id); x && x.root; x = proj(x.parentId)) set.add(x.parentId);
-    };
-    new Set(docs.filter(d => d.file).map(d => d.projectId)).forEach(id => up(id, holds));
-    up(state.proj, onPath);
-    const closed = p => !onPath.has(p.id) && (foldsOf()[p.id] ?? !holds.has(p.id));
-    const rows = [];
-    const walk = pr => {
-      const sub = kids.get(pr.id) || [];
-      rows.push([pr, sub.length ? (closed(pr) ? 'closed' : 'open') : pr.folder && (pr.root || kids.size) ? 'leaf' : '']);
-      if (sub.length && !closed(pr)) sub.sort(byName).forEach(walk);
-    };
-    projects.filter(p => !p.root).sort(byName).forEach(walk);
+    // Only projects and picked folders are listed. The folders inside a picked folder are on
+    // its canvas (as cards) and in the breadcrumb, so its row stands for everything in it.
+    const top = proj(state.proj)?.root || state.proj;
+    const rows = projects.filter(p => !p.root).sort(byName);
     listEl.innerHTML = rows.length
       ? rows
-          .map(([pr, fold]) => {
-            const n = docs.filter(d => d.projectId === pr.id).length;
+          .map(pr => {
+            const tree = pr.folder ? new Set(projects.filter(x => x.id === pr.id || x.root === pr.id).map(x => x.id)) : null;
+            const n = docs.filter(d => (tree ? tree.has(d.projectId) : d.projectId === pr.id)).length;
             const count = `${n} calc${n === 1 ? '' : 's'}`;
-            const sub = pr.root
-              ? count
-              : pr.folder
-                ? `${count} · ${missing.has(pr.folder) ? '<span class="bad">Folder not found</span>' : 'in ' + esc(whereOf(pr.folder))}`
-                : `${linked(pr) ? esc(pr.jobNo) : 'No job no.'} · ${count}`;
-            return item(pr.id, pr.name, sub, pr.id === state.proj, linked(pr), pr, fold);
+            const sub = pr.folder
+              ? `${count} · ${missing.has(pr.folder) ? '<span class="bad">Folder not found</span>' : 'in ' + esc(whereOf(pr.folder))}`
+              : `${linked(pr) ? esc(pr.jobNo) : 'No job no.'} · ${count}`;
+            return item(pr.id, pr.name, sub, pr.id === top, linked(pr), pr.folder);
           })
           .join('')
       : `<li class="side-empty">No projects yet.</li>`;
@@ -13505,11 +13529,23 @@ const FHSidebar = (() => {
   // project's canvas) › the calc. The status bar says the same.
   function renderCrumb() {
     const cur = docOf(state.doc),
-      p = cur ? proj(cur.projectId) : proj(state.proj),
+      onCalc = !!cur && editing(),
       label = cur ? cur.name + (ro ? ' (read only)' : '') : '';
-    $('#crumb').hidden = !cur;
+    // The project the crumb ends at: the open calc's in the editor, the one showing on the canvas
+    const p = onCalc ? proj(cur.projectId) : proj(state.proj) || (cur ? proj(cur.projectId) : null);
+    // Inside a folder project the folders above come first, each a way to its canvas
+    const above = [];
+    for (let x = p; x && x.root; ) {
+      x = proj(x.parentId);
+      if (x) above.unshift(x);
+    }
+    $('#crumb').hidden = !(cur || above.length);
+    $('#crumb').classList.toggle('crumb-tree', above.length > 0);
+    $('#crumbUp').innerHTML = above
+      .map(x => `<button type="button" class="btn sm crumb-proj" data-p="${x.id}" title="The canvas of ${esc(x.name)}">${esc(x.name)}</button><span class="crumb-sep" aria-hidden="true">›</span>`)
+      .join('');
     $('#crumbProj').textContent = p ? p.name : 'Canvas';
-    $('#crumbProj').title = `Back to the canvas of ${p ? p.name : 'this project'} (Esc)`;
+    $('#crumbProj').title = onCalc ? `Back to the canvas of ${p ? p.name : 'this project'} (Esc)` : p ? p.name : '';
     $('#crumbCalc').textContent = label;
     $('#crumbCalc').title = label;
     // the canvas shows the chosen project, which may not be the open calc's
@@ -13517,7 +13553,7 @@ const FHSidebar = (() => {
       n = shown ? docs.filter(d => d.projectId === shown.id).length : 0;
     $('#statusLeft').textContent = cfg.statusText ? cfg.statusText(shown, label, n) : label;
     if (NF) {
-      const at = (cur && editing() ? p : shown)?.folder;
+      const at = p?.folder;
       $('#statusRight').textContent = at ? 'Saved in ' + at : 'Saved in this app';
     }
   }
@@ -13693,23 +13729,13 @@ const FHSidebar = (() => {
     renderBin();
   });
     // One project in the sidebar. A job's project takes its name from the job list, so it has no Rename.
-  function item(id, name, sub, active, isJob, pr, fold) {
-    // A folder's project is called what the folder is called. A picked folder is only ever
-    // taken off the list; a folder inside it can be renamed, and deleted to the wastebasket.
-    if (pr.folder) {
-      const twisty = fold
-        ? `<button class="it-fold" data-act="fold" tabindex="-1"${fold === 'leaf' ? ' disabled' : ` aria-label="${fold === 'open' ? 'Hide' : 'Show'} the folders inside" aria-expanded="${fold === 'open'}"`}>${fold === 'open' ? '\u25BE' : '\u25B8'}</button>`
-        : '';
-      const acts =
-        `<button class="ic" data-act="newFolder" aria-label="New folder" title="New folder inside this one">${ICONS.newFolder}</button>` +
-        (pr.root
-          ? `<button class="ic" data-act="rename" aria-label="Rename" title="Rename the folder">${ICONS.edit}</button><button class="ic danger" data-act="delete" aria-label="Delete" title="Delete the folder (to the wastebasket)">${ICONS.del}</button>`
-          : `<button class="ic" data-act="reveal" aria-label="Show the folder" title="Show the folder in the file manager">${ICONS.folder}</button><button class="ic" data-act="delete" aria-label="Remove" title="Remove from Calc pad (the folder and its files stay)">${ICONS.del}</button>`);
-      return `<li class="it${active ? ' active' : ''}" data-id="${id}" data-kind="project" ${pr.root ? 'data-sub="1"' : 'data-folder="1"'}${pr.depth ? ` style="padding-left:${pr.depth * 14}px"` : ''}>
-      ${twisty}<button class="it-main" data-act="open" title="${esc(pr.folder)}"${active ? ' aria-current="true"' : ''}><span class="it-name">${esc(name)}</span><span class="it-sub">${sub}</span></button>
-      <span class="it-acts">${acts}</span>
+  function item(id, name, sub, active, isJob, folder) {
+    // A picked folder's project is called what the folder is called, and removing it leaves the folder alone
+    if (folder)
+      return `<li class="it${active ? ' active' : ''}" data-id="${id}" data-kind="project" data-folder="1">
+      <button class="it-main" data-act="open" title="${esc(folder)}"${active ? ' aria-current="true"' : ''}><span class="it-name">${esc(name)}</span><span class="it-sub">${sub}</span></button>
+      <span class="it-acts"><button class="ic" data-act="reveal" aria-label="Show the folder" title="Show the folder in the file manager">${ICONS.folder}</button><button class="ic" data-act="delete" aria-label="Remove" title="Remove from Calc pad (the folder and its files stay)">${ICONS.del}</button></span>
     </li>`;
-    }
     const acts = isJob
       ? ''
       : `<button class="ic" data-act="link" aria-label="Link to a job" title="Link to job…">${ICONS.link}</button><button class="ic" data-act="rename" aria-label="Rename" title="Rename">${ICONS.edit}</button>`;
@@ -14284,6 +14310,15 @@ const FHSidebar = (() => {
     if (a === 'openFolder') openFolder();
   });
   $('#btnBin').addEventListener('click', openBin);
+  // A folder above, in the breadcrumb: its canvas
+  $('#crumbUp').addEventListener('click', e => {
+    const b = e.target.closest('[data-p]');
+    if (!b || !proj(b.dataset.p)) return;
+    state.proj = b.dataset.p;
+    persistState();
+    render();
+    cfg.onProjectPick && cfg.onProjectPick(state.proj);
+  });
   listEl.addEventListener('click', e => {
     const btn = e.target.closest('[data-act]');
     const li = e.target.closest('.it');
@@ -14306,11 +14341,6 @@ const FHSidebar = (() => {
     }
     if (act === 'link') linkProject(id);
     if (act === 'reveal') NF.reveal(proj(id).folder).catch(() => {});
-    if (act === 'newFolder') newFolder(id);
-    if (act === 'fold') {
-      setFold(id, btn.getAttribute('aria-expanded') === 'true');
-      render();
-    }
     if (act === 'delete') remove(id, kind);
   });
   listEl.addEventListener('dblclick', e => {
@@ -14476,6 +14506,15 @@ const FHSidebar = (() => {
       );
     },
     fileSave,
+    // Folders inside a folder project, for their cards on the canvas
+    newFolder: id => newFolder(id),
+    placeFolder(id, xy) {
+      const p = proj(id),
+        up = p && p.root && proj(p.parentId);
+      if (!up) return;
+      p.canvas = { x: Math.round(xy.x), y: Math.round(xy.y), ...(Number.isFinite(xy.z) ? { z: xy.z } : {}) };
+      queueMeta(up);
+    },
     async renameItem(kind, id) {
       const cur = kind === 'project' ? proj(id) : docOf(id);
       if (!cur || (kind === 'project' && cur.folder && !cur.root)) return;
@@ -14609,7 +14648,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 63;
+const APP_VERSION = 65;
 $('#appVersion').textContent = 'v' + APP_VERSION;
 $('#appVersion').title = 'Calc pad version ' + APP_VERSION;
 
@@ -15936,7 +15975,7 @@ const REF_SECTIONS = [
       P('Calcs from the older single-calc version, and from the earlier single-list storage format, are brought across the first time the app opens.'),
       P('Storage belongs to one browser profile and one web address. Clearing site data, using a private window or opening the file from a different address means the calcs are not there. **Back up regularly** and keep the downloaded ~.calc.html~ sheets of finished work: they hold the source too.'),
       H('Folders (the Linux app)'),
-      P('In the Linux app, **Open folder** makes a folder on the computer a project. Every ~.calc.html~ file in the folder is a calc, and a new calc is a new file there. The folders inside it come under it in the list and are projects in the same way: a folder\u2019s row has **New folder**, and a folder inside can be renamed, or deleted to the wastebasket with everything in it. **Move to** on a calc moves its file to another folder. Changes are written to the file as you type, and Ctrl+S writes it at once. A calc is called what its file is called: **Rename** renames the file and **Delete** moves it to the wastebasket. Files and folders added, changed or removed outside Calc pad are picked up as it happens. If a calc\u2019s file is changed outside while the calc has changes here that are not saved yet, Calc pad asks which to keep, or keeps both. Where the cards sit is kept in ~.calcpad.json~ in the folder. Removing the project from the list leaves the folder and its files alone. Folder projects are not in a backup, since their calcs are files already.'),
+      P('In the Linux app, **Open folder** makes a folder on the computer a project. Every ~.calc.html~ file in the folder is a calc, and a new calc is a new file there. The folders inside it are cards on its canvas: a folder\u2019s card opens to show that folder\u2019s own canvas, and the toolbar then shows the folders above as a way back. **New folder** on the canvas makes one, and a folder\u2019s card menu renames it, or deletes it to the wastebasket with everything in it. The list at the side shows only the folder that was opened. **Move to** on a calc moves its file to another folder. Changes are written to the file as you type, and Ctrl+S writes it at once. A calc is called what its file is called: **Rename** renames the file and **Delete** moves it to the wastebasket. Files and folders added, changed or removed outside Calc pad are picked up as it happens. If a calc\u2019s file is changed outside while the calc has changes here that are not saved yet, Calc pad asks which to keep, or keeps both. Where the cards sit is kept in ~.calcpad.json~ in the folder. Removing the project from the list leaves the folder and its files alone. Folder projects are not in a backup, since their calcs are files already.'),
       H('Known gaps'),
       UL([
         'Units are metric and limited to those listed under Units. There are no imperial units and no user-defined units.',
@@ -17414,7 +17453,8 @@ const CanvasView = (() => {
     lastActiveId = null,
     syncQueued = false,
     firstLook = true, // until the canvas has been drawn once
-    addBtn = null; // New calc, in the canvas toolbar
+    addBtn = null, // New calc, in the canvas toolbar
+    folderBtn = null; // New folder, there too (folder projects only)
   const isOn = () => on;
 
   /* ---- Sheets: each card's sheet is drawn from the calc's own text ---- */
@@ -17426,7 +17466,37 @@ const CanvasView = (() => {
     return `width:${((54 * printable) / 186).toFixed(2)}rem;max-width:none;font-size:${(15.5 * ps.text).toFixed(2)}px`;
   }
   const docsById = new Map();
+  /* ---- Folders: in a folder project, the folders inside the one showing are cards too.
+     A folder's card lists what is in it, and opening it shows that folder's canvas. ---- */
+  const foldersById = new Map();
+  const FOLDER_SVG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.8 4v8.2h12.4V5.6H8L6.6 4z"/></svg>';
+  const byNameOf = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+  function folderContents(id) {
+    const { projects, docs } = FHSidebar.list();
+    return {
+      folders: projects.filter(p => p.parentId === id).sort(byNameOf),
+      calcs: docs.filter(d => d.projectId === id).sort(byNameOf)
+    };
+  }
+  function folderSub(c) {
+    const n = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
+    return [c.calcs.length || !c.folders.length ? n(c.calcs.length, 'calc') : '', c.folders.length ? n(c.folders.length, 'folder') : ''].filter(Boolean).join(', ');
+  }
+  function drawFolder(id, body) {
+    const c = folderContents(id),
+      rows = [...c.folders.map(p => `<li class="cv-fd">${esc(p.name)}</li>`), ...c.calcs.map(d => `<li>${esc(d.name)}</li>`)],
+      MAX = 8;
+    body.innerHTML =
+      `<div class="cv-folder-body">${FOLDER_SVG}<ul>` +
+      (rows.length ? rows.slice(0, MAX).join('') + (rows.length > MAX ? `<li class="cv-more">and ${rows.length - MAX} more</li>` : '') : '<li class="cv-more">Empty</li>') +
+      '</ul></div>';
+  }
+  function openFolderCard(id) {
+    FHSidebar.showProject(id);
+    refresh();
+  }
   function draw(id, body) {
+    if (foldersById.has(id)) return drawFolder(id, body);
     const d = docsById.get(id);
     if (!d) return;
     let html, style;
@@ -17469,10 +17539,16 @@ const CanvasView = (() => {
     row: true, // sheets are long: Tidy puts them in one row
     placeholder: { w: 864, h: 600 },
     draw,
-    place: (id, pos) => column() || FHSidebar.placeDoc(id, pos),
-    open: id => edit(id),
+    place: (id, pos) => column() || (foldersById.has(id) ? FHSidebar.placeFolder(id, pos) : FHSidebar.placeDoc(id, pos)),
+    open: id => (foldersById.has(id) ? openFolderCard(id) : edit(id)),
     openLabel: 'Edit',
-    menu: id => [
+    menu: id => foldersById.has(id) ? [
+      ['Open', () => openFolderCard(id)],
+      ['New folder inside…', () => FHSidebar.newFolder(id)],
+      ['Rename…', () => FHSidebar.renameItem('project', id)],
+      null,
+      ['Delete…', () => FHSidebar.deleteItem('project', id)]
+    ] : [
       ['Edit', () => edit(id)],
       ['Rename…', () => FHSidebar.renameItem('doc', id)],
       ['Duplicate', () => (FHSidebar.duplicateDoc(id), refocus())],
@@ -17485,7 +17561,7 @@ const CanvasView = (() => {
     // saved views and Whole / First page choices of projects and calcs that are gone are dropped
     exists: {
       project: id => FHSidebar.list().projects.some(p => p.id === id),
-      item: id => FHSidebar.list().docs.some(d => d.id === id)
+      item: id => FHSidebar.list().docs.some(d => d.id === id) || FHSidebar.list().projects.some(p => p.id === id && p.root)
     },
     confirm(msg, ok) {
       if (!column()) return FHSidebar.confirm(msg, ok);
@@ -17500,6 +17576,15 @@ const CanvasView = (() => {
       add.title = 'A new calc in this project (or double-click empty space)';
       add.addEventListener('click', () => shownPid && newCalc(shownPid, null));
       bar.appendChild(add);
+      // In a folder project: a folder inside the one that is showing
+      const nf = (folderBtn = document.createElement('button'));
+      nf.type = 'button';
+      nf.className = 'btn sm';
+      nf.textContent = 'New folder';
+      nf.title = 'A new folder inside this one';
+      nf.hidden = true;
+      nf.addEventListener('click', () => shownPid && FHSidebar.newFolder(shownPid));
+      bar.appendChild(nf);
     }
   });
 
@@ -17561,7 +17646,32 @@ const CanvasView = (() => {
     const list = proj
       ? docs.filter(d => d.projectId === proj.id).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }))
       : [];
-    const col = column() ? columnPlaces(list) : null;
+    // the folders inside the one showing come first
+    foldersById.clear();
+    const inside = proj && proj.folder ? projects.filter(p => p.parentId === proj.id).sort(byNameOf) : [];
+    inside.forEach(p => foldersById.set(p.id, p));
+    const col = column() ? columnPlaces([...inside, ...list]) : null;
+    // A folder card that has not been put anywhere yet stands in a column to the left of the
+    // calcs (the canvas would otherwise give each the room of a whole sheet)
+    const placed = list.filter(d => d.canvas);
+    const left = (placed.length ? Math.min(...placed.map(d => d.canvas.x)) : 0) - 336;
+    let top = placed.length ? Math.min(...placed.map(d => d.canvas.y)) : 0;
+    const folderItems = inside.map(p => {
+      const c = folderContents(p.id),
+        lines = Math.min(c.folders.length + c.calcs.length, 9) || 1,
+        at = { x: left, y: top };
+      if (!p.canvas) top += 36 + 28 + Math.max(34, lines * 19.5) + 20;
+      return {
+        id: p.id,
+        name: p.name,
+        sub: folderSub(c),
+        pos: col ? col.get(p.id) : p.canvas || at,
+        rev: 'folder\u0000' + [...c.folders, ...c.calcs].map(x => x.name).join('\u0000'),
+        text: p.name,
+        cls: 'cv-folder',
+        tip: 'Drag to move · double-click to open'
+      };
+    });
     const items = proj
       ? list.map(d => ({
             id: d.id,
@@ -17573,8 +17683,14 @@ const CanvasView = (() => {
             active: !!active && active.id === d.id
           }))
       : [];
-    cv.show(proj ? { id: proj.id, name: proj.name } : null, items);
+    cv.show(proj ? { id: proj.id, name: proj.name } : null, [...folderItems, ...items]);
+    // a folder's card opens, where a calc's is edited
+    pane.querySelectorAll('.wtc-card.cv-folder .wtc-open').forEach(b => {
+      b.textContent = 'Open';
+      b.title = 'Open the folder (double-click, or Enter)';
+    });
     if (addBtn) addBtn.disabled = !proj; // there is nowhere to put a calc until a project is chosen
+    if (folderBtn) folderBtn.hidden = !(proj && proj.folder);
     // just back from editing a calc: make sure its card is in sight. Not on a phone's first
     // look, where the column starts from the top and the cards are still finding their heights.
     const activeId = active && docsById.has(active.id) && active.projectId === shownPid ? active.id : null;
