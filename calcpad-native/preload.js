@@ -18,8 +18,8 @@ contextBridge.exposeInMainWorld('calcpadNative', {
     load: dir => call('load', dir),
     loadSync: dir => callSync('load', dir),
     read: (dir, name) => call('read', dir, name),
-    write: (dir, name, html, create) => call('write', dir, name, html, !!create),
-    writeSync: (dir, name, html, create) => callSync('write', dir, name, html, !!create),
+    write: (dir, name, html, create, was) => call('write', dir, name, html, !!create, was || null),
+    writeSync: (dir, name, html, create, was) => callSync('write', dir, name, html, !!create, was || null),
     writeMeta: (dir, obj) => call('writeMeta', dir, obj),
     writeMetaSync: (dir, obj) => callSync('writeMeta', dir, obj),
     rename: (dir, from, to) => call('rename', dir, from, to),
@@ -30,6 +30,8 @@ contextBridge.exposeInMainWorld('calcpadNative', {
     trashDir: dir => call('trashDir', dir),
     trash: (dir, name) => call('trash', dir, name),
     reveal: (dir, name) => call('reveal', dir, name),
-    forget: dir => call('forget', dir)
+    forget: dir => call('forget', dir),
+    // Called when a calc file or a folder changed in a folder that is showing
+    onChange: cb => void ipcRenderer.on('folders-changed', () => cb())
   }
 });

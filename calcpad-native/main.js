@@ -78,6 +78,65 @@ function writeWhole(file, text) {
   }
 }
 const MAX_DEPTH = 8, MAX_FOLDERS = 500;
+
+/* Watching: every folder shown is watched, and the page is told when a calc file or a folder
+   in one of them changes, so it can look again. What the app itself has just written, moved
+   or deleted is not news. Where watching isn't possible (some network drives, or too many
+   folders for the system) the page still looks again whenever the window gets the focus. */
+const watchers = new Map(); // folder -> its watcher
+// What the app itself last did to a path: the date it left the file or folder with, or null
+// if it took it away. A change that leaves the path like that is the app's own.
+const ours = new Map();
+const stamp = p => {
+  try { return fs.statSync(p).mtimeMs; } catch { return null; }
+};
+const mine = (...paths) => paths.forEach(p => ours.set(p, stamp(p)));
+let tellTimer = null;
+function tellPage() {
+  if (tellTimer) return;
+  tellTimer = setTimeout(() => {
+    tellTimer = null;
+    if (win && !win.isDestroyed()) win.webContents.send('folders-changed');
+  }, 300);
+}
+function watchDirs(root, dirs) {
+  const want = new Set(dirs);
+  for (const [d, w] of watchers) {
+    if (!within(d, root) || want.has(d)) continue;
+    w.close();
+    watchers.delete(d);
+  }
+  for (const d of want) {
+    if (watchers.has(d)) continue;
+    try {
+      const w = fs.watch(d, (ev, name) => {
+        if (!name) return tellPage();
+        const n = String(name), full = path.join(d, n);
+        if (n.startsWith('.')) return; // the layout file, and files being written
+        if (ours.has(full) && ours.get(full) === stamp(full)) return;
+        ours.delete(full);
+        let isDir = watchers.has(full);
+        if (!isDir) try { isDir = fs.statSync(full).isDirectory(); } catch {}
+        if (isDir || n.toLowerCase().endsWith(EXT)) tellPage();
+      });
+      w.on('error', () => {
+        w.close();
+        watchers.delete(d);
+        tellPage();
+      });
+      watchers.set(d, w);
+    } catch {}
+  }
+}
+// A calc file read before is not read again while its date and size are the same
+const seen = new Map(); // path -> { mtime, size, entry }
+const sourceOf = raw => {
+  const m = SOURCE_RE.exec(raw);
+  try {
+    const t = m ? JSON.parse(m[1]) : null;
+    return typeof t === 'string' ? t : null;
+  } catch { return null; }
+};
 // One folder's calcs with their source, and its layout file
 function readCalcs(dir, names) {
   const files = [];
@@ -86,16 +145,21 @@ function readCalcs(dir, names) {
     try {
       const file = path.join(dir, name), st = fs.statSync(file);
       if (!st.isFile() || st.size > 64e6) continue;
-      const raw = fs.readFileSync(file, 'utf8'), m = SOURCE_RE.exec(raw);
-      let text = null;
-      try { text = m ? JSON.parse(m[1]) : null; } catch {}
-      files.push({
+      const had = seen.get(file);
+      if (had && had.mtime === st.mtimeMs && had.size === st.size) {
+        files.push({ ...had.entry });
+        continue;
+      }
+      const raw = fs.readFileSync(file, 'utf8');
+      const entry = {
         name,
-        text: typeof text === 'string' ? text : null, // null: not a Calc pad sheet
+        text: sourceOf(raw), // null: not a Calc pad sheet
         stub: raw.includes('<meta name="calcpad-stub"'),
         mtime: st.mtimeMs,
         born: st.birthtimeMs || st.mtimeMs
-      });
+      };
+      seen.set(file, { mtime: st.mtimeMs, size: st.size, entry });
+      files.push({ ...entry });
     } catch {}
   }
   let meta = null;
@@ -144,15 +208,27 @@ const folderOps = {
       }
     };
     walk(dir, '', 0);
+    watchDirs(dir, out.map(f => (f.rel ? path.join(dir, f.rel) : dir)));
     return { ok: true, folders: out, more };
   },
   read: (dir, name) => fs.readFileSync(fileIn(dir, name), 'utf8'),
   // create: the calc is new, so a file already there under that name is not replaced
-  write(dir, name, html, create) {
+  // was: the calc as the page last knew its file ({ text, mtime }). If the file now holds
+  // something else it was changed outside the app, and it is not overwritten: the page asks.
+  write(dir, name, html, create, was) {
     const file = fileIn(dir, name);
     if (typeof html !== 'string') throw new Error('Nothing to write');
     if (create && fs.existsSync(file)) throw new Error('There is already a file called ' + name);
+    if (!create && was && typeof was.text === 'string') {
+      let st = null;
+      try { st = fs.statSync(file); } catch {}
+      if (st && st.mtimeMs !== was.mtime) {
+        const now = sourceOf(fs.readFileSync(file, 'utf8'));
+        if (now === null || now.replace(/\r\n?/g, '\n') !== was.text) throw new Error('CHANGED');
+      }
+    }
     writeWhole(file, html);
+    mine(file);
     return { mtime: fs.statSync(file).mtimeMs };
   },
   writeMeta(dir, obj) {
@@ -163,6 +239,7 @@ const folderOps = {
     const a = fileIn(dir, from), b = fileIn(dir, to);
     if (fs.existsSync(b)) throw new Error('There is already a file called ' + to);
     fs.renameSync(a, b);
+    mine(a, b);
     return { mtime: fs.statSync(b).mtimeMs };
   },
   // A calc's file goes to another folder, under a name that is free there
@@ -175,10 +252,13 @@ const folderOps = {
       fs.copyFileSync(a, b, fs.constants.COPYFILE_EXCL);
       fs.unlinkSync(a);
     }
+    mine(a, b);
     return { mtime: fs.statSync(b).mtimeMs };
   },
   mkdir(dir, name) {
-    fs.mkdirSync(path.join(dirOf(dir), dirName(name)));
+    const made = path.join(dirOf(dir), dirName(name));
+    fs.mkdirSync(made);
+    mine(made);
     return true;
   },
   // Sub folders only: a picked folder itself is never renamed or deleted from here
@@ -186,15 +266,19 @@ const folderOps = {
     const to = path.join(path.dirname(dirOf(dir, true)), dirName(name));
     if (fs.existsSync(to)) throw new Error('There is already a folder called ' + name);
     fs.renameSync(dir, to);
+    mine(dir, to);
     return true;
   },
   count: dir => countFiles(dirOf(dir, true)),
   async trashDir(dir) {
-    await shell.trashItem(dirOf(dir, true));
+    ours.set(dirOf(dir, true), null);
+    await shell.trashItem(dir);
     return true;
   },
   async trash(dir, name) {
-    await shell.trashItem(fileIn(dir, name));
+    const file = fileIn(dir, name);
+    ours.set(file, null);
+    await shell.trashItem(file);
     return true;
   },
   reveal(dir, name) {
@@ -206,6 +290,7 @@ const folderOps = {
   forget(dir) {
     folders().delete(dir);
     keepFolders();
+    watchDirs(dir, []);
     return true;
   }
 };

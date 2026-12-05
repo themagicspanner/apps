@@ -12414,9 +12414,13 @@ const FHSidebar = (() => {
     lastMeta = new Map(), // folder -> the layout file as last read or written
     otherFiles = new Map(), // folder -> names of .calc.html files there that aren't Calc pad's
     missing = new Set(); // folders that couldn't be read
+  const conflicts = new Map(); // calc id -> { text, mtime }: its file, changed outside while the calc has changes here
   let foldersRead = false,
     warnedFolder = false,
-    syncing = false;
+    syncing = false,
+    syncAgain = false,
+    asking = false,
+    conflictDlg = null;
   function fileId(folder, file) {
     const s = folder + '/' + file;
     let a = 0x811c9dc5,
@@ -12640,6 +12644,7 @@ const FHSidebar = (() => {
       p = d && proj(d.projectId);
     if (!d || !d.file || !p || !p.folder) return false;
     if (saved(d)) return true;
+    if (conflicts.has(id)) return false; // waiting for the user to say which version to keep
     writing.add(id);
     const text = d.data.text,
       file = d.file;
@@ -12656,14 +12661,17 @@ const FHSidebar = (() => {
         }
       }
       if (docOf(id) !== d || d.file !== file) return false; // deleted or renamed meanwhile
-      const r = await NF.write(p.folder, file, html, !disk.has(id));
+      const was = disk.get(id);
+      const r = await NF.write(p.folder, file, html, !was, was && { text: was.text, mtime: was.mtime });
       disk.set(id, { text, mtime: r.mtime, at: Date.now() });
       if (stub) stubbed.add(id);
       else stubbed.delete(id);
       warnedFolder = false;
       ok = true;
     } catch (e) {
-      if (!warnedFolder) {
+      // the file was changed outside since it was last read: look again, which asks
+      if (e.message === 'CHANGED') setTimeout(syncFolders, 0);
+      else if (!warnedFolder) {
         warnedFolder = true;
         toast(`Couldn\u2019t save ${file}: ${e.message}`);
       }
@@ -12690,12 +12698,20 @@ const FHSidebar = (() => {
         html = stubHTML(d);
         stub = true;
       }
+      const was = disk.get(d.id);
       try {
-        const r = NF.writeSync(p.folder, d.file, html, !disk.has(d.id));
+        if (conflicts.has(d.id)) throw new Error('CHANGED');
+        const r = NF.writeSync(p.folder, d.file, html, !was, was && { text: was.text, mtime: was.mtime });
         disk.set(d.id, { text: d.data.text, mtime: r.mtime, at: Date.now() });
         if (stub) stubbed.add(d.id);
         else stubbed.delete(d.id);
-      } catch {}
+      } catch (e) {
+        // changed outside, and no time left to ask: this window's version goes beside the file
+        if (e.message === 'CHANGED')
+          try {
+            NF.writeSync(p.folder, freeFile(p, d.name + ' (my changes)'), html, true);
+          } catch {}
+      }
     }
     writeTimers.clear();
     projects.filter(p => p.folder).forEach(p => writeMeta(p, true));
@@ -12736,7 +12752,11 @@ const FHSidebar = (() => {
   // outside Calc pad appear and go, and a file changed outside is read again unless the calc
   // has changes here that are not in its file yet.
   async function syncFolders() {
-    if (syncing || !NF) return;
+    if (!NF) return;
+    if (syncing) {
+      syncAgain = true; // something changed while looking: look once more afterwards
+      return;
+    }
     syncing = true;
     let changed = false;
     const added = [];
@@ -12755,22 +12775,42 @@ const FHSidebar = (() => {
           added.push(docFromFile(p, x, calcs[x.name]));
           docs.push(added[added.length - 1]);
           changed = true;
-        } else if (k && k.at < started && !writing.has(id) && !writeTimers.has(id)) {
+        } else if (k && k.at < started && !writing.has(id)) {
           const text = x.text.replace(/\r\n?/g, '\n');
-          if (text === k.text) k.mtime = x.mtime;
-          else if (d.data.text === k.text) {
+          if (text === k.text) {
+            k.mtime = x.mtime;
+            conflicts.delete(id);
+            continue;
+          }
+          // The file was changed outside Calc pad
+          if (id === state.doc) saveNow(); // the last keystrokes count as changes made here
+          if (d.data.text === text) {
+            // to the same thing as here
+            clearTimeout(writeTimers.get(id));
+            writeTimers.delete(id);
+            disk.set(id, { text, mtime: x.mtime, at: Date.now() });
+            conflicts.delete(id);
+          } else if (d.data.text === k.text) {
+            // and nothing is unsaved here: the calc follows its file
             d.data = { ...d.data, text };
             d.updated = x.mtime;
             disk.set(id, { text, mtime: x.mtime, at: Date.now() });
-            if (id === state.doc) cfg.onExternalChange && cfg.onExternalChange(d);
+            if (x.stub) stubbed.add(id);
+            else stubbed.delete(id);
+            conflicts.delete(id);
+            if (id === state.doc) {
+              cfg.onExternalChange && cfg.onExternalChange(d);
+              toast(`${d.file} was changed outside Calc pad and has been read again`);
+            }
             changed = true;
-          }
+          } else conflicts.set(id, { text, mtime: x.mtime }); // and here too: the user is asked
         }
       }
       for (const d of docs.filter(x => x.projectId === p.id && x.file)) {
         const k = disk.get(d.id);
         if (seen.has(d.id) || !k || k.at >= started || writing.has(d.id)) continue;
         disk.delete(d.id);
+        conflicts.delete(d.id);
         // a calc that is open here stays, and its next save puts the file back
         if (d.id === state.doc || d.data.text !== k.text) continue;
         docs = docs.filter(x => x !== d);
@@ -12825,6 +12865,79 @@ const FHSidebar = (() => {
     }
     loadPictures(added);
     if (changed && !renaming) render();
+    if (conflicts.size) askConflicts();
+    if (syncAgain) {
+      syncAgain = false;
+      syncFolders();
+    }
+  }
+  // The question when a calc's file was changed outside while the calc has unsaved changes here
+  function conflictDialog(d) {
+    if (!conflictDlg) {
+      conflictDlg = document.createElement('dialog');
+      conflictDlg.className = 'dialog';
+      conflictDlg.setAttribute('aria-labelledby', 'cfTitle');
+      conflictDlg.innerHTML =
+        '<form method="dialog"><div class="dialog-head"><h2 id="cfTitle">Changed outside Calc pad</h2></div>' +
+        '<div class="dialog-body"><p id="cfMsg"></p></div>' +
+        '<div class="dialog-foot"><button class="btn" value="theirs">Use the file</button><button class="btn" value="mine">Keep mine</button>' +
+        '<span class="ring"><button class="btn primary" value="both">Keep both</button></span></div></form>';
+      document.body.append(conflictDlg);
+    }
+    conflictDlg.querySelector('#cfMsg').textContent =
+      `${d.file} has been changed outside Calc pad, and the calc has changes here that are not in the file yet. ` +
+      'Use the file: the changes made here are dropped. Keep mine: the file is replaced. Keep both: the changes made here are saved as a new calc beside it.';
+    return new Promise(res => {
+      conflictDlg.returnValue = '';
+      // closing it any other way (Esc) loses nothing: both are kept
+      conflictDlg.addEventListener('close', () => res(conflictDlg.returnValue || 'both'), { once: true });
+      conflictDlg.showModal();
+    });
+  }
+  async function askConflicts() {
+    if (asking) return;
+    asking = true;
+    try {
+      while (conflicts.size) {
+        const id = conflicts.keys().next().value,
+          d = docOf(id);
+        if (!d || !d.file) {
+          conflicts.delete(id);
+          continue;
+        }
+        if (id === state.doc) saveNow();
+        const choice = await conflictDialog(d);
+        const theirs = conflicts.get(id); // the file as it is now: it may have changed again
+        conflicts.delete(id);
+        if (!theirs || docOf(id) !== d) continue;
+        clearTimeout(writeTimers.get(id));
+        writeTimers.delete(id);
+        disk.set(id, { text: theirs.text, mtime: theirs.mtime, at: Date.now() });
+        if (choice === 'mine') {
+          queueWrite(d);
+          continue;
+        }
+        let kept = null;
+        if (choice === 'both')
+          kept = writeDoc({
+            ...JSON.parse(JSON.stringify(d)),
+            id: uid(),
+            file: undefined,
+            name: d.name + ' (my changes)',
+            autoName: false,
+            canvas: undefined,
+            created: Date.now(),
+            updated: Date.now()
+          });
+        d.data = { ...d.data, text: theirs.text };
+        d.updated = theirs.mtime;
+        if (id === state.doc) cfg.onDocumentOpen && cfg.onDocumentOpen(d, proj(d.projectId));
+        toast(kept ? `The changes made here are in ${kept.name}` : `${d.file} has been read again`);
+      }
+    } finally {
+      asking = false;
+    }
+    render();
   }
   // A folder calc's id comes from where its file is, so it changes when the file is renamed
   // or moved. Everything kept by id follows it.
@@ -14253,6 +14366,7 @@ const FHSidebar = (() => {
       loadAll();
       if (NF) {
         window.addEventListener('focus', syncFolders);
+        NF.onChange && NF.onChange(syncFolders); // a calc file or a folder changed on disk
         window.addEventListener('pagehide', flushAllNow);
         loadPictures(docs);
       }
@@ -14495,7 +14609,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 62;
+const APP_VERSION = 63;
 $('#appVersion').textContent = 'v' + APP_VERSION;
 $('#appVersion').title = 'Calc pad version ' + APP_VERSION;
 
@@ -15822,7 +15936,7 @@ const REF_SECTIONS = [
       P('Calcs from the older single-calc version, and from the earlier single-list storage format, are brought across the first time the app opens.'),
       P('Storage belongs to one browser profile and one web address. Clearing site data, using a private window or opening the file from a different address means the calcs are not there. **Back up regularly** and keep the downloaded ~.calc.html~ sheets of finished work: they hold the source too.'),
       H('Folders (the Linux app)'),
-      P('In the Linux app, **Open folder** makes a folder on the computer a project. Every ~.calc.html~ file in the folder is a calc, and a new calc is a new file there. The folders inside it come under it in the list and are projects in the same way: a folder\u2019s row has **New folder**, and a folder inside can be renamed, or deleted to the wastebasket with everything in it. **Move to** on a calc moves its file to another folder. Changes are written to the file as you type, and Ctrl+S writes it at once. A calc is called what its file is called: **Rename** renames the file and **Delete** moves it to the wastebasket. Files added, changed or removed outside Calc pad are picked up when its window is next used. Where the cards sit is kept in ~.calcpad.json~ in the folder. Removing the project from the list leaves the folder and its files alone. Folder projects are not in a backup, since their calcs are files already.'),
+      P('In the Linux app, **Open folder** makes a folder on the computer a project. Every ~.calc.html~ file in the folder is a calc, and a new calc is a new file there. The folders inside it come under it in the list and are projects in the same way: a folder\u2019s row has **New folder**, and a folder inside can be renamed, or deleted to the wastebasket with everything in it. **Move to** on a calc moves its file to another folder. Changes are written to the file as you type, and Ctrl+S writes it at once. A calc is called what its file is called: **Rename** renames the file and **Delete** moves it to the wastebasket. Files and folders added, changed or removed outside Calc pad are picked up as it happens. If a calc\u2019s file is changed outside while the calc has changes here that are not saved yet, Calc pad asks which to keep, or keeps both. Where the cards sit is kept in ~.calcpad.json~ in the folder. Removing the project from the list leaves the folder and its files alone. Folder projects are not in a backup, since their calcs are files already.'),
       H('Known gaps'),
       UL([
         'Units are metric and limited to those listed under Units. There are no imperial units and no user-defined units.',

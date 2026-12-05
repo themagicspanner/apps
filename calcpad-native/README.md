@@ -29,6 +29,20 @@ works in folders picked in the folder dialog and the folders inside them, and on
 the layout file (`.calcpad.json`) and sub folders. A picked folder itself is never renamed or
 deleted from the app, and hidden folders and links to folders are left out.
 
+Every folder that is showing is watched, so calc files and folders added, changed or removed
+outside the app show up as it happens. The app never writes over a file that was changed outside
+since it last read it: the page asks which version to keep.
+
+## Tests
+
+```bash
+npm test
+```
+
+Three end-to-end runs (`test/`) drive the real app against temporary folders. They need
+Playwright available to Node and a display (`xvfb-run -a npm test` without one). Set `CP_EXE` to
+an unpacked build's `calcpad` binary to test the packaged app instead of the source.
+
 ## Notes
 
 - `main.js` is the shell: the window, links, the close question and the file work.
