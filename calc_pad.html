@@ -2730,6 +2730,24 @@ select {
   cursor: pointer;
   border-radius: 6px;
 }
+.it-fold {
+  flex: none;
+  width: 16px;
+  height: 24px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+}
+.it-fold:disabled {
+  visibility: hidden;
+}
+.it-fold + .it-main {
+  padding-left: 3px;
+}
 .it-name {
   font-size: 13.5px;
   max-width: 100%;
@@ -12142,6 +12160,7 @@ const FHSidebar = (() => {
     edit: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11.2 2.6l2.2 2.2L6 12.2l-3 .8.8-3z"/></svg>',
     del: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>',
     folder: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 4v8.2h12.4V5.6H8L6.6 4z"/></svg>',
+    newFolder: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 4v8.2h12.4V5.6H8L6.6 4z"/><path d="M8 7.4v3M6.5 8.9h3"/></svg>',
     link: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6.8 9.2a2.5 2.5 0 0 0 3.5 0l2.2-2.2a2.5 2.5 0 0 0-3.5-3.5l-.9.9"/><path d="M9.2 6.8a2.5 2.5 0 0 0-3.5 0L3.5 9a2.5 2.5 0 0 0 3.5 3.5l.9-.9"/></svg>'
   };
   let cfg,
@@ -12233,7 +12252,8 @@ const FHSidebar = (() => {
   };
   // Reads every project and calc from storage.
   function loadAll() {
-    const fileDocs = docs.filter(d => d.file); // calcs that live in folders are not re-read here
+    const fileDocs = docs.filter(d => d.file), // calcs that live in folders are not re-read here
+      subs = projects.filter(p => p.root); // nor are the folders inside them
     projects = [];
     docs = [];
     bin = [];
@@ -12252,16 +12272,17 @@ const FHSidebar = (() => {
     bin.sort((a, b) => b.deleted - a.deleted);
     pruneBin();
     if (!NF) return;
-    if (foldersRead) docs.push(...fileDocs.filter(d => proj(d.projectId)?.folder));
-    else {
+    if (foldersRead) {
+      projects.push(...subs.filter(p => proj(p.root)));
+      docs.push(...fileDocs.filter(d => proj(d.projectId)?.folder));
+    } else {
       foldersRead = true;
       for (const p of projects.filter(x => x.folder)) {
         let res = null;
         try {
           res = NF.loadSync(p.folder);
         } catch {}
-        docs.push(...readFolder(p, res));
-        lastMeta.set(p.folder, JSON.stringify(metaOf(p)));
+        addTree(p, res);
       }
     }
   }
@@ -12351,7 +12372,7 @@ const FHSidebar = (() => {
     }
   }
   const writeProject = p => {
-    ls.set(pKey(p.id), p);
+    if (!p.root) ls.set(pKey(p.id), p); // a sub folder's project is found again on every run
     return upsert(projects, p);
   };
   const writeDoc = d => {
@@ -12366,7 +12387,7 @@ const FHSidebar = (() => {
     return writeDoc(cur);
   }
   function updateProject(id, fn) {
-    const cur = ls.get(pKey(id)) || proj(id);
+    const cur = (proj(id)?.root ? null : ls.get(pKey(id))) || proj(id);
     if (!cur) return null;
     fn(cur);
     return writeProject(cur);
@@ -12374,7 +12395,9 @@ const FHSidebar = (() => {
 
   /* ---- folder projects (the native app) ----
      In the native app a project can be a folder on disk: the project record has `folder` (its
-     path) and each *.calc.html file in the folder is one of its calcs. Those calcs are kept in
+     path) and each *.calc.html file in the folder is one of its calcs. Every folder inside it
+     is a project as well, found by looking each time and never stored: it has `root` (the
+     picked folder's project), `parentId` and `depth`, and its id comes from its path. Those calcs are kept in
      memory like any other, with `file` (the file's name), but they are stored by writing the
      file, not in browser storage: dGet, dSet and dDel choose between the two. A calc's id comes
      from where its file is, so it is the same on every run. The file's name is the user's: the
@@ -12434,16 +12457,56 @@ const FHSidebar = (() => {
     };
   }
   const metaCalcs = res => (res.meta && res.meta.calcs && typeof res.meta.calcs === 'object' ? res.meta.calcs : {});
-  // The calcs in a folder, from what the native side read there
-  function readFolder(p, res) {
+  // The calcs in one folder, from what the native side read there
+  function readFolder(p, f) {
+    const calcs = metaCalcs(f);
+    otherFiles.set(p.folder, new Set(f.files.filter(x => typeof x.text !== 'string').map(x => x.name.toLowerCase())));
+    return f.files.filter(x => typeof x.text === 'string').map(x => docFromFile(p, x, calcs[x.name]));
+  }
+  const dirId = folder => 'g' + fileId(folder, '').slice(1);
+  // The project for a folder inside a picked folder. `rel` is its path from there.
+  function subProject(root, rel) {
+    const folder = root.folder + '/' + rel,
+      i = rel.lastIndexOf('/');
+    return {
+      id: dirId(folder),
+      name: rel.slice(i + 1),
+      folder,
+      root: root.id,
+      parentId: i < 0 ? root.id : dirId(root.folder + '/' + rel.slice(0, i)),
+      depth: rel.split('/').length,
+      linkChecked: true,
+      at: Date.now(), // when it was first seen in this run
+      created: 0,
+      updated: 0
+    };
+  }
+  // Takes in a picked folder as the native side read it: the projects for the folders inside
+  // it and every calc. Returns the calcs.
+  function addTree(root, res) {
     if (!res || !res.ok) {
-      missing.add(p.folder);
+      missing.add(root.folder);
       return [];
     }
-    missing.delete(p.folder);
-    const calcs = metaCalcs(res);
-    otherFiles.set(p.folder, new Set(res.files.filter(f => typeof f.text !== 'string').map(f => f.name.toLowerCase())));
-    return res.files.filter(f => typeof f.text === 'string').map(f => docFromFile(p, f, calcs[f.name]));
+    missing.delete(root.folder);
+    if (res.more) setTimeout(() => toast(`${root.name} has more folders inside it than Calc pad shows`), 800);
+    const found = [];
+    for (const f of res.folders) {
+      const p = f.rel ? subProject(root, f.rel) : root;
+      if (f.rel) upsert(projects, p);
+      const ds = readFolder(p, f);
+      docs.push(...ds);
+      found.push(...ds);
+      lastMeta.set(p.folder, JSON.stringify(metaOf(p)));
+    }
+    return found;
+  }
+  const inTree = (p, top) => p.folder === top.folder || p.folder.startsWith(top.folder + '/');
+  // A folder's project by its place: 'Job 1234 / Calcs / Deck'
+  function projLabel(p) {
+    const names = [];
+    for (let x = p; x; x = x.root ? proj(x.parentId) : null) names.unshift(x.name);
+    return names.join(' / ');
   }
   // The folder's layout file: where each card sits and each calc's summary
   const metaOf = p => ({
@@ -12494,6 +12557,14 @@ const FHSidebar = (() => {
       .replace(/^\.+|\.+$/g, '')
       .slice(0, 120)
       .trim() || 'Untitled calc';
+  const safeDir = s =>
+    String(s || '')
+      .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/^\.+|\.+$/g, '')
+      .slice(0, 120)
+      .trim();
   // A file name in the folder that nothing else has: 'Name', then 'Name 2', 'Name 3' …
   function freeFile(p, base, notId) {
     const taken = new Set(docs.filter(d => d.projectId === p.id && d.file && d.id !== notId).map(d => d.file.toLowerCase()));
@@ -12654,10 +12725,7 @@ const FHSidebar = (() => {
       try {
         res = await NF.load(r.path);
       } catch {}
-      const found = readFolder(p, res);
-      docs.push(...found);
-      lastMeta.set(p.folder, JSON.stringify(metaOf(p)));
-      loadPictures(found);
+      loadPictures(addTree(p, res));
     }
     state.proj = p.id;
     persistState();
@@ -12672,55 +12740,84 @@ const FHSidebar = (() => {
     syncing = true;
     let changed = false;
     const added = [];
+    // One folder: its calcs against the files that are there now
+    const syncOne = (p, f, started) => {
+      const calcs = metaCalcs(f),
+        seen = new Set();
+      otherFiles.set(p.folder, new Set(f.files.filter(x => typeof x.text !== 'string').map(x => x.name.toLowerCase())));
+      for (const x of f.files) {
+        if (typeof x.text !== 'string') continue;
+        const id = fileId(p.folder, x.name),
+          d = docOf(id),
+          k = disk.get(id);
+        seen.add(id);
+        if (!d) {
+          added.push(docFromFile(p, x, calcs[x.name]));
+          docs.push(added[added.length - 1]);
+          changed = true;
+        } else if (k && k.at < started && !writing.has(id) && !writeTimers.has(id)) {
+          const text = x.text.replace(/\r\n?/g, '\n');
+          if (text === k.text) k.mtime = x.mtime;
+          else if (d.data.text === k.text) {
+            d.data = { ...d.data, text };
+            d.updated = x.mtime;
+            disk.set(id, { text, mtime: x.mtime, at: Date.now() });
+            if (id === state.doc) cfg.onExternalChange && cfg.onExternalChange(d);
+            changed = true;
+          }
+        }
+      }
+      for (const d of docs.filter(x => x.projectId === p.id && x.file)) {
+        const k = disk.get(d.id);
+        if (seen.has(d.id) || !k || k.at >= started || writing.has(d.id)) continue;
+        disk.delete(d.id);
+        // a calc that is open here stays, and its next save puts the file back
+        if (d.id === state.doc || d.data.text !== k.text) continue;
+        docs = docs.filter(x => x !== d);
+        changed = true;
+      }
+    };
     try {
-      for (const p of projects.filter(x => x.folder)) {
+      for (const root of projects.filter(x => x.folder && !x.root)) {
         const started = Date.now();
         let res = null;
         try {
-          res = await NF.load(p.folder);
+          res = await NF.load(root.folder);
         } catch {
           continue;
         }
-        if (!proj(p.id)) continue;
+        if (!proj(root.id)) continue;
         if (!res.ok) {
-          if (!missing.has(p.folder)) changed = true;
-          missing.add(p.folder);
+          if (!missing.has(root.folder)) changed = true;
+          missing.add(root.folder);
           continue;
         }
-        if (missing.delete(p.folder)) changed = true;
-        const calcs = metaCalcs(res),
-          seen = new Set();
-        otherFiles.set(p.folder, new Set(res.files.filter(f => typeof f.text !== 'string').map(f => f.name.toLowerCase())));
-        for (const f of res.files) {
-          if (typeof f.text !== 'string') continue;
-          const id = fileId(p.folder, f.name),
-            d = docOf(id),
-            k = disk.get(id);
-          seen.add(id);
-          if (!d) {
-            added.push(docFromFile(p, f, calcs[f.name]));
-            docs.push(added[added.length - 1]);
-            changed = true;
-          } else if (k && k.at < started && !writing.has(id) && !writeTimers.has(id)) {
-            const text = f.text.replace(/\r\n?/g, '\n');
-            if (text === k.text) k.mtime = f.mtime;
-            else if (d.data.text === k.text) {
-              d.data = { ...d.data, text };
-              d.updated = f.mtime;
-              disk.set(id, { text, mtime: f.mtime, at: Date.now() });
-              if (id === state.doc) cfg.onExternalChange && cfg.onExternalChange(d);
-              changed = true;
-            }
-          }
-        }
-        for (const d of docs.filter(x => x.projectId === p.id && x.file)) {
-          const k = disk.get(d.id);
-          if (seen.has(d.id) || !k || k.at >= started || writing.has(d.id)) continue;
-          disk.delete(d.id);
-          // a calc that is open here stays, and its next save puts the file back
-          if (d.id === state.doc || d.data.text !== k.text) continue;
-          docs = docs.filter(x => x !== d);
+        if (missing.delete(root.folder)) changed = true;
+        const there = new Map(res.folders.map(f => [f.rel ? root.folder + '/' + f.rel : root.folder, f]));
+        // folders that have gone, unless the calc open here is in one
+        for (const sp of projects.filter(x => x.root === root.id && !there.has(x.folder) && x.at < started)) {
+          const ds = docs.filter(d => d.projectId === sp.id);
+          if (ds.some(d => d.id === state.doc)) continue;
+          ds.forEach(d => {
+            clearTimeout(writeTimers.get(d.id));
+            writeTimers.delete(d.id);
+            disk.delete(d.id);
+            stubbed.delete(d.id);
+          });
+          docs = docs.filter(d => d.projectId !== sp.id);
+          projects = projects.filter(x => x !== sp);
+          if (state.proj === sp.id) state.proj = proj(sp.parentId) ? sp.parentId : root.id;
           changed = true;
+        }
+        for (const [folder, f] of there) {
+          let p = f.rel ? projects.find(x => x.folder === folder) : root;
+          if (!p) {
+            p = subProject(root, f.rel);
+            projects.push(p);
+            lastMeta.set(p.folder, JSON.stringify({ app: 'calcpad', version: 1, calcs: {} }));
+            changed = true;
+          }
+          syncOne(p, f, started);
         }
       }
     } finally {
@@ -12728,6 +12825,26 @@ const FHSidebar = (() => {
     }
     loadPictures(added);
     if (changed && !renaming) render();
+  }
+  // A folder calc's id comes from where its file is, so it changes when the file is renamed
+  // or moved. Everything kept by id follows it.
+  function reId(d, nid) {
+    const old = d.id,
+      hadLock = held === old;
+    if (old === nid) return;
+    if (hadLock) release();
+    clearTimeout(writeTimers.get(old));
+    writeTimers.delete(old);
+    for (const m of [disk, lastSaveAt])
+      if (m.has(old)) {
+        m.set(nid, m.get(old));
+        m.delete(old);
+      }
+    if (stubbed.delete(old)) stubbed.add(nid);
+    d.id = nid;
+    state.open = state.open.map(x => (x === old ? nid : x));
+    if (state.doc === old) state.doc = nid;
+    if (hadLock) acquire(nid);
   }
   // Renaming a folder calc renames its file, so its id changes with it.
   async function renameFile(id, name) {
@@ -12749,25 +12866,11 @@ const FHSidebar = (() => {
         return toast(`Couldn\u2019t rename ${d.file}: ${e.message}`);
       }
     }
-    const old = d.id,
-      nid = fileId(p.folder, file),
-      hadLock = held === old;
-    if (hadLock) release();
-    clearTimeout(writeTimers.get(old));
-    writeTimers.delete(old);
-    for (const m of [disk, lastSaveAt])
-      if (m.has(old)) {
-        m.set(nid, m.get(old));
-        m.delete(old);
-      }
+    const nid = fileId(p.folder, file);
+    reId(d, nid);
     if (mtime && disk.has(nid)) disk.get(nid).mtime = mtime;
-    if (stubbed.delete(old)) stubbed.add(nid);
-    d.id = nid;
     d.file = file;
     d.name = base;
-    state.open = state.open.map(x => (x === old ? nid : x));
-    if (state.doc === old) state.doc = nid;
-    if (hadLock) acquire(nid);
     persistState();
     queueWrite(d);
     queueMeta(p);
@@ -12784,6 +12887,38 @@ const FHSidebar = (() => {
       wasAt = d.canvas,
       name = d.name;
     if (wasActive) saveNow();
+    const undo = back => ({
+      label: 'Undo',
+      run: () => {
+        if (proj(from.id)) relocate(back, from.id, true, wasAt).then(() => toast(`Moved ${name} back`));
+      }
+    });
+    if (from.folder && to.folder && disk.has(id)) {
+      // from one folder to another the file itself moves, under a name that is free there
+      await flushWrite(id);
+      if (docOf(id) !== d) return;
+      const file = freeFile(to, d.name);
+      let mtime = 0;
+      try {
+        mtime = (await NF.move(from.folder, d.file, to.folder, file)).mtime;
+      } catch (e) {
+        return toast(`Couldn\u2019t move ${d.file}: ${e.message}`);
+      }
+      const nid = fileId(to.folder, file);
+      reId(d, nid);
+      if (disk.has(nid)) disk.get(nid).mtime = mtime;
+      d.projectId = to.id;
+      d.file = file;
+      d.name = file.slice(0, -EXT.length);
+      d.canvas = canvas ? { ...canvas } : undefined;
+      if (wasActive) state.proj = to.id;
+      persistState();
+      queueMeta(from);
+      queueMeta(to);
+      render();
+      if (!quiet) toast(`Moved ${name} to ${projLabel(to)}`, undo(nid));
+      return;
+    }
     clearPristine();
     const nd = writeDoc({
       ...JSON.parse(JSON.stringify(d)),
@@ -12808,13 +12943,134 @@ const FHSidebar = (() => {
       persistState();
       render();
     }
-    if (!quiet)
-      toast(`Moved ${name} to ${to.name}`, {
-        label: 'Undo',
-        run: () => {
-          if (proj(from.id)) relocate(nd.id, from.id, true, wasAt).then(() => toast(`Moved ${name} back`));
+    if (!quiet) toast(`Moved ${name} to ${projLabel(to)}`, undo(nd.id));
+  }
+  /* ---- folders inside a folder project ---- */
+  // Which folders have their sub folders hidden. Until one is clicked, a folder shows what is
+  // inside it only if there are calcs somewhere in there.
+  let folds = null;
+  const foldsOf = () => folds || (folds = ls.get(P + 'folds') || {});
+  function setFold(id, on) {
+    foldsOf()[id] = on;
+    const live = new Set(projects.map(p => p.id));
+    for (const k of Object.keys(folds)) if (!live.has(k)) delete folds[k]; // folders that have gone
+    ls.set(P + 'folds', folds);
+  }
+  async function newFolder(id) {
+    const parent = proj(id);
+    if (!parent || !parent.folder) return;
+    const base = safeDir(await askText('New folder', `A folder inside ${parent.name}`, '', 'Create'));
+    if (!base || !proj(id)) return;
+    try {
+      await NF.mkdir(parent.folder, base);
+    } catch (e) {
+      return toast(/EEXIST/.test(e.message) ? `There is already a folder called ${base} in ${parent.name}` : `Couldn\u2019t make the folder: ${e.message}`);
+    }
+    const root = parent.root ? proj(parent.root) : parent;
+    const sp = subProject(root, (parent.folder + '/' + base).slice(root.folder.length + 1));
+    upsert(projects, sp);
+    lastMeta.set(sp.folder, JSON.stringify(metaOf(sp)));
+    setFold(parent.id, false);
+    state.proj = sp.id;
+    persistState();
+    render();
+    cfg.onProjectPick && cfg.onProjectPick(sp.id);
+  }
+  // Renaming a sub folder changes the path of everything in it, so their ids change with it.
+  async function renameFolder(id, name) {
+    const p = proj(id),
+      base = safeDir(name);
+    if (!p || !p.root || !base || base === p.name) return;
+    const from = p.folder,
+      to = from.slice(0, from.lastIndexOf('/') + 1) + base;
+    const ps = projects.filter(x => x.folder && inTree(x, p)),
+      ids = new Set(ps.map(x => x.id)),
+      ds = docs.filter(d => ids.has(d.projectId));
+    saveNow();
+    await Promise.all(ds.map(d => flushWrite(d.id)));
+    ps.forEach(x => {
+      clearTimeout(metaTimers.get(x.folder));
+      metaTimers.delete(x.folder);
+      writeMeta(x, true);
+    });
+    try {
+      await NF.renameDir(from, base);
+    } catch (e) {
+      return toast(`Couldn\u2019t rename ${p.name}: ${e.message}`);
+    }
+    const ids2 = new Map();
+    for (const x of ps) {
+      const nf = to + x.folder.slice(from.length);
+      ids2.set(x.id, dirId(nf));
+      for (const m of [lastMeta, otherFiles])
+        if (m.has(x.folder)) {
+          m.set(nf, m.get(x.folder));
+          m.delete(x.folder);
         }
-      });
+      x.folder = nf;
+    }
+    const f = foldsOf();
+    for (const x of ps) {
+      const old = x.id;
+      x.id = ids2.get(old);
+      if (ids2.has(x.parentId)) x.parentId = ids2.get(x.parentId);
+      if (old in f) {
+        f[x.id] = f[old];
+        delete f[old];
+      }
+    }
+    p.name = base;
+    for (const d of ds) {
+      d.projectId = ids2.get(d.projectId);
+      reId(d, fileId(proj(d.projectId).folder, d.file));
+    }
+    if (ids2.has(state.proj)) state.proj = ids2.get(state.proj);
+    ls.set(P + 'folds', f);
+    persistState();
+    render();
+  }
+  // Deleting a sub folder moves it to the wastebasket with everything in it.
+  async function deleteFolder(p) {
+    const ps = projects.filter(x => x.folder && inTree(x, p)),
+      ids = new Set(ps.map(x => x.id)),
+      ds = docs.filter(d => ids.has(d.projectId));
+    let files = 0;
+    try {
+      files = await NF.count(p.folder);
+    } catch {}
+    const other = Math.max(0, files - ds.length),
+      plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+    const holds = [ps.length > 1 && plural(ps.length - 1, 'folder'), ds.length && plural(ds.length, 'calc'), other && plural(other, 'other file')].filter(Boolean);
+    const what = holds.length ? ` It holds ${holds.join(', ').replace(/, ([^,]*)$/, ' and $1')}, which go with it.` : ' It is empty.';
+    if (!(await confirmDialog(`Delete the folder ${p.name}? It moves to the wastebasket.${what}`, 'Delete'))) return;
+    if (!proj(p.id)) return;
+    ds.forEach(d => {
+      clearTimeout(writeTimers.get(d.id));
+      writeTimers.delete(d.id);
+    });
+    ps.forEach(x => {
+      clearTimeout(metaTimers.get(x.folder));
+      metaTimers.delete(x.folder);
+    });
+    try {
+      await NF.trashDir(p.folder);
+    } catch (e) {
+      return toast(`Couldn\u2019t move ${p.name} to the wastebasket: ${e.message}`);
+    }
+    if (ds.some(d => d.id === held)) release();
+    const activeGone = ds.some(d => d.id === state.doc);
+    ds.forEach(d => {
+      disk.delete(d.id);
+      stubbed.delete(d.id);
+    });
+    projects = projects.filter(x => !ids.has(x.id));
+    docs = docs.filter(d => !ids.has(d.projectId));
+    if (ids.has(state.proj)) state.proj = p.parentId;
+    persistState();
+    toast(`Moved the folder ${p.name} to the wastebasket`);
+    if (activeGone) closeDoc();
+    render();
+    if (!activeGone) cfg.onProjectPick && cfg.onProjectPick(state.proj);
   }
   // Ctrl+S on a folder calc: its file is written now.
   function fileSave() {
@@ -12868,7 +13124,7 @@ const FHSidebar = (() => {
     });
     WTP.setUsage(cfg.storageKey, {
       label: cfg.toolName, noun: cfg.docNoun,
-      used, unlinked: projects.filter(p => !p.pid).map(p => p.name),
+      used, unlinked: projects.filter(p => !p.pid && !p.root).map(p => p.name),
       openJob: cfg.openJob || ''
     });
   }
@@ -13062,16 +13318,36 @@ const FHSidebar = (() => {
           `<button class="btn sm" style="flex:1" data-act="openFolder" title="Use a folder on this computer as a project: its calc files are its calcs">Open folder</button>` +
           `<button class="btn sm" style="flex:1" data-act="newProject">New project</button>`
         : `<h2>Projects</h2><button class="btn sm" data-act="newProject">New project</button>`);
-    const ps = [...projects].sort(byName);
-    listEl.innerHTML = ps.length
-      ? ps
-          .map(pr => {
+    // Folders inside a folder project come under it, each level a step in. A folder's sub
+    // folders show if it has been opened out, or (until it is clicked) if calcs are in them.
+    const kids = new Map(),
+      holds = new Set(), // folders with calcs somewhere inside their sub folders
+      onPath = new Set(); // the folders above the one that is showing
+    projects.filter(p => p.root).forEach(p => kids.set(p.parentId, [...(kids.get(p.parentId) || []), p]));
+    const up = (id, set) => {
+      for (let x = proj(id); x && x.root; x = proj(x.parentId)) set.add(x.parentId);
+    };
+    new Set(docs.filter(d => d.file).map(d => d.projectId)).forEach(id => up(id, holds));
+    up(state.proj, onPath);
+    const closed = p => !onPath.has(p.id) && (foldsOf()[p.id] ?? !holds.has(p.id));
+    const rows = [];
+    const walk = pr => {
+      const sub = kids.get(pr.id) || [];
+      rows.push([pr, sub.length ? (closed(pr) ? 'closed' : 'open') : pr.folder && (pr.root || kids.size) ? 'leaf' : '']);
+      if (sub.length && !closed(pr)) sub.sort(byName).forEach(walk);
+    };
+    projects.filter(p => !p.root).sort(byName).forEach(walk);
+    listEl.innerHTML = rows.length
+      ? rows
+          .map(([pr, fold]) => {
             const n = docs.filter(d => d.projectId === pr.id).length;
             const count = `${n} calc${n === 1 ? '' : 's'}`;
-            const sub = pr.folder
-              ? `${count} · ${missing.has(pr.folder) ? '<span class="bad">Folder not found</span>' : 'in ' + esc(whereOf(pr.folder))}`
-              : `${linked(pr) ? esc(pr.jobNo) : 'No job no.'} · ${count}`;
-            return item(pr.id, pr.name, sub, pr.id === state.proj, linked(pr), pr.folder);
+            const sub = pr.root
+              ? count
+              : pr.folder
+                ? `${count} · ${missing.has(pr.folder) ? '<span class="bad">Folder not found</span>' : 'in ' + esc(whereOf(pr.folder))}`
+                : `${linked(pr) ? esc(pr.jobNo) : 'No job no.'} · ${count}`;
+            return item(pr.id, pr.name, sub, pr.id === state.proj, linked(pr), pr, fold);
           })
           .join('')
       : `<li class="side-empty">No projects yet.</li>`;
@@ -13304,13 +13580,23 @@ const FHSidebar = (() => {
     renderBin();
   });
     // One project in the sidebar. A job's project takes its name from the job list, so it has no Rename.
-  function item(id, name, sub, active, isJob, folder) {
-    // A folder's project is called what the folder is called, and removing it leaves the folder alone
-    if (folder)
-      return `<li class="it${active ? ' active' : ''}" data-id="${id}" data-kind="project" data-folder="1">
-      <button class="it-main" data-act="open" title="${esc(folder)}"${active ? ' aria-current="true"' : ''}><span class="it-name">${esc(name)}</span><span class="it-sub">${sub}</span></button>
-      <span class="it-acts"><button class="ic" data-act="reveal" aria-label="Show the folder" title="Show the folder in the file manager">${ICONS.folder}</button><button class="ic" data-act="delete" aria-label="Remove" title="Remove from Calc pad (the folder and its files stay)">${ICONS.del}</button></span>
+  function item(id, name, sub, active, isJob, pr, fold) {
+    // A folder's project is called what the folder is called. A picked folder is only ever
+    // taken off the list; a folder inside it can be renamed, and deleted to the wastebasket.
+    if (pr.folder) {
+      const twisty = fold
+        ? `<button class="it-fold" data-act="fold" tabindex="-1"${fold === 'leaf' ? ' disabled' : ` aria-label="${fold === 'open' ? 'Hide' : 'Show'} the folders inside" aria-expanded="${fold === 'open'}"`}>${fold === 'open' ? '\u25BE' : '\u25B8'}</button>`
+        : '';
+      const acts =
+        `<button class="ic" data-act="newFolder" aria-label="New folder" title="New folder inside this one">${ICONS.newFolder}</button>` +
+        (pr.root
+          ? `<button class="ic" data-act="rename" aria-label="Rename" title="Rename the folder">${ICONS.edit}</button><button class="ic danger" data-act="delete" aria-label="Delete" title="Delete the folder (to the wastebasket)">${ICONS.del}</button>`
+          : `<button class="ic" data-act="reveal" aria-label="Show the folder" title="Show the folder in the file manager">${ICONS.folder}</button><button class="ic" data-act="delete" aria-label="Remove" title="Remove from Calc pad (the folder and its files stay)">${ICONS.del}</button>`);
+      return `<li class="it${active ? ' active' : ''}" data-id="${id}" data-kind="project" ${pr.root ? 'data-sub="1"' : 'data-folder="1"'}${pr.depth ? ` style="padding-left:${pr.depth * 14}px"` : ''}>
+      ${twisty}<button class="it-main" data-act="open" title="${esc(pr.folder)}"${active ? ' aria-current="true"' : ''}><span class="it-name">${esc(name)}</span><span class="it-sub">${sub}</span></button>
+      <span class="it-acts">${acts}</span>
     </li>`;
+    }
     const acts = isJob
       ? ''
       : `<button class="ic" data-act="link" aria-label="Link to a job" title="Link to job…">${ICONS.link}</button><button class="ic" data-act="rename" aria-label="Rename" title="Rename">${ICONS.edit}</button>`;
@@ -13330,7 +13616,8 @@ const FHSidebar = (() => {
   function rename(id, name, kind) {
     if (!name) return;
     if (kind === 'project' && linked(proj(id))) return; // a job's name is changed on the Projects page
-    if (kind === 'project' && proj(id)?.folder) return; // a folder's project is called what the folder is
+    if (kind === 'project' && proj(id)?.root) return void renameFolder(id, name); // a folder inside a picked folder
+    if (kind === 'project' && proj(id)?.folder) return; // a picked folder's project is called what the folder is
     if (kind !== 'project' && docOf(id)?.file) return void renameFile(id, name);
     if (kind === 'project')
       updateProject(id, p => {
@@ -13515,10 +13802,12 @@ const FHSidebar = (() => {
     closeMoveMenu();
     const d = docOf(id);
     if (!d) return;
-    const others = projects.filter(p => p.id !== d.projectId).sort(byName);
+    const others = projects
+      .filter(p => p.id !== d.projectId)
+      .sort((a, b) => projLabel(a).localeCompare(projLabel(b), undefined, { numeric: true, sensitivity: 'base' }));
     btn = btn || document.body;
     const items = act =>
-      others.map(p => `<button class="dm-item" role="menuitem" data-mv="${act}" data-p="${p.id}"><span class="dm-title"><b>${esc(p.name)}</b></span></button>`).join('');
+      others.map(p => `<button class="dm-item" role="menuitem" data-mv="${act}" data-p="${p.id}"><span class="dm-title"><b>${esc(projLabel(p))}</b></span></button>`).join('');
     moveMenu = document.createElement('div');
     moveMenu.className = 'dm-menu move-menu';
     moveMenu.setAttribute('role', 'menu');
@@ -13656,8 +13945,11 @@ const FHSidebar = (() => {
   // Deletes a project (with its calcs) or a single calc, after confirmation.
   async function remove(id, kind) {
     if (kind === 'project') {
-      const p = proj(id),
-        ds = docs.filter(d => d.projectId === id),
+      const p = proj(id);
+      if (p.root) return deleteFolder(p);
+      // a picked folder goes with the folders inside it
+      const tree = new Set(p.folder ? projects.filter(x => x.folder && inTree(x, p)).map(x => x.id) : [id]);
+      const ds = docs.filter(d => tree.has(d.projectId)),
         n = ds.length,
         busy = ds.filter(d => lockedElsewhere(d.id)).length;
       if (p.folder) {
@@ -13665,9 +13957,13 @@ const FHSidebar = (() => {
         if (!(await confirmDialog(`Remove the folder ${p.name} from ${cfg.toolName}? The folder and its files stay where they are, in ${p.folder}.`, 'Remove')))
           return;
         saveNow();
-        clearTimeout(metaTimers.get(p.folder));
-        metaTimers.delete(p.folder);
-        writeMeta(p);
+        projects
+          .filter(x => tree.has(x.id))
+          .forEach(x => {
+            clearTimeout(metaTimers.get(x.folder));
+            metaTimers.delete(x.folder);
+            writeMeta(x);
+          });
         await Promise.all(ds.map(d => flushWrite(d.id)));
         if (ds.some(d => d.id === held)) release();
         const activeGone = ds.some(d => d.id === state.doc);
@@ -13677,9 +13973,9 @@ const FHSidebar = (() => {
         });
         ls.del(pKey(id));
         NF.forget(p.folder).catch(() => {});
-        projects = projects.filter(x => x.id !== id);
-        docs = docs.filter(d => d.projectId !== id);
-        if (state.proj === id) state.proj = null;
+        projects = projects.filter(x => !tree.has(x.id));
+        docs = docs.filter(d => !tree.has(d.projectId));
+        if (tree.has(state.proj)) state.proj = null;
         persistState();
         toast(`Removed ${p.name} from ${cfg.toolName}. Its files are still in the folder.`);
         if (activeGone) closeDoc();
@@ -13897,6 +14193,11 @@ const FHSidebar = (() => {
     }
     if (act === 'link') linkProject(id);
     if (act === 'reveal') NF.reveal(proj(id).folder).catch(() => {});
+    if (act === 'newFolder') newFolder(id);
+    if (act === 'fold') {
+      setFold(id, btn.getAttribute('aria-expanded') === 'true');
+      render();
+    }
     if (act === 'delete') remove(id, kind);
   });
   listEl.addEventListener('dblclick', e => {
@@ -14063,8 +14364,8 @@ const FHSidebar = (() => {
     fileSave,
     async renameItem(kind, id) {
       const cur = kind === 'project' ? proj(id) : docOf(id);
-      if (!cur || (kind === 'project' && cur.folder)) return;
-      const name = await askText(kind === 'project' ? 'Rename project' : 'Rename calc', cur.file ? 'New file name' : 'New name', cur.name, 'Rename');
+      if (!cur || (kind === 'project' && cur.folder && !cur.root)) return;
+      const name = await askText(kind !== 'project' ? 'Rename calc' : cur.root ? 'Rename folder' : 'Rename project', cur.file ? 'New file name' : 'New name', cur.name, 'Rename');
       if (!name || name === cur.name) return;
       rename(id, name, kind);
       render();
@@ -14194,7 +14495,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 61;
+const APP_VERSION = 62;
 $('#appVersion').textContent = 'v' + APP_VERSION;
 $('#appVersion').title = 'Calc pad version ' + APP_VERSION;
 
@@ -15521,7 +15822,7 @@ const REF_SECTIONS = [
       P('Calcs from the older single-calc version, and from the earlier single-list storage format, are brought across the first time the app opens.'),
       P('Storage belongs to one browser profile and one web address. Clearing site data, using a private window or opening the file from a different address means the calcs are not there. **Back up regularly** and keep the downloaded ~.calc.html~ sheets of finished work: they hold the source too.'),
       H('Folders (the Linux app)'),
-      P('In the Linux app, **Open folder** makes a folder on the computer a project. Every ~.calc.html~ file in the folder is a calc, and a new calc is a new file there. Changes are written to the file as you type, and Ctrl+S writes it at once. A calc is called what its file is called: **Rename** renames the file and **Delete** moves it to the wastebasket. Files added, changed or removed outside Calc pad are picked up when its window is next used. Where the cards sit is kept in ~.calcpad.json~ in the folder. Removing the project from the list leaves the folder and its files alone. Folder projects are not in a backup, since their calcs are files already.'),
+      P('In the Linux app, **Open folder** makes a folder on the computer a project. Every ~.calc.html~ file in the folder is a calc, and a new calc is a new file there. The folders inside it come under it in the list and are projects in the same way: a folder\u2019s row has **New folder**, and a folder inside can be renamed, or deleted to the wastebasket with everything in it. **Move to** on a calc moves its file to another folder. Changes are written to the file as you type, and Ctrl+S writes it at once. A calc is called what its file is called: **Rename** renames the file and **Delete** moves it to the wastebasket. Files added, changed or removed outside Calc pad are picked up when its window is next used. Where the cards sit is kept in ~.calcpad.json~ in the folder. Removing the project from the list leaves the folder and its files alone. Folder projects are not in a backup, since their calcs are files already.'),
       H('Known gaps'),
       UL([
         'Units are metric and limited to those listed under Units. There are no imperial units and no user-defined units.',

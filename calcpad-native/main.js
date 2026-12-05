@@ -29,7 +29,7 @@ function saveState() {
 /* ---- Folder projects ----
    A folder the user has picked is a project: its *.calc.html files are its calcs. The page
    asks for everything through these calls, and only for folders picked in the folder dialog
-   (kept in folders.json) and only for calc files directly inside them. */
+   (kept in folders.json) and the folders inside them: their sub folders are projects too. */
 const EXT = '.calc.html', META = '.calcpad.json';
 const SOURCE_RE = /<script type="application\/json" id="calcpad-source">([^]*?)<\/script>/;
 const foldersFile = () => path.join(app.getPath('userData'), 'folders.json');
@@ -44,9 +44,21 @@ function folders() {
 function keepFolders() {
   try { fs.writeFileSync(foldersFile(), JSON.stringify([...folders()])); } catch {}
 }
-function dirOf(dir) {
-  if (typeof dir !== 'string' || !folders().has(dir)) throw new Error('That folder has not been opened in Calc pad');
+const within = (dir, root) => dir === root || dir.startsWith(root.endsWith(path.sep) ? root : root + path.sep);
+// A picked folder or a folder inside one. A link that leads out of the picked folder doesn't count.
+function dirOf(dir, below) {
+  const ok = typeof dir === 'string' && dir === path.resolve(dir) &&
+    [...folders()].some(root => {
+      if (!within(dir, root) || (below && dir === root)) return false;
+      try { return within(fs.realpathSync(dir), fs.realpathSync(root)); } catch { return true; } // not there yet
+    });
+  if (!ok) throw new Error('That folder has not been opened in Calc pad');
   return dir;
+}
+function dirName(name) {
+  if (typeof name !== 'string' || !name.trim() || name !== path.basename(name) || name.startsWith('.') || /[\\/\u0000-\u001f]/.test(name))
+    throw new Error('Not a folder name');
+  return name;
 }
 function fileIn(dir, name) {
   dirOf(dir);
@@ -65,6 +77,46 @@ function writeWhole(file, text) {
     throw e;
   }
 }
+const MAX_DEPTH = 8, MAX_FOLDERS = 500;
+// One folder's calcs with their source, and its layout file
+function readCalcs(dir, names) {
+  const files = [];
+  for (const name of names) {
+    if (name.startsWith('.') || !name.toLowerCase().endsWith(EXT)) continue;
+    try {
+      const file = path.join(dir, name), st = fs.statSync(file);
+      if (!st.isFile() || st.size > 64e6) continue;
+      const raw = fs.readFileSync(file, 'utf8'), m = SOURCE_RE.exec(raw);
+      let text = null;
+      try { text = m ? JSON.parse(m[1]) : null; } catch {}
+      files.push({
+        name,
+        text: typeof text === 'string' ? text : null, // null: not a Calc pad sheet
+        stub: raw.includes('<meta name="calcpad-stub"'),
+        mtime: st.mtimeMs,
+        born: st.birthtimeMs || st.mtimeMs
+      });
+    } catch {}
+  }
+  let meta = null;
+  if (names.includes(META)) try { meta = JSON.parse(fs.readFileSync(path.join(dir, META), 'utf8')); } catch {}
+  return { files, meta };
+}
+// How many files a folder holds, all the way down (for the question before it is deleted)
+function countFiles(dir) {
+  let n = 0;
+  const walk = d => {
+    let ents;
+    try { ents = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const e of ents) {
+      if (n >= 100000) return;
+      if (e.isDirectory()) walk(path.join(d, e.name));
+      else if (e.name !== META) n++;
+    }
+  };
+  walk(dir);
+  return n;
+}
 const folderOps = {
   async pick() {
     const r = await dialog.showOpenDialog(win, { title: 'Open a folder as a project', properties: ['openDirectory', 'createDirectory'] });
@@ -74,31 +126,25 @@ const folderOps = {
     keepFolders();
     return { path: dir, name: path.basename(dir) || dir };
   },
-  // Every calc in the folder with its source, and the folder's layout file
+  // The folder and every folder inside it: each one's calcs with their source, and its layout
+  // file. Hidden folders and links to folders are left out.
   load(dir) {
-    let names;
-    try { names = fs.readdirSync(dirOf(dir)); } catch (e) { return { ok: false, error: e.code === 'ENOENT' ? 'Folder not found' : e.message }; }
-    const files = [];
-    for (const name of names) {
-      if (name.startsWith('.') || !name.toLowerCase().endsWith(EXT)) continue;
-      try {
-        const file = path.join(dir, name), st = fs.statSync(file);
-        if (!st.isFile() || st.size > 64e6) continue;
-        const raw = fs.readFileSync(file, 'utf8'), m = SOURCE_RE.exec(raw);
-        let text = null;
-        try { text = m ? JSON.parse(m[1]) : null; } catch {}
-        files.push({
-          name,
-          text: typeof text === 'string' ? text : null, // null: not a Calc pad sheet
-          stub: raw.includes('<meta name="calcpad-stub"'),
-          mtime: st.mtimeMs,
-          born: st.birthtimeMs || st.mtimeMs
-        });
-      } catch {}
-    }
-    let meta = null;
-    try { meta = JSON.parse(fs.readFileSync(path.join(dir, META), 'utf8')); } catch {}
-    return { ok: true, files, meta };
+    try { fs.readdirSync(dirOf(dir)); } catch (e) { return { ok: false, error: e.code === 'ENOENT' ? 'Folder not found' : e.message }; }
+    const out = [];
+    let more = false;
+    const walk = (abs, rel, depth) => {
+      let ents;
+      try { ents = fs.readdirSync(abs, { withFileTypes: true }); } catch { return; }
+      out.push({ rel, ...readCalcs(abs, ents.map(e => e.name)) });
+      const subs = ents.filter(e => e.isDirectory() && !e.name.startsWith('.') && e.name !== 'node_modules')
+        .map(e => e.name).sort((x, y) => x.localeCompare(y));
+      for (const name of subs) {
+        if (depth >= MAX_DEPTH || out.length >= MAX_FOLDERS) { more = true; return; }
+        walk(path.join(abs, name), rel ? rel + '/' + name : name, depth + 1);
+      }
+    };
+    walk(dir, '', 0);
+    return { ok: true, folders: out, more };
   },
   read: (dir, name) => fs.readFileSync(fileIn(dir, name), 'utf8'),
   // create: the calc is new, so a file already there under that name is not replaced
@@ -118,6 +164,34 @@ const folderOps = {
     if (fs.existsSync(b)) throw new Error('There is already a file called ' + to);
     fs.renameSync(a, b);
     return { mtime: fs.statSync(b).mtimeMs };
+  },
+  // A calc's file goes to another folder, under a name that is free there
+  move(dir, name, toDir, toName) {
+    const a = fileIn(dir, name), b = fileIn(toDir, toName);
+    if (fs.existsSync(b)) throw new Error('There is already a file called ' + toName);
+    try { fs.renameSync(a, b); }
+    catch (e) {
+      if (e.code !== 'EXDEV') throw e; // another disk: copy, then take the original away
+      fs.copyFileSync(a, b, fs.constants.COPYFILE_EXCL);
+      fs.unlinkSync(a);
+    }
+    return { mtime: fs.statSync(b).mtimeMs };
+  },
+  mkdir(dir, name) {
+    fs.mkdirSync(path.join(dirOf(dir), dirName(name)));
+    return true;
+  },
+  // Sub folders only: a picked folder itself is never renamed or deleted from here
+  renameDir(dir, name) {
+    const to = path.join(path.dirname(dirOf(dir, true)), dirName(name));
+    if (fs.existsSync(to)) throw new Error('There is already a folder called ' + name);
+    fs.renameSync(dir, to);
+    return true;
+  },
+  count: dir => countFiles(dirOf(dir, true)),
+  async trashDir(dir) {
+    await shell.trashItem(dirOf(dir, true));
+    return true;
   },
   async trash(dir, name) {
     await shell.trashItem(fileIn(dir, name));

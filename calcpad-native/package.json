@@ -1,7 +1,7 @@
 {
   "name": "calcpad-native",
   "productName": "Calc pad",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Calc pad as a native Linux app",
   "private": true,
   "main": "main.js",

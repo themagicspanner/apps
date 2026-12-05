@@ -23,6 +23,11 @@ contextBridge.exposeInMainWorld('calcpadNative', {
     writeMeta: (dir, obj) => call('writeMeta', dir, obj),
     writeMetaSync: (dir, obj) => callSync('writeMeta', dir, obj),
     rename: (dir, from, to) => call('rename', dir, from, to),
+    move: (dir, name, toDir, toName) => call('move', dir, name, toDir, toName),
+    mkdir: (dir, name) => call('mkdir', dir, name),
+    renameDir: (dir, name) => call('renameDir', dir, name),
+    count: dir => call('count', dir),
+    trashDir: dir => call('trashDir', dir),
     trash: (dir, name) => call('trash', dir, name),
     reveal: (dir, name) => call('reveal', dir, name),
     forget: dir => call('forget', dir)

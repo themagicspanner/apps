@@ -22,10 +22,12 @@ copied in from the folder above. Make it executable and run it.
 ## Folder projects
 
 **Open folder** in the sidebar makes a folder a project: each `*.calc.html` file directly in it is
-a calc, and a new calc is a new file there. The page does this itself (see "folder projects" in
-`calc_pad.html`) through `window.calcpadNative.folders`, which `preload.js` passes to `main.js`.
-`main.js` only works in folders picked in the folder dialog, and only on calc files and the
-layout file (`.calcpad.json`) directly inside them.
+a calc, and a new calc is a new file there. The folders inside it are projects in the same way and
+come under it in the list. The page does this itself (see "folder projects" in `calc_pad.html`)
+through `window.calcpadNative.folders`, which `preload.js` passes to `main.js`. `main.js` only
+works in folders picked in the folder dialog and the folders inside them, and only on calc files,
+the layout file (`.calcpad.json`) and sub folders. A picked folder itself is never renamed or
+deleted from the app, and hidden folders and links to folders are left out.
 
 ## Notes
 
