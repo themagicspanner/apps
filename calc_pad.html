@@ -11636,6 +11636,52 @@ function startRender() {
   window.parent.postMessage({ type: 'calcpad-render-ready', version: APP_VERSION }, '*');
 }
 
+/* ---- Drawing a sheet for a calc that isn't the one in the editor (folder projects) ----
+   The same page in a frame out of sight, asked for the sheet as another tool would ask
+   (see startRender). Resolves to the sheet's HTML. */
+let sheetReady = null,
+  sheetSeq = 0;
+const sheetJobs = new Map();
+function drawSheet(text) {
+  if (!sheetReady) {
+    const fr = document.createElement('iframe');
+    sheetReady = new Promise((res, rej) => {
+      const t = setTimeout(() => rej(new Error('The sheet frame did not start')), 15000);
+      window.addEventListener('message', e => {
+        const m = e.data;
+        if (e.source !== fr.contentWindow || !m) return;
+        if (m.type === 'calcpad-render-ready') {
+          clearTimeout(t);
+          res(fr);
+        } else if (m.type === 'calcpad-rendered' && sheetJobs.has(m.id)) {
+          const job = sheetJobs.get(m.id);
+          sheetJobs.delete(m.id);
+          if (typeof m.html === 'string') job.res(m.html);
+          else job.rej(new Error(m.error || 'The sheet could not be drawn'));
+        }
+      });
+      fr.setAttribute('aria-hidden', 'true');
+      fr.tabIndex = -1;
+      fr.style.cssText = 'position:fixed;left:-20000px;top:0;width:1200px;height:900px;border:0;visibility:hidden';
+      fr.src = location.pathname.split('/').pop() + '?render=1';
+      document.body.appendChild(fr);
+    });
+    sheetReady.catch(() => {
+      fr.remove();
+      sheetReady = null;
+    });
+  }
+  return sheetReady.then(
+    fr =>
+      new Promise((res, rej) => {
+        const id = 's' + ++sheetSeq;
+        sheetJobs.set(id, { res, rej });
+        setTimeout(() => sheetJobs.delete(id) && rej(new Error('The sheet took too long to draw')), 20000);
+        fr.contentWindow.postMessage({ type: 'calcpad-render', id, text, images: imagesIn(text) }, '*');
+      })
+  );
+}
+
 function readCalcFile(raw) {
   // An HTML file starts with a doctype or <html> tag; a plain-text calc that merely
   // mentions <html> in its prose is left alone.
@@ -11662,6 +11708,16 @@ function readCalcFile(raw) {
 
 // Save (HTML calc sheet) or Ctrl+Shift+S (plain-text source).
 async function saveFile(asText) {
+  // A calc that lives in a folder is saved by writing its file there
+  if (!asText) {
+    saveNow();
+    const saving = FHSidebar.fileSave();
+    if (saving) {
+      const name = await saving;
+      if (name) toast('Saved ' + name);
+      return;
+    }
+  }
   const live = asText === 'live';
   const text = live ? exportLive(ta.value) : asText ? ta.value : exportHTML();
   const name = fileBase() + (live ? '.live.html' : asText ? '.calc.txt' : '.calc.html');
@@ -12085,6 +12141,7 @@ const FHSidebar = (() => {
   const ICONS = {
     edit: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11.2 2.6l2.2 2.2L6 12.2l-3 .8.8-3z"/></svg>',
     del: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>',
+    folder: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 4v8.2h12.4V5.6H8L6.6 4z"/></svg>',
     link: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6.8 9.2a2.5 2.5 0 0 0 3.5 0l2.2-2.2a2.5 2.5 0 0 0-3.5-3.5l-.9.9"/><path d="M9.2 6.8a2.5 2.5 0 0 0-3.5 0L3.5 9a2.5 2.5 0 0 0 3.5 3.5l.9-.9"/></svg>'
   };
   let cfg,
@@ -12176,6 +12233,7 @@ const FHSidebar = (() => {
   };
   // Reads every project and calc from storage.
   function loadAll() {
+    const fileDocs = docs.filter(d => d.file); // calcs that live in folders are not re-read here
     projects = [];
     docs = [];
     bin = [];
@@ -12193,6 +12251,19 @@ const FHSidebar = (() => {
     }
     bin.sort((a, b) => b.deleted - a.deleted);
     pruneBin();
+    if (!NF) return;
+    if (foldersRead) docs.push(...fileDocs.filter(d => proj(d.projectId)?.folder));
+    else {
+      foldersRead = true;
+      for (const p of projects.filter(x => x.folder)) {
+        let res = null;
+        try {
+          res = NF.loadSync(p.folder);
+        } catch {}
+        docs.push(...readFolder(p, res));
+        lastMeta.set(p.folder, JSON.stringify(metaOf(p)));
+      }
+    }
   }
 
   /* ---- Recently deleted: deleted calcs and projects are kept here so they can be restored ---- */
@@ -12240,7 +12311,7 @@ const FHSidebar = (() => {
     if (docOf(d.id)) d.id = uid();
     writeDoc(d);
     // The bin copy is only given up once the calc is safely back in storage.
-    if (ls.get(dKey(d.id))) binDrop(id);
+    if (dGet(d.id)) binDrop(id);
     else return toast('Couldn\u2019t restore it: browser storage is full');
     state.proj = d.projectId;
     open(d.id);
@@ -12284,12 +12355,12 @@ const FHSidebar = (() => {
     return upsert(projects, p);
   };
   const writeDoc = d => {
-    ls.set(dKey(d.id), d);
+    dSet(d);
     return upsert(docs, d);
   };
   // Read-modify-write against the stored copy, so a change made in another window isn't lost
   function updateDoc(id, fn) {
-    const cur = ls.get(dKey(id)) || docOf(id);
+    const cur = dGet(id) || docOf(id);
     if (!cur) return null;
     fn(cur);
     return writeDoc(cur);
@@ -12299,6 +12370,457 @@ const FHSidebar = (() => {
     if (!cur) return null;
     fn(cur);
     return writeProject(cur);
+  }
+
+  /* ---- folder projects (the native app) ----
+     In the native app a project can be a folder on disk: the project record has `folder` (its
+     path) and each *.calc.html file in the folder is one of its calcs. Those calcs are kept in
+     memory like any other, with `file` (the file's name), but they are stored by writing the
+     file, not in browser storage: dGet, dSet and dDel choose between the two. A calc's id comes
+     from where its file is, so it is the same on every run. The file's name is the user's: the
+     calc is called what the file is called and only Rename changes it. Card positions and the
+     check summaries go in the folder's .calcpad.json. window.calcpadNative.folders does the
+     file work and is only there in the native app, so none of this runs in a browser. */
+  const NF = (!LIVE && window.calcpadNative && window.calcpadNative.folders) || null;
+  const EXT = '.calc.html';
+  const disk = new Map(); // calc id -> { text, mtime, at }: its file as last read or written
+  const stubbed = new Set(); // calcs whose file holds the source but not the drawn sheet yet
+  const writeTimers = new Map(),
+    writing = new Set(),
+    metaTimers = new Map(),
+    lastMeta = new Map(), // folder -> the layout file as last read or written
+    otherFiles = new Map(), // folder -> names of .calc.html files there that aren't Calc pad's
+    missing = new Set(); // folders that couldn't be read
+  let foldersRead = false,
+    warnedFolder = false,
+    syncing = false;
+  function fileId(folder, file) {
+    const s = folder + '/' + file;
+    let a = 0x811c9dc5,
+      b = 5381;
+    for (let i = 0; i < s.length; i++) {
+      a = Math.imul(a ^ s.charCodeAt(i), 16777619);
+      b = (Math.imul(b, 33) + s.charCodeAt(i)) | 0;
+    }
+    return 'f' + (a >>> 0).toString(36) + (b >>> 0).toString(36);
+  }
+  // The summary from a layout file, taken field by field (the file may have been edited by hand)
+  function metaInfo(i) {
+    if (!i || typeof i !== 'object') return {};
+    const t = (v, n) => (typeof v === 'string' ? v.slice(0, n) : ''),
+      c = v => (Number.isInteger(v) && v >= 0 ? v : 0);
+    return { calc: t(i.calc, 100), title: t(i.title, 300), job: t(i.job, 40), checks: c(i.checks), fails: c(i.fails), errors: c(i.errors) };
+  }
+  function docFromFile(p, f, m) {
+    const id = fileId(p.folder, f.name),
+      text = f.text.replace(/\r\n?/g, '\n'),
+      c = m && m.canvas;
+    disk.set(id, { text, mtime: f.mtime, at: Date.now() });
+    if (f.stub) stubbed.add(id);
+    else stubbed.delete(id);
+    return {
+      id,
+      projectId: p.id,
+      file: f.name,
+      name: f.name.slice(0, -EXT.length),
+      autoName: false,
+      created: f.born,
+      updated: f.mtime,
+      data: { text },
+      info: metaInfo(m && m.info),
+      ...(c && Number.isFinite(c.x) && Number.isFinite(c.y)
+        ? { canvas: { x: Math.round(c.x), y: Math.round(c.y), ...(Number.isFinite(c.z) ? { z: c.z } : {}) } }
+        : {})
+    };
+  }
+  const metaCalcs = res => (res.meta && res.meta.calcs && typeof res.meta.calcs === 'object' ? res.meta.calcs : {});
+  // The calcs in a folder, from what the native side read there
+  function readFolder(p, res) {
+    if (!res || !res.ok) {
+      missing.add(p.folder);
+      return [];
+    }
+    missing.delete(p.folder);
+    const calcs = metaCalcs(res);
+    otherFiles.set(p.folder, new Set(res.files.filter(f => typeof f.text !== 'string').map(f => f.name.toLowerCase())));
+    return res.files.filter(f => typeof f.text === 'string').map(f => docFromFile(p, f, calcs[f.name]));
+  }
+  // The folder's layout file: where each card sits and each calc's summary
+  const metaOf = p => ({
+    app: 'calcpad',
+    version: 1,
+    calcs: Object.fromEntries(
+      docs
+        .filter(d => d.projectId === p.id && d.file)
+        .sort(byName)
+        .map(d => [d.file, { ...(d.canvas ? { canvas: d.canvas } : {}), info: d.info || {} }])
+    )
+  });
+  function queueMeta(p) {
+    if (metaTimers.has(p.folder)) return;
+    metaTimers.set(
+      p.folder,
+      setTimeout(() => {
+        metaTimers.delete(p.folder);
+        writeMeta(p);
+      }, 600)
+    );
+  }
+  function writeMeta(p, atOnce) {
+    if (!proj(p.id) || missing.has(p.folder)) return;
+    const m = metaOf(p),
+      json = JSON.stringify(m);
+    if (lastMeta.get(p.folder) === json) return;
+    lastMeta.set(p.folder, json);
+    if (atOnce) {
+      try {
+        NF.writeMetaSync(p.folder, m);
+      } catch {}
+    } else NF.writeMeta(p.folder, m).catch(() => lastMeta.delete(p.folder));
+  }
+  // The folder a project's folder is in, with the home folder written ~
+  function whereOf(folder) {
+    const home = (window.calcpadNative.home || '').replace(/\/+$/, '');
+    let dir = folder.replace(/[\\/][^\\/]*$/, '') || '/';
+    if (home && (dir === home || dir.startsWith(home + '/'))) dir = '~' + dir.slice(home.length);
+    return dir;
+  }
+  const safeName = s =>
+    String(s || '')
+      .replace(/\.calc\.html$/i, '')
+      .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/^\.+|\.+$/g, '')
+      .slice(0, 120)
+      .trim() || 'Untitled calc';
+  // A file name in the folder that nothing else has: 'Name', then 'Name 2', 'Name 3' …
+  function freeFile(p, base, notId) {
+    const taken = new Set(docs.filter(d => d.projectId === p.id && d.file && d.id !== notId).map(d => d.file.toLowerCase()));
+    for (const n of otherFiles.get(p.folder) || []) taken.add(n);
+    let name = base + EXT;
+    for (let i = 2; taken.has(name.toLowerCase()); i++) name = `${base} ${i}${EXT}`;
+    return name;
+  }
+  // The stored copy of a calc. A folder calc's is the one in memory: there is one window.
+  function dGet(id) {
+    const m = docs.find(d => d.id === id);
+    return m && m.file ? m : ls.get(dKey(id));
+  }
+  // Stores a calc: in its folder if its project is one, otherwise in browser storage.
+  function dSet(d) {
+    const p = proj(d.projectId);
+    if (!p || !p.folder || !NF) {
+      delete d.file;
+      return ls.set(dKey(d.id), d);
+    }
+    if (!d.file || d.id !== fileId(p.folder, d.file)) {
+      // new to this folder: it gets a file, called what the calc is called
+      d.file = freeFile(p, safeName(d.autoName ? d.fallbackName || autoName(d) : d.name));
+      d.id = fileId(p.folder, d.file);
+      d.name = d.file.slice(0, -EXT.length);
+      d.autoName = false;
+    }
+    queueWrite(d);
+    queueMeta(p);
+    return true;
+  }
+  // Removes a calc from where it is stored. A folder calc's file goes to the wastebasket.
+  function dDel(id) {
+    const m = docs.find(d => d.id === id);
+    if (!m || !m.file) return ls.del(dKey(id));
+    const p = proj(m.projectId),
+      onDisk = disk.has(id);
+    clearTimeout(writeTimers.get(id));
+    writeTimers.delete(id);
+    disk.delete(id);
+    stubbed.delete(id);
+    if (!p || !p.folder) return;
+    if (onDisk) NF.trash(p.folder, m.file).catch(e => toast(`Couldn\u2019t move ${m.file} to the wastebasket: ${e.message}`));
+    queueMeta(p);
+  }
+  const saved = d => {
+    const k = disk.get(d.id);
+    return !!k && k.text === d.data.text && !stubbed.has(d.id);
+  };
+  // The calc being typed in is written after a pause; anything else straight away.
+  function queueWrite(d) {
+    if (saved(d)) return;
+    clearTimeout(writeTimers.get(d.id));
+    writeTimers.set(
+      d.id,
+      setTimeout(() => flushWrite(d.id), d.id === state.doc && held === d.id ? 1000 : 0)
+    );
+  }
+  // A file with the source but no sheet, for when the sheet can't be drawn. Calc pad opens it
+  // like any other and writes the full sheet the next time the calc is opened.
+  const stubHTML = d =>
+    `<!doctype html>\n<html lang="en-GB">\n<head>\n<meta charset="utf-8">\n<meta name="generator" content="Calc pad">\n<meta name="calcpad-stub" content="1">\n<title>${esc(d.name)}</title>\n</head>\n<body>\n<p>Open this file in Calc pad to see the calc sheet.</p>\n<script type="application/json" id="calcpad-source">${JSON.stringify(d.data.text).replace(/</g, '\\u003c')}<\/script>\n</body>\n</html>\n`;
+  // Writes a calc's file: the sheet as Save draws it, with the source inside. Resolves to
+  // true once the file holds the calc as it is now.
+  async function flushWrite(id) {
+    clearTimeout(writeTimers.get(id));
+    writeTimers.delete(id);
+    if (writing.has(id)) {
+      await new Promise(r => setTimeout(r, 100));
+      return flushWrite(id);
+    }
+    const d = docOf(id),
+      p = d && proj(d.projectId);
+    if (!d || !d.file || !p || !p.folder) return false;
+    if (saved(d)) return true;
+    writing.add(id);
+    const text = d.data.text,
+      file = d.file;
+    let ok = false;
+    try {
+      let html = cfg.sheetHTML ? cfg.sheetHTML(d) : null,
+        stub = false;
+      if (html == null) {
+        try {
+          html = await cfg.drawSheet(text);
+        } catch {
+          html = stubHTML(d);
+          stub = true;
+        }
+      }
+      if (docOf(id) !== d || d.file !== file) return false; // deleted or renamed meanwhile
+      const r = await NF.write(p.folder, file, html, !disk.has(id));
+      disk.set(id, { text, mtime: r.mtime, at: Date.now() });
+      if (stub) stubbed.add(id);
+      else stubbed.delete(id);
+      warnedFolder = false;
+      ok = true;
+    } catch (e) {
+      if (!warnedFolder) {
+        warnedFolder = true;
+        toast(`Couldn\u2019t save ${file}: ${e.message}`);
+      }
+    } finally {
+      writing.delete(id);
+    }
+    if (ok && docOf(id) === d && d.data.text !== text) queueWrite(d); // typed in meanwhile
+    return ok && d.data.text === text;
+  }
+  // The window is closing: whatever isn't in its file yet is written at once.
+  function flushAllNow() {
+    saveNow();
+    for (const d of docs) {
+      const p = d.file && proj(d.projectId);
+      if (!p || !p.folder || saved(d) || missing.has(p.folder)) continue;
+      clearTimeout(writeTimers.get(d.id));
+      let html = null,
+        stub = false;
+      try {
+        html = cfg.sheetHTML ? cfg.sheetHTML(d) : null;
+      } catch {}
+      if (html == null) {
+        if (disk.get(d.id)?.text === d.data.text) continue; // only the drawn sheet is missing
+        html = stubHTML(d);
+        stub = true;
+      }
+      try {
+        const r = NF.writeSync(p.folder, d.file, html, !disk.has(d.id));
+        disk.set(d.id, { text: d.data.text, mtime: r.mtime, at: Date.now() });
+        if (stub) stubbed.add(d.id);
+        else stubbed.delete(d.id);
+      } catch {}
+    }
+    writeTimers.clear();
+    projects.filter(p => p.folder).forEach(p => writeMeta(p, true));
+  }
+  // A calc's pictures are inside its file. They are read once so its sheet can be drawn.
+  function loadPictures(list) {
+    list
+      .filter(d => d.file && /^\s*image\s+img-/m.test(d.data.text))
+      .forEach(d => {
+        const p = proj(d.projectId);
+        if (p && p.folder && cfg.onFilePictures) NF.read(p.folder, d.file).then(cfg.onFilePictures).catch(() => {});
+      });
+  }
+  // Opens a folder as a project (or goes to it, if it already is one).
+  async function openFolder() {
+    let r = null;
+    try {
+      r = await NF.pick();
+    } catch (e) {
+      return toast('Couldn\u2019t open the folder: ' + e.message);
+    }
+    if (!r) return;
+    let p = projects.find(x => x.folder === r.path);
+    if (!p) {
+      p = writeProject({ id: uid(), name: r.name, folder: r.path, linkChecked: true, created: Date.now(), updated: Date.now() });
+      let res = null;
+      try {
+        res = await NF.load(r.path);
+      } catch {}
+      const found = readFolder(p, res);
+      docs.push(...found);
+      lastMeta.set(p.folder, JSON.stringify(metaOf(p)));
+      loadPictures(found);
+    }
+    state.proj = p.id;
+    persistState();
+    render();
+    cfg.onProjectPick && cfg.onProjectPick(p.id);
+  }
+  // Looks at the folders again (when the window gets the focus): files added or removed
+  // outside Calc pad appear and go, and a file changed outside is read again unless the calc
+  // has changes here that are not in its file yet.
+  async function syncFolders() {
+    if (syncing || !NF) return;
+    syncing = true;
+    let changed = false;
+    const added = [];
+    try {
+      for (const p of projects.filter(x => x.folder)) {
+        const started = Date.now();
+        let res = null;
+        try {
+          res = await NF.load(p.folder);
+        } catch {
+          continue;
+        }
+        if (!proj(p.id)) continue;
+        if (!res.ok) {
+          if (!missing.has(p.folder)) changed = true;
+          missing.add(p.folder);
+          continue;
+        }
+        if (missing.delete(p.folder)) changed = true;
+        const calcs = metaCalcs(res),
+          seen = new Set();
+        otherFiles.set(p.folder, new Set(res.files.filter(f => typeof f.text !== 'string').map(f => f.name.toLowerCase())));
+        for (const f of res.files) {
+          if (typeof f.text !== 'string') continue;
+          const id = fileId(p.folder, f.name),
+            d = docOf(id),
+            k = disk.get(id);
+          seen.add(id);
+          if (!d) {
+            added.push(docFromFile(p, f, calcs[f.name]));
+            docs.push(added[added.length - 1]);
+            changed = true;
+          } else if (k && k.at < started && !writing.has(id) && !writeTimers.has(id)) {
+            const text = f.text.replace(/\r\n?/g, '\n');
+            if (text === k.text) k.mtime = f.mtime;
+            else if (d.data.text === k.text) {
+              d.data = { ...d.data, text };
+              d.updated = f.mtime;
+              disk.set(id, { text, mtime: f.mtime, at: Date.now() });
+              if (id === state.doc) cfg.onExternalChange && cfg.onExternalChange(d);
+              changed = true;
+            }
+          }
+        }
+        for (const d of docs.filter(x => x.projectId === p.id && x.file)) {
+          const k = disk.get(d.id);
+          if (seen.has(d.id) || !k || k.at >= started || writing.has(d.id)) continue;
+          disk.delete(d.id);
+          // a calc that is open here stays, and its next save puts the file back
+          if (d.id === state.doc || d.data.text !== k.text) continue;
+          docs = docs.filter(x => x !== d);
+          changed = true;
+        }
+      }
+    } finally {
+      syncing = false;
+    }
+    loadPictures(added);
+    if (changed && !renaming) render();
+  }
+  // Renaming a folder calc renames its file, so its id changes with it.
+  async function renameFile(id, name) {
+    const d = docOf(id),
+      p = d && proj(d.projectId);
+    if (!d || !p) return;
+    const base = safeName(name),
+      file = base + EXT;
+    if (file === d.file) return;
+    if (freeFile(p, base, id) !== file) return toast(`There is already a file called ${file} in ${p.name}`);
+    if (id === state.doc) saveNow();
+    let mtime = 0;
+    if (disk.has(id) || writing.has(id)) {
+      await flushWrite(id);
+      if (docOf(id) !== d) return;
+      try {
+        mtime = (await NF.rename(p.folder, d.file, file)).mtime;
+      } catch (e) {
+        return toast(`Couldn\u2019t rename ${d.file}: ${e.message}`);
+      }
+    }
+    const old = d.id,
+      nid = fileId(p.folder, file),
+      hadLock = held === old;
+    if (hadLock) release();
+    clearTimeout(writeTimers.get(old));
+    writeTimers.delete(old);
+    for (const m of [disk, lastSaveAt])
+      if (m.has(old)) {
+        m.set(nid, m.get(old));
+        m.delete(old);
+      }
+    if (mtime && disk.has(nid)) disk.get(nid).mtime = mtime;
+    if (stubbed.delete(old)) stubbed.add(nid);
+    d.id = nid;
+    d.file = file;
+    d.name = base;
+    state.open = state.open.map(x => (x === old ? nid : x));
+    if (state.doc === old) state.doc = nid;
+    if (hadLock) acquire(nid);
+    persistState();
+    queueWrite(d);
+    queueMeta(p);
+    render();
+  }
+  // Moves a calc when its old or new project is a folder: it is stored in the new place first
+  // and only then taken out of the old one, so its id changes.
+  async function relocate(id, pid, quiet, canvas) {
+    const d = docOf(id),
+      to = proj(pid),
+      from = d && proj(d.projectId);
+    if (!d || !to || !from || from === to) return;
+    const wasActive = id === state.doc,
+      wasAt = d.canvas,
+      name = d.name;
+    if (wasActive) saveNow();
+    clearPristine();
+    const nd = writeDoc({
+      ...JSON.parse(JSON.stringify(d)),
+      id: uid(),
+      projectId: pid,
+      file: undefined,
+      canvas: canvas ? { ...canvas } : undefined
+    });
+    if (to.folder && !(await flushWrite(nd.id))) {
+      docs = docs.filter(x => x !== nd);
+      render();
+      return;
+    }
+    if (held === id) release();
+    dDel(id);
+    docs = docs.filter(x => x.id !== id);
+    state.open = state.open.map(x => (x === id ? nd.id : x));
+    if (wasActive) {
+      state.doc = null;
+      open(nd.id);
+    } else {
+      persistState();
+      render();
+    }
+    if (!quiet)
+      toast(`Moved ${name} to ${to.name}`, {
+        label: 'Undo',
+        run: () => {
+          if (proj(from.id)) relocate(nd.id, from.id, true, wasAt).then(() => toast(`Moved ${name} back`));
+        }
+      });
+  }
+  // Ctrl+S on a folder calc: its file is written now.
+  function fileSave() {
+    const d = docOf(state.doc);
+    if (!d || !d.file) return null;
+    return flushWrite(d.id).then(ok => (ok ? d.file : ''));
   }
 
   /* ---- shared projects (the Work Tools projects block) ----
@@ -12449,7 +12971,7 @@ const FHSidebar = (() => {
     // Save the last keystrokes before the other window reads the calc, unless the other
     // window has already written a newer copy (this window was asleep when it took over);
     // then this window's text is older and must not overwrite it.
-    const stored = ls.get(dKey(id));
+    const stored = dGet(id);
     const theirsIsNewer = stored && stored.updated > (lastSaveAt.get(id) || 0);
     if (!theirsIsNewer) saveNow();
     held = null;
@@ -12470,7 +12992,7 @@ const FHSidebar = (() => {
     held = id;
     await new Promise(r => setTimeout(r, 450)); // let the other window save its last keystrokes
     if (state.doc !== id || held !== id) return;
-    const d = upsert(docs, ls.get(dKey(id)) || docOf(id));
+    const d = upsert(docs, dGet(id) || docOf(id));
     cfg.onDocumentOpen(d, proj(d.projectId));
     setRO(false);
     render();
@@ -12534,13 +13056,22 @@ const FHSidebar = (() => {
     const had = listEl.contains(document.activeElement) && document.activeElement.closest('[data-act]');
     const hadAt = had ? { id: had.closest('.it')?.dataset.id, act: had.dataset.act } : null;
     headEl.querySelector('[data-act="newProject"]') ||
-      (headEl.innerHTML = `<h2>Projects</h2><button class="btn sm" data-act="newProject">New project</button>`);
+      (headEl.innerHTML = NF
+        ? // with two buttons there is no room for the heading, so it is kept for screen readers only
+          `<h2 style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Projects</h2>` +
+          `<button class="btn sm" style="flex:1" data-act="openFolder" title="Use a folder on this computer as a project: its calc files are its calcs">Open folder</button>` +
+          `<button class="btn sm" style="flex:1" data-act="newProject">New project</button>`
+        : `<h2>Projects</h2><button class="btn sm" data-act="newProject">New project</button>`);
     const ps = [...projects].sort(byName);
     listEl.innerHTML = ps.length
       ? ps
           .map(pr => {
             const n = docs.filter(d => d.projectId === pr.id).length;
-            return item(pr.id, pr.name, `${linked(pr) ? esc(pr.jobNo) : 'No job no.'} · ${n} calc${n === 1 ? '' : 's'}`, pr.id === state.proj, linked(pr));
+            const count = `${n} calc${n === 1 ? '' : 's'}`;
+            const sub = pr.folder
+              ? `${count} · ${missing.has(pr.folder) ? '<span class="bad">Folder not found</span>' : 'in ' + esc(whereOf(pr.folder))}`
+              : `${linked(pr) ? esc(pr.jobNo) : 'No job no.'} · ${count}`;
+            return item(pr.id, pr.name, sub, pr.id === state.proj, linked(pr), pr.folder);
           })
           .join('')
       : `<li class="side-empty">No projects yet.</li>`;
@@ -12596,6 +13127,10 @@ const FHSidebar = (() => {
     const shown = proj(state.proj),
       n = shown ? docs.filter(d => d.projectId === shown.id).length : 0;
     $('#statusLeft').textContent = cfg.statusText ? cfg.statusText(shown, label, n) : label;
+    if (NF) {
+      const at = (cur && editing() ? p : shown)?.folder;
+      $('#statusRight').textContent = at ? 'Saved in ' + at : 'Saved in this app';
+    }
   }
     /* ---- open calcs: the calcs opened in this window, in a menu at the right of the toolbar ---- */
   // Picking one goes to it the way a double-click on its card does: it opens in the editor and
@@ -12769,7 +13304,13 @@ const FHSidebar = (() => {
     renderBin();
   });
     // One project in the sidebar. A job's project takes its name from the job list, so it has no Rename.
-  function item(id, name, sub, active, isJob) {
+  function item(id, name, sub, active, isJob, folder) {
+    // A folder's project is called what the folder is called, and removing it leaves the folder alone
+    if (folder)
+      return `<li class="it${active ? ' active' : ''}" data-id="${id}" data-kind="project" data-folder="1">
+      <button class="it-main" data-act="open" title="${esc(folder)}"${active ? ' aria-current="true"' : ''}><span class="it-name">${esc(name)}</span><span class="it-sub">${sub}</span></button>
+      <span class="it-acts"><button class="ic" data-act="reveal" aria-label="Show the folder" title="Show the folder in the file manager">${ICONS.folder}</button><button class="ic" data-act="delete" aria-label="Remove" title="Remove from Calc pad (the folder and its files stay)">${ICONS.del}</button></span>
+    </li>`;
     const acts = isJob
       ? ''
       : `<button class="ic" data-act="link" aria-label="Link to a job" title="Link to job…">${ICONS.link}</button><button class="ic" data-act="rename" aria-label="Rename" title="Rename">${ICONS.edit}</button>`;
@@ -12789,6 +13330,8 @@ const FHSidebar = (() => {
   function rename(id, name, kind) {
     if (!name) return;
     if (kind === 'project' && linked(proj(id))) return; // a job's name is changed on the Projects page
+    if (kind === 'project' && proj(id)?.folder) return; // a folder's project is called what the folder is
+    if (kind !== 'project' && docOf(id)?.file) return void renameFile(id, name);
     if (kind === 'project')
       updateProject(id, p => {
         p.name = name;
@@ -12904,7 +13447,7 @@ const FHSidebar = (() => {
       saveNow();
       release();
     }
-    const d = upsert(docs, ls.get(dKey(id)) || docOf(id)); // latest copy, in case another window changed it
+    const d = upsert(docs, dGet(id) || docOf(id)); // latest copy, in case another window changed it
     const before = state.open.indexOf(state.doc);
     state.doc = id;
     state.proj = d.projectId;
@@ -12916,6 +13459,7 @@ const FHSidebar = (() => {
     cfg.onDocumentOpen && cfg.onDocumentOpen(d, proj(d.projectId));
     setRO(!ok);
     render();
+    if (d.file) queueWrite(d); // a file that only holds the source gets its sheet drawn
     if (narrow()) setCollapsed(true);
   }
   // The editor is showing: take the edit lock for the open calc, or show it read-only if
@@ -12925,7 +13469,7 @@ const FHSidebar = (() => {
     const id = state.doc,
       mem = docOf(id);
     if (!mem) return;
-    const stored = ls.get(dKey(id));
+    const stored = dGet(id);
     if (stored && stored.data?.text !== mem.data?.text) {
       upsert(docs, stored);
       cfg.onDocumentOpen && cfg.onDocumentOpen(stored, proj(stored.projectId));
@@ -12941,7 +13485,7 @@ const FHSidebar = (() => {
     if (ro) setRO(false);
   }
   function duplicate(id) {
-    const src = ls.get(dKey(id)) || docOf(id);
+    const src = dGet(id) || docOf(id);
     if (!src) return;
     clearPristine();
     const d = writeDoc({
@@ -12949,6 +13493,7 @@ const FHSidebar = (() => {
       id: uid(),
       name: src.name + ' copy',
       autoName: false,
+      file: undefined, // in a folder the copy gets a file of its own
       canvas: undefined, // a copy joins the end of the row on the canvas
       created: Date.now(),
       updated: Date.now()
@@ -13050,6 +13595,7 @@ const FHSidebar = (() => {
       to = proj(pid),
       wasAt = d && d.canvas;
     if (!d || !to || from === pid) return;
+    if (to.folder || proj(from)?.folder) return void relocate(id, pid, quiet, canvas);
     clearPristine();
     updateDoc(id, x => {
       x.projectId = pid;
@@ -13071,7 +13617,7 @@ const FHSidebar = (() => {
 
   // Copies a calc into another project, keeping its name. The copy isn't opened.
   function copyDoc(id, pid) {
-    const src = ls.get(dKey(id)) || docOf(id),
+    const src = dGet(id) || docOf(id),
       to = proj(pid);
     if (!src || !to) return;
     clearPristine();
@@ -13079,6 +13625,7 @@ const FHSidebar = (() => {
       ...JSON.parse(JSON.stringify(src)),
       id: uid(),
       projectId: pid,
+      file: undefined,
       canvas: undefined,
       created: Date.now(),
       updated: Date.now()
@@ -13087,7 +13634,8 @@ const FHSidebar = (() => {
     toast(`Copied ${src.name} to ${to.name}`, {
       label: 'Undo',
       run: () => {
-        ls.del(dKey(d.id));
+        if (state.doc === d.id) closeDoc();
+        dDel(d.id);
         docs = docs.filter(x => x.id !== d.id);
         render();
       }
@@ -13112,6 +13660,32 @@ const FHSidebar = (() => {
         ds = docs.filter(d => d.projectId === id),
         n = ds.length,
         busy = ds.filter(d => lockedElsewhere(d.id)).length;
+      if (p.folder) {
+        // A folder is only taken off the list: it and its files stay where they are
+        if (!(await confirmDialog(`Remove the folder ${p.name} from ${cfg.toolName}? The folder and its files stay where they are, in ${p.folder}.`, 'Remove')))
+          return;
+        saveNow();
+        clearTimeout(metaTimers.get(p.folder));
+        metaTimers.delete(p.folder);
+        writeMeta(p);
+        await Promise.all(ds.map(d => flushWrite(d.id)));
+        if (ds.some(d => d.id === held)) release();
+        const activeGone = ds.some(d => d.id === state.doc);
+        ds.forEach(d => {
+          disk.delete(d.id);
+          stubbed.delete(d.id);
+        });
+        ls.del(pKey(id));
+        NF.forget(p.folder).catch(() => {});
+        projects = projects.filter(x => x.id !== id);
+        docs = docs.filter(d => d.projectId !== id);
+        if (state.proj === id) state.proj = null;
+        persistState();
+        toast(`Removed ${p.name} from ${cfg.toolName}. Its files are still in the folder.`);
+        if (activeGone) closeDoc();
+        render();
+        return;
+      }
       if (
         !(await confirmDialog(
           `Delete the project ${linked(p) ? p.jobNo + ' ' : ''}${p.name}${n ? ` and its ${n} calc${n > 1 ? 's' : ''}` : ''} from ${cfg.toolName}?${busy ? ` ${busy} of them ${busy > 1 ? 'are' : 'is'} open for editing in another window.` : ''} It moves to Recently deleted, where you can restore it.${linked(p) ? ' The job stays on the Projects page.' : ''}`,
@@ -13125,12 +13699,12 @@ const FHSidebar = (() => {
         deleted: Date.now(),
         name: p.name,
         project: ls.get(pKey(id)) || p,
-        docs: ds.map(d => ls.get(dKey(d.id)) || d)
+        docs: ds.map(d => dGet(d.id) || d)
       });
       if (!kept && !(await confirmNoCopy())) return;
       if (ds.some(d => d.id === held)) release();
       const activeGone = ds.some(d => d.id === state.doc);
-      ds.forEach(d => ls.del(dKey(d.id)));
+      ds.forEach(d => dDel(d.id));
       ls.del(pKey(id));
       projects = projects.filter(x => x.id !== id);
       docs = docs.filter(d => d.projectId !== id);
@@ -13143,6 +13717,17 @@ const FHSidebar = (() => {
     } else {
       const d = docOf(id),
         busy = lockedElsewhere(id);
+      if (d.file) {
+        if (!(await confirmDialog(`Delete ${d.name}? Its file, ${d.file}, moves to the wastebasket.`, 'Delete'))) return;
+        if (held === id) release();
+        const activeGone = id === state.doc;
+        dDel(id);
+        docs = docs.filter(x => x.id !== id);
+        toast(`Moved ${d.file} to the wastebasket`);
+        if (activeGone) closeDoc(); // the canvas shows
+        render();
+        return;
+      }
       if (
         !(await confirmDialog(
           `Delete ${d.name}?${busy ? ' It\u2019s open for editing in another window.' : ''} It moves to Recently deleted, where you can restore it.`,
@@ -13155,12 +13740,12 @@ const FHSidebar = (() => {
         kind: 'doc',
         deleted: Date.now(),
         projectName: proj(d.projectId)?.name || '',
-        doc: ls.get(dKey(id)) || d
+        doc: dGet(id) || d
       });
       if (!kept && !(await confirmNoCopy())) return;
       if (held === id) release();
       const activeGone = id === state.doc;
-      ls.del(dKey(id));
+      dDel(id);
       docs = docs.filter(x => x.id !== id);
       clearPristine();
       afterDelete(`Deleted ${d.name}`, kept);
@@ -13258,7 +13843,7 @@ const FHSidebar = (() => {
         if (l && l.win !== WIN) lost();
         else if (!l) acquire(id);
       } else if (wantLock && id === state.doc && ro && !l && acquire(id)) {
-        const d = upsert(docs, ls.get(dKey(id)) || docOf(id));
+        const d = upsert(docs, dGet(id) || docOf(id));
         cfg.onDocumentOpen(d, proj(d.projectId));
         setRO(false);
         toast(`The other window has closed ${d.name}, so you can edit it here now`);
@@ -13287,6 +13872,7 @@ const FHSidebar = (() => {
   headEl.addEventListener('click', e => {
     const a = e.target.closest('[data-act]')?.dataset.act;
     if (a === 'newProject') newProject();
+    if (a === 'openFolder') openFolder();
   });
   $('#btnBin').addEventListener('click', openBin);
   listEl.addEventListener('click', e => {
@@ -13310,11 +13896,12 @@ const FHSidebar = (() => {
       render();
     }
     if (act === 'link') linkProject(id);
+    if (act === 'reveal') NF.reveal(proj(id).folder).catch(() => {});
     if (act === 'delete') remove(id, kind);
   });
   listEl.addEventListener('dblclick', e => {
     const li = e.target.closest('.it');
-    if (li && !li.dataset.job && e.target.closest('.it-main')) {
+    if (li && !li.dataset.job && !li.dataset.folder && e.target.closest('.it-main')) {
       renaming = li.dataset.id;
       render();
     }
@@ -13363,6 +13950,11 @@ const FHSidebar = (() => {
       P = c.storageKey + '_';
       migrate();
       loadAll();
+      if (NF) {
+        window.addEventListener('focus', syncFolders);
+        window.addEventListener('pagehide', flushAllNow);
+        loadPictures(docs);
+      }
       loadState();
       side.style.setProperty('--side-w', (state.width || 260) + 'px');
       setCollapsed(narrow() ? true : !!state.collapsed);
@@ -13461,11 +14053,18 @@ const FHSidebar = (() => {
         if (Number.isFinite(xy.z)) x.canvas.z = xy.z; // the card moved last is drawn on top
       });
     },
-    newDoc: (pid, xy) => createDoc(null, { projectId: pid, canvas: xy }),
+    // In a folder the new calc's file needs a name first, so the answer is a promise there
+    newDoc(pid, xy) {
+      if (!proj(pid)?.folder) return createDoc(null, { projectId: pid, canvas: xy });
+      return askText('New calc', 'File name', 'Untitled calc', 'Create').then(name =>
+        name ? createDoc(null, { projectId: pid, canvas: xy, name }) : null
+      );
+    },
+    fileSave,
     async renameItem(kind, id) {
       const cur = kind === 'project' ? proj(id) : docOf(id);
-      if (!cur) return;
-      const name = await askText(kind === 'project' ? 'Rename project' : 'Rename calc', 'New name', cur.name, 'Rename');
+      if (!cur || (kind === 'project' && cur.folder)) return;
+      const name = await askText(kind === 'project' ? 'Rename project' : 'Rename calc', cur.file ? 'New file name' : 'New name', cur.name, 'Rename');
       if (!name || name === cur.name) return;
       rename(id, name, kind);
       render();
@@ -13494,7 +14093,14 @@ const FHSidebar = (() => {
       };
       projects = merge(projects, mem.projects);
       docs = merge(docs, mem.docs);
-      return { app: 'calcpad', version: 1, exported: new Date().toISOString(), projects, docs };
+      // Folder projects are not in a backup: their calcs are files already
+      return {
+        app: 'calcpad',
+        version: 1,
+        exported: new Date().toISOString(),
+        projects: projects.filter(p => !p.folder),
+        docs: docs.filter(d => !d.file)
+      };
     },
     // Restores a backup, merging by id. Calcs being edited in another window are left alone.
     async importAll(obj) {
@@ -13555,7 +14161,7 @@ const FHSidebar = (() => {
           .filter(d => d.projectId === p.id)
           .forEach(d => {
             if (held === d.id) release();
-            ls.del(dKey(d.id));
+            dDel(d.id);
           });
         ls.del(pKey(p.id));
       }
@@ -13567,7 +14173,7 @@ const FHSidebar = (() => {
       });
       const cur = docOf(state.doc);
       if (cur) {
-        const d = upsert(docs, ls.get(dKey(cur.id)));
+        const d = upsert(docs, dGet(cur.id));
         cfg.onDocumentOpen(d, proj(d.projectId));
       } else {
         state.doc = null;
@@ -13588,7 +14194,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 60;
+const APP_VERSION = 61;
 $('#appVersion').textContent = 'v' + APP_VERSION;
 $('#appVersion').title = 'Calc pad version ' + APP_VERSION;
 
@@ -14914,6 +15520,8 @@ const REF_SECTIONS = [
       ),
       P('Calcs from the older single-calc version, and from the earlier single-list storage format, are brought across the first time the app opens.'),
       P('Storage belongs to one browser profile and one web address. Clearing site data, using a private window or opening the file from a different address means the calcs are not there. **Back up regularly** and keep the downloaded ~.calc.html~ sheets of finished work: they hold the source too.'),
+      H('Folders (the Linux app)'),
+      P('In the Linux app, **Open folder** makes a folder on the computer a project. Every ~.calc.html~ file in the folder is a calc, and a new calc is a new file there. Changes are written to the file as you type, and Ctrl+S writes it at once. A calc is called what its file is called: **Rename** renames the file and **Delete** moves it to the wastebasket. Files added, changed or removed outside Calc pad are picked up when its window is next used. Where the cards sit is kept in ~.calcpad.json~ in the folder. Removing the project from the list leaves the folder and its files alone. Folder projects are not in a backup, since their calcs are files already.'),
       H('Known gaps'),
       UL([
         'Units are metric and limited to those listed under Units. There are no imperial units and no user-defined units.',
@@ -16624,10 +17232,10 @@ const CanvasView = (() => {
     if (shownView() !== 'read') ta.focus();
   }
   // A new calc goes straight into the editor; Esc comes back to the canvas
-  function newCalc(pid, pos) {
+  async function newCalc(pid, pos) {
     if (!pid) return;
     const first = ![...docsById.values()].some(d => d.projectId === pid);
-    const d = FHSidebar.newDoc(pid, first ? { x: 0, y: 0 } : pos);
+    const d = await FHSidebar.newDoc(pid, first ? { x: 0, y: 0 } : pos); // a folder asks for a file name
     if (!d) return;
     setOn(false);
     if (!narrow()) ta.focus();
@@ -16668,7 +17276,11 @@ const CanvasView = (() => {
       if (forDoc && FHSidebar.getActiveDoc()) enterEditor();
       else setOn(true);
     },
-    imagesArrived
+    imagesArrived,
+    // Pictures that were missing have been taken in (from a calc's file): draw every sheet again
+    picturesChanged() {
+      pane.querySelectorAll('.wtc-card').forEach(card => cv.redraw(card.dataset.id));
+    }
   };
 })();
 
@@ -16743,6 +17355,22 @@ else FHSidebar.init({
   },
   onTookOver() {
     toast('You\u2019re editing here now. The other window has a read-only copy.');
+  },
+  // Folder projects (the native app). The sheet for a calc's file: as Save draws it when the
+  // calc is the one in the editor, otherwise drawn out of sight.
+  sheetHTML: d => (!noDoc && !CanvasView.isOn() && FHSidebar.getActiveDoc()?.id === d.id && ta.value === d.data?.text ? exportHTML() : null),
+  drawSheet,
+  // The pictures inside a calc's file, taken in if they are not here yet
+  onFilePictures(raw) {
+    const dom = new DOMParser().parseFromString(raw, 'text/html');
+    const pics = [...dom.querySelectorAll('img[data-img]')]
+      .map(im => ({ id: im.dataset.img, data: im.getAttribute('src'), w: im.dataset.w, h: im.dataset.h }))
+      .filter(p => !images.get(p.id) || images.get(p.id).missing);
+    if (pics.length)
+      adoptImages(pics).then(() => {
+        if (doc) renderPaper();
+        CanvasView.picturesChanged();
+      });
   },
   onCreated() {
     showSource(); // a new calc is written in the source
