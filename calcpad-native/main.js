@@ -12,6 +12,9 @@ const DEV = !app.isPackaged || process.argv.includes('--devtools');
 
 const WIN = process.platform === 'win32';
 
+// The tests keep what the app stores in a folder of their own
+if (process.env.CANVAS_USER_DATA) app.setPath('userData', process.env.CANVAS_USER_DATA);
+
 const wins = new Set(); // the app's windows: each shows calc_pad.html, and there can be several
 
 /* ---- Window size and position, kept between runs ---- */

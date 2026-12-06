@@ -11,7 +11,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const EXE = process.env.CP_EXE || require(path.join(APP, 'node_modules/electron'));
 const ARGS = process.env.CP_EXE ? ['--no-sandbox'] : [APP, '--no-sandbox'];
-const ENV = { ...process.env, XDG_CONFIG_HOME: CFG };
+const ENV = { ...process.env, XDG_CONFIG_HOME: CFG, CANVAS_USER_DATA: path.join(CFG, 'Canvas') };
 const textOf = (w, file) => w.evaluate(f => FHSidebar.list().docs.find(d => d.file === f)?.data.text ?? null, file);
 const files = w => w.evaluate(() => FHSidebar.list().docs.filter(d => d.file).map(d => d.file).sort());
 (async () => {

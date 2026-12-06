@@ -15,7 +15,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 let fails = 0;
 const check = (name, ok, extra) => { if (!ok) fails++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra !== undefined ? '  ' + JSON.stringify(extra) : '')); };
 (async () => {
-  const app = await _electron.launch({ executablePath: EXE || require('electron'), args: ARGS, env: { ...process.env, XDG_CONFIG_HOME: CONF } });
+  const app = await _electron.launch({ executablePath: EXE || require('electron'), args: ARGS, env: { ...process.env, XDG_CONFIG_HOME: CONF, CANVAS_USER_DATA: path.join(CONF, 'Canvas') } });
   const w = await app.firstWindow();
   const errs = [];
   w.on('pageerror', e => errs.push(String(e)));

@@ -30,6 +30,10 @@ on Linux or Windows. It is not signed, so Windows asks before running it the fir
 `npm run dist:win-setup` builds an installer (`Canvas-Setup-<version>.exe`) instead; on Linux
 that step needs a working Wine, on Windows it needs nothing more.
 
+`.github/workflows/canvas-windows.yml` does this on GitHub for every push that touches the app:
+it runs the tests on Windows, builds the portable exe and the installer, tests the built app, and
+keeps both exes with the run (Actions, the run, Artifacts).
+
 The page writes every folder path with `/`. On Windows `main.js` turns the paths it is sent into
 Windows paths and sends a picked folder's path out written with `/` (the block marked
 `<winpaths>`), so the page is the same on both. Names Windows will not have are refused, and a

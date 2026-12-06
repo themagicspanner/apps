@@ -11,7 +11,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const launch = async () => {
   const app = await electron.launch({
     ...(process.env.CP_EXE ? { executablePath: process.env.CP_EXE, args: ['--no-sandbox'] } : { executablePath: require(path.join(APP, 'node_modules/electron')), args: [APP, '--no-sandbox'] }),
-    env: { ...process.env, XDG_CONFIG_HOME: CFG }
+    env: { ...process.env, XDG_CONFIG_HOME: CFG, CANVAS_USER_DATA: path.join(CFG, 'Canvas') }
   });
   const page = await app.firstWindow();
   await page.waitForLoadState('load');

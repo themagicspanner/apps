@@ -16,13 +16,13 @@ fs.writeFileSync(path.join(DIR, 'Sub1/B.calc.html'), sheet('@title B\n\nb = 2 m\
 fs.writeFileSync(path.join(DIR, 'Sub1/Deep/C.calc.html'), sheet('@title C\n\nc = 3 m\n'));
 fs.writeFileSync(path.join(DIR, '.hidden/X.calc.html'), sheet('@title X\n'));
 fs.writeFileSync(path.join(DIR, 'Sub1/drawing.pdf'), 'pdf');
-fs.symlinkSync(OUT, path.join(DIR, 'link'));
+fs.symlinkSync(OUT, path.join(DIR, 'link'), 'junction'); // a link Windows lets anyone make
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const has = p => fs.existsSync(path.join(DIR, p));
 let fails = 0;
 const check = (name, ok, extra) => { if (!ok) fails++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra !== undefined ? '  ' + JSON.stringify(extra) : '')); };
 async function launch() {
-  const app = await _electron.launch({ executablePath: EXE || require('electron'), args: ARGS, env: { ...process.env, XDG_CONFIG_HOME: CONF } });
+  const app = await _electron.launch({ executablePath: EXE || require('electron'), args: ARGS, env: { ...process.env, XDG_CONFIG_HOME: CONF, CANVAS_USER_DATA: path.join(CONF, 'Canvas') } });
   const w = await app.firstWindow();
   w.errs = [];
   w.on('pageerror', e => w.errs.push(String(e)));

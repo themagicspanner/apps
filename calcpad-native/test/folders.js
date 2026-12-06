@@ -11,7 +11,7 @@ async function launch() {
   const app = await _electron.launch({
     executablePath: process.env.CP_EXE || require('electron'),
     args: process.env.CP_EXE ? ['--no-sandbox'] : [require('path').join(__dirname, '..'), '--no-sandbox'],
-    env: { ...process.env, XDG_CONFIG_HOME: CONF }
+    env: { ...process.env, XDG_CONFIG_HOME: CONF, CANVAS_USER_DATA: path.join(CONF, 'Canvas') }
   });
   const w = await app.firstWindow();
   w.errs = [];

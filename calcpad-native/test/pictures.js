@@ -17,7 +17,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const launch = () => electron.launch({
   ...(process.env.CP_EXE ? { executablePath: process.env.CP_EXE, args: ['--no-sandbox'] } : { executablePath: require(path.join(APP, 'node_modules/electron')), args: [APP, '--no-sandbox'] }),
-  env: { ...process.env, XDG_CONFIG_HOME: path.join(ROOT, 'cfg') }
+  env: { ...process.env, XDG_CONFIG_HOME: path.join(ROOT, 'cfg'), CANVAS_USER_DATA: path.join(path.join(ROOT, 'cfg'), 'Canvas') }
 });
 (async () => {
   let app = await launch();
