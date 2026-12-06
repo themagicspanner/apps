@@ -12628,7 +12628,7 @@ const FHSidebar = (() => {
       return [];
     }
     missing.delete(root.folder);
-    if (res.more) setTimeout(() => toast(`${root.name} has more folders inside it than Calc pad shows`), 800);
+    if (res.more) setTimeout(() => toast(`${root.name} has more folders inside it than ${APP_NAME} shows`), 800);
     const found = [],
       read = new Map(), // folder -> what was read there
       ps = [];
@@ -12962,7 +12962,7 @@ const FHSidebar = (() => {
             conflicts.delete(id);
             if (id === state.doc) {
               cfg.onExternalChange && cfg.onExternalChange(d);
-              toast(`${d.file} was changed outside Calc pad and has been read again`);
+              toast(`${d.file} was changed outside ${APP_NAME} and has been read again`);
             }
             changed = true;
           } else conflicts.set(id, { text, mtime: x.mtime }); // and here too: the user is asked
@@ -13041,14 +13041,14 @@ const FHSidebar = (() => {
       conflictDlg.className = 'dialog';
       conflictDlg.setAttribute('aria-labelledby', 'cfTitle');
       conflictDlg.innerHTML =
-        '<form method="dialog"><div class="dialog-head"><h2 id="cfTitle">Changed outside Calc pad</h2></div>' +
+        '<form method="dialog"><div class="dialog-head"><h2 id="cfTitle">Changed outside ' + APP_NAME + '</h2></div>' +
         '<div class="dialog-body"><p id="cfMsg"></p></div>' +
         '<div class="dialog-foot"><button class="btn" value="theirs">Use the file</button><button class="btn" value="mine">Keep mine</button>' +
         '<span class="ring"><button class="btn primary" value="both">Keep both</button></span></div></form>';
       document.body.append(conflictDlg);
     }
     conflictDlg.querySelector('#cfMsg').textContent =
-      `${d.file} has been changed outside Calc pad, and the calc has changes here that are not in the file yet. ` +
+      `${d.file} has been changed outside ${APP_NAME}, and the calc has changes here that are not in the file yet. ` +
       'Use the file: the changes made here are dropped. Keep mine: the file is replaced. Keep both: the changes made here are saved as a new calc beside it.';
     return new Promise(res => {
       conflictDlg.returnValue = '';
@@ -13873,7 +13873,7 @@ const FHSidebar = (() => {
   function updateTitle() {
     const onCanvas = !!(cfg.onCanvas && cfg.onCanvas()),
       it = onCanvas ? proj(state.proj) : docOf(state.doc);
-    document.title = it ? `${it.name} – Calc pad` : 'Calc pad';
+    document.title = it ? `${it.name} – ${APP_NAME}` : APP_NAME;
   }
 
   /* ---- actions ---- */
@@ -14814,9 +14814,12 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 68;
+const APP_VERSION = 69;
+// The Linux app holds more than calcs (documents, pictures), and is called Canvas
+const APP_NAME = window.calcpadNative ? 'Canvas' : 'Calc pad';
 $('#appVersion').textContent = 'v' + APP_VERSION;
-$('#appVersion').title = 'Calc pad version ' + APP_VERSION;
+$('#appVersion').title = APP_NAME + ' version ' + APP_VERSION;
+if (APP_NAME !== 'Calc pad') $('#appVersion').previousSibling.textContent = APP_NAME;
 
 /* =====================================================================
    Reference panel: content
@@ -16140,8 +16143,8 @@ const REF_SECTIONS = [
       ),
       P('Calcs from the older single-calc version, and from the earlier single-list storage format, are brought across the first time the app opens.'),
       P('Storage belongs to one browser profile and one web address. Clearing site data, using a private window or opening the file from a different address means the calcs are not there. **Back up regularly** and keep the downloaded ~.calc.html~ sheets of finished work: they hold the source too.'),
-      H('Folders (the Linux app)'),
-      P('In the Linux app, **Open folder** makes a folder on the computer a project. Every ~.calc.html~ file in the folder is a calc, and a new calc is a new file there. The folders inside it are cards on its canvas: a folder\u2019s card opens to show that folder\u2019s own canvas, and the toolbar then shows the folders above as a way back. **New folder** on the canvas makes one, and a folder\u2019s card menu renames it, or deletes it to the wastebasket with everything in it. The list at the side shows only the folder that was opened. **Move to** on a calc moves its file to another folder. Changes are written to the file as you type, and Ctrl+S writes it at once. A calc is called what its file is called: **Rename** renames the file and **Delete** moves it to the wastebasket. Files and folders added, changed or removed outside Calc pad are picked up as it happens. If a calc\u2019s file is changed outside while the calc has changes here that are not saved yet, Calc pad asks which to keep, or keeps both. Where the cards sit is kept in ~.calcpad.json~ in the folder. Removing the project from the list leaves the folder and its files alone. Folder projects are not in a backup, since their calcs are files already.'),
+      H('Folders (Canvas, the Linux app)'),
+      P('In the Linux app, which is called Canvas, **Open folder** makes a folder on the computer a project. Every ~.calc.html~ file in the folder is a calc, and a new calc is a new file there. The folders inside it are cards on its canvas: a folder\u2019s card opens to show that folder\u2019s own canvas, and the toolbar then shows the folders above as a way back. **New folder** on the canvas makes one, and a folder\u2019s card menu renames it, or deletes it to the wastebasket with everything in it. The list at the side shows only the folder that was opened. **Move to** on a calc moves its file to another folder. Changes are written to the file as you type, and Ctrl+S writes it at once. A calc is called what its file is called: **Rename** renames the file and **Delete** moves it to the wastebasket. Files and folders added, changed or removed outside Calc pad are picked up as it happens. If a calc\u2019s file is changed outside while the calc has changes here that are not saved yet, Calc pad asks which to keep, or keeps both. Where the cards sit is kept in ~.calcpad.json~ in the folder. Removing the project from the list leaves the folder and its files alone. Folder projects are not in a backup, since their calcs are files already.'),
       P('A folder can hold documents as well as calcs. **New document** on a folder\u2019s canvas makes a ~.md.html~ file: a note written in Markdown, edited by the Markdown editor inside the app. Its card sits beside the calcs, and the file opens as a formatted page in any browser, with its pictures inside it.'),
       P('Pictures in the folder (~png~, ~jpg~, ~gif~, ~webp~, ~svg~) show on its canvas as cards. They can be moved about, opened in their usual app, or deleted; Calc pad never changes them.'),
       H('Known gaps'),
@@ -18192,7 +18195,7 @@ if (RENDER) startRender();
 else if (LIVE) startLive();
 else FHSidebar.init({
   storageKey: 'calcpad',
-  toolName: 'Calc pad',
+  toolName: APP_NAME,
   // Picking a project in the sidebar shows its canvas, from the editor too
   onProjectPick(id, byKeyboard) {
     CanvasView.show(byKeyboard);

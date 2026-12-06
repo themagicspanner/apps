@@ -1,4 +1,5 @@
-// Calc pad, native shell. Loads the same calc_pad.html as the web version, unchanged.
+// Canvas, the native shell (it was called Calc pad). Loads the same calc_pad.html as the web
+// version, unchanged.
 const { app, BrowserWindow, Menu, dialog, ipcMain, net, protocol, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
@@ -12,6 +13,16 @@ const DEV = !app.isPackaged || process.argv.includes('--devtools');
 let win = null;
 
 /* ---- Window size and position, kept between runs ---- */
+// The app was called Calc pad. What it kept under that name (the folders opened, the calcs
+// that are not in a folder, the window's place) comes along the first time Canvas starts.
+try {
+  const now = app.getPath('userData'), old = path.join(path.dirname(now), 'Calc pad');
+  const fresh = !fs.existsSync(path.join(now, 'folders.json')) && !fs.existsSync(path.join(now, 'Local Storage'));
+  if (fresh && fs.existsSync(old) && !fs.existsSync(path.join(old, 'SingletonLock'))) {
+    fs.rmSync(now, { recursive: true, force: true });
+    fs.renameSync(old, now);
+  }
+} catch {}
 const stateFile = () => path.join(app.getPath('userData'), 'window.json');
 function readState() {
   try {
@@ -65,7 +76,7 @@ function dirOf(dir, below) {
       if (!within(dir, root) || (below && dir === root)) return false;
       try { return within(fs.realpathSync(dir), fs.realpathSync(root)); } catch { return true; } // not there yet
     });
-  if (!ok) throw new Error('That folder has not been opened in Calc pad');
+  if (!ok) throw new Error('That folder has not been opened in Canvas');
   return dir;
 }
 function dirName(name) {
@@ -412,7 +423,7 @@ function createWindow() {
   win = new BrowserWindow({
     x: s.x, y: s.y, width: s.width, height: s.height,
     minWidth: 480, minHeight: 360,
-    title: 'Calc pad',
+    title: 'Canvas',
     backgroundColor: '#ffffff',
     show: false,
     webPreferences: webPreferences()

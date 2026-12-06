@@ -1,4 +1,4 @@
-# Calc pad, native Linux app
+# Canvas, the native Linux app (was Calc pad)
 
 An Electron shell around `../calc_pad.html`. The page is the same file as the web version and is
 the same in a browser; inside the app it can see `window.calcpadNative`.
@@ -16,7 +16,7 @@ npm start
 npm run dist
 ```
 
-This writes `dist/Calc-pad-<version>-x86_64.AppImage`, with `calc_pad.html` and `projects.html`
+This writes `dist/Canvas-<version>-x86_64.AppImage`, with `calc_pad.html` and `projects.html`
 copied in from the folder above. Make it executable and run it.
 
 ## Folder projects
@@ -54,6 +54,6 @@ an unpacked build's `calcpad` binary to test the packaged app instead of the sou
 
 - `main.js` is the shell: the window, links, the close question and the file work.
   `preload.js` is the bridge to the page.
-- Calcs that are not in a folder are kept in the app's own storage (`~/.config/Calc pad`),
+- Calcs that are not in a folder are kept in the app's own storage (`~/.config/Canvas` (moved there from `~/.config/Calc pad` the first time Canvas starts)),
   separate from any browser's.
 - F12 opens the developer tools when running from source, or with `--devtools` on the packaged app.

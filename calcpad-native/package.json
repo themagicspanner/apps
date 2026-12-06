@@ -1,19 +1,19 @@
 {
   "name": "calcpad-native",
-  "productName": "Calc pad",
-  "version": "0.7.0",
-  "description": "Calc pad as a native Linux app",
+  "productName": "Canvas",
+  "version": "0.8.0",
+  "description": "Canvas: calcs, documents and pictures in folders, as a native Linux app",
   "private": true,
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --linux AppImage",
-    "test": "node test/folders.js && node test/trees.js && node test/watch.js && node test/canvas.js && node test/docs.js && node test/pictures.js"
+    "test": "node test/folders.js && node test/trees.js && node test/watch.js && node test/canvas.js && node test/docs.js && node test/pictures.js && node test/rename.js"
   },
   "build": {
-    "appId": "io.github.themagicspanner.calcpad",
-    "productName": "Calc pad",
-    "artifactName": "Calc-pad-${version}-${arch}.AppImage",
+    "appId": "io.github.themagicspanner.canvas",
+    "productName": "Canvas",
+    "artifactName": "Canvas-${version}-${arch}.AppImage",
     "files": [
       "main.js",
       "preload.js",
@@ -34,7 +34,7 @@
     "linux": {
       "target": "AppImage",
       "category": "Office",
-      "executableName": "calcpad",
+      "executableName": "canvas",
       "icon": "build/icon.png",
       "syncDesktopName": true
     },
@@ -44,5 +44,5 @@
     "electron": "^45.6.1",
     "electron-builder": "^26.18.0"
   },
-  "desktopName": "calcpad.desktop"
+  "desktopName": "canvas.desktop"
 }
