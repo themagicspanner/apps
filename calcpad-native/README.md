@@ -36,6 +36,14 @@ running in a frame (`?guest=1`), and its file is the formatted page with the Mar
 pictures inside. The two libraries the Markdown editor loads from the internet are carried in
 `vendor/`, so documents work offline.
 
+A folder's canvas can show what is in the folders inside it too. A folder there is a small card;
+**Open out here** shows its files on this canvas inside a frame (and the folders inside it can be
+opened out in turn), **Fold up** puts them away. The app places everything inside a frame; only
+cards directly in the folder that is showing stay where they are put, and **Tidy** hands those
+back to the app. A card dropped in another folder's frame moves its file to that folder. Which
+folders are opened out is kept in the layout file (`folders.<name>.open`). **Open** on a folder's
+card still shows that folder alone.
+
 Every folder that is showing is watched, so calc files and folders added, changed or removed
 outside the app show up as it happens. The app never writes over a file that was changed outside
 since it last read it: the page asks which version to keep.
@@ -46,7 +54,7 @@ since it last read it: the page asks which version to keep.
 npm test
 ```
 
-Four end-to-end runs (`test/`) drive the real app against temporary folders. They need
+End-to-end runs (`test/`) drive the real app against temporary folders. They need
 Playwright available to Node and a display (`xvfb-run -a npm test` without one). Set `CP_EXE` to
 an unpacked build's `calcpad` binary to test the packaged app instead of the source.
 

@@ -4478,6 +4478,39 @@ body.canvas-mode .cv-pane {
     display: none !important;
   }
 }
+/* A folder opened out on its parent's canvas: a frame behind its cards */
+.cv-frames {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.cv-frame {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid rgba(70, 120, 190, 0.55);
+  background: rgba(70, 120, 190, 0.09);
+  border-radius: 16px;
+}
+.cv-frame.d1 {
+  border-color: rgba(130, 100, 190, 0.55);
+  background: rgba(130, 100, 190, 0.1);
+}
+.cv-frame.cv-drop {
+  border-width: 4px;
+  border-color: rgb(30, 110, 220);
+  background: rgba(30, 110, 220, 0.2);
+}
+.cv-folder-open {
+  width: 19rem;
+  padding: 8px 12px 0;
+  font: 13px var(--sp-font);
+}
+.cv-open .cv-folder-open {
+  padding-bottom: 8px;
+}
 .cv-pic-body {
   background: #fff;
   line-height: 0;
@@ -12638,6 +12671,7 @@ const FHSidebar = (() => {
       const p = f.rel ? subProject(root, f.rel) : root;
       if (f.rel) {
         p.canvas = folderPlace(read.get(parentOf(p.folder)), p.name);
+        p.open = folderOpen(read.get(parentOf(p.folder)), p.name);
         upsert(projects, p);
       }
       read.set(p.folder, f);
@@ -12660,7 +12694,7 @@ const FHSidebar = (() => {
   // The folder's layout file: where each card sits and each calc's summary
   // (and where the cards of the folders inside it sit on its canvas)
   const metaOf = p => {
-    const inside = projects.filter(x => x.parentId === p.id && x.canvas).sort(byName),
+    const inside = projects.filter(x => x.parentId === p.id && (x.canvas || x.open)).sort(byName),
       placed = (pics.get(p.folder) || []).filter(x => x.canvas);
     return {
       app: 'calcpad',
@@ -12671,10 +12705,15 @@ const FHSidebar = (() => {
           .sort(byName)
           .map(d => [d.file, { ...(d.canvas ? { canvas: d.canvas } : {}), info: d.info || {} }])
       ),
-      ...(inside.length ? { folders: Object.fromEntries(inside.map(x => [x.name, { canvas: x.canvas }])) } : {}),
+      ...(inside.length ? { folders: Object.fromEntries(inside.map(x => [x.name, { ...(x.canvas ? { canvas: x.canvas } : {}), ...(x.open ? { open: true } : {}) }])) } : {}),
       ...(placed.length ? { images: Object.fromEntries(placed.map(x => [x.name, { canvas: x.canvas }])) } : {})
     };
   };
+  // Whether a folder is shown opened out on its parent's canvas (a frame round its cards)
+  function folderOpen(f, name) {
+    const set = f && f.meta && f.meta.folders;
+    return !!(set && typeof set === 'object' && Object.prototype.hasOwnProperty.call(set, name) && set[name] && set[name].open === true);
+  }
   // Where a folder's card sits, from its parent folder's layout file as read
   function folderPlace(f, name) {
     const set = f && f.meta && f.meta.folders,
@@ -13018,6 +13057,7 @@ const FHSidebar = (() => {
           if (!p) {
             p = subProject(root, f.rel);
             p.canvas = folderPlace(there.get(parentOf(p.folder)), p.name);
+            p.open = folderOpen(there.get(parentOf(p.folder)), p.name);
             projects.push(p);
             lastMeta.set(p.folder, JSON.stringify({ app: 'calcpad', version: 1, calcs: {} }));
             changed = true;
@@ -14567,8 +14607,15 @@ const FHSidebar = (() => {
       if (!proj(state.proj) && d && !d.none) state.proj = d.projectId;
       openedForDoc = !!docOf(linkDoc);
       wantLock = openedForDoc; // only a calc opened in the editor is locked; the canvas locks nothing
+      // a folder that was showing with this calc in one of its opened-out folders shows again
+      const shown = proj(state.proj);
       if (d && !d.none) open(d.id);
       else closeDoc();
+      if (shown && shown.folder && d && !d.none) {
+        let up = proj(d.projectId);
+        while (up && up.id !== shown.id) up = up.root ? proj(up.parentId) : null;
+        if (up) state.proj = shown.id;
+      }
       render();
     },
     // Saves the current calc. Only the window holding the edit lock writes. 'quiet' saves update
@@ -14639,6 +14686,42 @@ const FHSidebar = (() => {
       );
     },
     fileSave,
+    // A folder inside a folder project: opened out on its parent's canvas, or folded to a card
+    setFolderOpen(id, on) {
+      const p = proj(id),
+        up = p && p.root && proj(p.parentId);
+      if (!up) return;
+      p.open = !!on;
+      queueMeta(up);
+      render();
+    },
+    // Tidy in a folder project: everything on this folder's canvas goes back to where the app puts it
+    clearPlaces(pid) {
+      const p = proj(pid);
+      if (!p || !p.folder) return;
+      docs.filter(d => d.projectId === pid).forEach(d => delete d.canvas);
+      projects.filter(x => x.parentId === pid).forEach(x => delete x.canvas);
+      (pics.get(p.folder) || []).forEach(x => delete x.canvas);
+      queueMeta(p);
+      render();
+    },
+    // A card dropped on another folder of the same project: its file moves there
+    moveDocTo: (id, pid) => moveDoc(id, pid),
+    async movePicture(id, pid) {
+      const f = picOf(id),
+        to = proj(pid);
+      if (!f || !to || !to.folder || to.folder === f.folder || !NF) return;
+      try {
+        await NF.picMove(f.folder, f.pic.name, to.folder);
+        pics.set(f.folder, pics.get(f.folder).filter(x => x !== f.pic));
+        pics.set(to.folder, [...(pics.get(to.folder) || []), { ...f.pic, id: 'i' + fileId(to.folder, f.pic.name).slice(1), canvas: undefined }]);
+        toast(`Moved ${f.pic.name} to ${to.name}`);
+        syncFolders();
+      } catch (e) {
+        toast(`Couldn\u2019t move ${f.pic.name}: ${e.message}`);
+      }
+      render();
+    },
     // The pictures in a folder project's folder, for their cards on the canvas
     pictures(pid) {
       const p = proj(pid);
@@ -14819,7 +14902,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 71;
+const APP_VERSION = 72;
 // The Linux app holds more than calcs (documents, pictures), and is called Canvas
 const APP_NAME = window.calcpadNative ? 'Canvas' : 'Calc pad';
 $('#appVersion').textContent = 'v' + APP_VERSION;
@@ -15909,6 +15992,11 @@ const REF_SECTIONS = [
         'Each card’s title bar shows the calc’s name and its state: Open in another window, “@job is not N” (see Jobs), Errors, N checks fail or N checks pass, then its last-edited date.',
         '**First page** and **Whole** in the toolbar set every card at once. **Tidy** lays the cards out in one row, left to right in the order they are in now, after asking, and leaves the view at the start of the row (not on a narrow screen, where they stand in a column). A card you drag lines up with the others: its edges and middle snap to theirs, with a guide line while it does, and otherwise to the grid; hold **Alt** to move it freely. **New calc** needs a project to be chosen. **Fit** shows everything; the zoom buttons zoom by steps, and the percentage goes back to 100%.',
         'The find box shows the cards whose text matches and fades the rest; Enter brings the first into view.',
+        ...(window.calcpadNative
+          ? [
+              'In a folder project a folder inside the folder is a small card. **Open out here** on it shows what is in it on this canvas, inside a frame, and **Fold up** puts it away again; a folder inside that one opens out the same way. The app lines up everything inside a frame. Drop a card in another folder’s frame, or on the canvas outside the frames, and its file moves to that folder, with **Undo**. Cards outside the frames stay where you put them, and **Tidy** hands them back to the app. **Open** on a folder’s card, or a double-click, shows that folder alone.'
+            ]
+          : []),
         'Keys on the board: F fits, 1 or 0 is 100%, + and − zoom, Enter opens the selected card and Escape clears the selection.',
         'The sheets are drawn from each calc’s saved text with the working setting in use, so they follow edits made here or in another window.',
         'Zoomed well out, a card’s title bar shows just the name, so it can still be grabbed.',
@@ -17832,7 +17920,12 @@ const CanvasView = (() => {
     const c = folderContents(id),
       rows = [...c.folders.map(p => `<li class="cv-fd">${esc(p.name)}</li>`), ...[...c.calcs, ...c.pics].map(d => `<li>${esc(d.name)}</li>`)],
       MAX = 8;
+    if (framesOn && foldersById.get(id) && foldersById.get(id).open) {
+      body.innerHTML = '<div class="cv-folder-open"><button type="button" class="btn sm" data-wtc-keep data-fold="0" title="Fold this folder back to a card">Fold up</button></div>';
+      return;
+    }
     body.innerHTML =
+      (framesOn ? '<div class="cv-folder-open"><button type="button" class="btn sm" data-wtc-keep data-fold="1" title="Show what is in this folder here, on this canvas">Open out here</button></div>' : '') +
       `<div class="cv-folder-body">${FOLDER_SVG}<ul>` +
       (rows.length ? rows.slice(0, MAX).join('') + (rows.length > MAX ? `<li class="cv-more">and ${rows.length - MAX} more</li>` : '') : '<li class="cv-more">Empty</li>') +
       '</ul></div>';
@@ -17888,11 +17981,15 @@ const CanvasView = (() => {
     row: true, // sheets are long: Tidy puts them in one row
     placeholder: { w: 864, h: 600 },
     draw,
-    place: (id, pos) => column() || (foldersById.has(id) ? FHSidebar.placeFolder(id, pos) : picsById.has(id) ? FHSidebar.placePicture(id, pos) : FHSidebar.placeDoc(id, pos)),
+    place: (id, pos) => placed(id, pos),
     open: id => (foldersById.has(id) ? openFolderCard(id) : picsById.has(id) ? FHSidebar.pictureAct(id, 'open') : edit(id)),
     openLabel: 'Edit',
     menu: id => picsById.has(id) ? picMenu(id) : foldersById.has(id) ? [
-      ['Open', () => openFolderCard(id)],
+      ['Show this folder alone', () => openFolderCard(id)],
+      ...(framesOn ? [[foldersById.get(id).open ? 'Fold up' : 'Open out here', () => FHSidebar.setFolderOpen(id, !foldersById.get(id).open)]] : []),
+      null,
+      ['New calc inside…', () => newCalc(id, null)],
+      ['New document inside…', () => newCalc(id, null, 'md')],
       ['New folder inside…', () => FHSidebar.newFolder(id)],
       ['Rename…', () => FHSidebar.renameItem('project', id)],
       null,
@@ -17905,7 +18002,11 @@ const CanvasView = (() => {
       null,
       ['Delete…', () => FHSidebar.deleteItem('doc', id)]
     ],
-    addAt: pos => newCalc(shownPid, { x: pos.x - 20, y: pos.y - 14 }),
+    // (in a folder's frame, the new calc goes in that folder)
+    addAt: pos => {
+      const to = framesOn ? folderAt(pos.x, pos.y) : shownPid;
+      newCalc(to, to === shownPid ? { x: pos.x - 20, y: pos.y - 14 } : null);
+    },
     // Tidy asks first. In the phone column there are no rows to lay out, and nothing is saved
     // saved views and Whole / First page choices of projects and calcs that are gone are dropped
     exists: {
@@ -17913,6 +18014,12 @@ const CanvasView = (() => {
       item: id => picsById.has(id) || FHSidebar.list().docs.some(d => d.id === id) || FHSidebar.list().projects.some(p => p.id === id && p.root)
     },
     confirm(msg, ok) {
+      // in a folder project Tidy is the app's own layout: whatever was placed by hand goes back in line
+      if (framesOn)
+        return FHSidebar.confirm('Lay this canvas out again? Cards and folders you have placed go back to where the app puts them.', 'Tidy').then(yes => {
+          if (yes) FHSidebar.clearPlaces(shownPid);
+          return false;
+        });
       if (!column()) return FHSidebar.confirm(msg, ok);
       toast('On a narrow screen the cards stand in one column. Tidy them on a wider one.');
       return Promise.resolve(false);
@@ -17958,7 +18065,7 @@ const CanvasView = (() => {
   // may have moved the calc since it was opened)
   function backToCanvas() {
     const a = FHSidebar.getActiveDoc();
-    if (a && a.projectId !== FHSidebar.activeProjectId()) FHSidebar.showProject(a.projectId);
+    if (a && a.projectId !== FHSidebar.activeProjectId() && !returnTo) FHSidebar.showProject(a.projectId);
     setOn(true);
   }
   // Esc in the editor and the hint in the status bar; the breadcrumb's project button is the way back
@@ -17991,6 +18098,253 @@ const CanvasView = (() => {
   }
   document.querySelectorAll('dialog').forEach(dlg => dlg.addEventListener('close', refocus));
 
+  /* ---- One canvas for a folder project ----
+     A folder inside the one showing is either folded to a card, or opened out: its own cards
+     (and the folders inside it, the same way) stand in a row with a frame drawn round them.
+     The app places everything inside a frame; only what is directly on the canvas is put where
+     the user likes. Dropping a card in another frame moves its file to that folder. */
+  const PAD = 24,
+    ROW_GAP = 32,
+    HEAD = 52,
+    TILE_GAP = 14;
+  let framesOn = false,
+    openFrames = [], // the folders opened out, a parent before the folders inside it: { id, depth, ids, kids }
+    frameRects = new Map(), // folder id -> { x, y, w, h } on the canvas
+    returnTo = null; // the folder whose canvas was showing when a card was opened
+  const usedSize = new Map(); // card id -> the size the layout allowed for it
+  const cardEl = id => pane.querySelector(`.wtc-card[data-id="${CSS.escape(id)}"]`);
+  const GUESS = { sheet: { w: 868, h: 700 }, pic: { w: 420, h: 380 }, tile: { w: 306, h: 150 }, head: { w: 306, h: 76 } };
+  function sizeOf(id, kind) {
+    const el = cardEl(id),
+      s = el && el.offsetWidth ? { w: el.offsetWidth, h: el.offsetHeight } : GUESS[kind];
+    usedSize.set(id, { w: s.w, h: kind === 'tile' ? s.h : 0, kind });
+    return s;
+  }
+  // true when a card has turned out a different size from the one its row allowed for
+  function sizesChanged() {
+    for (const [id, u] of usedSize) {
+      const el = cardEl(id);
+      if (el && el.offsetWidth && (el.offsetWidth !== u.w || (u.kind === 'tile' && el.offsetHeight !== u.h))) return true;
+    }
+    return false;
+  }
+  function namesUnder(id, list) {
+    const c = folderContents(id);
+    return [...c.folders.map(p => p.name + ' ' + namesUnder(p.id)), ...c.calcs.map(d => d.name), ...c.pics.map(x => x.name)].join(' ');
+  }
+  function folderItem(p, pos, open) {
+    const c = folderContents(p.id);
+    return {
+      id: p.id,
+      name: p.name,
+      sub: folderSub(c),
+      pos,
+      rev: (open ? 'open' : 'folder') + (framesOn ? 1 : 0) + '\u0000' + [...c.folders, ...c.calcs, ...c.pics].map(x => x.name).join('\u0000'),
+      text: open ? p.name : p.name + ' ' + namesUnder(p.id), // find reaches what a folded folder holds
+      cls: open ? 'cv-folder cv-open' : 'cv-folder',
+      tip: 'Drag to move · double-click to show this folder alone'
+    };
+  }
+  const docItem = (d, pos, active) => ({
+    id: d.id,
+    name: d.name,
+    sub: FHSidebar.subOf(d),
+    pos,
+    rev: sheetKey(d),
+    text: (d.data && d.data.text) || '', // so find reaches calcs not drawn yet
+    active: !!active && active.id === d.id
+  });
+  const picItem = (x, pos) => ({
+    id: x.id,
+    name: x.name,
+    sub: 'Picture',
+    pos,
+    rev: 'pic\u0000' + x.src,
+    text: x.name,
+    cls: 'cv-pic',
+    tip: 'Drag to move · double-click to open in its usual app'
+  });
+  // Lays out folder p with its corner at x0, y0 and returns the room it takes. Folded folders
+  // stand in a column on the left, then the calcs, documents and pictures in a row, then the
+  // folders that are opened out. On the canvas itself (root) a card the user has placed is
+  // left where it was put.
+  function pack(p, x0, y0, root, depth, out) {
+    const kids = out.projects.filter(k => k.parentId === p.id).sort(byNameOf),
+      files = out.docs.filter(d => d.projectId === p.id).sort(byNameOf),
+      pictures = p.folder ? FHSidebar.pictures(p.id) : [],
+      free = x => (root && x.canvas ? x.canvas : null),
+      top = y0 + (root ? 0 : PAD + HEAD),
+      me = root ? null : out.open.find(f => f.id === p.id);
+    let x = x0 + (root ? 0 : PAD),
+      h = 0,
+      ty = top,
+      cw = 0;
+    const shut = kids.filter(k => !(framesOn && k.open)),
+      opened = kids.filter(k => framesOn && k.open);
+    for (const k of shut) {
+      foldersById.set(k.id, k);
+      const at = free(k),
+        s = sizeOf(k.id, 'tile');
+      out.items.push(folderItem(k, at || { x, y: ty }, false));
+      if (me) me.ids.push(k.id);
+      if (!at) {
+        ty += s.h + TILE_GAP;
+        cw = Math.max(cw, s.w);
+      }
+    }
+    if (cw) {
+      x += cw + ROW_GAP;
+      h = Math.max(h, ty - TILE_GAP - top);
+    }
+    const row = (id, at, kind) => {
+      const s = sizeOf(id, kind),
+        pos = at || { x, y: top };
+      if (me) me.ids.push(id);
+      if (!at) {
+        x += s.w + ROW_GAP;
+        h = Math.max(h, s.h);
+      }
+      return pos;
+    };
+    for (const d of files) out.items.push(docItem(d, row(d.id, free(d), 'sheet'), out.active));
+    for (const pc of pictures) {
+      picsById.set(pc.id, pc);
+      out.items.push(picItem(pc, row(pc.id, free(pc), 'pic')));
+    }
+    for (const k of opened) {
+      foldersById.set(k.id, k);
+      const at = free(k),
+        o = at || { x, y: top };
+      sizeOf(k.id, 'head');
+      out.items.push(folderItem(k, { x: o.x + PAD, y: o.y + PAD, ...(Number.isFinite(o.z) ? { z: o.z } : {}) }, true));
+      out.open.push({ id: k.id, depth, ids: [k.id], kids: [] });
+      if (me) me.kids.push(k.id);
+      const r = pack(k, o.x, o.y, false, depth + 1, out);
+      if (!at) {
+        x += r.w + ROW_GAP;
+        h = Math.max(h, r.h);
+      }
+    }
+    return { w: Math.max(x - ROW_GAP - x0, root ? 0 : PAD + GUESS.head.w) + (root ? 0 : PAD), h: h + (root ? 0 : PAD * 2 + HEAD) };
+  }
+  // The frames, drawn from where the cards really are (a card is only as tall as its sheet
+  // once that has been drawn), innermost first so that a frame takes in the frames inside it
+  let framesQueued = false;
+  function drawFrames() {
+    framesQueued = false;
+    const world = pane.querySelector('.wtc-world');
+    if (!world) return;
+    let layer = world.querySelector('.cv-frames');
+    if (!layer) {
+      layer = document.createElement('div');
+      layer.className = 'cv-frames';
+      world.prepend(layer);
+    }
+    // cards drawn since the last look are watched too (watching one twice does nothing)
+    world.querySelectorAll('.wtc-card').forEach(el => sizeWatch.observe(el));
+    if (worldWatched !== world) {
+      cardWatch.disconnect();
+      cardWatch.observe(world, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
+      worldWatched = world;
+    }
+    frameRects = new Map();
+    for (const f of [...openFrames].reverse()) {
+      let b = null;
+      const add = (l, t, r, bt) => (b = b ? { l: Math.min(b.l, l), t: Math.min(b.t, t), r: Math.max(b.r, r), b: Math.max(b.b, bt) } : { l, t, r, b: bt });
+      f.ids.forEach(id => {
+        const el = cardEl(id);
+        if (!el || el.classList.contains('wtc-moving')) return;
+        // where the card is going, not where it is on its way there (cards slide into place)
+        const l = parseFloat(el.style.left),
+          t = parseFloat(el.style.top),
+          x = Number.isFinite(l) ? l : el.offsetLeft,
+          y = Number.isFinite(t) ? t : el.offsetTop;
+        add(x, y, x + el.offsetWidth, y + el.offsetHeight);
+      });
+      f.kids.forEach(k => {
+        const r = frameRects.get(k);
+        if (r) add(r.x, r.y, r.x + r.w, r.y + r.h);
+      });
+      if (b) frameRects.set(f.id, { x: b.l - PAD, y: b.t - PAD, w: b.r - b.l + 2 * PAD, h: b.b - b.t + 2 * PAD });
+    }
+    layer.innerHTML = openFrames
+      .filter(f => frameRects.has(f.id))
+      .map(f => {
+        const r = frameRects.get(f.id);
+        return `<div class="cv-frame d${f.depth % 2}${f.id === litFrame && pane.querySelector('.wtc-card.wtc-moving') ? ' cv-drop' : ''}" data-f="${esc(f.id)}" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"></div>`;
+      })
+      .join('');
+  }
+  let worldWatched = null,
+    litFrame = null; // the frame a card being dragged would land in
+  // a card added, taken away or moved (its place is set a moment after the layout is worked out)
+  const cardWatch = new MutationObserver(recs => {
+    if (on && framesOn && recs.some(r => (r.type === 'childList' ? r.target === worldWatched : r.target.parentNode === worldWatched && r.target.classList.contains('wtc-card')))) framesSoon();
+  });
+  function framesSoon() {
+    if (framesQueued) return;
+    framesQueued = true;
+    requestAnimationFrame(drawFrames);
+  }
+  const sizeWatch = new ResizeObserver(() => {
+    if (!on || !framesOn) return;
+    framesSoon();
+    if (sizesChanged()) reflowSoon();
+  });
+  // The folder whose frame a point on the canvas is in: the innermost, or the folder showing
+  function folderAt(x, y) {
+    let hit = shownPid;
+    for (const f of openFrames) {
+      const r = frameRects.get(f.id);
+      if (r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) hit = f.id;
+    }
+    return hit;
+  }
+  // where a card being moved counts as being: under the middle of its title bar
+  const holdPoint = (el, x, y) => ({ x: x + Math.min((el ? el.offsetWidth : 300) / 2, 150), y: y + 16 });
+  const folderOfCard = id => (docsById.has(id) ? docsById.get(id).projectId : picsById.has(id) ? FHSidebar.list().projects.find(p => p.folder && FHSidebar.pictures(p.id).some(x => x.id === id))?.id : null);
+  // A card was put down. In a folder project: in another folder's frame its file moves there;
+  // directly on the canvas it stays where it was put; inside its own frame it goes back in line.
+  function placed(id, pos) {
+    if (column()) return;
+    if (!framesOn) return foldersById.has(id) ? FHSidebar.placeFolder(id, pos) : picsById.has(id) ? FHSidebar.placePicture(id, pos) : FHSidebar.placeDoc(id, pos);
+    if (foldersById.has(id)) {
+      const p = foldersById.get(id);
+      if (p.parentId === shownPid) FHSidebar.placeFolder(id, p.open ? { ...pos, x: pos.x - PAD, y: pos.y - PAD } : pos);
+      return refresh();
+    }
+    const pt = holdPoint(cardEl(id), pos.x, pos.y),
+      to = folderAt(pt.x, pt.y),
+      from = folderOfCard(id);
+    if (to && from && to !== from) {
+      if (picsById.has(id)) FHSidebar.movePicture(id, to);
+      else FHSidebar.moveDocTo(id, to);
+    } else if (from === shownPid) {
+      if (picsById.has(id)) FHSidebar.placePicture(id, pos);
+      else FHSidebar.placeDoc(id, pos);
+    }
+    refresh();
+  }
+  // While a card is being dragged, the frame it would land in is lit
+  pane.addEventListener('pointermove', () => {
+    const m = framesOn && pane.querySelector('.wtc-card.wtc-moving'),
+      id = m && m.dataset.id;
+    litFrame = null;
+    if (m && !foldersById.has(id)) {
+      const pt = holdPoint(m, m.offsetLeft, m.offsetTop),
+        to = folderAt(pt.x, pt.y);
+      if (to !== folderOfCard(id) && to !== shownPid) litFrame = to;
+    }
+    pane.querySelectorAll('.cv-frame').forEach(f => f.classList.toggle('cv-drop', f.dataset.f === litFrame));
+  });
+  // Opening out and folding, from the button on a folder's card
+  pane.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-fold]');
+    if (!b) return;
+    const card = b.closest('.wtc-card');
+    if (card) FHSidebar.setFolderOpen(card.dataset.id, b.dataset.fold === '1');
+  });
+
   function sync() {
     syncQueued = false;
     if (!on) return;
@@ -18001,63 +18355,17 @@ const CanvasView = (() => {
       proj = projects.find(p => p.id === pid) || null;
     shownPid = proj ? proj.id : null;
     const active = FHSidebar.getActiveDoc();
-    const list = proj
-      ? docs.filter(d => d.projectId === proj.id).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }))
-      : [];
-    // the folders inside the one showing come first
     foldersById.clear();
-    const inside = proj && proj.folder ? projects.filter(p => p.parentId === proj.id).sort(byNameOf) : [];
-    inside.forEach(p => foldersById.set(p.id, p));
     picsById.clear();
-    const pictures = proj && proj.folder ? FHSidebar.pictures(proj.id) : [];
-    pictures.forEach(x => picsById.set(x.id, x));
-    const col = column() ? columnPlaces([...inside, ...list, ...pictures]) : null;
-    // A folder card that has not been put anywhere yet stands in a column to the left of the
-    // calcs (the canvas would otherwise give each the room of a whole sheet)
-    const placed = list.filter(d => d.canvas);
-    const left = (placed.length ? Math.min(...placed.map(d => d.canvas.x)) : 0) - 336;
-    let top = placed.length ? Math.min(...placed.map(d => d.canvas.y)) : 0;
-    const folderItems = inside.map(p => {
-      const c = folderContents(p.id),
-        lines = Math.min(c.folders.length + c.calcs.length + c.pics.length, 9) || 1,
-        at = { x: left, y: top };
-      if (!p.canvas) top += 36 + 28 + Math.max(34, lines * 19.5) + 20;
-      return {
-        id: p.id,
-        name: p.name,
-        sub: folderSub(c),
-        pos: col ? col.get(p.id) : p.canvas || at,
-        rev: 'folder\u0000' + [...c.folders, ...c.calcs, ...c.pics].map(x => x.name).join('\u0000'),
-        text: p.name,
-        cls: 'cv-folder',
-        tip: 'Drag to move · double-click to open'
-      };
-    });
-    const items = proj
-      ? list.map(d => ({
-            id: d.id,
-            name: d.name,
-            sub: FHSidebar.subOf(d),
-            pos: col ? col.get(d.id) : d.canvas,
-            rev: sheetKey(d),
-            text: (d.data && d.data.text) || '',      // so find reaches calcs not drawn yet
-            active: !!active && active.id === d.id
-          }))
-      : [];
-    // A picture that has not been put anywhere yet joins a block, three across, to the left of
-    // the folders (the canvas would otherwise give each the room of a whole sheet)
-    let free = 0;
-    const picItems = pictures.map(x => ({
-      id: x.id,
-      name: x.name,
-      sub: 'Picture',
-      pos: col ? col.get(x.id) : x.canvas || { x: left - 610 * (1 + (free % 3)) - (inside.length ? 40 : -280), y: (placed.length ? Math.min(...placed.map(d => d.canvas.y)) : 0) + 620 * Math.floor(free++ / 3) },
-      rev: 'pic\u0000' + x.src,
-      text: x.name,
-      cls: 'cv-pic',
-      tip: 'Drag to move · double-click to open in its usual app'
-    }));
-    cv.show(proj ? { id: proj.id, name: proj.name, ...(proj.folder ? { empty: 'This folder has no calcs, documents or pictures yet. Double-click here for a new calc.' } : {}) } : null, [...folderItems, ...items, ...picItems]);
+    usedSize.clear();
+    framesOn = !!(proj && proj.folder) && !column();
+    const out = { projects, docs, items: [], open: [], active };
+    if (proj && proj.folder) pack(proj, 0, 0, true, 0, out);
+    else if (proj) docs.filter(d => d.projectId === proj.id).sort(byNameOf).forEach(d => out.items.push(docItem(d, d.canvas, active)));
+    openFrames = out.open;
+    const col = column() ? columnPlaces(out.items) : null;
+    if (col) out.items.forEach(it => (it.pos = col.get(it.id)));
+    cv.show(proj ? { id: proj.id, name: proj.name, ...(proj.folder ? { empty: 'This folder has no calcs, documents or pictures yet. Double-click here for a new calc.' } : {}) } : null, out.items);
     pane.querySelectorAll('.wtc-card.cv-pic .wtc-open').forEach(b => {
       b.textContent = 'Open';
       b.title = 'Open the picture in its usual app (double-click, or Enter)';
@@ -18065,14 +18373,17 @@ const CanvasView = (() => {
     // a folder's card opens, where a calc's is edited
     pane.querySelectorAll('.wtc-card.cv-folder .wtc-open').forEach(b => {
       b.textContent = 'Open';
-      b.title = 'Open the folder (double-click, or Enter)';
+      b.title = 'Show this folder alone (double-click, or Enter)';
     });
+    sizeWatch.disconnect();
+    if (framesOn) pane.querySelectorAll('.wtc-card').forEach(el => sizeWatch.observe(el));
+    drawFrames();
     if (addBtn) addBtn.disabled = !proj; // there is nowhere to put a calc until a project is chosen
     if (folderBtn) folderBtn.hidden = !(proj && proj.folder);
     if (docBtn) docBtn.hidden = !(proj && proj.folder);
     // just back from editing a calc: make sure its card is in sight. Not on a phone's first
     // look, where the column starts from the top and the cards are still finding their heights.
-    const activeId = active && docsById.has(active.id) && active.projectId === shownPid ? active.id : null;
+    const activeId = active && out.items.some(it => it.id === active.id) ? active.id : null;
     if (activeId && activeId !== lastActiveId) {
       cv.select(activeId);
       if (!(col && firstLook)) cv.reveal(activeId);
@@ -18097,6 +18408,14 @@ const CanvasView = (() => {
     }
     on = next;
     if (on) {
+      // back from a card in a folder that is opened out: the canvas it was opened from shows
+      // again, not that folder alone
+      const a = FHSidebar.getActiveDoc(),
+        ps = FHSidebar.list().projects;
+      let up = a && returnTo && a.projectId !== returnTo && FHSidebar.activeProjectId() === a.projectId ? ps.find(p => p.id === a.projectId) : null;
+      while (up && up.id !== returnTo) up = up.root ? ps.find(p => p.id === up.parentId) : null;
+      if (up) FHSidebar.showProject(returnTo);
+      returnTo = null;
       if (typeof inputEditing !== 'undefined' && inputEditing) finishInputEdit(true); // a value being changed on the sheet
       saveNow(); // typing still waiting on the autosave timer, so the card is current
       FHSidebar.letGo(); // nothing is being edited now, so another window may edit the calc
@@ -18135,6 +18454,7 @@ const CanvasView = (() => {
   // one, it opens in the editor, and the way back leads to that project's canvas.
   function edit(id) {
     if (!FHSidebar.list().docs.some(d => d.id === id)) return;
+    if (on) returnTo = shownPid;
     const active = FHSidebar.getActiveDoc();
     if (!active || active.id !== id) FHSidebar.openDoc(id);
     setOn(false);
@@ -18145,6 +18465,7 @@ const CanvasView = (() => {
   // A new calc goes straight into the editor; Esc comes back to the canvas
   async function newCalc(pid, pos, kind) {
     if (!pid) return;
+    if (on) returnTo = shownPid;
     const first = ![...docsById.values()].some(d => d.projectId === pid);
     const d = await FHSidebar.newDoc(pid, first ? { x: 0, y: 0 } : pos, kind); // a folder asks for a file name
     if (!d) return;
@@ -18192,7 +18513,8 @@ const CanvasView = (() => {
     // Pictures that were missing have been taken in (from a calc's file): draw every sheet again
     // a document's card found its height
     cardResized() {
-      if (column()) reflowSoon();
+      if (column() || (framesOn && sizesChanged())) reflowSoon();
+      if (framesOn) framesSoon();
     },
     picturesChanged() {
       pane.querySelectorAll('.wtc-card').forEach(card => cv.redraw(card.dataset.id));

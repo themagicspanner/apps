@@ -335,6 +335,18 @@ const folderOps = {
     shell.showItemInFolder(picIn(dir, name));
     return true;
   },
+  // to another folder of the app's, never over a file that is there
+  picMove(dir, name, toDir) {
+    const a = picIn(dir, name), b = picIn(toDir, name);
+    if (fs.existsSync(b)) throw new Error('There is already a file called ' + name);
+    try { fs.renameSync(a, b); }
+    catch (e) {
+      if (e.code !== 'EXDEV') throw e;
+      fs.copyFileSync(a, b, fs.constants.COPYFILE_EXCL);
+      fs.unlinkSync(a);
+    }
+    return true;
+  },
   async picTrash(dir, name) {
     await shell.trashItem(picIn(dir, name));
     return true;

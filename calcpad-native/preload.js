@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld('calcpadNative', {
     picOpen: (dir, name) => call('picOpen', dir, name),
     picReveal: (dir, name) => call('picReveal', dir, name),
     picTrash: (dir, name) => call('picTrash', dir, name),
+    picMove: (dir, name, toDir) => call('picMove', dir, name, toDir),
     forget: dir => call('forget', dir),
     // Called when a calc file or a folder changed in a folder that is showing
     onChange: cb => void ipcRenderer.on('folders-changed', () => cb())

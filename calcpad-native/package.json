@@ -1,14 +1,14 @@
 {
   "name": "calcpad-native",
   "productName": "Canvas",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "description": "Canvas: calcs, documents and pictures in folders, as a native Linux app",
   "private": true,
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --linux AppImage",
-    "test": "node test/folders.js && node test/trees.js && node test/watch.js && node test/canvas.js && node test/docs.js && node test/pictures.js && node test/rename.js && node test/windows.js"
+    "test": "node test/folders.js && node test/trees.js && node test/watch.js && node test/canvas.js && node test/docs.js && node test/pictures.js && node test/rename.js && node test/windows.js && node test/frames.js"
   },
   "build": {
     "appId": "io.github.themagicspanner.canvas",
