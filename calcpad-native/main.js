@@ -1,5 +1,5 @@
 // Calc pad, native shell. Loads the same calc_pad.html as the web version, unchanged.
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, net, protocol, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL, fileURLToPath } = require('url');
@@ -27,11 +27,22 @@ function saveState() {
 }
 
 /* ---- Folder projects ----
-   A folder the user has picked is a project: its *.calc.html files are its calcs. The page
+   A folder the user has picked is a project: its *.calc.html files are its calcs and its
+   *.md.html files its documents. The page
    asks for everything through these calls, and only for folders picked in the folder dialog
    (kept in folders.json) and the folders inside them: their sub folders are projects too. */
-const EXT = '.calc.html', META = '.calcpad.json';
-const SOURCE_RE = /<script type="application\/json" id="calcpad-source">([^]*?)<\/script>/;
+const META = '.calcpad.json';
+// Each kind of file is a finished page with its source inside, under its own id
+const KINDS = [
+  { ext: '.calc.html', re: /<script type="application\/json" id="calcpad-source">([^]*?)<\/script>/ },
+  { ext: '.md.html', re: /<script type="application\/json" id="canvas-md-source">([^]*?)<\/script>/ }
+];
+const kindOf = name => KINDS.find(k => String(name).toLowerCase().endsWith(k.ext)) || null;
+const LIBS = [
+  { end: '/marked.min.js', file: 'marked.min.js', type: 'text/javascript' },
+  { end: '/highlight.min.js', file: 'highlight.min.js', type: 'text/javascript' },
+  { end: '/styles/github.min.css', file: 'github.min.css', type: 'text/css' }
+];
 const foldersFile = () => path.join(app.getPath('userData'), 'folders.json');
 let allowed = null;
 function folders() {
@@ -62,8 +73,8 @@ function dirName(name) {
 }
 function fileIn(dir, name) {
   dirOf(dir);
-  if (typeof name !== 'string' || !name || name !== path.basename(name) || name.startsWith('.') || !name.toLowerCase().endsWith(EXT))
-    throw new Error('Not a calc file name');
+  if (typeof name !== 'string' || !name || name !== path.basename(name) || name.startsWith('.') || !kindOf(name))
+    throw new Error('Not a calc or document file name');
   return path.join(dir, name);
 }
 // Writes through a temporary file, so a crash can't leave half a file behind
@@ -117,7 +128,7 @@ function watchDirs(root, dirs) {
         ours.delete(full);
         let isDir = watchers.has(full);
         if (!isDir) try { isDir = fs.statSync(full).isDirectory(); } catch {}
-        if (isDir || n.toLowerCase().endsWith(EXT)) tellPage();
+        if (isDir || kindOf(n)) tellPage();
       });
       w.on('error', () => {
         w.close();
@@ -130,8 +141,8 @@ function watchDirs(root, dirs) {
 }
 // A calc file read before is not read again while its date and size are the same
 const seen = new Map(); // path -> { mtime, size, entry }
-const sourceOf = raw => {
-  const m = SOURCE_RE.exec(raw);
+const sourceOf = (raw, name) => {
+  const k = kindOf(name), m = k && k.re.exec(raw);
   try {
     const t = m ? JSON.parse(m[1]) : null;
     return typeof t === 'string' ? t : null;
@@ -141,7 +152,7 @@ const sourceOf = raw => {
 function readCalcs(dir, names) {
   const files = [];
   for (const name of names) {
-    if (name.startsWith('.') || !name.toLowerCase().endsWith(EXT)) continue;
+    if (name.startsWith('.') || !kindOf(name)) continue;
     try {
       const file = path.join(dir, name), st = fs.statSync(file);
       if (!st.isFile() || st.size > 64e6) continue;
@@ -153,7 +164,7 @@ function readCalcs(dir, names) {
       const raw = fs.readFileSync(file, 'utf8');
       const entry = {
         name,
-        text: sourceOf(raw), // null: not a Calc pad sheet
+        text: sourceOf(raw, name), // null: not one of the app's files
         stub: raw.includes('<meta name="calcpad-stub"'),
         mtime: st.mtimeMs,
         born: st.birthtimeMs || st.mtimeMs
@@ -223,7 +234,7 @@ const folderOps = {
       let st = null;
       try { st = fs.statSync(file); } catch {}
       if (st && st.mtimeMs !== was.mtime) {
-        const now = sourceOf(fs.readFileSync(file, 'utf8'));
+        const now = sourceOf(fs.readFileSync(file, 'utf8'), name);
         if (now === null || now.replace(/\r\n?/g, '\n') !== was.text) throw new Error('CHANGED');
       }
     }
@@ -398,6 +409,18 @@ else {
     // Calc pad has its own menus and shortcuts (Ctrl+S, Ctrl+O, Ctrl+P ...); Electron's
     // default menu would take some of them (Ctrl+R, Ctrl+W), so there is none.
     Menu.setApplicationMenu(null);
+    // The Markdown editor asks the internet for two libraries. The app carries its own copies,
+    // so documents work with no connection; every other request goes out as usual.
+    protocol.handle('https', req => {
+      const lib = LIBS.find(l => req.url.startsWith('https://cdnjs.cloudflare.com/ajax/libs/') && req.url.endsWith(l.end));
+      if (lib)
+        try {
+          return new Response(fs.readFileSync(path.join(__dirname, 'vendor', lib.file)), {
+            headers: { 'content-type': lib.type, 'access-control-allow-origin': '*' }
+          });
+        } catch {}
+      return net.fetch(req, { bypassCustomProtocolHandlers: true });
+    });
     createWindow();
   });
   app.on('window-all-closed', () => app.quit());

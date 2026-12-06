@@ -30,6 +30,12 @@ works in folders picked in the folder dialog and the folders inside them, and on
 the layout file (`.calcpad.json`) and sub folders. A picked folder itself is never renamed or
 deleted from the app, and hidden folders and links to folders are left out.
 
+A folder can also hold documents: **New document** on a folder's canvas makes a `*.md.html`
+file, a Markdown note shown as a card beside the calcs. It is edited by `markdown_editor.html`
+running in a frame (`?guest=1`), and its file is the formatted page with the Markdown and its
+pictures inside. The two libraries the Markdown editor loads from the internet are carried in
+`vendor/`, so documents work offline.
+
 Every folder that is showing is watched, so calc files and folders added, changed or removed
 outside the app show up as it happens. The app never writes over a file that was changed outside
 since it last read it: the page asks which version to keep.

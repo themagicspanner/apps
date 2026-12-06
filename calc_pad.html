@@ -4444,6 +4444,51 @@ sup {
 body.canvas-mode .cv-pane {
   display: flex;
 }
+/* A document being edited: the Markdown editor's frame takes the place of the calc editor.
+   The frame is kept out of sight, not removed, the rest of the time: it also draws the
+   documents' cards and files. */
+.md-pane {
+  position: absolute;
+  left: -300vw;
+  top: 0;
+  width: 1000px;
+  height: 700px;
+  visibility: hidden;
+}
+.md-pane iframe {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  background: var(--panel);
+}
+@media screen {
+  body.md-mode:not(.canvas-mode) .md-pane {
+    position: static;
+    visibility: visible;
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    width: auto;
+    height: auto;
+  }
+  body.md-mode:not(.canvas-mode) main,
+  body.md-mode .cv-hide {
+    display: none !important;
+  }
+}
+.cv-mdcard {
+  width: 54rem;
+  background: #fff;
+}
+.cv-mdcard iframe {
+  display: block;
+  width: 100%;
+  height: 420px;
+  border: 0;
+  pointer-events: none;
+}
 /* On screen only: printing from the canvas prints the open calc as usual */
 @media screen {
   body.canvas-mode main,
@@ -5265,6 +5310,8 @@ body.canvas-mode .cv-pane {
 <div class="ro-bar" id="roBar" role="status" hidden><span id="roMsg"></span><button class="btn sm" id="btnTakeOver">Edit here instead</button></div>
 <!-- Canvas: the chosen project's calcs as cards showing their sheets -->
 <section class="cv-pane" id="cvPane" aria-label="Canvas"></section>
+<!-- A document (the native app): the Markdown editor, in a frame -->
+<section class="md-pane" id="mdPane" aria-label="Document"></section>
 <!-- Source editor (left) and calc sheet (right). data-pane says which show: "src" (Edit),
      "both" (Split) or "view" (Read); set by applyView(). -->
 <main id="main" data-pane="both">
@@ -11020,11 +11067,18 @@ function scheduleSave() {
 function saveNow() {
   clearTimeout(saveTimer);
   if (LIVE) return; // a live sheet keeps nothing
-  if (FHSidebar.getActiveDoc()) FHSidebar.saveDoc({ text: ta.value }, updateFailed ? undefined : docInfo());
+  const a = FHSidebar.getActiveDoc();
+  if (a && a.kind === 'md') {
+    // a document: its text is the Markdown editor's, never the calc editor's
+    if (MdGuest.shownId() === a.id) FHSidebar.saveDoc({ text: MdGuest.text() }, {});
+    return;
+  }
+  if (a) FHSidebar.saveDoc({ text: ta.value }, updateFailed ? undefined : docInfo());
 }
 
 // Summary stored with each calc, used for its name and the status on its card.
 function docInfo() {
+  if (FHSidebar.getActiveDoc()?.kind === 'md') return {}; // a document has no calc summary
   return { calc: doc?.meta.calc || '', title: doc?.meta.title || '', job: doc?.meta.job || '', ...lastSummary };
 }
 
@@ -11760,7 +11814,7 @@ function readCalcFile(raw) {
 // Save (HTML calc sheet) or Ctrl+Shift+S (plain-text source).
 async function saveFile(asText) {
   // A calc that lives in a folder is saved by writing its file there
-  if (!asText) {
+  if (!asText || FHSidebar.getActiveDoc()?.kind === 'md') {
     saveNow();
     const saving = FHSidebar.fileSave();
     if (saving) {
@@ -11768,6 +11822,7 @@ async function saveFile(asText) {
       if (name) toast('Saved ' + name);
       return;
     }
+    if (FHSidebar.getActiveDoc()?.kind === 'md') return;
   }
   const live = asText === 'live';
   const text = live ? exportLive(ta.value) : asText ? ta.value : exportHTML();
@@ -12439,7 +12494,13 @@ const FHSidebar = (() => {
      check summaries go in the folder's .calcpad.json. window.calcpadNative.folders does the
      file work and is only there in the native app, so none of this runs in a browser. */
   const NF = (!LIVE && window.calcpadNative && window.calcpadNative.folders) || null;
-  const EXT = '.calc.html';
+  // A folder holds two kinds of file: calcs, and documents (Markdown, d.kind 'md'), which the
+  // Markdown editor edits in a frame. Each is a finished page with its source inside.
+  const EXT = '.calc.html',
+    MD_EXT = '.md.html';
+  const isMdFile = name => name.toLowerCase().endsWith(MD_EXT);
+  const extOf = d => (d && d.kind === 'md' ? MD_EXT : EXT);
+  const baseOf = file => file.slice(0, -(isMdFile(file) ? MD_EXT : EXT).length);
   const disk = new Map(); // calc id -> { text, mtime, at }: its file as last read or written
   const stubbed = new Set(); // calcs whose file holds the source but not the drawn sheet yet
   const writeTimers = new Map(),
@@ -12483,7 +12544,8 @@ const FHSidebar = (() => {
       id,
       projectId: p.id,
       file: f.name,
-      name: f.name.slice(0, -EXT.length),
+      ...(isMdFile(f.name) ? { kind: 'md' } : {}),
+      name: baseOf(f.name),
       autoName: false,
       created: f.born,
       updated: f.mtime,
@@ -12607,15 +12669,15 @@ const FHSidebar = (() => {
     if (home && (dir === home || dir.startsWith(home + '/'))) dir = '~' + dir.slice(home.length);
     return dir;
   }
-  const safeName = s =>
+  const safeName = (s, kind) =>
     String(s || '')
-      .replace(/\.calc\.html$/i, '')
+      .replace(/\.(calc|md)\.html$/i, '')
       .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim()
       .replace(/^\.+|\.+$/g, '')
       .slice(0, 120)
-      .trim() || 'Untitled calc';
+      .trim() || (kind === 'md' ? 'Untitled document' : 'Untitled calc');
   const safeDir = s =>
     String(s || '')
       .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
@@ -12625,11 +12687,11 @@ const FHSidebar = (() => {
       .slice(0, 120)
       .trim();
   // A file name in the folder that nothing else has: 'Name', then 'Name 2', 'Name 3' …
-  function freeFile(p, base, notId) {
+  function freeFile(p, base, notId, ext = EXT) {
     const taken = new Set(docs.filter(d => d.projectId === p.id && d.file && d.id !== notId).map(d => d.file.toLowerCase()));
     for (const n of otherFiles.get(p.folder) || []) taken.add(n);
-    let name = base + EXT;
-    for (let i = 2; taken.has(name.toLowerCase()); i++) name = `${base} ${i}${EXT}`;
+    let name = base + ext;
+    for (let i = 2; taken.has(name.toLowerCase()); i++) name = `${base} ${i}${ext}`;
     return name;
   }
   // The stored copy of a calc. A folder calc's is the one in memory: there is one window.
@@ -12646,9 +12708,9 @@ const FHSidebar = (() => {
     }
     if (!d.file || d.id !== fileId(p.folder, d.file)) {
       // new to this folder: it gets a file, called what the calc is called
-      d.file = freeFile(p, safeName(d.autoName ? d.fallbackName || autoName(d) : d.name));
+      d.file = freeFile(p, safeName(d.autoName ? d.fallbackName || autoName(d) : d.name, d.kind), undefined, extOf(d));
       d.id = fileId(p.folder, d.file);
-      d.name = d.file.slice(0, -EXT.length);
+      d.name = baseOf(d.file);
       d.autoName = false;
     }
     queueWrite(d);
@@ -12685,7 +12747,9 @@ const FHSidebar = (() => {
   // A file with the source but no sheet, for when the sheet can't be drawn. Calc pad opens it
   // like any other and writes the full sheet the next time the calc is opened.
   const stubHTML = d =>
-    `<!doctype html>\n<html lang="en-GB">\n<head>\n<meta charset="utf-8">\n<meta name="generator" content="Calc pad">\n<meta name="calcpad-stub" content="1">\n<title>${esc(d.name)}</title>\n</head>\n<body>\n<p>Open this file in Calc pad to see the calc sheet.</p>\n<script type="application/json" id="calcpad-source">${JSON.stringify(d.data.text).replace(/</g, '\\u003c')}<\/script>\n</body>\n</html>\n`;
+    d.kind === 'md'
+      ? `<!doctype html>\n<html lang="en-GB">\n<head>\n<meta charset="utf-8">\n<meta name="generator" content="Canvas">\n<meta name="calcpad-stub" content="1">\n<title>${esc(d.name)}</title>\n</head>\n<body>\n<pre style="white-space:pre-wrap">${esc(d.data.text)}</pre>\n<script type="application/json" id="canvas-md-source">${JSON.stringify(d.data.text).replace(/</g, '\\u003c')}<\/script>\n</body>\n</html>\n`
+      : `<!doctype html>\n<html lang="en-GB">\n<head>\n<meta charset="utf-8">\n<meta name="generator" content="Calc pad">\n<meta name="calcpad-stub" content="1">\n<title>${esc(d.name)}</title>\n</head>\n<body>\n<p>Open this file in Calc pad to see the calc sheet.</p>\n<script type="application/json" id="calcpad-source">${JSON.stringify(d.data.text).replace(/</g, '\\u003c')}<\/script>\n</body>\n</html>\n`;
   // Writes a calc's file: the sheet as Save draws it, with the source inside. Resolves to
   // true once the file holds the calc as it is now.
   async function flushWrite(id) {
@@ -12709,7 +12773,7 @@ const FHSidebar = (() => {
         stub = false;
       if (html == null) {
         try {
-          html = await cfg.drawSheet(text);
+          html = await cfg.drawSheet(text, d);
         } catch {
           html = stubHTML(d);
           stub = true;
@@ -12764,7 +12828,7 @@ const FHSidebar = (() => {
         // changed outside, and no time left to ask: this window's version goes beside the file
         if (e.message === 'CHANGED')
           try {
-            NF.writeSync(p.folder, freeFile(p, d.name + ' (my changes)'), html, true);
+            NF.writeSync(p.folder, freeFile(p, d.name + ' (my changes)', undefined, extOf(d)), html, true);
           } catch {}
       }
     }
@@ -12774,7 +12838,7 @@ const FHSidebar = (() => {
   // A calc's pictures are inside its file. They are read once so its sheet can be drawn.
   function loadPictures(list) {
     list
-      .filter(d => d.file && /^\s*image\s+img-/m.test(d.data.text))
+      .filter(d => d.file && d.kind !== 'md' && /^\s*image\s+img-/m.test(d.data.text))
       .forEach(d => {
         const p = proj(d.projectId);
         if (p && p.folder && cfg.onFilePictures) NF.read(p.folder, d.file).then(cfg.onFilePictures).catch(() => {});
@@ -13020,8 +13084,8 @@ const FHSidebar = (() => {
     const d = docOf(id),
       p = d && proj(d.projectId);
     if (!d || !p) return;
-    const base = safeName(name),
-      file = base + EXT;
+    const base = safeName(name, d.kind),
+      file = base + extOf(d);
     if (file === d.file) return;
     if (freeFile(p, base, id) !== file) return toast(`There is already a file called ${file} in ${p.name}`);
     if (id === state.doc) saveNow();
@@ -13066,7 +13130,7 @@ const FHSidebar = (() => {
       // from one folder to another the file itself moves, under a name that is free there
       await flushWrite(id);
       if (docOf(id) !== d) return;
-      const file = freeFile(to, d.name);
+      const file = freeFile(to, d.name, undefined, extOf(d));
       let mtime = 0;
       try {
         mtime = (await NF.move(from.folder, d.file, to.folder, file)).mtime;
@@ -13078,7 +13142,7 @@ const FHSidebar = (() => {
       if (disk.has(nid)) disk.get(nid).mtime = mtime;
       d.projectId = to.id;
       d.file = file;
-      d.name = file.slice(0, -EXT.length);
+      d.name = baseOf(file);
       d.canvas = canvas ? { ...canvas } : undefined;
       if (wasActive) state.proj = to.id;
       persistState();
@@ -13479,8 +13543,10 @@ const FHSidebar = (() => {
       ? rows
           .map(pr => {
             const tree = pr.folder ? new Set(projects.filter(x => x.id === pr.id || x.root === pr.id).map(x => x.id)) : null;
-            const n = docs.filter(d => (tree ? tree.has(d.projectId) : d.projectId === pr.id)).length;
-            const count = `${n} calc${n === 1 ? '' : 's'}`;
+            const inIt = docs.filter(d => (tree ? tree.has(d.projectId) : d.projectId === pr.id)),
+              n = inIt.length;
+            // a folder with documents among its calcs counts files
+            const count = `${n} ${inIt.some(d => d.kind === 'md') ? 'file' : 'calc'}${n === 1 ? '' : 's'}`;
             const sub = pr.folder
               ? `${count} · ${missing.has(pr.folder) ? '<span class="bad">Folder not found</span>' : 'in ' + esc(whereOf(pr.folder))}`
               : `${linked(pr) ? esc(pr.jobNo) : 'No job no.'} · ${count}`;
@@ -13532,7 +13598,8 @@ const FHSidebar = (() => {
     const c = $('#crumb');
     c.style.marginLeft = '';
     if (c.hidden || !c.offsetParent || narrow()) return;
-    const pane = document.body.classList.contains('canvas-mode') ? $('#cvPane') : document.querySelector('main');
+    const b = document.body.classList;
+    const pane = b.contains('canvas-mode') ? $('#cvPane') : b.contains('md-mode') ? $('#mdPane') : document.querySelector('main');
     if (!pane || !pane.offsetParent) return;
     const by = pane.getBoundingClientRect().left - c.getBoundingClientRect().left;
     if (by > 0) c.style.marginLeft = by + 'px';
@@ -13863,8 +13930,9 @@ const FHSidebar = (() => {
     const d = {
       id: uid(),
       projectId: pid,
-      name: opts.name || 'Untitled calc',
-      autoName: opts.autoName !== false && !opts.name,
+      ...(opts.kind === 'md' ? { kind: 'md' } : {}),
+      name: opts.name || (opts.kind === 'md' ? 'Untitled document' : 'Untitled calc'),
+      autoName: opts.kind !== 'md' && opts.autoName !== false && !opts.name,
       fallbackName: opts.fallbackName || '',
       created: Date.now(),
       updated: Date.now(),
@@ -14514,13 +14582,21 @@ const FHSidebar = (() => {
       });
     },
     // In a folder the new calc's file needs a name first, so the answer is a promise there
-    newDoc(pid, xy) {
+    // kind 'md': a document (folder projects only)
+    newDoc(pid, xy, kind) {
       if (!proj(pid)?.folder) return createDoc(null, { projectId: pid, canvas: xy });
-      return askText('New calc', 'File name', 'Untitled calc', 'Create').then(name =>
-        name ? createDoc(null, { projectId: pid, canvas: xy, name }) : null
+      const md = kind === 'md';
+      return askText(md ? 'New document' : 'New calc', 'File name', md ? 'Untitled document' : 'Untitled calc', 'Create').then(name =>
+        name ? createDoc(null, { projectId: pid, canvas: xy, name, ...(md ? { kind: 'md' } : {}) }) : null
       );
     },
     fileSave,
+    // A folder calc's or document's file as it is on disk (a promise; null when it has none)
+    fileRaw(id) {
+      const d = docOf(id),
+        p = d && d.file && proj(d.projectId);
+      return p && p.folder && NF && disk.has(id) ? NF.read(p.folder, d.file).catch(() => null) : Promise.resolve(null);
+    },
     // Folders inside a folder project, for their cards on the canvas
     newFolder: id => newFolder(id),
     placeFolder(id, xy) {
@@ -14533,7 +14609,7 @@ const FHSidebar = (() => {
     async renameItem(kind, id) {
       const cur = kind === 'project' ? proj(id) : docOf(id);
       if (!cur || (kind === 'project' && cur.folder && !cur.root)) return;
-      const name = await askText(kind !== 'project' ? 'Rename calc' : cur.root ? 'Rename folder' : 'Rename project', cur.file ? 'New file name' : 'New name', cur.name, 'Rename');
+      const name = await askText(kind !== 'project' ? (cur.kind === 'md' ? 'Rename document' : 'Rename calc') : cur.root ? 'Rename folder' : 'Rename project', cur.file ? 'New file name' : 'New name', cur.name, 'Rename');
       if (!name || name === cur.name) return;
       rename(id, name, kind);
       render();
@@ -14663,7 +14739,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 66;
+const APP_VERSION = 67;
 $('#appVersion').textContent = 'v' + APP_VERSION;
 $('#appVersion').title = 'Calc pad version ' + APP_VERSION;
 
@@ -15991,6 +16067,7 @@ const REF_SECTIONS = [
       P('Storage belongs to one browser profile and one web address. Clearing site data, using a private window or opening the file from a different address means the calcs are not there. **Back up regularly** and keep the downloaded ~.calc.html~ sheets of finished work: they hold the source too.'),
       H('Folders (the Linux app)'),
       P('In the Linux app, **Open folder** makes a folder on the computer a project. Every ~.calc.html~ file in the folder is a calc, and a new calc is a new file there. The folders inside it are cards on its canvas: a folder\u2019s card opens to show that folder\u2019s own canvas, and the toolbar then shows the folders above as a way back. **New folder** on the canvas makes one, and a folder\u2019s card menu renames it, or deletes it to the wastebasket with everything in it. The list at the side shows only the folder that was opened. **Move to** on a calc moves its file to another folder. Changes are written to the file as you type, and Ctrl+S writes it at once. A calc is called what its file is called: **Rename** renames the file and **Delete** moves it to the wastebasket. Files and folders added, changed or removed outside Calc pad are picked up as it happens. If a calc\u2019s file is changed outside while the calc has changes here that are not saved yet, Calc pad asks which to keep, or keeps both. Where the cards sit is kept in ~.calcpad.json~ in the folder. Removing the project from the list leaves the folder and its files alone. Folder projects are not in a backup, since their calcs are files already.'),
+      P('A folder can hold documents as well as calcs. **New document** on a folder\u2019s canvas makes a ~.md.html~ file: a note written in Markdown, edited by the Markdown editor inside the app. Its card sits beside the calcs, and the file opens as a formatted page in any browser, with its pictures inside it.'),
       H('Known gaps'),
       UL([
         'Units are metric and limited to those listed under Units. There are no imperial units and no user-defined units.',
@@ -17453,6 +17530,151 @@ new ResizeObserver(fitHL).observe(ta);
 }
 
 /* =====================================================================
+   Documents (the native app)
+   ===================================================================== */
+// A document is Markdown, kept in a .md.html file in a folder project. The Markdown editor
+// (markdown_editor.html?guest=1) runs in a frame as its editor: it is sent the document, says
+// when it changes, and draws a document's file (which is also what its card shows).
+const MdGuest = (() => {
+  const pane = $('#mdPane');
+  let frame = null,
+    ready = null,
+    seq = 0,
+    shown = null, // the id of the document in the frame's editor
+    key = 0, // goes with each document sent, so a late change to the one before is ignored
+    text = '';
+  const jobs = new Map(),
+    cache = new Map(); // name + text -> the file
+  function start() {
+    if (ready) return ready;
+    const fr = (frame = document.createElement('iframe'));
+    fr.title = 'Document editor';
+    ready = new Promise((res, rej) => {
+      const t = setTimeout(() => rej(new Error('The document editor did not start')), 20000);
+      window.addEventListener('message', e => {
+        const m = e.data;
+        if (frame !== fr || e.source !== fr.contentWindow || !m) return;
+        if (m.type === 'canvas-md-ready') {
+          clearTimeout(t);
+          res(fr);
+        } else if (m.type === 'canvas-md-rendered' && jobs.has(m.id)) {
+          const job = jobs.get(m.id);
+          jobs.delete(m.id);
+          if (typeof m.html === 'string') job.res(m.html);
+          else job.rej(new Error(m.error || 'The document could not be drawn'));
+        } else if (m.type === 'canvas-md-changed') {
+          if (shown && m.key === key && typeof m.text === 'string' && m.text !== text) {
+            text = m.text;
+            scheduleSave();
+          }
+        } else if (m.type === 'canvas-md-esc') {
+          if (shown && !CanvasView.isOn()) CanvasView.show();
+        } else if (m.type === 'canvas-md-save') {
+          if (shown && !CanvasView.isOn()) saveFile(false);
+        }
+      });
+      fr.src = 'markdown_editor.html?guest=1';
+      pane.appendChild(fr);
+    });
+    ready.catch(() => {
+      fr.remove();
+      if (frame === fr) frame = ready = null;
+    });
+    return ready;
+  }
+  // The pictures inside a document's file, { id: data URL }, so the frame has them to draw
+  async function picturesOf(d, t) {
+    const out = {};
+    if (!d || !/\(img:[a-z0-9]{4,40}[)\s]/.test(t)) return out;
+    const raw = await FHSidebar.fileRaw(d.id);
+    if (raw)
+      new DOMParser()
+        .parseFromString(raw, 'text/html')
+        .querySelectorAll('img[data-mdimg]')
+        .forEach(im => {
+          const src = im.getAttribute('src') || '';
+          if (src.startsWith('data:image/')) out[im.getAttribute('data-mdimg')] = src;
+        });
+    return out;
+  }
+  const cacheKey = (t, name) => name + '\u0000' + t;
+  // The file for a document: the finished page, with the Markdown and its pictures inside
+  function html(t, d) {
+    const name = (d && d.name) || 'Document',
+      k = cacheKey(t, name);
+    if (cache.has(k)) return Promise.resolve(cache.get(k));
+    return Promise.all([start(), picturesOf(d, t)]).then(
+      ([fr, images]) =>
+        new Promise((res, rej) => {
+          const id = 'm' + ++seq;
+          jobs.set(id, {
+            res(h) {
+              cache.set(k, h);
+              if (cache.size > 60) cache.delete(cache.keys().next().value);
+              res(h);
+            },
+            rej
+          });
+          setTimeout(() => jobs.delete(id) && rej(new Error('The document took too long to draw')), 20000);
+          fr.contentWindow.postMessage({ type: 'canvas-md-render', id, text: t, title: name, images }, '*');
+        })
+    );
+  }
+  async function send(d, extra) {
+    const id = d.id,
+      t = (d.data && d.data.text) || '';
+    shown = id;
+    text = t;
+    const k = ++key;
+    document.body.classList.add('md-mode');
+    try {
+      const [fr, images] = await Promise.all([start(), picturesOf(d, t)]);
+      if (shown !== id || key !== k) return;
+      fr.contentWindow.postMessage({ type: 'canvas-md-open', key: k, text: t, name: d.name, images, ...extra }, '*');
+    } catch (e) {
+      toast(e.message);
+    }
+  }
+  function drawCard(d, body) {
+    body.innerHTML = '<div class="cv-mdcard"><iframe sandbox="allow-same-origin" tabindex="-1" title="Document"></iframe></div>';
+    const fr = body.querySelector('iframe');
+    html((d.data && d.data.text) || '', d).then(
+      h => {
+        if (!fr.isConnected) return;
+        fr.addEventListener('load', () => {
+          try {
+            fr.style.height = Math.max(160, fr.contentDocument.body.offsetHeight) + 'px';
+          } catch {}
+          CanvasView.cardResized();
+        });
+        fr.srcdoc = h;
+      },
+      () => {
+        if (fr.isConnected) body.innerHTML = '<p class="cv-broken">This document couldn\u2019t be drawn here. Open it to see it.</p>';
+      }
+    );
+  }
+  return {
+    html,
+    drawCard,
+    // The file if it has been drawn already (for the moment the window closes)
+    ready: d => cache.get(cacheKey((d.data && d.data.text) || '', d.name)) || null,
+    open: d => send(d, {}),
+    changedOutside: d => send(d, { keep: true }),
+    close() {
+      shown = null;
+      key++;
+      document.body.classList.remove('md-mode');
+    },
+    focus() {
+      if (shown) start().then(fr => (fr.focus(), fr.contentWindow.postMessage({ type: 'canvas-md-focus' }, '*')), () => {});
+    },
+    shownId: () => shown,
+    text: () => text
+  };
+})();
+
+/* =====================================================================
    Canvas view
    ===================================================================== */
 // The project's calcs as cards showing their sheets, on the Work Tools canvas block. Where a
@@ -17469,11 +17691,12 @@ const CanvasView = (() => {
     syncQueued = false,
     firstLook = true, // until the canvas has been drawn once
     addBtn = null, // New calc, in the canvas toolbar
-    folderBtn = null; // New folder, there too (folder projects only)
+    folderBtn = null, // New folder, there too (folder projects only)
+    docBtn = null; // New document, likewise
   const isOn = () => on;
 
   /* ---- Sheets: each card's sheet is drawn from the calc's own text ---- */
-  const sheetKey = d => SUBMODE + '\u0000' + ((d.data && d.data.text) || '');
+  const sheetKey = d => (d.kind === 'md' ? 'md\u0000' + d.name : SUBMODE) + '\u0000' + ((d.data && d.data.text) || '');
   function paperStyle(ps) {
     const l = ps.margins[3],
       r = ps.margins[1],
@@ -17494,8 +17717,10 @@ const CanvasView = (() => {
     };
   }
   function folderSub(c) {
-    const n = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
-    return [c.calcs.length || !c.folders.length ? n(c.calcs.length, 'calc') : '', c.folders.length ? n(c.folders.length, 'folder') : ''].filter(Boolean).join(', ');
+    const n = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`,
+      mds = c.calcs.filter(d => d.kind === 'md').length,
+      calcs = c.calcs.length - mds;
+    return [calcs || (!c.folders.length && !mds) ? n(calcs, 'calc') : '', mds ? n(mds, 'document') : '', c.folders.length ? n(c.folders.length, 'folder') : ''].filter(Boolean).join(', ');
   }
   function drawFolder(id, body) {
     const c = folderContents(id),
@@ -17514,6 +17739,7 @@ const CanvasView = (() => {
     if (foldersById.has(id)) return drawFolder(id, body);
     const d = docsById.get(id);
     if (!d) return;
+    if (d.kind === 'md') return MdGuest.drawCard(d, body);
     let html, style;
     try {
       const r = sheetFor((d.data && d.data.text) || '');
@@ -17599,6 +17825,15 @@ const CanvasView = (() => {
       nf.title = 'A new folder inside this one';
       nf.hidden = true;
       nf.addEventListener('click', () => shownPid && FHSidebar.newFolder(shownPid));
+      // In a folder project: a document (Markdown) beside the calcs
+      const nd = (docBtn = document.createElement('button'));
+      nd.type = 'button';
+      nd.className = 'btn sm';
+      nd.textContent = 'New document';
+      nd.title = 'A new document in this folder';
+      nd.hidden = true;
+      nd.addEventListener('click', () => shownPid && newCalc(shownPid, null, 'md'));
+      bar.appendChild(nd);
       bar.appendChild(nf);
     }
   });
@@ -17706,6 +17941,7 @@ const CanvasView = (() => {
     });
     if (addBtn) addBtn.disabled = !proj; // there is nowhere to put a calc until a project is chosen
     if (folderBtn) folderBtn.hidden = !(proj && proj.folder);
+    if (docBtn) docBtn.hidden = !(proj && proj.folder);
     // just back from editing a calc: make sure its card is in sight. Not on a phone's first
     // look, where the column starts from the top and the cards are still finding their heights.
     const activeId = active && docsById.has(active.id) && active.projectId === shownPid ? active.id : null;
@@ -17774,16 +18010,18 @@ const CanvasView = (() => {
     const active = FHSidebar.getActiveDoc();
     if (!active || active.id !== id) FHSidebar.openDoc(id);
     setOn(false);
+    if (FHSidebar.getActiveDoc()?.kind === 'md') return MdGuest.focus();
     applyView(); // the view used last: Edit, Split or Read
     if (shownView() !== 'read') ta.focus();
   }
   // A new calc goes straight into the editor; Esc comes back to the canvas
-  async function newCalc(pid, pos) {
+  async function newCalc(pid, pos, kind) {
     if (!pid) return;
     const first = ![...docsById.values()].some(d => d.projectId === pid);
-    const d = await FHSidebar.newDoc(pid, first ? { x: 0, y: 0 } : pos); // a folder asks for a file name
+    const d = await FHSidebar.newDoc(pid, first ? { x: 0, y: 0 } : pos, kind); // a folder asks for a file name
     if (!d) return;
     setOn(false);
+    if (d.kind === 'md') return MdGuest.focus();
     if (!narrow()) ta.focus();
   }
   addEventListener('pagehide', () => cv.saveCam());
@@ -17824,6 +18062,10 @@ const CanvasView = (() => {
     },
     imagesArrived,
     // Pictures that were missing have been taken in (from a calc's file): draw every sheet again
+    // a document's card found its height
+    cardResized() {
+      if (column()) reflowSoon();
+    },
     picturesChanged() {
       pane.querySelectorAll('.wtc-card').forEach(card => cv.redraw(card.dataset.id));
     }
@@ -17846,7 +18088,10 @@ else FHSidebar.init({
   showCanvas: () => CanvasView.show(),
   // The status bar: the project and its calc count on the canvas, the calc in the editor
   statusText(p, calc, n) {
-    if (CanvasView.isOn()) return p ? `${p.name} · ${n} calc${n === 1 ? '' : 's'}` : 'No project chosen';
+    if (CanvasView.isOn()) {
+      const mixed = !!p && FHSidebar.list().docs.some(d => d.projectId === p.id && d.kind === 'md');
+      return p ? `${p.name} · ${n} ${mixed ? 'file' : 'calc'}${n === 1 ? '' : 's'}` : 'No project chosen';
+    }
     return calc;
   },
   openJob: 'calc_pad.html?job={id}',
@@ -17869,12 +18114,21 @@ else FHSidebar.init({
     FHSidebar.createDoc(old ?? EXAMPLE, { autoName: true, pristine: old == null });
   },
   onDocumentOpen(d, p) {
+    if (d.kind === 'md') {
+      // a document: the calc editor stands empty behind the Markdown editor's frame
+      showNoDoc(true);
+      loadText('');
+      MdGuest.open(d);
+      return;
+    }
+    MdGuest.close();
     showNoDoc(false);
     loadText(d.data?.text || '');
     FHSidebar.saveDoc({}, docInfo(), true); // its summary, if this window is editing it
   },
   // With no calc open the canvas shows: there's no editor without a calc
   onDocumentClose() {
+    MdGuest.close();
     ta.value = '';
     update();
     showNoDoc(true);
@@ -17889,6 +18143,7 @@ else FHSidebar.init({
     if (!findBar.hidden) updateFindState();
   },
   onExternalChange(d) {
+    if (d.kind === 'md') return MdGuest.changedOutside(d);
     // keep the reader's place while the text updates underneath
     const st = ta.scrollTop,
       a = ta.selectionStart,
@@ -17904,8 +18159,8 @@ else FHSidebar.init({
   },
   // Folder projects (the native app). The sheet for a calc's file: as Save draws it when the
   // calc is the one in the editor, otherwise drawn out of sight.
-  sheetHTML: d => (!noDoc && !CanvasView.isOn() && FHSidebar.getActiveDoc()?.id === d.id && ta.value === d.data?.text ? exportHTML() : null),
-  drawSheet,
+  sheetHTML: d => d.kind === 'md' ? MdGuest.ready(d) : (!noDoc && !CanvasView.isOn() && FHSidebar.getActiveDoc()?.id === d.id && ta.value === d.data?.text ? exportHTML() : null),
+  drawSheet: (text, d) => (d && d.kind === 'md' ? MdGuest.html(text, d) : drawSheet(text)),
   // The pictures inside a calc's file, taken in if they are not here yet
   onFilePictures(raw) {
     const dom = new DOMParser().parseFromString(raw, 'text/html');
@@ -17918,7 +18173,8 @@ else FHSidebar.init({
         CanvasView.picturesChanged();
       });
   },
-  onCreated() {
+  onCreated(d) {
+    if (d && d.kind === 'md') return;
     showSource(); // a new calc is written in the source
     ta.focus();
     const i = ta.value.indexOf('@title ') + 7;
@@ -17928,6 +18184,7 @@ else FHSidebar.init({
     }
   },
   onNew(d, p) {
+    if (d.kind === 'md') return `# ${d.name}\n\n`;
     const job = p?.pid && p.jobNo ? `@job ${p.jobNo}\n` : '';
     return `@project ${p?.name || ''}\n@title \n${job}@calc \n@by \n@checked\n@date ${new Date().toLocaleDateString('en-GB')}\n@rev P01\n\n# `;
   }
