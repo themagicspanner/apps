@@ -1,0 +1,70 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Mock-up: one canvas, folders as groups</title><style>
+*{box-sizing:border-box}body{margin:0;font:13px/1.4 "IBM Plex Sans",system-ui,sans-serif;color:#1f2328;background:#e9edf1;width:1500px;height:940px;overflow:hidden}
+.bar{height:44px;background:#f6f8fa;border-bottom:1px solid #d0d7de;display:flex;align-items:center;gap:10px;padding:0 12px}
+.brand{font-weight:600;font-size:15px}.ver{color:#8b949e;font-weight:400;font-size:12px;margin-left:6px}
+.btn{border:1px solid #c9d1d9;background:#fff;border-radius:6px;padding:3px 10px;font-size:12.5px}
+.crumb{margin-left:150px;display:flex;gap:8px;align-items:center}.crumb b{font-weight:600}
+.shell{display:flex;height:calc(100% - 44px - 26px);padding:8px;gap:8px}
+.side{width:250px;background:#eef1f4;border:1px solid #d0d7de;border-radius:8px;padding:8px}
+.side .row{padding:7px 9px;border-radius:6px}.side .row.on{background:#d6e4f7}.side small{color:#656d76;display:block}
+.pane{flex:1;border:1px solid #d0d7de;border-radius:8px;background:#e3e7ec;position:relative;overflow:hidden;background-image:radial-gradient(#c3cad2 1px,transparent 1px);background-size:22px 22px}
+.tools{position:absolute;left:0;right:0;top:0;height:38px;background:#f6f8fa;border-bottom:1px solid #d0d7de;display:flex;gap:6px;align-items:center;padding:0 8px;z-index:5}
+.tools .sp{flex:1}.find{border:1px solid #c9d1d9;border-radius:6px;padding:3px 8px;width:170px;color:#8b949e;background:#fff}
+.grp{position:absolute;border:1.5px solid #9fb3cc;background:rgba(214,228,247,.38);border-radius:12px}
+.grp>.lab{position:absolute;left:10px;top:-13px;background:#d6e4f7;border:1.5px solid #9fb3cc;border-radius:7px;padding:1px 9px;font-weight:600;font-size:12.5px;display:flex;gap:7px;align-items:center}
+.grp>.lab small{font-weight:400;color:#57606a}
+.grp.in{border-color:#b7a5d6;background:rgba(228,218,246,.45)}.grp.in>.lab{background:#e4daf6;border-color:#b7a5d6}
+.grp.shut{background:#d6e4f7;display:flex;align-items:center;gap:10px;padding:0 14px;font-weight:600;border-style:solid}
+.grp.shut small{font-weight:400;color:#57606a;display:block}
+.card{position:absolute;background:#fff;border:1px solid #c9d1d9;border-radius:7px;box-shadow:0 1px 3px rgba(0,0,0,.08);overflow:hidden}
+.card .h{height:24px;background:#f6f8fa;border-bottom:1px solid #e1e5ea;font-size:11.5px;font-weight:600;padding:3px 8px;display:flex;gap:6px;white-space:nowrap}
+.card .h small{font-weight:400;color:#8b949e}.card .b{padding:9px 11px}
+.l{height:5px;background:#dfe3e8;border-radius:3px;margin:0 0 6px}.l.s{width:55%}.l.m{width:78%}.l.t{height:8px;width:45%;background:#aab4bf;margin-bottom:9px}
+.tb{border:1px solid #9aa4af;height:26px;margin-bottom:8px;display:grid;grid-template-columns:3fr 1fr}.tb i{border-left:1px solid #9aa4af}
+.pic{height:100%;background:linear-gradient(135deg,#9db8a0,#5d7f8f)}.pic.b2{background:linear-gradient(160deg,#c9b79a,#8a6f55)}.pic.b3{background:linear-gradient(200deg,#a9c3d8,#6b7f96)}
+.note{position:absolute;background:#fff8c5;border:1px solid #d4a72c;border-radius:6px;padding:6px 9px;font-size:12px;width:215px;z-index:6;box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.note b{display:block}
+.drag{outline:2px solid #0969da;transform:rotate(-2deg);box-shadow:0 8px 18px rgba(0,0,0,.22)}
+.status{height:26px;background:#eef1f4;border-top:1px solid #d0d7de;display:flex;justify-content:space-between;padding:4px 12px;font-size:12px;color:#57606a}
+</style></head><body>
+<div class="bar"><span class="btn">▯</span><span class="brand">Canvas<span class="ver">mock-up</span></span>
+<div class="crumb"><span class="btn"><b>Job 1234 Footbridge</b></span></div><span style="flex:1"></span><span class="btn">Open</span><span class="btn">⚙</span></div>
+<div class="shell"><div class="side"><div style="display:flex;gap:6px;margin-bottom:8px"><span class="btn" style="flex:1;text-align:center">Open folder</span><span class="btn" style="flex:1;text-align:center">New project</span></div>
+<div class="row on"><b>Job 1234 Footbridge</b><small>11 files · in ~/Jobs</small></div><div class="row">Job 1198 Culvert<small>6 files · in ~/Jobs</small></div><div class="row">My calcs<small>No job no. · 1 calc</small></div></div>
+<div class="pane"><div class="tools"><b>Job 1234 Footbridge</b><span class="find">Find in this project</span><span class="btn">New calc</span><span class="btn">New document</span><span class="btn">New folder</span><span class="sp"></span><span class="btn">Tidy</span><span class="btn">Fit</span><span class="btn">62%</span></div>
+
+<!-- loose files: in the project folder itself -->
+<div class="card" style="left:36px;top:70px;width:210px;height:150px"><div class="h">Design note <small>document</small></div><div class="b"><div class="l t"></div><div class="l"></div><div class="l m"></div><div class="l s"></div><div class="l"></div><div class="l m"></div></div></div>
+<div class="card" style="left:36px;top:240px;width:210px;height:150px"><div class="h">Loading <small>3 checks pass</small></div><div class="b"><div class="tb"><i style="border:0"></i><i></i></div><div class="l m"></div><div class="l s"></div><div class="l"></div></div></div>
+
+<!-- folder: Calcs -->
+<div class="grp" style="left:290px;top:78px;width:560px;height:440px"><div class="lab">Calcs <small>2 calcs, 1 folder</small> <span style="color:#57606a">⋯</span></div>
+ <div class="card" style="left:18px;top:26px;width:200px;height:150px"><div class="h">Abutment <small>1 check fails</small></div><div class="b"><div class="tb"><i style="border:0"></i><i></i></div><div class="l"></div><div class="l s"></div><div class="l m"></div></div></div>
+ <div class="card" style="left:18px;top:196px;width:200px;height:150px"><div class="h">Bearings <small>5 checks pass</small></div><div class="b"><div class="tb"><i style="border:0"></i><i></i></div><div class="l m"></div><div class="l"></div><div class="l s"></div></div></div>
+ <div class="grp in" style="left:250px;top:44px;width:290px;height:370px"><div class="lab">Deck <small>2 calcs</small> <span style="color:#57606a">⋯</span></div>
+  <div class="card" style="left:16px;top:24px;width:200px;height:150px"><div class="h">Slab <small>4 checks pass</small></div><div class="b"><div class="tb"><i style="border:0"></i><i></i></div><div class="l"></div><div class="l m"></div><div class="l s"></div></div></div>
+  <div class="card" style="left:70px;top:196px;width:200px;height:150px"><div class="h">Parapet <small>2 checks pass</small></div><div class="b"><div class="tb"><i style="border:0"></i><i></i></div><div class="l s"></div><div class="l"></div><div class="l m"></div></div></div>
+ </div></div>
+
+<!-- folder: Site photos -->
+<div class="grp" style="left:890px;top:78px;width:300px;height:330px"><div class="lab">Site photos <small>3 pictures</small> <span style="color:#57606a">⋯</span></div>
+ <div class="card" style="left:16px;top:24px;width:128px;height:118px"><div class="h">pier.jpg</div><div class="pic" style="height:94px"></div></div>
+ <div class="card" style="left:156px;top:24px;width:128px;height:118px"><div class="h">bank.jpg</div><div class="pic b2" style="height:94px"></div></div>
+ <div class="card" style="left:16px;top:160px;width:128px;height:118px"><div class="h">deck.jpg</div><div class="pic b3" style="height:94px"></div></div>
+</div>
+
+<!-- folder: collapsed -->
+<div class="grp shut" style="left:890px;top:450px;width:230px;height:54px"><span style="font-size:18px">▸</span><span>Drawings<small>12 files, 2 folders</small></span></div>
+
+<!-- a card being dragged into a folder -->
+<div class="card drag" style="left:560px;top:610px;width:200px;height:130px;z-index:7"><div class="h">Handrail <small>calc</small></div><div class="b"><div class="tb"><i style="border:0"></i><i></i></div><div class="l"></div><div class="l s"></div></div></div>
+
+<div class="note" style="left:36px;top:420px"><b>1 Loose cards</b>Files in the project folder itself.</div>
+<div class="note" style="left:300px;top:540px"><b>2 A folder is a frame</b>Its files are the cards inside it. Drag the frame's label and everything in it moves.</div>
+<div class="note" style="left:560px;top:528px;width:215px"><b>3 Folders nest</b>Deck is a folder inside Calcs.</div>
+<div class="note" style="left:790px;top:650px"><b>4 Drag a card into a frame</b>That moves the file into that folder on disk. Drag it out to move it back.</div>
+<div class="note" style="left:890px;top:516px;width:230px"><b>5 Collapse</b>A big folder folds to a tile; click ▸ to open it in place.</div>
+<div class="note" style="left:36px;top:500px"><b>6 One breadcrumb</b>Just the project. No drilling into folders.</div>
+</div></div>
+<div class="status"><span>Job 1234 Footbridge · 11 files in 4 folders</span><span>Saved in ~/Jobs/Job 1234 Footbridge</span></div>
+</body></html>
