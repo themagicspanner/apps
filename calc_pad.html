@@ -12512,6 +12512,7 @@ const FHSidebar = (() => {
   const EXT = '.calc.html',
     MD_EXT = '.md.html';
   const isMdFile = name => name.toLowerCase().endsWith(MD_EXT);
+  const nounOf = d => (d && d.kind === 'md' ? 'document' : 'calc'); // what to call it in a message
   const extOf = d => (d && d.kind === 'md' ? MD_EXT : EXT);
   const baseOf = file => file.slice(0, -(isMdFile(file) ? MD_EXT : EXT).length);
   const disk = new Map(); // calc id -> { text, mtime, at }: its file as last read or written
@@ -13049,8 +13050,8 @@ const FHSidebar = (() => {
       document.body.append(conflictDlg);
     }
     conflictDlg.querySelector('#cfMsg').textContent =
-      `${d.file} has been changed outside ${APP_NAME}, and the calc has changes here that are not in the file yet. ` +
-      'Use the file: the changes made here are dropped. Keep mine: the file is replaced. Keep both: the changes made here are saved as a new calc beside it.';
+      `${d.file} has been changed outside ${APP_NAME}, and the ${nounOf(d)} has changes here that are not in the file yet. ` +
+      `Use the file: the changes made here are dropped. Keep mine: the file is replaced. Keep both: the changes made here are saved as a new ${nounOf(d)} beside it.`;
     return new Promise(res => {
       conflictDlg.returnValue = '';
       // closing it any other way (Esc) loses nothing: both are kept
@@ -13300,7 +13301,7 @@ const FHSidebar = (() => {
     } catch {}
     const other = Math.max(0, files - ds.length),
       plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-    const holds = [ps.length > 1 && plural(ps.length - 1, 'folder'), ds.length && plural(ds.length, 'calc'), other && plural(other, 'other file')].filter(Boolean);
+    const holds = [ps.length > 1 && plural(ps.length - 1, 'folder'), ds.some(d => d.kind !== 'md') && plural(ds.filter(d => d.kind !== 'md').length, 'calc'), ds.some(d => d.kind === 'md') && plural(ds.filter(d => d.kind === 'md').length, 'document'), other && plural(other, 'other file')].filter(Boolean);
     const what = holds.length ? ` It holds ${holds.join(', ').replace(/, ([^,]*)$/, ' and $1')}, which go with it.` : ' It is empty.';
     if (!(await confirmDialog(`Delete the folder ${p.name}? It moves to the wastebasket.${what}`, 'Delete'))) return;
     if (!proj(p.id)) return;
@@ -13495,7 +13496,7 @@ const FHSidebar = (() => {
     if (state.doc === id) {
       setRO(
         true,
-        `Another window took over editing ${docOf(id)?.name || 'this calc'}. This copy is now read-only and updates as it changes.`
+        `Another window took over editing ${docOf(id)?.name || 'this ' + nounOf(docOf(id))}. This copy is now read-only and updates as it changes.`
       );
     }
     render();
@@ -13695,16 +13696,19 @@ const FHSidebar = (() => {
     state.open = state.open.filter(id => docOf(id));
     const cur = docOf(state.doc),
       showing = !!cur && editing();
-    $('#dmName').textContent = showing ? cur.name + (ro ? ' (read only)' : '') : state.open.length ? 'Open calcs' : 'No calc open';
+    // with a document among them, they are files
+    const mixed = state.open.some(id => docOf(id)?.kind === 'md');
+    $('#dmName').textContent = showing ? cur.name + (ro ? ' (read only)' : '') : state.open.length ? (mixed ? 'Open files' : 'Open calcs') : NF ? 'Nothing open' : 'No calc open';
     $('#dmCount').textContent = state.open.length;
     dmBtn.classList.toggle('empty', !state.open.length);
-    dmBtn.title = `Open calcs (${state.open.length})`;
+    dmBtn.title = `Open ${mixed ? 'files' : 'calcs'} (${state.open.length})`;
     if (!dmMenu.hidden) buildMenu();
   }
   // One entry per open calc (the one being edited is ticked), then Close calc and Close other calcs.
   function buildMenu() {
     const here = editing() && state.doc;
-    let h = '<div class="dm-head">Open calcs</div>';
+    const mixed = state.open.some(id => docOf(id)?.kind === 'md');
+    let h = `<div class="dm-head">Open ${mixed ? 'files' : 'calcs'}</div>`;
     h +=
       state.open
         .map(id => {
@@ -13725,8 +13729,8 @@ const FHSidebar = (() => {
         })
         .join('') || '<div class="dm-head" style="font-weight:400">None</div>';
     h += '<div class="dm-sep"></div>';
-    h += `<button class="dm-item" role="menuitem" data-act="close"${here ? '' : ' disabled'}><span class="dm-check"></span>Close calc</button>`;
-    h += `<button class="dm-item" role="menuitem" data-act="others"${here ? (state.open.length > 1 ? '' : ' disabled') : state.open.length ? '' : ' disabled'}><span class="dm-check"></span>${here ? 'Close other calcs' : 'Close all'}</button>`;
+    h += `<button class="dm-item" role="menuitem" data-act="close"${here ? '' : ' disabled'}><span class="dm-check"></span>Close ${nounOf(docOf(state.doc))}</button>`;
+    h += `<button class="dm-item" role="menuitem" data-act="others"${here ? (state.open.length > 1 ? '' : ' disabled') : state.open.length ? '' : ' disabled'}><span class="dm-check"></span>${here ? (mixed ? 'Close other files' : 'Close other calcs') : 'Close all'}</button>`;
     dmMenu.innerHTML = h;
   }
   // Closing the calc being edited goes back to its project's canvas; any other just leaves the list.
@@ -14096,7 +14100,7 @@ const FHSidebar = (() => {
       closeMoveMenu();
       let pid = b.dataset.p;
       if (pid === 'new') {
-        const np = await pickProject(`${b.dataset.mv === 'move' ? 'Move' : 'Copy'} ${docOf(id)?.name || 'the calc'} to`);
+        const np = await pickProject(`${b.dataset.mv === 'move' ? 'Move' : 'Copy'} ${docOf(id)?.name || 'the ' + nounOf(docOf(id))} to`);
         if (!np) return;
         pid = np.id;
         if (pid === docOf(id)?.projectId) return;
@@ -14815,7 +14819,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 70;
+const APP_VERSION = 71;
 // The Linux app holds more than calcs (documents, pictures), and is called Canvas
 const APP_NAME = window.calcpadNative ? 'Canvas' : 'Calc pad';
 $('#appVersion').textContent = 'v' + APP_VERSION;
@@ -17878,7 +17882,8 @@ const CanvasView = (() => {
   const cv = WorkToolsCanvas.create({
     host: pane,
     store: 'calcpad.canvas',
-    noun: ['calc', 'calcs'],
+    // in the native app a canvas also holds documents, pictures and folders
+    noun: window.calcpadNative ? ['card', 'cards'] : ['calc', 'calcs'],
     pages: true,
     row: true, // sheets are long: Tidy puts them in one row
     placeholder: { w: 864, h: 600 },
@@ -17909,7 +17914,7 @@ const CanvasView = (() => {
     },
     confirm(msg, ok) {
       if (!column()) return FHSidebar.confirm(msg, ok);
-      toast('On a narrow screen the calcs stand in one column. Tidy them on a wider one.');
+      toast('On a narrow screen the cards stand in one column. Tidy them on a wider one.');
       return Promise.resolve(false);
     },
     extra(bar) {
@@ -18052,7 +18057,7 @@ const CanvasView = (() => {
       cls: 'cv-pic',
       tip: 'Drag to move · double-click to open in its usual app'
     }));
-    cv.show(proj ? { id: proj.id, name: proj.name } : null, [...folderItems, ...items, ...picItems]);
+    cv.show(proj ? { id: proj.id, name: proj.name, ...(proj.folder ? { empty: 'This folder has no calcs, documents or pictures yet. Double-click here for a new calc.' } : {}) } : null, [...folderItems, ...items, ...picItems]);
     pane.querySelectorAll('.wtc-card.cv-pic .wtc-open').forEach(b => {
       b.textContent = 'Open';
       b.title = 'Open the picture in its usual app (double-click, or Enter)';

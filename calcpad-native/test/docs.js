@@ -109,6 +109,35 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await wait(4000);
   ok(await page.locator('.wtc-card').count() === 2, 'after a restart both cards are there');
   ok((await page.frameLocator('.cv-mdcard iframe').locator('h1').first().innerText()).includes('Changed outside'), 'and the document card is drawn');
+  // the file changes outside while the document has changes here: the question is asked, in a document's words
+  {
+    await page.click('.cv-pane button:has-text("Fit")');
+    await wait(600);
+    await page.locator('.wtc-card:has(.cv-mdcard) .wtc-open').click();
+    await page.waitForSelector('body.md-mode:not(.canvas-mode)');
+    const g0 = page.frameLocator('#mdPane iframe');
+    await wait(1500);
+    await g0.locator('#editor').click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type(' Mine.');
+    const cur = fs.readFileSync(file, 'utf8');
+    fs.writeFileSync(file, cur.replace(/id="canvas-md-source">[^]*?<\/script>/, 'id="canvas-md-source">' + JSON.stringify('# Theirs\n') + '</script>'));
+    await wait(1800);
+    const msg = await page.evaluate(() => (document.querySelector('dialog[open] #cfMsg') || {}).textContent || '');
+    ok(/the document has changes here/.test(msg) && /new document beside it/.test(msg) && !/calc/.test(msg), 'the conflict question speaks of a document: ' + msg.slice(0, 90));
+    await page.evaluate(() => document.querySelector('dialog[open] button[value="both"]').click());
+    await wait(3500);
+    ok((await g0.locator('#editor').inputValue()).startsWith('# Theirs'), 'Keep both: the editor has the file\'s version');
+    const mine = path.join(JOB, 'Design note (my changes).md.html');
+    ok(fs.existsSync(mine) && fs.readFileSync(mine, 'utf8').includes('Mine.'), 'and the changes made here are a new document beside it');
+    ok(fs.readFileSync(file, 'utf8').includes('Theirs'), 'the file itself is left as it was changed');
+    const menu = await page.evaluate(() => { document.getElementById('dmBtn').click(); const t = document.getElementById('dmMenu').textContent; document.getElementById('dmBtn').click(); return t; });
+    ok(/Open files/.test(menu) && /Close document/.test(menu) && !/Close calc/.test(menu), 'the open-files menu speaks of files and a document');
+    await g0.locator('#editor').click();
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('body.canvas-mode');
+    await wait(800);
+  }
   // a picture goes into the file, and comes back from it
   await page.click('.cv-pane button:has-text("New document")');
   await page.fill('dialog[open] input', 'Photo');
@@ -138,7 +167,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok(await photoCard.frameLocator('iframe').locator('img[src^="data:image/png"]').count() === 1, 'on a fresh picture store the card still shows the picture');
   await page.click('.cv-pane button:has-text("Fit")');
   await wait(600);
-  await photoCard.locator('.wtc-open').click();
+  await photoCard.locator('.wtc-open').evaluate(b => b.click()); // (zoomed far out, the button is too small to aim at)
   await page.waitForSelector('body.md-mode:not(.canvas-mode)');
   g = page.frameLocator('#mdPane iframe');
   await wait(1500);
