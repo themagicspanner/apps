@@ -10,7 +10,7 @@ const TOOLS = app.isPackaged ? path.join(process.resourcesPath, 'tools') : path.
 const PAGE = path.join(TOOLS, 'calc_pad.html');
 const DEV = !app.isPackaged || process.argv.includes('--devtools');
 
-let win = null;
+const wins = new Set(); // the app's windows: each shows calc_pad.html, and there can be several
 
 /* ---- Window size and position, kept between runs ---- */
 // The app was called Calc pad. What it kept under that name (the folders opened, the calcs
@@ -31,7 +31,7 @@ function readState() {
   } catch {}
   return { width: 1400, height: 900 };
 }
-function saveState() {
+function saveState(win) {
   if (!win || win.isDestroyed()) return;
   const s = { ...win.getNormalBounds(), maximized: win.isMaximized() };
   try { fs.writeFileSync(stateFile(), JSON.stringify(s)); } catch {}
@@ -126,8 +126,17 @@ function tellPage() {
   if (tellTimer) return;
   tellTimer = setTimeout(() => {
     tellTimer = null;
-    if (win && !win.isDestroyed()) win.webContents.send('folders-changed');
+    for (const w of wins) if (!w.isDestroyed()) w.webContents.send('folders-changed');
   }, 300);
+}
+// One window changed a file: the other windows are told, as they would be of a change made
+// outside the app (the watcher keeps quiet about the app's own writes)
+const QUIET = new Set(['pick', 'load', 'read', 'count', 'reveal', 'writeMeta', 'picOpen', 'picReveal']);
+function tellOthers(sender, op) {
+  if (QUIET.has(op) || wins.size < 2) return;
+  setTimeout(() => {
+    for (const w of wins) if (!w.isDestroyed() && w.webContents !== sender) w.webContents.send('folders-changed');
+  }, 150);
 }
 function watchDirs(root, dirs) {
   const want = new Set(dirs);
@@ -218,7 +227,7 @@ function countFiles(dir) {
 }
 const folderOps = {
   async pick() {
-    const r = await dialog.showOpenDialog(win, { title: 'Open a folder as a project', properties: ['openDirectory', 'createDirectory'] });
+    const r = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow() || [...wins][0], { title: 'Open a folder as a project', properties: ['openDirectory', 'createDirectory'] });
     if (r.canceled || !r.filePaths[0]) return null;
     const dir = path.resolve(r.filePaths[0]);
     folders().add(dir);
@@ -350,17 +359,25 @@ const fromPage = e => {
 async function folderCall(e, op, args) {
   try {
     if (!fromPage(e) || !Object.prototype.hasOwnProperty.call(folderOps, op)) throw new Error('Not allowed');
-    return { value: await folderOps[op](...args) };
+    const value = await folderOps[op](...args);
+    tellOthers(e.sender, op);
+    return { value };
   } catch (err) {
     return { error: String((err && err.message) || err) };
   }
 }
+// Another window of the app, from the page (Settings, or Ctrl+Shift+N)
+ipcMain.handle('new-window', e => {
+  if (fromPage(e)) createWindow();
+  return true;
+});
 ipcMain.handle('folders', (e, op, ...args) => folderCall(e, op, args));
 // The same calls answered at once, for start-up and for the last save as the window closes
 ipcMain.on('folders-sync', (e, op, ...args) => {
   try {
     if (!fromPage(e) || !['load', 'write', 'writeMeta'].includes(op)) throw new Error('Not allowed');
     e.returnValue = { value: folderOps[op](...args) };
+    tellOthers(e.sender, op);
   } catch (err) {
     e.returnValue = { error: String((err && err.message) || err) };
   }
@@ -420,7 +437,13 @@ function openTool(file) {
 
 function createWindow() {
   const s = readState();
-  win = new BrowserWindow({
+  // a further window opens a little down and right of the one in front
+  const front = BrowserWindow.getFocusedWindow() || [...wins].pop();
+  if (front && !front.isDestroyed()) {
+    const b = front.getNormalBounds();
+    Object.assign(s, { x: b.x + 32, y: b.y + 32, width: b.width, height: b.height, maximized: false });
+  }
+  const win = new BrowserWindow({
     x: s.x, y: s.y, width: s.width, height: s.height,
     minWidth: 480, minHeight: 360,
     title: 'Canvas',
@@ -431,17 +454,18 @@ function createWindow() {
   if (s.maximized) win.maximize();
   guard(win.webContents);
   win.once('ready-to-show', () => win.show());
-  win.on('close', saveState);
-  win.on('closed', () => { win = null; });
+  win.on('close', () => saveState(win));
+  win.on('closed', () => wins.delete(win));
+  wins.add(win);
   win.loadURL(pathToFileURL(PAGE).href);
 }
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
+  // Starting the app again opens another window. Every window belongs to the one running
+  // app, so they share what it keeps and know of each other's changes.
   app.on('second-instance', () => {
-    if (!win) return;
-    if (win.isMinimized()) win.restore();
-    win.focus();
+    if (app.isReady()) createWindow();
   });
   app.whenReady().then(() => {
     // Calc pad has its own menus and shortcuts (Ctrl+S, Ctrl+O, Ctrl+P ...); Electron's

@@ -5292,6 +5292,7 @@ body.canvas-mode .cv-pane {
       <button role="menuitem" type="button" class="settings-data" onclick="window.open('projects.html', '_blank')" title="The shared list of jobs that every tool uses">Projects page</button>
       <div class="menu-sep settings-data"></div>
       <div class="menu-head settings-data">Data</div>
+      <button role="menuitem" id="btnNewWindow" title="Another window of the app (Ctrl+Shift+N)" hidden>New window</button>
       <button role="menuitem" id="btnBackup" title="Save every project and calc to one file">Back up…</button>
       <button role="menuitem" id="btnRestore" title="Load projects and calcs from a backup file">Restore…</button>
       <button role="menuitem" id="btnBin" title="Calcs and projects you have deleted, which can be restored" hidden>Recently deleted</button>
@@ -14814,7 +14815,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 69;
+const APP_VERSION = 70;
 // The Linux app holds more than calcs (documents, pictures), and is called Canvas
 const APP_NAME = window.calcpadNative ? 'Canvas' : 'Calc pad';
 $('#appVersion').textContent = 'v' + APP_VERSION;
@@ -17748,6 +17749,10 @@ const MdGuest = (() => {
     focus() {
       if (shown) start().then(fr => (fr.focus(), fr.contentWindow.postMessage({ type: 'canvas-md-focus' }, '*')), () => {});
     },
+    // Another window is editing the document (or no longer is): the frame's editor follows
+    readOnly(on) {
+      if (frame || on) start().then(fr => fr.contentWindow.postMessage({ type: 'canvas-md-readonly', on: !!on }, '*'), () => {});
+    },
     shownId: () => shown,
     text: () => text
   };
@@ -18253,6 +18258,7 @@ else FHSidebar.init({
     CanvasView.show();
   },
   onReadOnly(on, msg) {
+    MdGuest.readOnly(on && FHSidebar.getActiveDoc()?.kind === 'md');
     readOnlyCopy = on;
     ta.readOnly = noDoc || on;
     document.body.classList.toggle('ro', ta.readOnly);
@@ -18312,6 +18318,17 @@ $('#btnTakeOver').addEventListener('click', () => FHSidebar.takeOver());
 main.addEventListener('pointerdown', () => {
   if (narrow() && !$('#shell').classList.contains('collapsed')) $('#btnSide').click();
 });
+// The native app: another window, from Settings or with Ctrl+Shift+N
+if (window.calcpadNative && window.calcpadNative.newWindow) {
+  $('#btnNewWindow').hidden = false;
+  $('#btnNewWindow').addEventListener('click', () => window.calcpadNative.newWindow());
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'n') {
+      e.preventDefault();
+      window.calcpadNative.newWindow();
+    }
+  });
+}
 $('#btnBackup').addEventListener('click', async () => {
   saveNow();
   // Every stored picture goes in the backup with the calcs.

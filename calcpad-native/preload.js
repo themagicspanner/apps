@@ -13,6 +13,7 @@ const callSync = (op, ...args) => unwrap(ipcRenderer.sendSync('folders-sync', op
 contextBridge.exposeInMainWorld('calcpadNative', {
   platform: process.platform,
   home: process.env.HOME || '',
+  newWindow: () => ipcRenderer.invoke('new-window'),
   folders: {
     pick: () => call('pick'),
     load: dir => call('load', dir),

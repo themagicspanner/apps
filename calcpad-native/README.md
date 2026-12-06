@@ -57,3 +57,10 @@ an unpacked build's `calcpad` binary to test the packaged app instead of the sou
 - Calcs that are not in a folder are kept in the app's own storage (`~/.config/Canvas` (moved there from `~/.config/Calc pad` the first time Canvas starts)),
   separate from any browser's.
 - F12 opens the developer tools when running from source, or with `--devtools` on the packaged app.
+
+## Several windows
+
+Starting the app again, **New window** in Settings, or Ctrl+Shift+N opens another window of the
+one running app. The windows share everything the app keeps. A calc or document being edited in
+one window opens as a read-only copy in another, which follows the typing; **Edit here instead**
+takes it over. A window is told when another one writes, renames or deletes a file.

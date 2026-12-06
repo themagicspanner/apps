@@ -1547,6 +1547,7 @@
   /* Guest of the Canvas app: the sidebar, the canvas, the document menu and the status bar are the app's */
   html.guest #fh-toggle-btn, html.guest .titlebar .brand, html.guest #cv-back, html.guest #qs-btn,
   html.guest .titlebar .settings, html.guest .titlebar > .tb-sep, html.guest #dm-root,
+  html.guest-ro .pane-editor .pane-toolbar { pointer-events: none; opacity: 0.45; }
   html.guest .fh-sidebar, html.guest .fh-resizer, html.guest footer.status, html.guest #cv-pane { display: none !important; }
 
   .tb-btn {
@@ -4306,7 +4307,7 @@ const toast = document.getElementById('toast');
 // APP VERSION - plain integer, shown in the title bar.
 // Bump by one each time a new build is published.
 // ════════════════════════════════════════════════════════════════════════════
-const APP_VERSION = 17;
+const APP_VERSION = 18;
 
 (function showAppVersion() {
   const el = document.getElementById('app-ver');
@@ -7206,6 +7207,7 @@ var FHSidebar = (function() {
     }
   }
   function isLockedElsewhere(docId) {
+    if (GUEST) return false; // each window of the app has its own guest: the app does the locking
     var lock = _readLock(docId);
     return !!(lock && lock.win !== WIN_ID && !_isStale(lock));
   }
@@ -8472,6 +8474,10 @@ var FHSidebar = (function() {
         function (err) { guestPost({ type: 'canvas-md-rendered', id: m.id, error: String((err && err.message) || err) }); });
     } else if (m.type === 'canvas-md-open') {
       MdImages.importFrom(m.images || {}).catch(function () {}).then(function () { load(m); });
+    } else if (m.type === 'canvas-md-readonly') {
+      // another window of the app is editing this document: this one only shows it
+      editor.readOnly = !!m.on;
+      document.documentElement.classList.toggle('guest-ro', !!m.on);
     } else if (m.type === 'canvas-md-focus') {
       editor.focus();
     }
