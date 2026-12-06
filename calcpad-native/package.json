@@ -1,14 +1,14 @@
 {
   "name": "calcpad-native",
   "productName": "Calc pad",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Calc pad as a native Linux app",
   "private": true,
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --linux AppImage",
-    "test": "node test/folders.js && node test/trees.js && node test/watch.js && node test/canvas.js && node test/docs.js"
+    "test": "node test/folders.js && node test/trees.js && node test/watch.js && node test/canvas.js && node test/docs.js && node test/pictures.js"
   },
   "build": {
     "appId": "io.github.themagicspanner.calcpad",

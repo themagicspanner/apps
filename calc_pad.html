@@ -4478,6 +4478,18 @@ body.canvas-mode .cv-pane {
     display: none !important;
   }
 }
+.cv-pic-body {
+  background: #fff;
+  line-height: 0;
+}
+.cv-pic-body img {
+  display: block;
+  max-width: 560px;
+  max-height: 560px;
+  min-width: 120px;
+  object-fit: contain;
+  pointer-events: none;
+}
 .cv-mdcard {
   width: 54rem;
   background: #fff;
@@ -12509,6 +12521,33 @@ const FHSidebar = (() => {
     lastMeta = new Map(), // folder -> the layout file as last read or written
     otherFiles = new Map(), // folder -> names of .calc.html files there that aren't Calc pad's
     missing = new Set(); // folders that couldn't be read
+  // The pictures in each folder (png, jpg …): cards on its canvas, shown as they are. They are
+  // not calcs: the app only looks at them. folder -> [{ id, name, mtime, canvas }]
+  const pics = new Map();
+  function setPics(p, f) {
+    const had = pics.get(p.folder) || [],
+      places = f.meta && f.meta.images && typeof f.meta.images === 'object' ? f.meta.images : {};
+    const now = (Array.isArray(f.pics) ? f.pics : []).map(x => {
+      const old = had.find(h => h.name === x.name),
+        c = old ? old.canvas : Object.prototype.hasOwnProperty.call(places, x.name) && places[x.name] && places[x.name].canvas;
+      return {
+        id: 'i' + fileId(p.folder, x.name).slice(1),
+        name: x.name,
+        mtime: x.mtime,
+        ...(c && Number.isFinite(c.x) && Number.isFinite(c.y) ? { canvas: { x: Math.round(c.x), y: Math.round(c.y), ...(Number.isFinite(c.z) ? { z: c.z } : {}) } } : {})
+      };
+    });
+    const same = JSON.stringify(had.map(x => [x.name, x.mtime])) === JSON.stringify(now.map(x => [x.name, x.mtime]));
+    pics.set(p.folder, now);
+    return !same;
+  }
+  const picOf = id => {
+    for (const [folder, list] of pics) {
+      const x = list.find(y => y.id === id);
+      if (x) return { folder, pic: x, p: projects.find(q => q.folder === folder) };
+    }
+    return null;
+  };
   const conflicts = new Map(); // calc id -> { text, mtime }: its file, changed outside while the calc has changes here
   let foldersRead = false,
     warnedFolder = false,
@@ -12601,6 +12640,7 @@ const FHSidebar = (() => {
       }
       read.set(p.folder, f);
       ps.push(p);
+      setPics(p, f);
       const ds = readFolder(p, f);
       docs.push(...ds);
       found.push(...ds);
@@ -12618,7 +12658,8 @@ const FHSidebar = (() => {
   // The folder's layout file: where each card sits and each calc's summary
   // (and where the cards of the folders inside it sit on its canvas)
   const metaOf = p => {
-    const inside = projects.filter(x => x.parentId === p.id && x.canvas).sort(byName);
+    const inside = projects.filter(x => x.parentId === p.id && x.canvas).sort(byName),
+      placed = (pics.get(p.folder) || []).filter(x => x.canvas);
     return {
       app: 'calcpad',
       version: 1,
@@ -12628,7 +12669,8 @@ const FHSidebar = (() => {
           .sort(byName)
           .map(d => [d.file, { ...(d.canvas ? { canvas: d.canvas } : {}), info: d.info || {} }])
       ),
-      ...(inside.length ? { folders: Object.fromEntries(inside.map(x => [x.name, { canvas: x.canvas }])) } : {})
+      ...(inside.length ? { folders: Object.fromEntries(inside.map(x => [x.name, { canvas: x.canvas }])) } : {}),
+      ...(placed.length ? { images: Object.fromEntries(placed.map(x => [x.name, { canvas: x.canvas }])) } : {})
     };
   };
   // Where a folder's card sits, from its parent folder's layout file as read
@@ -12883,6 +12925,7 @@ const FHSidebar = (() => {
     const syncOne = (p, f, started) => {
       const calcs = metaCalcs(f),
         seen = new Set();
+      if (setPics(p, f)) changed = true;
       otherFiles.set(p.folder, new Set(f.files.filter(x => typeof x.text !== 'string').map(x => x.name.toLowerCase())));
       for (const x of f.files) {
         if (typeof x.text !== 'string') continue;
@@ -14591,6 +14634,38 @@ const FHSidebar = (() => {
       );
     },
     fileSave,
+    // The pictures in a folder project's folder, for their cards on the canvas
+    pictures(pid) {
+      const p = proj(pid);
+      return p && p.folder
+        ? (pics.get(p.folder) || []).map(x => ({
+            ...x,
+            src: 'file://' + p.folder.split('/').map(encodeURIComponent).join('/') + '/' + encodeURIComponent(x.name) + '?' + Math.round(x.mtime)
+          }))
+        : [];
+    },
+    placePicture(id, xy) {
+      const f = picOf(id);
+      if (!f || !f.p) return;
+      f.pic.canvas = { x: Math.round(xy.x), y: Math.round(xy.y), ...(Number.isFinite(xy.z) ? { z: xy.z } : {}) };
+      queueMeta(f.p);
+    },
+    // what: 'open' (in its usual app), 'reveal' (in the file manager) or 'trash'
+    async pictureAct(id, what) {
+      const f = picOf(id);
+      if (!f || !NF) return;
+      try {
+        if (what === 'trash') {
+          if (!(await confirmDialog(`Move ${f.pic.name} to the wastebasket?`, 'Delete'))) return;
+          await NF.picTrash(f.folder, f.pic.name);
+          pics.set(f.folder, pics.get(f.folder).filter(x => x !== f.pic));
+          if (f.p) queueMeta(f.p);
+          render();
+        } else await (what === 'reveal' ? NF.picReveal : NF.picOpen)(f.folder, f.pic.name);
+      } catch (e) {
+        toast(`Couldn\u2019t ${what === 'trash' ? 'delete' : 'open'} ${f.pic.name}: ${e.message}`);
+      }
+    },
     // A folder calc's or document's file as it is on disk (a promise; null when it has none)
     fileRaw(id) {
       const d = docOf(id),
@@ -14739,7 +14814,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 67;
+const APP_VERSION = 68;
 $('#appVersion').textContent = 'v' + APP_VERSION;
 $('#appVersion').title = 'Calc pad version ' + APP_VERSION;
 
@@ -16068,6 +16143,7 @@ const REF_SECTIONS = [
       H('Folders (the Linux app)'),
       P('In the Linux app, **Open folder** makes a folder on the computer a project. Every ~.calc.html~ file in the folder is a calc, and a new calc is a new file there. The folders inside it are cards on its canvas: a folder\u2019s card opens to show that folder\u2019s own canvas, and the toolbar then shows the folders above as a way back. **New folder** on the canvas makes one, and a folder\u2019s card menu renames it, or deletes it to the wastebasket with everything in it. The list at the side shows only the folder that was opened. **Move to** on a calc moves its file to another folder. Changes are written to the file as you type, and Ctrl+S writes it at once. A calc is called what its file is called: **Rename** renames the file and **Delete** moves it to the wastebasket. Files and folders added, changed or removed outside Calc pad are picked up as it happens. If a calc\u2019s file is changed outside while the calc has changes here that are not saved yet, Calc pad asks which to keep, or keeps both. Where the cards sit is kept in ~.calcpad.json~ in the folder. Removing the project from the list leaves the folder and its files alone. Folder projects are not in a backup, since their calcs are files already.'),
       P('A folder can hold documents as well as calcs. **New document** on a folder\u2019s canvas makes a ~.md.html~ file: a note written in Markdown, edited by the Markdown editor inside the app. Its card sits beside the calcs, and the file opens as a formatted page in any browser, with its pictures inside it.'),
+      P('Pictures in the folder (~png~, ~jpg~, ~gif~, ~webp~, ~svg~) show on its canvas as cards. They can be moved about, opened in their usual app, or deleted; Calc pad never changes them.'),
       H('Known gaps'),
       UL([
         'Units are metric and limited to those listed under Units. There are no imperial units and no user-defined units.',
@@ -17707,24 +17783,42 @@ const CanvasView = (() => {
   /* ---- Folders: in a folder project, the folders inside the one showing are cards too.
      A folder's card lists what is in it, and opening it shows that folder's canvas. ---- */
   const foldersById = new Map();
+  // Pictures in the folder are cards too, shown as they are
+  const picsById = new Map();
+  function drawPic(id, body) {
+    const x = picsById.get(id);
+    body.innerHTML = '<div class="cv-pic-body"><img alt="" draggable="false"></div>';
+    const im = body.querySelector('img');
+    im.alt = x.name;
+    im.addEventListener('load', () => CanvasView.cardResized());
+    im.addEventListener('error', () => (body.innerHTML = '<p class="cv-broken">This picture couldn\u2019t be shown.</p>'));
+    im.src = x.src;
+  }
+  const picMenu = id => [
+    ['Open', () => FHSidebar.pictureAct(id, 'open')],
+    ['Show in folder', () => FHSidebar.pictureAct(id, 'reveal')],
+    null,
+    ['Delete…', () => FHSidebar.pictureAct(id, 'trash')]
+  ];
   const FOLDER_SVG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.8 4v8.2h12.4V5.6H8L6.6 4z"/></svg>';
   const byNameOf = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
   function folderContents(id) {
     const { projects, docs } = FHSidebar.list();
     return {
       folders: projects.filter(p => p.parentId === id).sort(byNameOf),
-      calcs: docs.filter(d => d.projectId === id).sort(byNameOf)
+      calcs: docs.filter(d => d.projectId === id).sort(byNameOf),
+      pics: FHSidebar.pictures(id)
     };
   }
   function folderSub(c) {
     const n = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`,
       mds = c.calcs.filter(d => d.kind === 'md').length,
       calcs = c.calcs.length - mds;
-    return [calcs || (!c.folders.length && !mds) ? n(calcs, 'calc') : '', mds ? n(mds, 'document') : '', c.folders.length ? n(c.folders.length, 'folder') : ''].filter(Boolean).join(', ');
+    return [calcs || (!c.folders.length && !mds && !c.pics.length) ? n(calcs, 'calc') : '', mds ? n(mds, 'document') : '', c.folders.length ? n(c.folders.length, 'folder') : '', c.pics.length ? n(c.pics.length, 'picture') : ''].filter(Boolean).join(', ');
   }
   function drawFolder(id, body) {
     const c = folderContents(id),
-      rows = [...c.folders.map(p => `<li class="cv-fd">${esc(p.name)}</li>`), ...c.calcs.map(d => `<li>${esc(d.name)}</li>`)],
+      rows = [...c.folders.map(p => `<li class="cv-fd">${esc(p.name)}</li>`), ...[...c.calcs, ...c.pics].map(d => `<li>${esc(d.name)}</li>`)],
       MAX = 8;
     body.innerHTML =
       `<div class="cv-folder-body">${FOLDER_SVG}<ul>` +
@@ -17737,6 +17831,7 @@ const CanvasView = (() => {
   }
   function draw(id, body) {
     if (foldersById.has(id)) return drawFolder(id, body);
+    if (picsById.has(id)) return drawPic(id, body);
     const d = docsById.get(id);
     if (!d) return;
     if (d.kind === 'md') return MdGuest.drawCard(d, body);
@@ -17780,10 +17875,10 @@ const CanvasView = (() => {
     row: true, // sheets are long: Tidy puts them in one row
     placeholder: { w: 864, h: 600 },
     draw,
-    place: (id, pos) => column() || (foldersById.has(id) ? FHSidebar.placeFolder(id, pos) : FHSidebar.placeDoc(id, pos)),
-    open: id => (foldersById.has(id) ? openFolderCard(id) : edit(id)),
+    place: (id, pos) => column() || (foldersById.has(id) ? FHSidebar.placeFolder(id, pos) : picsById.has(id) ? FHSidebar.placePicture(id, pos) : FHSidebar.placeDoc(id, pos)),
+    open: id => (foldersById.has(id) ? openFolderCard(id) : picsById.has(id) ? FHSidebar.pictureAct(id, 'open') : edit(id)),
     openLabel: 'Edit',
-    menu: id => foldersById.has(id) ? [
+    menu: id => picsById.has(id) ? picMenu(id) : foldersById.has(id) ? [
       ['Open', () => openFolderCard(id)],
       ['New folder inside…', () => FHSidebar.newFolder(id)],
       ['Rename…', () => FHSidebar.renameItem('project', id)],
@@ -17802,7 +17897,7 @@ const CanvasView = (() => {
     // saved views and Whole / First page choices of projects and calcs that are gone are dropped
     exists: {
       project: id => FHSidebar.list().projects.some(p => p.id === id),
-      item: id => FHSidebar.list().docs.some(d => d.id === id) || FHSidebar.list().projects.some(p => p.id === id && p.root)
+      item: id => picsById.has(id) || FHSidebar.list().docs.some(d => d.id === id) || FHSidebar.list().projects.some(p => p.id === id && p.root)
     },
     confirm(msg, ok) {
       if (!column()) return FHSidebar.confirm(msg, ok);
@@ -17900,7 +17995,10 @@ const CanvasView = (() => {
     foldersById.clear();
     const inside = proj && proj.folder ? projects.filter(p => p.parentId === proj.id).sort(byNameOf) : [];
     inside.forEach(p => foldersById.set(p.id, p));
-    const col = column() ? columnPlaces([...inside, ...list]) : null;
+    picsById.clear();
+    const pictures = proj && proj.folder ? FHSidebar.pictures(proj.id) : [];
+    pictures.forEach(x => picsById.set(x.id, x));
+    const col = column() ? columnPlaces([...inside, ...list, ...pictures]) : null;
     // A folder card that has not been put anywhere yet stands in a column to the left of the
     // calcs (the canvas would otherwise give each the room of a whole sheet)
     const placed = list.filter(d => d.canvas);
@@ -17908,7 +18006,7 @@ const CanvasView = (() => {
     let top = placed.length ? Math.min(...placed.map(d => d.canvas.y)) : 0;
     const folderItems = inside.map(p => {
       const c = folderContents(p.id),
-        lines = Math.min(c.folders.length + c.calcs.length, 9) || 1,
+        lines = Math.min(c.folders.length + c.calcs.length + c.pics.length, 9) || 1,
         at = { x: left, y: top };
       if (!p.canvas) top += 36 + 28 + Math.max(34, lines * 19.5) + 20;
       return {
@@ -17916,7 +18014,7 @@ const CanvasView = (() => {
         name: p.name,
         sub: folderSub(c),
         pos: col ? col.get(p.id) : p.canvas || at,
-        rev: 'folder\u0000' + [...c.folders, ...c.calcs].map(x => x.name).join('\u0000'),
+        rev: 'folder\u0000' + [...c.folders, ...c.calcs, ...c.pics].map(x => x.name).join('\u0000'),
         text: p.name,
         cls: 'cv-folder',
         tip: 'Drag to move · double-click to open'
@@ -17933,7 +18031,24 @@ const CanvasView = (() => {
             active: !!active && active.id === d.id
           }))
       : [];
-    cv.show(proj ? { id: proj.id, name: proj.name } : null, [...folderItems, ...items]);
+    // A picture that has not been put anywhere yet joins a block, three across, to the left of
+    // the folders (the canvas would otherwise give each the room of a whole sheet)
+    let free = 0;
+    const picItems = pictures.map(x => ({
+      id: x.id,
+      name: x.name,
+      sub: 'Picture',
+      pos: col ? col.get(x.id) : x.canvas || { x: left - 610 * (1 + (free % 3)) - (inside.length ? 40 : -280), y: (placed.length ? Math.min(...placed.map(d => d.canvas.y)) : 0) + 620 * Math.floor(free++ / 3) },
+      rev: 'pic\u0000' + x.src,
+      text: x.name,
+      cls: 'cv-pic',
+      tip: 'Drag to move · double-click to open in its usual app'
+    }));
+    cv.show(proj ? { id: proj.id, name: proj.name } : null, [...folderItems, ...items, ...picItems]);
+    pane.querySelectorAll('.wtc-card.cv-pic .wtc-open').forEach(b => {
+      b.textContent = 'Open';
+      b.title = 'Open the picture in its usual app (double-click, or Enter)';
+    });
     // a folder's card opens, where a calc's is edited
     pane.querySelectorAll('.wtc-card.cv-folder .wtc-open').forEach(b => {
       b.textContent = 'Open';

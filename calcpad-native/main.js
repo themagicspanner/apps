@@ -37,6 +37,8 @@ const KINDS = [
   { ext: '.calc.html', re: /<script type="application\/json" id="calcpad-source">([^]*?)<\/script>/ },
   { ext: '.md.html', re: /<script type="application\/json" id="canvas-md-source">([^]*?)<\/script>/ }
 ];
+// Pictures in a folder are shown on its canvas as they are; the app never writes them
+const PIC_RE = /\.(png|jpe?g|gif|webp|bmp|avif|svg)$/i;
 const kindOf = name => KINDS.find(k => String(name).toLowerCase().endsWith(k.ext)) || null;
 const LIBS = [
   { end: '/marked.min.js', file: 'marked.min.js', type: 'text/javascript' },
@@ -70,6 +72,12 @@ function dirName(name) {
   if (typeof name !== 'string' || !name.trim() || name !== path.basename(name) || name.startsWith('.') || /[\\/\u0000-\u001f]/.test(name))
     throw new Error('Not a folder name');
   return name;
+}
+function picIn(dir, name) {
+  dirOf(dir);
+  if (typeof name !== 'string' || !name || name !== path.basename(name) || name.startsWith('.') || !PIC_RE.test(name))
+    throw new Error('Not a picture file name');
+  return path.join(dir, name);
 }
 function fileIn(dir, name) {
   dirOf(dir);
@@ -128,7 +136,7 @@ function watchDirs(root, dirs) {
         ours.delete(full);
         let isDir = watchers.has(full);
         if (!isDir) try { isDir = fs.statSync(full).isDirectory(); } catch {}
-        if (isDir || kindOf(n)) tellPage();
+        if (isDir || kindOf(n) || PIC_RE.test(n)) tellPage();
       });
       w.on('error', () => {
         w.close();
@@ -150,8 +158,13 @@ const sourceOf = (raw, name) => {
 };
 // One folder's calcs with their source, and its layout file
 function readCalcs(dir, names) {
-  const files = [];
+  const files = [], pics = [];
   for (const name of names) {
+    if (!name.startsWith('.') && PIC_RE.test(name) && pics.length < 500)
+      try {
+        const st = fs.statSync(path.join(dir, name));
+        if (st.isFile()) pics.push({ name, mtime: st.mtimeMs });
+      } catch {}
     if (name.startsWith('.') || !kindOf(name)) continue;
     try {
       const file = path.join(dir, name), st = fs.statSync(file);
@@ -175,7 +188,7 @@ function readCalcs(dir, names) {
   }
   let meta = null;
   if (names.includes(META)) try { meta = JSON.parse(fs.readFileSync(path.join(dir, META), 'utf8')); } catch {}
-  return { files, meta };
+  return { files, pics, meta };
 }
 // How many files a folder holds, all the way down (for the question before it is deleted)
 function countFiles(dir) {
@@ -290,6 +303,20 @@ const folderOps = {
     const file = fileIn(dir, name);
     ours.set(file, null);
     await shell.trashItem(file);
+    return true;
+  },
+  // A picture in a folder: opened in its usual app, shown in the file manager, or binned
+  async picOpen(dir, name) {
+    const err = await shell.openPath(picIn(dir, name));
+    if (err) throw new Error(err);
+    return true;
+  },
+  picReveal(dir, name) {
+    shell.showItemInFolder(picIn(dir, name));
+    return true;
+  },
+  async picTrash(dir, name) {
+    await shell.trashItem(picIn(dir, name));
     return true;
   },
   reveal(dir, name) {
