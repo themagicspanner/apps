@@ -12,7 +12,7 @@ const callSync = (op, ...args) => unwrap(ipcRenderer.sendSync('folders-sync', op
 
 contextBridge.exposeInMainWorld('calcpadNative', {
   platform: process.platform,
-  home: process.env.HOME || '',
+  home: process.platform === 'win32' ? '' : process.env.HOME || '', // Windows paths are shown whole
   newWindow: () => ipcRenderer.invoke('new-window'),
   folders: {
     pick: () => call('pick'),

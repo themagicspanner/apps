@@ -1,4 +1,4 @@
-# Canvas, the native Linux app (was Calc pad)
+# Canvas, the desktop app for Linux and Windows (was Calc pad)
 
 An Electron shell around `../calc_pad.html`. The page is the same file as the web version and is
 the same in a browser; inside the app it can see `window.calcpadNative`.
@@ -18,6 +18,22 @@ npm run dist
 
 This writes `dist/Canvas-<version>-x86_64.AppImage`, with `calc_pad.html` and `projects.html`
 copied in from the folder above. Make it executable and run it.
+
+## Build the Windows exe
+
+```bash
+npm run dist:win
+```
+
+This writes `dist/Canvas-<version>-portable.exe`: one file that runs without installing, built
+on Linux or Windows. It is not signed, so Windows asks before running it the first time.
+`npm run dist:win-setup` builds an installer (`Canvas-Setup-<version>.exe`) instead; on Linux
+that step needs a working Wine, on Windows it needs nothing more.
+
+The page writes every folder path with `/`. On Windows `main.js` turns the paths it is sent into
+Windows paths and sends a picked folder's path out written with `/` (the block marked
+`<winpaths>`), so the page is the same on both. Names Windows will not have are refused, and a
+folder stops being watched before it is renamed or binned.
 
 ## Folder projects
 

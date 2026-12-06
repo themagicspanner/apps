@@ -12540,6 +12540,10 @@ const FHSidebar = (() => {
      check summaries go in the folder's .calcpad.json. window.calcpadNative.folders does the
      file work and is only there in the native app, so none of this runs in a browser. */
   const NF = (!LIVE && window.calcpadNative && window.calcpadNative.folders) || null;
+  // On Windows: the app keeps every folder path written with '/', and shows it the Windows way
+  const ON_WIN = !!window.calcpadNative && window.calcpadNative.platform === 'win32';
+  const showPath = f => (ON_WIN ? String(f).replace(/\//g, '\\') : f);
+  const BIN = ON_WIN ? 'Recycle Bin' : 'wastebasket';
   // A folder holds two kinds of file: calcs, and documents (Markdown, d.kind 'md'), which the
   // Markdown editor edits in a frame. Each is a finished page with its source inside.
   const EXT = '.calc.html',
@@ -12750,7 +12754,7 @@ const FHSidebar = (() => {
     const home = (window.calcpadNative.home || '').replace(/\/+$/, '');
     let dir = folder.replace(/[\\/][^\\/]*$/, '') || '/';
     if (home && (dir === home || dir.startsWith(home + '/'))) dir = '~' + dir.slice(home.length);
-    return dir;
+    return showPath(dir);
   }
   const safeName = (s, kind) =>
     String(s || '')
@@ -12811,7 +12815,7 @@ const FHSidebar = (() => {
     disk.delete(id);
     stubbed.delete(id);
     if (!p || !p.folder) return;
-    if (onDisk) NF.trash(p.folder, m.file).catch(e => toast(`Couldn\u2019t move ${m.file} to the wastebasket: ${e.message}`));
+    if (onDisk) NF.trash(p.folder, m.file).catch(e => toast(`Couldn\u2019t move ${m.file} to the ${BIN}: ${e.message}`));
     queueMeta(p);
   }
   const saved = d => {
@@ -13343,7 +13347,7 @@ const FHSidebar = (() => {
       plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
     const holds = [ps.length > 1 && plural(ps.length - 1, 'folder'), ds.some(d => d.kind !== 'md') && plural(ds.filter(d => d.kind !== 'md').length, 'calc'), ds.some(d => d.kind === 'md') && plural(ds.filter(d => d.kind === 'md').length, 'document'), other && plural(other, 'other file')].filter(Boolean);
     const what = holds.length ? ` It holds ${holds.join(', ').replace(/, ([^,]*)$/, ' and $1')}, which go with it.` : ' It is empty.';
-    if (!(await confirmDialog(`Delete the folder ${p.name}? It moves to the wastebasket.${what}`, 'Delete'))) return;
+    if (!(await confirmDialog(`Delete the folder ${p.name}? It moves to the ${BIN}.${what}`, 'Delete'))) return;
     if (!proj(p.id)) return;
     ds.forEach(d => {
       clearTimeout(writeTimers.get(d.id));
@@ -13356,7 +13360,7 @@ const FHSidebar = (() => {
     try {
       await NF.trashDir(p.folder);
     } catch (e) {
-      return toast(`Couldn\u2019t move ${p.name} to the wastebasket: ${e.message}`);
+      return toast(`Couldn\u2019t move ${p.name} to the ${BIN}: ${e.message}`);
     }
     if (ds.some(d => d.id === held)) release();
     const activeGone = ds.some(d => d.id === state.doc);
@@ -13369,7 +13373,7 @@ const FHSidebar = (() => {
     if (ids.has(state.proj)) state.proj = p.parentId;
     persistState();
     if (proj(p.parentId)) queueMeta(proj(p.parentId));
-    toast(`Moved the folder ${p.name} to the wastebasket`);
+    toast(`Moved the folder ${p.name} to the ${BIN}`);
     if (activeGone) closeDoc();
     render();
     if (!activeGone) cfg.onProjectPick && cfg.onProjectPick(state.proj);
@@ -13721,7 +13725,7 @@ const FHSidebar = (() => {
     $('#statusLeft').textContent = cfg.statusText ? cfg.statusText(shown, label, n) : label;
     if (NF) {
       const at = p?.folder;
-      $('#statusRight').textContent = at ? 'Saved in ' + at : 'Saved in this app';
+      $('#statusRight').textContent = at ? 'Saved in ' + showPath(at) : 'Saved in this app';
     }
   }
     /* ---- open calcs: the calcs opened in this window, in a menu at the right of the toolbar ---- */
@@ -14264,7 +14268,7 @@ const FHSidebar = (() => {
         busy = ds.filter(d => lockedElsewhere(d.id)).length;
       if (p.folder) {
         // A folder is only taken off the list: it and its files stay where they are
-        if (!(await confirmDialog(`Remove the folder ${p.name} from ${cfg.toolName}? The folder and its files stay where they are, in ${p.folder}.`, 'Remove')))
+        if (!(await confirmDialog(`Remove the folder ${p.name} from ${cfg.toolName}? The folder and its files stay where they are, in ${showPath(p.folder)}.`, 'Remove')))
           return;
         saveNow();
         projects
@@ -14324,12 +14328,12 @@ const FHSidebar = (() => {
       const d = docOf(id),
         busy = lockedElsewhere(id);
       if (d.file) {
-        if (!(await confirmDialog(`Delete ${d.name}? Its file, ${d.file}, moves to the wastebasket.`, 'Delete'))) return;
+        if (!(await confirmDialog(`Delete ${d.name}? Its file, ${d.file}, moves to the ${BIN}.`, 'Delete'))) return;
         if (held === id) release();
         const activeGone = id === state.doc;
         dDel(id);
         docs = docs.filter(x => x.id !== id);
-        toast(`Moved ${d.file} to the wastebasket`);
+        toast(`Moved ${d.file} to the ${BIN}`);
         if (activeGone) closeDoc(); // the canvas shows
         render();
         return;
@@ -14728,7 +14732,7 @@ const FHSidebar = (() => {
       return p && p.folder
         ? (pics.get(p.folder) || []).map(x => ({
             ...x,
-            src: 'file://' + p.folder.split('/').map(encodeURIComponent).join('/') + '/' + encodeURIComponent(x.name) + '?' + Math.round(x.mtime)
+            src: 'file://' + (p.folder.startsWith('/') ? '' : '/') + p.folder.split('/').map((x, i) => (i === 0 && /^[A-Za-z]:$/.test(x) ? x : encodeURIComponent(x))).join('/') + '/' + encodeURIComponent(x.name) + '?' + Math.round(x.mtime)
           }))
         : [];
     },
@@ -14744,7 +14748,7 @@ const FHSidebar = (() => {
       if (!f || !NF) return;
       try {
         if (what === 'trash') {
-          if (!(await confirmDialog(`Move ${f.pic.name} to the wastebasket?`, 'Delete'))) return;
+          if (!(await confirmDialog(`Move ${f.pic.name} to the ${BIN}?`, 'Delete'))) return;
           await NF.picTrash(f.folder, f.pic.name);
           pics.set(f.folder, pics.get(f.folder).filter(x => x !== f.pic));
           if (f.p) queueMeta(f.p);
@@ -14902,8 +14906,8 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 72;
-// The Linux app holds more than calcs (documents, pictures), and is called Canvas
+const APP_VERSION = 73;
+// The desktop app (Linux, Windows) holds more than calcs (documents, pictures), and is called Canvas
 const APP_NAME = window.calcpadNative ? 'Canvas' : 'Calc pad';
 $('#appVersion').textContent = 'v' + APP_VERSION;
 $('#appVersion').title = APP_NAME + ' version ' + APP_VERSION;
@@ -16236,8 +16240,8 @@ const REF_SECTIONS = [
       ),
       P('Calcs from the older single-calc version, and from the earlier single-list storage format, are brought across the first time the app opens.'),
       P('Storage belongs to one browser profile and one web address. Clearing site data, using a private window or opening the file from a different address means the calcs are not there. **Back up regularly** and keep the downloaded ~.calc.html~ sheets of finished work: they hold the source too.'),
-      H('Folders (Canvas, the Linux app)'),
-      P('In the Linux app, which is called Canvas, **Open folder** makes a folder on the computer a project. Every ~.calc.html~ file in the folder is a calc, and a new calc is a new file there. The folders inside it are cards on its canvas: a folder\u2019s card opens to show that folder\u2019s own canvas, and the toolbar then shows the folders above as a way back. **New folder** on the canvas makes one, and a folder\u2019s card menu renames it, or deletes it to the wastebasket with everything in it. The list at the side shows only the folder that was opened. **Move to** on a calc moves its file to another folder. Changes are written to the file as you type, and Ctrl+S writes it at once. A calc is called what its file is called: **Rename** renames the file and **Delete** moves it to the wastebasket. Files and folders added, changed or removed outside Calc pad are picked up as it happens. If a calc\u2019s file is changed outside while the calc has changes here that are not saved yet, Calc pad asks which to keep, or keeps both. Where the cards sit is kept in ~.calcpad.json~ in the folder. Removing the project from the list leaves the folder and its files alone. Folder projects are not in a backup, since their calcs are files already.'),
+      H('Folders (Canvas, the desktop app)'),
+      P('In the desktop app for Linux and Windows, which is called Canvas, **Open folder** makes a folder on the computer a project. Every ~.calc.html~ file in the folder is a calc, and a new calc is a new file there. The folders inside it are cards on its canvas: a folder\u2019s card opens to show that folder\u2019s own canvas, and the toolbar then shows the folders above as a way back. **New folder** on the canvas makes one, and a folder\u2019s card menu renames it, or deletes it to the wastebasket with everything in it. The list at the side shows only the folder that was opened. **Move to** on a calc moves its file to another folder. Changes are written to the file as you type, and Ctrl+S writes it at once. A calc is called what its file is called: **Rename** renames the file and **Delete** moves it to the wastebasket. Files and folders added, changed or removed outside Calc pad are picked up as it happens. If a calc\u2019s file is changed outside while the calc has changes here that are not saved yet, Calc pad asks which to keep, or keeps both. Where the cards sit is kept in ~.calcpad.json~ in the folder. Removing the project from the list leaves the folder and its files alone. Folder projects are not in a backup, since their calcs are files already.'),
       P('A folder can hold documents as well as calcs. **New document** on a folder\u2019s canvas makes a ~.md.html~ file: a note written in Markdown, edited by the Markdown editor inside the app. Its card sits beside the calcs, and the file opens as a formatted page in any browser, with its pictures inside it.'),
       P('Pictures in the folder (~png~, ~jpg~, ~gif~, ~webp~, ~svg~) show on its canvas as cards. They can be moved about, opened in their usual app, or deleted; Calc pad never changes them.'),
       H('Known gaps'),

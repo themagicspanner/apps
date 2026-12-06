@@ -1,5 +1,5 @@
-// Canvas, the native shell (it was called Calc pad). Loads the same calc_pad.html as the web
-// version, unchanged.
+// Canvas, the native shell for Linux and Windows (it was called Calc pad). Loads the same
+// calc_pad.html as the web version, unchanged.
 const { app, BrowserWindow, Menu, dialog, ipcMain, net, protocol, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
@@ -9,6 +9,8 @@ const { pathToFileURL, fileURLToPath } = require('url');
 const TOOLS = app.isPackaged ? path.join(process.resourcesPath, 'tools') : path.join(__dirname, '..');
 const PAGE = path.join(TOOLS, 'calc_pad.html');
 const DEV = !app.isPackaged || process.argv.includes('--devtools');
+
+const WIN = process.platform === 'win32';
 
 const wins = new Set(); // the app's windows: each shows calc_pad.html, and there can be several
 
@@ -68,7 +70,23 @@ function folders() {
 function keepFolders() {
   try { fs.writeFileSync(foldersFile(), JSON.stringify([...folders()])); } catch {}
 }
+// <winpaths>
+/* The page writes every folder path with '/'. On Windows the paths it sends are turned into
+   Windows paths on the way in, and the path of a picked folder goes out written with '/'. */
+const toNative = d => {
+  if (!WIN || typeof d !== 'string') return d;
+  let s = d.replace(/\//g, '\\');
+  if (/^[A-Za-z]:$/.test(s)) s += '\\'; // a whole drive
+  return path.normalize(s);
+};
+const toPage = d => (WIN ? d.replace(/\\/g, '/').replace(/(.)\/+$/, '$1') : d);
+// which arguments of a call are folders
+const dirArgs = (op, args) => (WIN ? args.map((a, i) => (i === 0 || (i === 2 && (op === 'move' || op === 'picMove')) ? toNative(a) : a)) : args);
+// Names Windows will not have: its reserved characters and names, and a dot or space at the end
+const winBad = name => WIN && (/[<>:"|?*]/.test(name) || /[. ]$/.test(name) || /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)/i.test(name));
+const samePath = (a, b) => (WIN ? a.toLowerCase() === b.toLowerCase() : a === b);
 const within = (dir, root) => dir === root || dir.startsWith(root.endsWith(path.sep) ? root : root + path.sep);
+// </winpaths>
 // A picked folder or a folder inside one. A link that leads out of the picked folder doesn't count.
 function dirOf(dir, below) {
   const ok = typeof dir === 'string' && dir === path.resolve(dir) &&
@@ -80,19 +98,19 @@ function dirOf(dir, below) {
   return dir;
 }
 function dirName(name) {
-  if (typeof name !== 'string' || !name.trim() || name !== path.basename(name) || name.startsWith('.') || /[\\/\u0000-\u001f]/.test(name))
+  if (typeof name !== 'string' || !name.trim() || name !== path.basename(name) || name.startsWith('.') || /[\\/\u0000-\u001f]/.test(name) || winBad(name))
     throw new Error('Not a folder name');
   return name;
 }
 function picIn(dir, name) {
   dirOf(dir);
-  if (typeof name !== 'string' || !name || name !== path.basename(name) || name.startsWith('.') || !PIC_RE.test(name))
+  if (typeof name !== 'string' || !name || name !== path.basename(name) || name.startsWith('.') || !PIC_RE.test(name) || winBad(name))
     throw new Error('Not a picture file name');
   return path.join(dir, name);
 }
 function fileIn(dir, name) {
   dirOf(dir);
-  if (typeof name !== 'string' || !name || name !== path.basename(name) || name.startsWith('.') || !kindOf(name))
+  if (typeof name !== 'string' || !name || name !== path.basename(name) || name.startsWith('.') || !kindOf(name) || winBad(name))
     throw new Error('Not a calc or document file name');
   return path.join(dir, name);
 }
@@ -101,7 +119,15 @@ function writeWhole(file, text) {
   const tmp = path.join(path.dirname(file), '.' + path.basename(file) + '.' + process.pid + '.tmp');
   try {
     fs.writeFileSync(tmp, text);
-    fs.renameSync(tmp, file);
+    // On Windows a file that something else has open for a moment (a virus scanner, a sync
+    // tool) can't be replaced just then: try a few times before giving up
+    for (let i = 0; ; i++) {
+      try { fs.renameSync(tmp, file); break; }
+      catch (e) {
+        if (!WIN || i >= 8 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e;
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 40);
+      }
+    }
   } catch (e) {
     try { fs.unlinkSync(tmp); } catch {}
     throw e;
@@ -137,6 +163,16 @@ function tellOthers(sender, op) {
   setTimeout(() => {
     for (const w of wins) if (!w.isDestroyed() && w.webContents !== sender) w.webContents.send('folders-changed');
   }, 150);
+}
+// Windows will not rename or remove a folder while it, or a folder in it, is being watched.
+// The page looks again after either, which starts the watching afresh.
+function unwatch(dir) {
+  if (!WIN) return;
+  for (const [d, w] of watchers) {
+    if (!within(d, dir)) continue;
+    w.close();
+    watchers.delete(d);
+  }
 }
 function watchDirs(root, dirs) {
   const want = new Set(dirs);
@@ -232,7 +268,7 @@ const folderOps = {
     const dir = path.resolve(r.filePaths[0]);
     folders().add(dir);
     keepFolders();
-    return { path: dir, name: path.basename(dir) || dir };
+    return { path: toPage(dir), name: path.basename(dir) || dir };
   },
   // The folder and every folder inside it: each one's calcs with their source, and its layout
   // file. Hidden folders and links to folders are left out.
@@ -244,7 +280,7 @@ const folderOps = {
       let ents;
       try { ents = fs.readdirSync(abs, { withFileTypes: true }); } catch { return; }
       out.push({ rel, ...readCalcs(abs, ents.map(e => e.name)) });
-      const subs = ents.filter(e => e.isDirectory() && !e.name.startsWith('.') && e.name !== 'node_modules')
+      const subs = ents.filter(e => e.isDirectory() && !e.name.startsWith('.') && e.name !== 'node_modules' && !(WIN && (e.name.startsWith('$') || e.name === 'System Volume Information')))
         .map(e => e.name).sort((x, y) => x.localeCompare(y));
       for (const name of subs) {
         if (depth >= MAX_DEPTH || out.length >= MAX_FOLDERS) { more = true; return; }
@@ -281,7 +317,8 @@ const folderOps = {
   },
   rename(dir, from, to) {
     const a = fileIn(dir, from), b = fileIn(dir, to);
-    if (fs.existsSync(b)) throw new Error('There is already a file called ' + to);
+    // on Windows a name that differs only in capitals is the same file, and may be given
+    if (fs.existsSync(b) && !(WIN && a !== b && samePath(a, b))) throw new Error('There is already a file called ' + to);
     fs.renameSync(a, b);
     mine(a, b);
     return { mtime: fs.statSync(b).mtimeMs };
@@ -308,7 +345,8 @@ const folderOps = {
   // Sub folders only: a picked folder itself is never renamed or deleted from here
   renameDir(dir, name) {
     const to = path.join(path.dirname(dirOf(dir, true)), dirName(name));
-    if (fs.existsSync(to)) throw new Error('There is already a folder called ' + name);
+    if (fs.existsSync(to) && !(WIN && dir !== to && samePath(dir, to))) throw new Error('There is already a folder called ' + name);
+    unwatch(dir);
     fs.renameSync(dir, to);
     mine(dir, to);
     return true;
@@ -316,6 +354,7 @@ const folderOps = {
   count: dir => countFiles(dirOf(dir, true)),
   async trashDir(dir) {
     ours.set(dirOf(dir, true), null);
+    unwatch(dir);
     await shell.trashItem(dir);
     return true;
   },
@@ -366,12 +405,12 @@ const folderOps = {
 };
 // Only Calc pad's own page may ask
 const fromPage = e => {
-  try { return fileURLToPath(new URL(e.senderFrame.url)) === PAGE && e.senderFrame === e.sender.mainFrame; } catch { return false; }
+  try { return samePath(fileURLToPath(new URL(e.senderFrame.url)), PAGE) && e.senderFrame === e.sender.mainFrame; } catch { return false; }
 };
 async function folderCall(e, op, args) {
   try {
     if (!fromPage(e) || !Object.prototype.hasOwnProperty.call(folderOps, op)) throw new Error('Not allowed');
-    const value = await folderOps[op](...args);
+    const value = await folderOps[op](...dirArgs(op, args));
     tellOthers(e.sender, op);
     return { value };
   } catch (err) {
@@ -388,7 +427,7 @@ ipcMain.handle('folders', (e, op, ...args) => folderCall(e, op, args));
 ipcMain.on('folders-sync', (e, op, ...args) => {
   try {
     if (!fromPage(e) || !['load', 'write', 'writeMeta'].includes(op)) throw new Error('Not allowed');
-    e.returnValue = { value: folderOps[op](...args) };
+    e.returnValue = { value: folderOps[op](...dirArgs(op, args)) };
     tellOthers(e.sender, op);
   } catch (err) {
     e.returnValue = { error: String((err && err.message) || err) };
@@ -403,7 +442,7 @@ function localTool(url) {
     const u = new URL(url);
     if (u.protocol !== 'file:') return null;
     const p = fileURLToPath(u);
-    return path.dirname(p) === TOOLS && fs.existsSync(p) ? p : null;
+    return samePath(path.dirname(p), TOOLS) && fs.existsSync(p) ? p : null;
   } catch { return null; }
 }
 function guard(contents) {
@@ -472,6 +511,7 @@ function createWindow() {
   win.loadURL(pathToFileURL(PAGE).href);
 }
 
+if (WIN) app.setAppUserModelId('io.github.themagicspanner.canvas'); // one taskbar button, under the app's name
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   // Starting the app again opens another window. Every window belongs to the one running
