@@ -80,7 +80,7 @@ const act = (w, id, a) => w.evaluate(([id, a]) => document.querySelector(`#sideL
   await w.evaluate(() => { const ta = document.querySelector('textarea'); ta.value = '@title Slab\n\ns = 4 m\n'; ta.dispatchEvent(new Event('input', { bubbles: true })); });
   await sleep(2200);
   check('new calc is a file in the sub folder', has('Sub1/Deck slab/Slab.calc.html') && fs.readFileSync(path.join(DIR, 'Sub1/Deck slab/Slab.calc.html'), 'utf8').includes('class="paper printfit"'));
-  check('status bar names the sub folder', (await w.textContent('#statusRight')).endsWith('/Sub1/Deck slab'), await w.textContent('#statusRight'));
+  check('status bar names the sub folder', (await w.textContent('#statusRight')).replace(/\\/g, '/').endsWith('/Sub1/Deck slab'), await w.textContent('#statusRight'));
 
   // move B from Sub1 into Deep: the file itself moves
   const bId = await w.evaluate(() => FHSidebar.list().docs.find(d => d.name === 'B').id);
@@ -148,4 +148,5 @@ const act = (w, id, a) => w.evaluate(([id, a]) => document.querySelector(`#sideL
   check('removing the picked folder leaves everything on disk', has('Calcs/Deck slab/Slab.calc.html') && has('A.calc.html') && await w.evaluate(() => !FHSidebar.list().projects.some(p => p.folder) && !FHSidebar.list().docs.some(d => d.file)));
   await app.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED', ROOT);
+  process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

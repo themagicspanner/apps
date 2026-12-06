@@ -141,4 +141,5 @@ async function launch() {
   check('removing the project leaves the files', JSON.stringify(ls()) === JSON.stringify(before) && await w.evaluate(() => !FHSidebar.list().projects.some(p => p.folder) && !FHSidebar.list().docs.some(d => d.file)), ls());
   await app.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED', ROOT);
+  process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -15,6 +15,7 @@ is(w.toNative('D:'), 'D:\\', 'comes back as the drive');
 is(w.toNative('D:/Jobs'), 'D:\\Jobs', 'and a folder on it');
 is(w.toNative(w.toPage('\\\\server\\share\\Jobs\\A')), path.win32.resolve('\\\\server\\share\\Jobs\\A'), 'a folder on a network share, there and back');
 is(w.toNative(w.toPage('\\\\server\\share\\')), path.win32.resolve('\\\\server\\share\\'), 'a whole network share, there and back');
+is(w.toNative('C:/Jobs/A/Sub/..') !== path.win32.resolve('C:/Jobs/A/Sub/..'), true, 'a path by way of .. is not tidied into one that would pass');
 is(w.dirArgs('move', ['C:/a', 'x.calc.html', 'C:/a/b', 'x.calc.html']), ['C:\\a', 'x.calc.html', 'C:\\a\\b', 'x.calc.html'], 'a move: both folders are turned, the names are not');
 is(w.dirArgs('write', ['C:/a', 'x.calc.html', '<p>a/b</p>']), ['C:\\a', 'x.calc.html', '<p>a/b</p>'], 'a write: the file\'s text is left alone');
 is(w.within('C:\\a\\b', 'C:\\a') && !w.within('C:\\ab', 'C:\\a') && w.within('D:\\x', 'D:\\'), true, 'a folder inside a picked folder is told from one beside it');

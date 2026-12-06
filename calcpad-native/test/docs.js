@@ -1,7 +1,7 @@
 // Documents (Markdown) beside calcs in a folder project
 const { _electron: electron } = require('playwright');
 const fs = require('fs'), os = require('os'), path = require('path');
-const APP = process.env.CP_APP || '/home/user/apps/calcpad-native';
+const APP = process.env.CP_APP || path.join(__dirname, '..');
 const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'cpd-'));
 const JOB = path.join(ROOT, 'Job 7');
 fs.mkdirSync(JOB);

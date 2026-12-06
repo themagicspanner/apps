@@ -92,4 +92,5 @@ const cardOf = (w, name) => w.locator('#cvPane .wtc-card', { has: w.locator('.wt
   check('no page errors on second run', w.errs.length === 0, w.errs);
   await app.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED', ROOT);
+  process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

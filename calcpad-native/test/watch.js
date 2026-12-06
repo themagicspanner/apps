@@ -126,4 +126,5 @@ const check = (name, ok, extra) => { if (!ok) fails++; console.log((ok ? 'PASS '
   check('closing: the file is kept', get('A.calc.html').includes('theirs4') && !get('A.calc.html').includes('mine4'));
   check('closing: mine is saved beside it', mineFiles.some(n => get(n).includes('mine4')), mineFiles);
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED', ROOT);
+  process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

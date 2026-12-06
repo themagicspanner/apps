@@ -80,7 +80,8 @@ const toNative = d => {
   if (!WIN || typeof d !== 'string') return d;
   let s = d.replace(/\//g, '\\');
   if (/^[A-Za-z]:$/.test(s)) s += '\\'; // a whole drive
-  return path.normalize(s);
+  // a path that goes by way of '..' is left as it is, to be refused like any that is not plain
+  return s.split('\\').some(x => x === '..' || x === '.') ? s : path.normalize(s);
 };
 const toPage = d => (WIN ? d.replace(/\\/g, '/').replace(/(.)\/+$/, '$1') : d);
 // which arguments of a call are folders
