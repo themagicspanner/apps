@@ -2484,7 +2484,7 @@ body {
                 <tbody id="fpRows"></tbody>
               </table>
             </div>
-            <p class="note">The path is level across its width. Sections that cross it show it over the ground, with a row of proposed levels.</p>
+            <p class="note">With <b>Select</b>, drag a node on the plan to move it. Double-click the centreline to add a node, or a node to remove it. The path is level across its width. Sections that cross it show it over the ground, with a row of proposed levels.</p>
           </div>
           <div class="btn-row">
             <button class="btn sm" id="fpFromAln" type="button" disabled title="Use the alignment as the centreline">Use alignment</button>
@@ -2603,7 +2603,8 @@ body {
         <p>For a proposed path, draw its centreline with <b>Footpath</b>, then set the level at its start and a gradient and width for each leg in the sidebar. Sections that cross it show the new surface.</p>
         <h3>Plan</h3>
         <table>
-          <tr><td>Drag</td><td>Pan</td></tr>
+          <tr><td>Drag</td><td>Pan, or move a footpath node</td></tr>
+          <tr><td>Double-click</td><td>Add a footpath node on its centreline, or remove one</td></tr>
           <tr><td>Wheel</td><td>Zoom</td></tr>
           <tr><td>Right-drag, Alt-drag, Shift + wheel</td><td>Rotate</td></tr>
           <tr><td><kbd>Q</kbd> <kbd>E</kbd></td><td>Rotate 15° (with Shift, 1°)</td></tr>
@@ -3084,7 +3085,7 @@ if (typeof module !== 'undefined') module.exports = Core;
 /* ===== Topo Sections app ===== */
 (() => {
 'use strict';
-const APP_VERSION = 3;
+const APP_VERSION = 4;
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const PX_PER_MM = 96 / 25.4;
@@ -3506,6 +3507,15 @@ $('#fpToAln').onclick = () => { if (S.fp) { setAlignment(S.fp.path.map(p => [...
 $('#fpGround').onclick = () => { if (S.fp) { const w = S.fp.segs.map(s => s.w), src = S.fp.source; setFootpath(S.fp.path, src); S.fp.segs.forEach((s, i) => s.w = w[i]); fpChanged(true); } };
 $('#fpSame').onclick = () => { if (S.fp) { const a = S.fp.segs[0]; S.fp.segs.forEach(s => { s.g = a.g; s.w = a.w; }); fpChanged(true); } };
 $('#fpClr').onclick = () => setFootpath(null);
+// editing the centreline on the plan (Select tool): drag a node, double-click the line to add one, double-click a node to remove it
+function fpNodeAt(px, py) {
+  if (!S.fp || S.tool !== 'select') return -1;
+  let best = -1, bd = 9;
+  S.fp.path.forEach((p, i) => { const d = Math.hypot(sx(p[0], p[1]) - px, sy(p[0], p[1]) - py); if (d < bd) { bd = d; best = i; } });
+  return best;
+}
+// while a node is dragged: redraw everything that depends on the path, but don't save yet
+function fpLive() { S.fpG = fpGeom(); S.sections.forEach(traceDesign); renderFp(); updateStatus(); renderSection(); draw(); }
 function drawFootpath() {
   const G = S.fpG; if (!G || !G.length) return;
   const pt = (x, y) => [sx(x, y), sy(x, y)];
@@ -3523,8 +3533,11 @@ function drawFootpath() {
   ctx.beginPath(); S.fp.path.forEach((p, i) => i ? ctx.lineTo(sx(p[0], p[1]), sy(p[0], p[1])) : ctx.moveTo(sx(p[0], p[1]), sy(p[0], p[1]))); ctx.stroke(); ctx.setLineDash([]);
   ctx.fillStyle = TH.des; ctx.font = '600 11px ' + getComputedStyle(document.body).fontFamily; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
   S.fp.path.forEach((p, i) => {
-    const X = sx(p[0], p[1]), Y = sy(p[0], p[1]); ctx.beginPath(); ctx.arc(X, Y, 3, 0, 7); ctx.fill();
-    ctx.fillText((i ? G[i - 1].z1 : S.fp.z0).toFixed(3), X + 6, Y - 4);
+    const X = sx(p[0], p[1]), Y = sy(p[0], p[1]), hot = S.fpHot === i;
+    // with Select, the nodes are handles to drag
+    if (S.tool === 'select') { ctx.beginPath(); ctx.arc(X, Y, hot ? 6 : 5, 0, 7); ctx.fillStyle = hot ? TH.des : TH.plan; ctx.fill(); ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = TH.des; }
+    else { ctx.beginPath(); ctx.arc(X, Y, 3, 0, 7); ctx.fill(); }
+    ctx.fillText((i ? G[i - 1].z1 : S.fp.z0).toFixed(3), X + 8, Y - 5);
   });
   ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
 }
@@ -3766,6 +3779,8 @@ cv.addEventListener('pointerdown', e => {
   if (!S.dxf) return;
   cv.setPointerCapture(e.pointerId);
   drag = { x: e.offsetX, y: e.offsetY, cx: S.view.cx, cy: S.view.cy, rot: S.view.rot, moved: false, btn: e.button, shift: e.shiftKey, rotate: e.button === 2 || (e.button === 0 && e.altKey) };
+  const node = drag.rotate || e.button !== 0 ? -1 : fpNodeAt(e.offsetX, e.offsetY);
+  if (node >= 0) { const p = S.fp.path[node]; drag.node = node; drag.gx = p[0] - wx(e.offsetX, e.offsetY); drag.gy = p[1] - wy(e.offsetX, e.offsetY); S.fpHot = node; cv.style.cursor = 'move'; draw(); return; }
   if (drag.rotate) cv.style.cursor = 'alias'; else if (S.tool === 'select' || e.button !== 0) cv.style.cursor = 'grabbing';
 });
 cv.addEventListener('pointermove', e => {
@@ -3774,20 +3789,24 @@ cv.addEventListener('pointermove', e => {
   if (drag) {
     const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) > 4) drag.moved = true;
-    if (drag.moved && drag.rotate) {
+    if (drag.node !== undefined) {
+      if (drag.moved) { const [X, Y] = s2w(e.offsetX, e.offsetY); S.fp.path[drag.node] = [X + drag.gx, Y + drag.gy]; fpLive(); }
+    } else if (drag.moved && drag.rotate) {
       const a0 = Math.atan2(drag.y - H / 2, drag.x - W / 2), a1 = Math.atan2(e.offsetY - H / 2, e.offsetX - W / 2);
       setRot(drag.rot - (a1 - a0)); keepUnder(drag.cx, drag.cy, W / 2, H / 2);
     } else if (drag.moved) { const u = dx / S.view.k, v = -dy / S.view.k; S.view.cx = drag.cx - (u * RC + v * RS); S.view.cy = drag.cy - (-u * RS + v * RC); }
   }
   if (S.tool === 'pick' && !drag) S.pickHover = nearestLine(e.offsetX, e.offsetY);
+  if (!drag && S.tool === 'select') { const h = fpNodeAt(e.offsetX, e.offsetY); S.fpHot = h >= 0 ? h : null; cv.style.cursor = h >= 0 ? 'move' : 'grab'; }
   updateHud();
   draw();
 });
-cv.addEventListener('pointerleave', () => { S.mouse = null; $('#hud').hidden = true; draw(); });
+cv.addEventListener('pointerleave', () => { S.mouse = null; S.fpHot = null; $('#hud').hidden = true; draw(); });
 cv.addEventListener('pointerup', e => {
   if (!drag) return;
   const d = drag; drag = null;
   cv.style.cursor = S.tool === 'select' ? 'grab' : 'crosshair';
+  if (d.node !== undefined) { if (d.moved) fpChanged(true); else draw(); return; }
   if (d.moved || d.btn !== 0) return;
   const X = wx(e.offsetX, e.offsetY), Y = wy(e.offsetX, e.offsetY);
   if (S.tool === 'select') {
@@ -3802,7 +3821,26 @@ cv.addEventListener('pointerup', e => {
   }
   draw();
 });
-cv.addEventListener('dblclick', e => { if (S.tool === 'section' || S.tool === 'align' || S.tool === 'path') { e.preventDefault(); S.draftMulti = false; finishDraft(); } });
+cv.addEventListener('dblclick', e => {
+  if (S.tool === 'section' || S.tool === 'align' || S.tool === 'path') { e.preventDefault(); S.draftMulti = false; finishDraft(); return; }
+  if (S.tool !== 'select' || !S.fp) return;
+  const f = S.fp, n = fpNodeAt(e.offsetX, e.offsetY);
+  if (n >= 0) {   // remove a node: the leg before it takes over (the first node takes its leg with it)
+    if (f.path.length < 3) { toast('A footpath needs at least two nodes'); return; }
+    e.preventDefault();
+    if (n === 0) f.z0 = +S.fpG[0].z1.toFixed(3);
+    f.path.splice(n, 1); f.segs.splice(Math.min(n, f.segs.length - 1), 1);
+    S.fpHot = null; fpChanged(true); toast('Node removed'); return;
+  }
+  // add a node on the leg under the pointer; both halves keep that leg's gradient and width
+  for (let i = 0; i + 1 < f.path.length; i++) {
+    if (distToPoly(e.offsetX, e.offsetY, [f.path[i], f.path[i + 1]], false) > 7) continue;
+    e.preventDefault();
+    const g = S.fpG[i], [X, Y] = s2w(e.offsetX, e.offsetY), t = Math.max(0, Math.min(g.L, (X - g.a[0]) * g.tx + (Y - g.a[1]) * g.ty));
+    f.path.splice(i + 1, 0, [g.a[0] + g.tx * t, g.a[1] + g.ty * t]); f.segs.splice(i + 1, 0, { ...f.segs[i] });
+    fpChanged(true); toast('Node added. Drag it to bend the path'); return;
+  }
+});
 cv.addEventListener('wheel', e => {
   if (!S.dxf) return; e.preventDefault();
   const f = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015));
