@@ -2479,17 +2479,13 @@ body {
               <label for="fpZ0">Level at start</label>
               <div class="inp"><input type="number" id="fpZ0" step="0.01"><span class="unit">m</span></div>
             </div>
-            <div class="frow">
-              <label for="fpLand" title="A level length either side of each change of direction, so the path does not step across the inside of the bend. It is lengthened where a wide path or a sharp bend needs more. 0 for none">Landing at bends</label>
-              <div class="inp"><input type="number" id="fpLand" step="0.1" min="0"><span class="unit">m</span></div>
-            </div>
             <div class="well fp-list">
               <table class="layers fp-table">
                 <thead><tr><th title="Each straight of the centreline, in the order drawn">Leg</th><th class="n">Length</th><th class="n" title="Percent. Rising is positive, in the direction the centreline was drawn">Grad %</th><th class="n" title="Metres, centred on the centreline">Width</th><th class="n" title="Level at the end of the leg">End</th></tr></thead>
                 <tbody id="fpRows"></tbody>
               </table>
             </div>
-            <p class="note">With <b>Select</b>, drag a node on the plan to move it. Double-click the centreline to add a node, or a node to remove it. The path is level across its width, and level along the landing either side of each bend; each leg's gradient applies between its landings. Sections that cross it show it over the ground, with a row of proposed levels.</p>
+            <p class="note">With <b>Select</b>, drag a node on the plan to move it. Double-click the centreline to add a node, or a node to remove it. The path is level across its width. Each bend has a level landing, a sector about the inside corner sized to the wider of the two legs; each leg's gradient applies between its landings. Sections that cross it show it over the ground, with a row of proposed levels.</p>
           </div>
           <div class="btn-row">
             <button class="btn sm" id="fpFromAln" type="button" disabled title="Use the alignment as the centreline">Use alignment</button>
@@ -2605,7 +2601,7 @@ body {
       <div class="dialog-head"><h2 id="helpTitle">Help</h2></div>
       <div class="dialog-body">
         <p>Open a 3D survey DXF. Tick the layers that make up the ground under <b>Surface</b>, then draw a <b>Section</b> across the plan, or set an <b>Alignment</b> and generate cross sections and a long section. <b>Export</b> writes them out.</p>
-        <p>For a proposed path, draw its centreline with <b>Footpath</b>, then set the level at its start and a gradient and width for each leg in the sidebar. The path is level for the <b>Landing at bends</b> length either side of each change of direction, so its levels do not step across the inside of a bend; each leg's gradient applies between its landings. Sections that cross it show the new surface.</p>
+        <p>For a proposed path, draw its centreline with <b>Footpath</b>, then set the level at its start and a gradient and width for each leg in the sidebar. Each change of direction gets a level landing, a sector about the inside corner of the bend sized to the wider of the two legs, so the levels do not step across the bend; each leg's gradient applies between its landings. Sections that cross it show the new surface.</p>
         <h3>Plan</h3>
         <table>
           <tr><td>Drag</td><td>Pan, or move a footpath node</td></tr>
@@ -3090,7 +3086,7 @@ if (typeof module !== 'undefined') module.exports = Core;
 /* ===== Topo Sections app ===== */
 (() => {
 'use strict';
-const APP_VERSION = 5;
+const APP_VERSION = 6;
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const PX_PER_MM = 96 / 25.4;
@@ -3381,39 +3377,59 @@ $('#btnClrAln').onclick = () => setAlignment(null);
 // ---------- footpath (proposed) ----------
 // S.fp = { path: [[x, y] …], z0, segs: [{ g, w }] }: the centreline, the level at its start, and for each
 // leg its gradient (%, rising is positive in the direction drawn) and width (m). The path is level across.
-// The level length at each end of every leg: [atStart, atEnd]. A landing sits at each change of direction, long enough
-// to hold the whole mitre of the bend, so the two legs agree on the level everywhere they meet.
-function fpLands(path, segs, land) {
-  const n = path.length - 1, out = Array.from({ length: n }, () => [0, 0]);
-  if (!(land > 0)) return out;
+// The level length at each end of every leg: [atStart, atEnd], and the landing at each bend. A landing is a sector:
+// its centre is the inside corner of the bend, its radius the full width of the wider leg, and it turns through
+// the angle of the bend. The legs stop square at its two straight sides, so the levels agree wherever they meet.
+function fpLands(path, segs) {
+  const n = path.length - 1, out = Array.from({ length: n }, () => [0, 0]); out.sectors = [];
   const leg = i => { const a = path[i], b = path[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-9; return { L, tx: (b[0] - a[0]) / L, ty: (b[1] - a[1]) / L }; };
   for (let i = 1; i < n; i++) {
     const p = leg(i - 1), q = leg(i), th = Math.acos(Math.max(-1, Math.min(1, p.tx * q.tx + p.ty * q.ty)));
     if (th < 0.035) continue;   // straight on (under 2°): nothing to resolve
-    const d = Math.max(segs[i - 1].w, segs[i].w) / 2 * Math.tan(Math.min(th, 3) / 2), e = Math.max(land, d);
-    out[i - 1][1] = Math.min(e, p.L / 2); out[i][0] = Math.min(e, q.L / 2);
-    if (out[i - 1][1] < d - 1e-6) out[i - 1].short = true;
-    if (out[i][0] < d - 1e-6) out[i].short = true;
+    const h = Math.max(segs[i - 1].w, segs[i].w) / 2, d = h * Math.tan(Math.min(th, 3) / 2);
+    out[i - 1][1] = Math.min(d, p.L / 2); out[i][0] = Math.min(d, q.L / 2);
+    if (d > Math.min(p.L, q.L) / 2 + 1e-9) { out[i - 1].short = out[i].short = true; continue; }   // no room for the sector
+    const ins = p.tx * q.ty - p.ty * q.tx > 0 ? 1 : -1, N = path[i];   // the inside of the bend: left (1) or right (-1)
+    const c = [N[0] - d * p.tx - ins * h * p.ty, N[1] - d * p.ty + ins * h * p.tx], r = 2 * h;
+    out.sectors.push({ i, c, r, t1: [p.tx, p.ty], t2: [q.tx, q.ty],
+      p1: [c[0] + ins * r * p.ty, c[1] - ins * r * p.tx], p2: [c[0] + ins * r * q.ty, c[1] - ins * r * q.tx] });
+    out[i - 1].sb = out[i].sa = true;
   }
   return out;
 }
 function fpGeom() {
   const f = S.fp; if (!f) return null;
-  let z = f.z0, ch = 0; const lands = fpLands(f.path, f.segs, f.land);
-  return f.path.slice(0, -1).map((a, i) => {
+  let z = f.z0, ch = 0; const lands = fpLands(f.path, f.segs);
+  const G = f.path.slice(0, -1).map((a, i) => {
     const b = f.path[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-9, s = f.segs[i], [la, lb] = lands[i];
-    const g = { a, b, L, tx: (b[0] - a[0]) / L, ty: (b[1] - a[1]) / L, z0: z, g: s.g / 100, h: s.w / 2, ch0: ch, la, lb, short: !!lands[i].short, first: i === 0, last: i === f.path.length - 2 };
+    const g = { a, b, L, tx: (b[0] - a[0]) / L, ty: (b[1] - a[1]) / L, z0: z, g: s.g / 100, h: s.w / 2, ch0: ch, la, lb, short: !!lands[i].short,
+      sa: !!lands[i].sa, sb: !!lands[i].sb, first: i === 0, last: i === f.path.length - 2 };
+    g.t0 = g.sa ? la : 0; g.t1 = g.sb ? L - lb : L;   // the strip of the leg runs between its sectors
     g.zt = t => g.z0 + g.g * Math.max(0, Math.min(L - la - lb, t - la));   // level at a distance along the leg
     g.ts = [0, la, L - lb, L].filter((t, k, A) => !k || t > A[k - 1] + 1e-6);   // where the gradient changes
     z = g.z1 = g.zt(L); ch += L; return g;
   });
+  G.sectors = lands.sectors.map(k => ({ ...k, z: G[k.i].z0, ch: G[k.i].ch0 }));
+  return G;
 }
-// proposed level at a plan point, or null off the path. Bends are rounded on the outside.
+// the outline of a sector's arc, from p1 round to p2, as n + 1 points
+function fpArc(k, n) {
+  const a1 = Math.atan2(k.p1[1] - k.c[1], k.p1[0] - k.c[0]); let da = Math.atan2(k.p2[1] - k.c[1], k.p2[0] - k.c[0]) - a1;
+  while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+  n = n || Math.max(2, Math.ceil(Math.abs(da) / 0.12));
+  return Array.from({ length: n + 1 }, (_, m) => [k.c[0] + k.r * Math.cos(a1 + da * m / n), k.c[1] + k.r * Math.sin(a1 + da * m / n)]);
+}
+// proposed level at a plan point, or null off the path
 function fpAt(x, y) {
+  const G = S.fpG || [];
+  for (const k of G.sectors || []) {
+    const dx = x - k.c[0], dy = y - k.c[1];
+    if (Math.hypot(dx, dy) <= k.r + 1e-9 && dx * k.t1[0] + dy * k.t1[1] >= -1e-9 && dx * k.t2[0] + dy * k.t2[1] <= 1e-9) return { z: k.z, ch: k.ch };
+  }
   let best = null, bd = Infinity;
-  for (const s of S.fpG || []) {
+  for (const s of G) {
     const t = (x - s.a[0]) * s.tx + (y - s.a[1]) * s.ty;
-    if ((s.first && t < 0) || (s.last && t > s.L)) continue;
+    if (((s.first || s.sa) && t < s.t0 - 1e-9) || ((s.last || s.sb) && t > s.t1 + 1e-9)) continue;
     const tc = Math.max(0, Math.min(s.L, t)), d = Math.hypot(x - s.a[0] - tc * s.tx, y - s.a[1] - tc * s.ty);
     if (d <= s.h + 1e-9 && d < bd) { bd = d; best = { z: s.zt(tc), ch: s.ch0 + tc }; }
   }
@@ -3486,15 +3502,15 @@ function setFootpath(path, source) {
   if (!path) { S.fp = null; fpChanged(true); return; }
   // start on the ground, and fall or rise to meet the ground at each vertex; 2 m wide
   const gz = p => S.surf ? Core.zAt(S.surf, p[0], p[1]) : null;
-  const zs = path.map(gz), w = S.fp && S.fp.segs[0] ? S.fp.segs[0].w : 2, land = S.fp ? S.fp.land : 1.5;
-  const lands = fpLands(path, path.slice(0, -1).map(() => ({ w })), land);
+  const zs = path.map(gz), w = S.fp && S.fp.segs[0] ? S.fp.segs[0].w : 2;
+  const lands = fpLands(path, path.slice(0, -1).map(() => ({ w })));
   let z = zs[0] ?? (S.surf ? S.surf.zMin : 0); const z0 = +z.toFixed(3);
   const segs = path.slice(0, -1).map((a, i) => {
     const b = path[i + 1], L = Math.max(1e-9, Math.hypot(b[0] - a[0], b[1] - a[1]) - lands[i][0] - lands[i][1]), zt = zs[i + 1];   // the sloping length
     const g = zt === null || zt === undefined ? 0 : +((zt - z) / L * 100).toFixed(2);
     z += g / 100 * L; return { g, w };
   });
-  S.fp = { path, z0, segs, source, land };
+  S.fp = { path, z0, segs, source };
   fpChanged(true);
 }
 function fpChanged(rebuild) {
@@ -3503,29 +3519,32 @@ function fpChanged(rebuild) {
   if (rebuild) renderFp(); else S.fpG.forEach((s, i) => { const td = $(`#fpRows [data-end="${i}"]`); if (td) td.textContent = s.z1.toFixed(3); });
   updateStatus(); renderSection(); draw(); saveSetup();
 }
+function fpInfoHtml() {
+  const f = S.fp, G = S.fpG || [];
+  return f ? `Centreline <b>${Core.polyLength(f.path).toFixed(2)} m</b>, ${G.length} leg${G.length === 1 ? '' : 's'}${f.source ? ` — from <b>${esc(f.source)}</b>` : ''}. Level at the end <b>${G.length ? G[G.length - 1].z1.toFixed(3) : '–'}</b>.${G.some(s => s.short) ? ` <span class="fp-warn">Leg ${G.map((s, i) => s.short ? i + 1 : 0).filter(Boolean).join(', ')} is too short for the landing at its bend, so the levels still step there.</span>` : ''}`
+    : 'Draw the centreline of a proposed path with <b>Footpath</b>, or use the alignment. Then set its start level, and a gradient and width for each leg.';
+}
 function renderFp() {
   const f = S.fp, G = S.fpG || [];
   $('#fpForm').hidden = !f;
   ['fpToAln', 'fpGround', 'fpSame', 'fpClr'].forEach(id => $('#' + id).disabled = !f);
   $('#fpSame').hidden = !f || f.segs.length < 2;
   $('#fpFromAln').disabled = !S.alignment;
-  $('#fpInfo').innerHTML = f ? `Centreline <b>${Core.polyLength(f.path).toFixed(2)} m</b>, ${G.length} leg${G.length === 1 ? '' : 's'}${f.source ? ` — from <b>${esc(f.source)}</b>` : ''}. Level at the end <b>${G.length ? G[G.length - 1].z1.toFixed(3) : '–'}</b>.${G.some(s => s.short) ? ` <span class="fp-warn">Leg ${G.map((s, i) => s.short ? i + 1 : 0).filter(Boolean).join(', ')} is too short for a full landing, so the levels still step at that bend.</span>` : ''}`
-    : 'Draw the centreline of a proposed path with <b>Footpath</b>, or use the alignment. Then set its start level, and a gradient and width for each leg.';
+  $('#fpInfo').innerHTML = fpInfoHtml();
   if (!f) return;
-  $('#fpZ0').value = f.z0; $('#fpLand').value = f.land || 0;
+  $('#fpZ0').value = f.z0;
   $('#fpRows').innerHTML = G.map((s, i) => `<tr><td>${i + 1}</td><td class="n">${s.L.toFixed(2)}</td>
     <td class="n"><input class="num-in" type="number" step="0.1" data-i="${i}" data-k="g" value="${f.segs[i].g}" aria-label="Gradient of leg ${i + 1}, percent"></td>
     <td class="n"><input class="num-in" type="number" step="0.1" min="0.1" data-i="${i}" data-k="w" value="${f.segs[i].w}" aria-label="Width of leg ${i + 1}, metres"></td>
     <td class="n" data-end="${i}">${s.z1.toFixed(3)}</td></tr>`).join('');
 }
-function fpInfoOnly() { const G = S.fpG, b = $('#fpInfo b:last-child'); if (b && G && G.length) b.textContent = G[G.length - 1].z1.toFixed(3); }
+function fpInfoOnly() { $('#fpInfo').innerHTML = fpInfoHtml(); }
 $('#fpZ0').addEventListener('change', e => { if (!S.fp) return; const v = parseFloat(e.target.value); if (Number.isFinite(v)) S.fp.z0 = v; else e.target.value = S.fp.z0; fpChanged(false); fpInfoOnly(); });
-$('#fpLand').addEventListener('change', e => { if (!S.fp) return; const v = parseFloat(e.target.value); if (Number.isFinite(v) && v >= 0) S.fp.land = v; else e.target.value = S.fp.land || 0; fpChanged(true); });
 $('#fpRows').addEventListener('change', e => {
   const el = e.target; if (!el.dataset.k || !S.fp) return;
   const seg = S.fp.segs[+el.dataset.i]; let v = parseFloat(el.value);
   if (!Number.isFinite(v) || (el.dataset.k === 'w' && !(v > 0))) { el.value = seg[el.dataset.k]; return; }
-  seg[el.dataset.k] = v; fpChanged(el.dataset.k === 'w' && S.fp.land > 0); fpInfoOnly();
+  seg[el.dataset.k] = v; fpChanged(false); fpInfoOnly();
 });
 $('#fpFromAln').onclick = () => { if (S.alignment) { setFootpath(S.alignment.path.map(p => [...p]), 'the alignment'); toast('Footpath set along the alignment, following the ground. Set its level, gradients and widths'); } };
 $('#fpToAln').onclick = () => { if (S.fp) { setAlignment(S.fp.path.map(p => [...p]), 'the footpath'); toast('Alignment set along the footpath. Generate cross sections or a long section'); } };
@@ -3547,20 +3566,18 @@ function drawFootpath() {
   ctx.beginPath(); let acw = null;
   for (const s of G) {
     const nx = -s.ty * s.h, ny = s.tx * s.h;
-    const q = [pt(s.a[0] + nx, s.a[1] + ny), pt(s.b[0] + nx, s.b[1] + ny), pt(s.b[0] - nx, s.b[1] - ny), pt(s.a[0] - nx, s.a[1] - ny)];
+    const A = [s.a[0] + s.tx * s.t0, s.a[1] + s.ty * s.t0], B = [s.a[0] + s.tx * s.t1, s.a[1] + s.ty * s.t1];
+    const q = [pt(A[0] + nx, A[1] + ny), pt(B[0] + nx, B[1] + ny), pt(B[0] - nx, B[1] - ny), pt(A[0] - nx, A[1] - ny)];
     if (acw === null) { let A = 0; q.forEach((p, k) => { const r = q[(k + 1) % 4]; A += p[0] * r[1] - r[0] * p[1]; }); acw = A < 0; }   // discs wound the same way as the strips, so overlaps fill once
     q.forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath();
     const r = s.h * S.view.k;
-    for (const [on, v] of [[!s.first, s.a], [!s.last, s.b]]) if (on) { const c = pt(v[0], v[1]); ctx.moveTo(c[0] + r, c[1]); ctx.arc(c[0], c[1], r, 0, 2 * Math.PI, acw); ctx.closePath(); }
+    for (const [on, v] of [[!s.first && !s.sa, s.a], [!s.last && !s.sb, s.b]]) if (on) { const c = pt(v[0], v[1]); ctx.moveTo(c[0] + r, c[1]); ctx.arc(c[0], c[1], r, 0, 2 * Math.PI, acw); ctx.closePath(); }
   }
   ctx.fillStyle = TH.des; ctx.globalAlpha = 0.3; ctx.fill(); ctx.globalAlpha = 1;
-  // a line across the path where each landing ends
-  ctx.strokeStyle = TH.des; ctx.lineWidth = 1; ctx.beginPath();
-  for (const s of G) for (const t of [s.la > 0 ? s.la : null, s.lb > 0 ? s.L - s.lb : null]) if (t !== null) {
-    const cx = s.a[0] + s.tx * t, cy = s.a[1] + s.ty * t, nx = -s.ty * s.h, ny = s.tx * s.h, p = pt(cx + nx, cy + ny), q = pt(cx - nx, cy - ny);
-    ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]);
-  }
-  ctx.stroke();
+  // the landings: a sector at each bend, outlined
+  ctx.beginPath();
+  for (const k of G.sectors) { const c = pt(k.c[0], k.c[1]); ctx.moveTo(c[0], c[1]); fpArc(k).forEach(p => { const q = pt(p[0], p[1]); ctx.lineTo(q[0], q[1]); }); ctx.closePath(); }
+  ctx.globalAlpha = 0.3; ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = TH.des; ctx.lineWidth = 1; ctx.stroke();
   ctx.strokeStyle = TH.des; ctx.lineWidth = 1.6; ctx.setLineDash([10, 3, 2, 3]);
   ctx.beginPath(); S.fp.path.forEach((p, i) => i ? ctx.lineTo(sx(p[0], p[1]), sy(p[0], p[1])) : ctx.moveTo(sx(p[0], p[1]), sy(p[0], p[1]))); ctx.stroke(); ctx.setLineDash([]);
   ctx.fillStyle = TH.des; ctx.font = '600 11px ' + getComputedStyle(document.body).fontFamily; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
@@ -4252,7 +4269,8 @@ function export3DDXF(secs) {
     const lf = d.use('PROPOSED_FOOTPATH', 6), G = S.fpG, w = (q, z) => [q[0] + S.ox, q[1] + S.oy, z];
     const at = (g, t, o) => w([g.a[0] + g.tx * t - g.ty * o, g.a[1] + g.ty * t + g.tx * o], g.zt(t));
     d.pline(lf, [w(G[0].a, G[0].z0), ...G.flatMap(g => g.ts.slice(1).map(t => at(g, t, 0)))], true);
-    for (const g of G) for (const sd of [1, -1]) d.pline(lf, g.ts.map(t => at(g, t, g.h * sd)), true);
+    for (const g of G) for (const sd of [1, -1]) d.pline(lf, [g.t0, ...g.ts.filter(t => t > g.t0 + 1e-6 && t < g.t1 - 1e-6), g.t1].map(t => at(g, t, g.h * sd)), true);
+    for (const k of G.sectors) d.pline(lf, [k.c, ...fpArc(k), k.c].map(q => w(q, k.z)), true);   // the landings
   }
   download(baseName() + '_traced_3d.dxf', d.toString(), 'application/dxf');
 }
@@ -4286,7 +4304,7 @@ function setupJSON() {
     layers: Object.fromEntries(S.layers.map(l => [l.name, { show: l.show, surface: l.surface }])),
     settings: Object.fromEntries(['maxEdge', 'chStart', 'chInt', 'wL', 'wR', 'scH', 'scV', 'bandMode', 'featMode'].map(id => [id, $('#' + id).value]).concat(['ignoreZero', 'atVerts', 'showPts'].map(id => [id, $('#' + id).checked]))),
     alignment: S.alignment ? { source: S.alignment.source, path: S.alignment.path.map(w) } : null,
-    footpath: S.fp ? { source: S.fp.source, z0: S.fp.z0, land: S.fp.land || 0, segs: S.fp.segs.map(g => ({ g: g.g, w: g.w })), path: S.fp.path.map(w) } : null,
+    footpath: S.fp ? { source: S.fp.source, z0: S.fp.z0, segs: S.fp.segs.map(g => ({ g: g.g, w: g.w })), path: S.fp.path.map(w) } : null,
     viewRot: S.view.rot,
     sections: S.sections.map(s => ({ name: s.name, kind: s.kind, ch: s.ch, startOffset: s.startOffset, path: s.path.map(w) })),
   };
@@ -4300,7 +4318,7 @@ function applySetup(j) {
   S.alignment = j.alignment ? { source: j.alignment.source, path: j.alignment.path.map(l) } : null;
   const f = j.footpath;
   S.fp = f && Array.isArray(f.path) && f.path.length > 1 && Array.isArray(f.segs) && f.segs.length === f.path.length - 1
-    ? { source: f.source, z0: +f.z0 || 0, land: +f.land > 0 ? +f.land : 0, segs: f.segs.map(g => ({ g: +g.g || 0, w: +g.w > 0 ? +g.w : 2 })), path: f.path.map(l) } : null;
+    ? { source: f.source, z0: +f.z0 || 0, segs: f.segs.map(g => ({ g: +g.g || 0, w: +g.w > 0 ? +g.w : 2 })), path: f.path.map(l) } : null;
   S.fpG = fpGeom();
   S.sections = (j.sections || []).map(s => ({ ...s, id: S.nextId++, path: s.path.map(l) }));
   S.selId = S.sections[0] ? S.sections[0].id : null;
@@ -4502,12 +4520,17 @@ function sync3D() {
       G.forEach(g => {
         const nx = -g.ty * g.h, ny = g.tx * g.h;
         for (let j = 0; j + 1 < g.ts.length; j++) {   // one strip for each landing and for the slope between
-          const k = pos.length / 3;
+          const k = pos.length / 3, tm = (g.ts[j] + g.ts[j + 1]) / 2;
+          if (tm > g.t0 && tm < g.t1) idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);   // the landings are drawn as sectors below
           for (const t of [g.ts[j], g.ts[j + 1]]) { const x = g.a[0] + g.tx * t, y = g.a[1] + g.ty * t, z = zz(g.zt(t)) + 0.04; pos.push(x + nx, y + ny, z, x - nx, y - ny, z); }
-          idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
           const t = g.ts[j + 1]; cl.push(g.a[0] + g.tx * t, g.a[1] + g.ty * t, zz(g.zt(t)) + 0.06);
         }
       });
+      for (const sc of G.sectors) {   // a fan for each landing
+        const k = pos.length / 3, z = zz(sc.z) + 0.04, arc = fpArc(sc);
+        pos.push(sc.c[0], sc.c[1], z); arc.forEach(p => pos.push(p[0], p[1], z));
+        for (let m = 1; m < arc.length; m++) idx.push(k, k + m, k + m + 1);
+      }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
       const rib = new T.Mesh(g, new T.MeshBasicMaterial({ color: TH.des, transparent: true, opacity: 0.8, side: T.DoubleSide, clippingPlanes: V3.clip })); rib.renderOrder = 1; V3.groups.fp.add(rib);
       const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(cl, 3));
