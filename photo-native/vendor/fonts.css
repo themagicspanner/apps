@@ -1,0 +1,6 @@
+/* Served in place of fonts.googleapis.com's stylesheet, so the app looks the same offline.
+   Latin subsets from Fontsource; both fonts are under the SIL Open Font License (see the LICENSE files). */
+@font-face { font-family: 'Orbitron'; font-style: normal; font-weight: 500; font-display: swap; src: url(orbitron-latin-500-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Orbitron'; font-style: normal; font-weight: 700; font-display: swap; src: url(orbitron-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Orbitron'; font-style: normal; font-weight: 900; font-display: swap; src: url(orbitron-latin-900-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Share Tech Mono'; font-style: normal; font-weight: 400; font-display: swap; src: url(share-tech-mono-latin-400-normal.woff2) format('woff2'); }

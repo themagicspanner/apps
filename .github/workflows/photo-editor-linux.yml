@@ -1,0 +1,54 @@
+# Photo Editor for Linux: runs the app's tests, builds the AppImage, then runs the tests again
+# on the built app. The AppImage is kept with the run, under Artifacts.
+name: Photo Editor for Linux
+
+on:
+  push:
+    paths:
+      - 'photo-native/**'
+      - 'photo_editor.html'
+      - '.github/workflows/photo-editor-linux.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: photo-editor-linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: photo-native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: photo-native/package-lock.json
+      # a display for the app, and xdotool for the system's folder and Save dialogs
+      - run: sudo apt-get update && sudo apt-get install -y xvfb xdotool
+      - run: npm ci
+      # the tests drive the real app with Playwright, which is not one of the app's own packages
+      - run: npm install --no-save playwright@1.63.0
+      - name: Tests, from source
+        run: xvfb-run -a -s '-screen 0 1600x1000x24' npm test
+      - name: Build the AppImage
+        if: ${{ !cancelled() }}
+        run: npm run dist
+      - name: Tests, on the built app
+        if: ${{ !cancelled() }}
+        env:
+          PE_EXE: ${{ github.workspace }}/photo-native/dist/linux-unpacked/photo-editor
+        run: xvfb-run -a -s '-screen 0 1600x1000x24' npm test
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: Photo-Editor-for-Linux
+          path: photo-native/dist/*.AppImage
+          if-no-files-found: error
