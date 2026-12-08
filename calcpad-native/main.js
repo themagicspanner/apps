@@ -85,7 +85,7 @@ const toNative = d => {
 };
 const toPage = d => (WIN ? d.replace(/\\/g, '/').replace(/(.)\/+$/, '$1') : d);
 // which arguments of a call are folders
-const dirArgs = (op, args) => (WIN ? args.map((a, i) => (i === 0 || (i === 2 && (op === 'move' || op === 'picMove')) ? toNative(a) : a)) : args);
+const dirArgs = (op, args) => (WIN ? args.map((a, i) => (i === 0 || (i === 2 && (op === 'move' || op === 'picMove')) || (i === 1 && op === 'moveDir') ? toNative(a) : a)) : args);
 // Names Windows will not have: its reserved characters and names, and a dot or space at the end
 const winBad = name => WIN && (/[<>:"|?*]/.test(name) || /[. ]$/.test(name) || /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)/i.test(name));
 const samePath = (a, b) => (WIN ? a.toLowerCase() === b.toLowerCase() : a === b);
@@ -352,6 +352,17 @@ const folderOps = {
     if (fs.existsSync(to) && !(WIN && dir !== to && samePath(dir, to))) throw new Error('There is already a folder called ' + name);
     unwatch(dir);
     fs.renameSync(dir, to);
+    mine(dir, to);
+    return true;
+  },
+  // A sub folder goes into another folder of the app's, with everything in it
+  moveDir(dir, toDir) {
+    const name = path.basename(dirOf(dir, true)), to = path.join(dirOf(toDir), dirName(name));
+    if (within(toDir, dir)) throw new Error('A folder can\u2019t go inside itself');
+    if (fs.existsSync(to)) throw new Error('There is already a folder called ' + name + ' there');
+    unwatch(dir);
+    try { fs.renameSync(dir, to); }
+    catch (e) { throw e.code === 'EXDEV' ? new Error('that folder is on another disk') : e; }
     mine(dir, to);
     return true;
   },

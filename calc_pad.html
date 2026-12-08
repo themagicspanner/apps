@@ -4511,6 +4511,10 @@ body.canvas-mode .cv-pane {
 .cv-open .cv-folder-open {
   padding-bottom: 8px;
 }
+.cv-open .cv-folder-open.cv-none {
+  padding: 0;
+  height: 0;
+}
 .cv-pic-body {
   background: #fff;
   line-height: 0;
@@ -13305,10 +13309,8 @@ const FHSidebar = (() => {
     const sp = subProject(root, (parent.folder + '/' + base).slice(root.folder.length + 1));
     upsert(projects, sp);
     lastMeta.set(sp.folder, JSON.stringify(metaOf(sp)));
-    state.proj = sp.id;
-    persistState();
     render();
-    cfg.onProjectPick && cfg.onProjectPick(sp.id);
+    cfg.onFolderMade && cfg.onFolderMade(sp.id);
   }
   // Renaming a sub folder changes the path of everything in it, so their ids change with it.
   async function renameFolder(id, name) {
@@ -13356,6 +13358,72 @@ const FHSidebar = (() => {
     persistState();
     if (proj(p.parentId)) queueMeta(proj(p.parentId));
     render();
+  }
+  // A folder goes into another folder of the same tree (or up to the folder that was opened),
+  // with everything in it. As with a rename, the path of everything in it changes.
+  async function moveFolder(id, toId, quiet) {
+    const p = proj(id),
+      dest = proj(toId);
+    if (!p || !p.root || !dest || !dest.folder || p.parentId === dest.id || inTree(dest, p)) return;
+    if ((dest.root || dest.id) !== p.root) return;
+    const wasIn = proj(p.parentId),
+      name = p.name;
+    if (projects.some(x => x.parentId === dest.id && x.name.toLowerCase() === name.toLowerCase()))
+      return toast(`There is already a folder called ${name} in ${dest.name}`);
+    const from = p.folder,
+      to = dest.folder + '/' + name;
+    const ps = projects.filter(x => x.folder && inTree(x, p)),
+      ids = new Set(ps.map(x => x.id)),
+      ds = docs.filter(d => ids.has(d.projectId));
+    saveNow();
+    await Promise.all(ds.map(d => flushWrite(d.id)));
+    ps.forEach(x => {
+      clearTimeout(metaTimers.get(x.folder));
+      metaTimers.delete(x.folder);
+      writeMeta(x, true);
+    });
+    try {
+      await NF.moveDir(from, dest.folder);
+    } catch (e) {
+      return toast(`Couldn\u2019t move ${name}: ${e.message}`);
+    }
+    const root = proj(p.root),
+      ids2 = new Map();
+    for (const x of ps) {
+      const nf = to + x.folder.slice(from.length);
+      ids2.set(x.id, dirId(nf));
+      for (const m of [lastMeta, otherFiles])
+        if (m.has(x.folder)) {
+          m.set(nf, m.get(x.folder));
+          m.delete(x.folder);
+        }
+      pics.delete(x.folder); // read again below, under the new path
+      x.folder = nf;
+      x.depth = nf.slice(root.folder.length + 1).split('/').length;
+    }
+    for (const x of ps) {
+      x.id = ids2.get(x.id);
+      if (ids2.has(x.parentId)) x.parentId = ids2.get(x.parentId);
+    }
+    p.parentId = dest.id;
+    delete p.canvas; // the app finds it a place among what is there
+    for (const d of ds) {
+      d.projectId = ids2.get(d.projectId);
+      reId(d, fileId(proj(d.projectId).folder, d.file));
+    }
+    if (ids2.has(state.proj)) state.proj = ids2.get(state.proj);
+    persistState();
+    if (wasIn) queueMeta(wasIn);
+    queueMeta(dest);
+    render();
+    syncFolders();
+    if (!quiet)
+      toast(`Moved the folder ${name} to ${projLabel(dest)}`, {
+        label: 'Undo',
+        run: () => {
+          if (proj(p.id) && wasIn && proj(wasIn.id)) moveFolder(p.id, wasIn.id, true).then(() => toast(`Moved ${name} back`));
+        }
+      });
   }
   // Deleting a sub folder moves it to the wastebasket with everything in it.
   async function deleteFolder(p) {
@@ -13747,7 +13815,7 @@ const FHSidebar = (() => {
     $('#crumbCalc').title = label;
     // the canvas shows the chosen project, which may not be the open calc's
     const shown = proj(state.proj),
-      n = shown ? docs.filter(d => d.projectId === shown.id).length : 0;
+      n = shown ? docs.filter(d => d.projectId === shown.id || (shown.folder && proj(d.projectId)?.root === shown.id)).length : 0;
     $('#statusLeft').textContent = cfg.statusText ? cfg.statusText(shown, label, n) : label;
     if (NF) {
       const at = p?.folder;
@@ -14805,6 +14873,7 @@ const FHSidebar = (() => {
     },
     // Folders inside a folder project, for their cards on the canvas
     newFolder: id => newFolder(id),
+    moveFolder: (id, toId) => moveFolder(id, toId),
     placeFolder(id, xy) {
       const p = proj(id),
         up = p && p.root && proj(p.parentId);
@@ -14945,7 +15014,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 74;
+const APP_VERSION = 75;
 // The desktop app (Linux, Windows) holds more than calcs (documents, pictures), and is called Canvas
 const APP_NAME = window.calcpadNative ? 'Canvas' : 'Calc pad';
 $('#appVersion').textContent = 'v' + APP_VERSION;
@@ -16037,7 +16106,7 @@ const REF_SECTIONS = [
         'The find box shows the cards whose text matches and fades the rest; Enter brings the first into view.',
         ...(window.calcpadNative
           ? [
-              'In a folder project a folder inside the folder is a small card. **Open out here** on it shows what is in it on this canvas, inside a frame, and **Fold up** puts it away again; a folder inside that one opens out the same way. The app lines up everything inside a frame. Drop a card in another folder’s frame, or on the canvas outside the frames, and its file moves to that folder, with **Undo**. Cards outside the frames stay where you put them, and **Tidy** hands them back to the app. **Open** on a folder’s card, or a double-click, shows that folder alone.'
+              'A folder that has been opened has one canvas, and every folder inside it, however deep, is always shown there as a frame with its title card at the top left. There is no folding a folder away and no going into one. The app lines up everything inside a frame. Drag a frame by its title card and everything in it goes along; frames directly on the canvas stay where you put them. Drop a card, or a whole frame, in another folder’s frame (or on the canvas outside the frames) and the file or folder moves there on the disk, with **Undo**. Cards outside the frames stay where you put them, and **Tidy** hands everything back to the app.'
             ]
           : []),
         'Keys on the board: F fits, 1 or 0 is 100%, + and − zoom, Enter opens the selected card and Escape clears the selection.',
@@ -16280,7 +16349,7 @@ const REF_SECTIONS = [
       P('Calcs from the older single-calc version, and from the earlier single-list storage format, are brought across the first time the app opens.'),
       P('Storage belongs to one browser profile and one web address. Clearing site data, using a private window or opening the file from a different address means the calcs are not there. **Back up regularly** and keep the downloaded ~.calc.html~ sheets of finished work: they hold the source too.'),
       H('Folders (Canvas, the desktop app)'),
-      P('In the desktop app for Linux and Windows, which is called Canvas, there are no projects kept in the app itself: everything is in folders. **Open folder** puts a folder on the computer in the list at the side. Every ~.calc.html~ file in the folder is a calc, and a new calc is a new file there. The folders inside it are cards on its canvas: a folder\u2019s card opens to show that folder\u2019s own canvas, and the toolbar then shows the folders above as a way back. **New folder** on the canvas makes one, and a folder\u2019s card menu renames it, or deletes it to the wastebasket with everything in it. The list at the side shows only the folder that was opened. **Move to** on a calc moves its file to another folder. Changes are written to the file as you type, and Ctrl+S writes it at once. A calc is called what its file is called: **Rename** renames the file and **Delete** moves it to the wastebasket. Files and folders added, changed or removed outside Calc pad are picked up as it happens. If a calc\u2019s file is changed outside while the calc has changes here that are not saved yet, Calc pad asks which to keep, or keeps both. Where the cards sit is kept in ~.calcpad.json~ in the folder. Removing a folder from the list leaves the folder and its files alone. Folders are not in a backup, since their calcs are files already. Calcs that an earlier version kept in the app itself are still listed, marked “not in a folder”; the folder button on that row saves them as files in a folder you choose, and the row then goes.'),
+      P('In the desktop app for Linux and Windows, which is called Canvas, there are no projects kept in the app itself: everything is in folders. **Open folder** puts a folder on the computer in the list at the side. Every ~.calc.html~ file in the folder is a calc, and a new calc is a new file there. The folders inside it are frames on its canvas, each holding its own files and folders. **New folder** on the canvas makes one, and the menu on a folder\u2019s title card renames it, or deletes it to the wastebasket with everything in it. The list at the side shows only the folder that was opened. **Move to** on a calc moves its file to another folder. Changes are written to the file as you type, and Ctrl+S writes it at once. A calc is called what its file is called: **Rename** renames the file and **Delete** moves it to the wastebasket. Files and folders added, changed or removed outside Calc pad are picked up as it happens. If a calc\u2019s file is changed outside while the calc has changes here that are not saved yet, Calc pad asks which to keep, or keeps both. Where the cards sit is kept in ~.calcpad.json~ in the folder. Removing a folder from the list leaves the folder and its files alone. Folders are not in a backup, since their calcs are files already. Calcs that an earlier version kept in the app itself are still listed, marked “not in a folder”; the folder button on that row saves them as files in a folder you choose, and the row then goes.'),
       P('A folder can hold documents as well as calcs. **New document** on a folder\u2019s canvas makes a ~.md.html~ file: a note written in Markdown, edited by the Markdown editor inside the app. Its card sits beside the calcs, and the file opens as a formatted page in any browser, with its pictures inside it.'),
       P('Pictures in the folder (~png~, ~jpg~, ~gif~, ~webp~, ~svg~) show on its canvas as cards. They can be moved about, opened in their usual app, or deleted; Calc pad never changes them.'),
       H('Known gaps'),
@@ -17961,21 +18030,9 @@ const CanvasView = (() => {
   }
   function drawFolder(id, body) {
     const c = folderContents(id),
-      rows = [...c.folders.map(p => `<li class="cv-fd">${esc(p.name)}</li>`), ...[...c.calcs, ...c.pics].map(d => `<li>${esc(d.name)}</li>`)],
-      MAX = 8;
-    if (framesOn && foldersById.get(id) && foldersById.get(id).open) {
-      body.innerHTML = '<div class="cv-folder-open"><button type="button" class="btn sm" data-wtc-keep data-fold="0" title="Fold this folder back to a card">Fold up</button></div>';
-      return;
-    }
-    body.innerHTML =
-      (framesOn ? '<div class="cv-folder-open"><button type="button" class="btn sm" data-wtc-keep data-fold="1" title="Show what is in this folder here, on this canvas">Open out here</button></div>' : '') +
-      `<div class="cv-folder-body">${FOLDER_SVG}<ul>` +
-      (rows.length ? rows.slice(0, MAX).join('') + (rows.length > MAX ? `<li class="cv-more">and ${rows.length - MAX} more</li>` : '') : '<li class="cv-more">Empty</li>') +
-      '</ul></div>';
-  }
-  function openFolderCard(id) {
-    FHSidebar.showProject(id);
-    refresh();
+      rows = c.folders.length + c.calcs.length + c.pics.length;
+    // (with something in the folder, an empty strip only to keep the title card its width)
+    body.innerHTML = rows ? '<div class="cv-folder-open cv-none"></div>' : '<div class="cv-folder-open"><span class="cv-more">Empty. Drop a card here, or double-click inside the frame for a new calc.</span></div>';
   }
   function draw(id, body) {
     if (foldersById.has(id)) return drawFolder(id, body);
@@ -18025,12 +18082,9 @@ const CanvasView = (() => {
     placeholder: { w: 864, h: 600 },
     draw,
     place: (id, pos) => placed(id, pos),
-    open: id => (foldersById.has(id) ? openFolderCard(id) : picsById.has(id) ? FHSidebar.pictureAct(id, 'open') : edit(id)),
+    open: id => (foldersById.has(id) ? undefined : picsById.has(id) ? FHSidebar.pictureAct(id, 'open') : edit(id)),
     openLabel: 'Edit',
     menu: id => picsById.has(id) ? picMenu(id) : foldersById.has(id) ? [
-      ['Show this folder alone', () => openFolderCard(id)],
-      ...(framesOn ? [[foldersById.get(id).open ? 'Fold up' : 'Open out here', () => FHSidebar.setFolderOpen(id, !foldersById.get(id).open)]] : []),
-      null,
       ['New calc inside…', () => newCalc(id, null)],
       ['New document inside…', () => newCalc(id, null, 'md')],
       ['New folder inside…', () => FHSidebar.newFolder(id)],
@@ -18141,11 +18195,13 @@ const CanvasView = (() => {
   }
   document.querySelectorAll('dialog').forEach(dlg => dlg.addEventListener('close', refocus));
 
-  /* ---- One canvas for a folder project ----
-     A folder inside the one showing is either folded to a card, or opened out: its own cards
-     (and the folders inside it, the same way) stand in a row with a frame drawn round them.
-     The app places everything inside a frame; only what is directly on the canvas is put where
-     the user likes. Dropping a card in another frame moves its file to that folder. */
+  /* ---- One canvas for a folder ----
+     A folder that has been opened has one canvas. Every folder inside it, however deep, is
+     always shown there as a frame: a title card with the folder's own cards in a row beside
+     the frames of the folders inside it. The app places everything inside a frame; what is
+     directly on the canvas, frames included, is put where the user likes. A frame is dragged
+     by its title card and everything in it goes along. Dropping a card or a frame in another
+     frame moves the file or folder there. There is no way into a folder on its own. */
   const PAD = 24,
     ROW_GAP = 32,
     HEAD = 52,
@@ -18175,17 +18231,19 @@ const CanvasView = (() => {
     const c = folderContents(id);
     return [...c.folders.map(p => p.name + ' ' + namesUnder(p.id)), ...c.calcs.map(d => d.name), ...c.pics.map(x => x.name)].join(' ');
   }
-  function folderItem(p, pos, open) {
-    const c = folderContents(p.id);
+  function folderItem(p, pos) {
+    const c = folderContents(p.id),
+      empty = !c.folders.length && !c.calcs.length && !c.pics.length;
     return {
       id: p.id,
       name: p.name,
       sub: folderSub(c),
       pos,
-      rev: (open ? 'open' : 'folder') + (framesOn ? 1 : 0) + '\u0000' + [...c.folders, ...c.calcs, ...c.pics].map(x => x.name).join('\u0000'),
-      text: open ? p.name : p.name + ' ' + namesUnder(p.id), // find reaches what a folded folder holds
-      cls: open ? 'cv-folder cv-open' : 'cv-folder',
-      tip: 'Drag to move · double-click to show this folder alone'
+      rev: 'frame' + (empty ? 0 : 1),
+      text: p.name,
+      cls: 'cv-folder cv-open',
+      open: false,
+      tip: 'Drag to move this folder and everything in it'
     };
   }
   const docItem = (d, pos, active) => ({
@@ -18219,26 +18277,7 @@ const CanvasView = (() => {
       top = y0 + (root ? 0 : PAD + HEAD),
       me = root ? null : out.open.find(f => f.id === p.id);
     let x = x0 + (root ? 0 : PAD),
-      h = 0,
-      ty = top,
-      cw = 0;
-    const shut = kids.filter(k => !(framesOn && k.open)),
-      opened = kids.filter(k => framesOn && k.open);
-    for (const k of shut) {
-      foldersById.set(k.id, k);
-      const at = free(k),
-        s = sizeOf(k.id, 'tile');
-      out.items.push(folderItem(k, at || { x, y: ty }, false));
-      if (me) me.ids.push(k.id);
-      if (!at) {
-        ty += s.h + TILE_GAP;
-        cw = Math.max(cw, s.w);
-      }
-    }
-    if (cw) {
-      x += cw + ROW_GAP;
-      h = Math.max(h, ty - TILE_GAP - top);
-    }
+      h = 0;
     const row = (id, at, kind) => {
       const s = sizeOf(id, kind),
         pos = at || { x, y: top };
@@ -18254,12 +18293,12 @@ const CanvasView = (() => {
       picsById.set(pc.id, pc);
       out.items.push(picItem(pc, row(pc.id, free(pc), 'pic')));
     }
-    for (const k of opened) {
+    for (const k of kids) {
       foldersById.set(k.id, k);
       const at = free(k),
         o = at || { x, y: top };
       sizeOf(k.id, 'head');
-      out.items.push(folderItem(k, { x: o.x + PAD, y: o.y + PAD, ...(Number.isFinite(o.z) ? { z: o.z } : {}) }, true));
+      out.items.push(folderItem(k, { x: o.x + PAD, y: o.y + PAD, ...(Number.isFinite(o.z) ? { z: o.z } : {}) }));
       out.open.push({ id: k.id, depth, ids: [k.id], kids: [] });
       if (me) me.kids.push(k.id);
       const r = pack(k, o.x, o.y, false, depth + 1, out);
@@ -18276,7 +18315,7 @@ const CanvasView = (() => {
   function drawFrames() {
     framesQueued = false;
     const world = pane.querySelector('.wtc-world');
-    if (!world) return;
+    if (!world || carry) return; // a frame being dragged is moved as it is, not drawn afresh
     let layer = world.querySelector('.cv-frames');
     if (!layer) {
       layer = document.createElement('div');
@@ -18310,7 +18349,7 @@ const CanvasView = (() => {
       });
       if (b) frameRects.set(f.id, { x: b.l - PAD, y: b.t - PAD, w: b.r - b.l + 2 * PAD, h: b.b - b.t + 2 * PAD });
     }
-    layer.innerHTML = openFrames
+    layer.innerHTML = (framesOn ? openFrames : [])
       .filter(f => frameRects.has(f.id))
       .map(f => {
         const r = frameRects.get(f.id);
@@ -18335,13 +18374,40 @@ const CanvasView = (() => {
     if (sizesChanged()) reflowSoon();
   });
   // The folder whose frame a point on the canvas is in: the innermost, or the folder showing
-  function folderAt(x, y) {
+  function folderAt(x, y, skip) {
     let hit = shownPid;
     for (const f of openFrames) {
+      if (skip && under(f.id, skip)) continue; // not the frame being dragged, nor one inside it
       const r = frameRects.get(f.id);
       if (r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) hit = f.id;
     }
     return hit;
+  }
+  // true when folder id is folder top, or inside it
+  function under(id, top) {
+    for (let p = foldersById.get(id); p; p = foldersById.get(p.parentId)) if (p.id === top) return true;
+    return false;
+  }
+  // The cards and frames that go along when a folder's title card is dragged
+  let carry = null; // { id, els }
+  const laid = new Map(); // card id -> where the layout put it
+  function carried(id) {
+    const els = [];
+    const add = fid => {
+      const f = openFrames.find(o => o.id === fid);
+      if (!f) return;
+      const fr = pane.querySelector(`.cv-frame[data-f="${CSS.escape(fid)}"]`);
+      if (fr) els.push(fr);
+      f.ids.forEach(c => c !== id && cardEl(c) && els.push(cardEl(c)));
+      f.kids.forEach(add);
+    };
+    add(id);
+    return els;
+  }
+  function dropCarry() {
+    if (!carry) return;
+    carry.els.forEach(el => (el.style.translate = ''));
+    carry = null;
   }
   // where a card being moved counts as being: under the middle of its title bar
   const holdPoint = (el, x, y) => ({ x: x + Math.min((el ? el.offsetWidth : 300) / 2, 150), y: y + 16 });
@@ -18352,8 +18418,13 @@ const CanvasView = (() => {
     if (column()) return;
     if (!framesOn) return foldersById.has(id) ? FHSidebar.placeFolder(id, pos) : picsById.has(id) ? FHSidebar.placePicture(id, pos) : FHSidebar.placeDoc(id, pos);
     if (foldersById.has(id)) {
-      const p = foldersById.get(id);
-      if (p.parentId === shownPid) FHSidebar.placeFolder(id, p.open ? { ...pos, x: pos.x - PAD, y: pos.y - PAD } : pos);
+      // a frame: into another folder's frame the folder itself moves; on the canvas it stays
+      // where it was put; a frame inside another goes back in line
+      const p = foldersById.get(id),
+        pt = holdPoint(cardEl(id), pos.x, pos.y),
+        to = folderAt(pt.x, pt.y, id);
+      if (to && to !== p.parentId) FHSidebar.moveFolder(id, to);
+      else if (p.parentId === shownPid) FHSidebar.placeFolder(id, { ...pos, x: pos.x - PAD, y: pos.y - PAD });
       return refresh();
     }
     const pt = holdPoint(cardEl(id), pos.x, pos.y),
@@ -18373,20 +18444,28 @@ const CanvasView = (() => {
     const m = framesOn && pane.querySelector('.wtc-card.wtc-moving'),
       id = m && m.dataset.id;
     litFrame = null;
-    if (m && !foldersById.has(id)) {
+    if (m && foldersById.has(id)) {
+      // a folder's title card: its frame and everything in it go along
+      if (!carry || carry.id !== id) {
+        dropCarry();
+        carry = { id, els: carried(id) };
+      }
+      const at = laid.get(id),
+        dx = at ? m.offsetLeft - at.x : 0,
+        dy = at ? m.offsetTop - at.y : 0;
+      carry.els.forEach(el => (el.style.translate = `${dx}px ${dy}px`));
+      const pt = holdPoint(m, m.offsetLeft, m.offsetTop),
+        to = folderAt(pt.x, pt.y, id);
+      if (to !== foldersById.get(id).parentId && to !== shownPid) litFrame = to;
+    } else if (m) {
       const pt = holdPoint(m, m.offsetLeft, m.offsetTop),
         to = folderAt(pt.x, pt.y);
       if (to !== folderOfCard(id) && to !== shownPid) litFrame = to;
     }
     pane.querySelectorAll('.cv-frame').forEach(f => f.classList.toggle('cv-drop', f.dataset.f === litFrame));
   });
-  // Opening out and folding, from the button on a folder's card
-  pane.addEventListener('click', e => {
-    const b = e.target.closest && e.target.closest('[data-fold]');
-    if (!b) return;
-    const card = b.closest('.wtc-card');
-    if (card) FHSidebar.setFolderOpen(card.dataset.id, b.dataset.fold === '1');
-  });
+  // a drag that ends without the card being put anywhere new
+  addEventListener('pointerup', () => carry && setTimeout(() => carry && !pane.querySelector('.wtc-card.wtc-moving') && (dropCarry(), refresh()), 400));
 
   function sync() {
     syncQueued = false;
@@ -18395,7 +18474,11 @@ const CanvasView = (() => {
     docsById.clear();
     docs.forEach(d => docsById.set(d.id, d));
     const pid = FHSidebar.activeProjectId(),
-      proj = projects.find(p => p.id === pid) || null;
+      at = projects.find(p => p.id === pid) || null,
+      // a folder inside an opened folder has no canvas of its own: the opened folder's shows
+      proj = (at && at.root && projects.find(p => p.id === at.root)) || at;
+    if (proj && at !== proj) return FHSidebar.showProject(proj.id), refresh();
+    dropCarry();
     shownPid = proj ? proj.id : null;
     const active = FHSidebar.getActiveDoc();
     foldersById.clear();
@@ -18406,17 +18489,14 @@ const CanvasView = (() => {
     if (proj && proj.folder) pack(proj, 0, 0, true, 0, out);
     else if (proj) docs.filter(d => d.projectId === proj.id).sort(byNameOf).forEach(d => out.items.push(docItem(d, d.canvas, active)));
     openFrames = out.open;
+    laid.clear();
+    out.items.forEach(it => it.pos && laid.set(it.id, it.pos));
     const col = column() ? columnPlaces(out.items) : null;
     if (col) out.items.forEach(it => (it.pos = col.get(it.id)));
     cv.show(!proj && window.calcpadNative ? { id: 'no-folder', name: '', find: 'Find in this folder', empty: 'Open a folder to start: Open folder, at the side.' } : proj ? { id: proj.id, name: proj.name, ...(proj.folder ? { find: 'Find in this folder', empty: 'This folder has no calcs, documents or pictures yet. Double-click here for a new calc.' } : {}) } : null, out.items);
     pane.querySelectorAll('.wtc-card.cv-pic .wtc-open').forEach(b => {
       b.textContent = 'Open';
       b.title = 'Open the picture in its usual app (double-click, or Enter)';
-    });
-    // a folder's card opens, where a calc's is edited
-    pane.querySelectorAll('.wtc-card.cv-folder .wtc-open').forEach(b => {
-      b.textContent = 'Open';
-      b.title = 'Show this folder alone (double-click, or Enter)';
     });
     sizeWatch.disconnect();
     if (framesOn) pane.querySelectorAll('.wtc-card').forEach(el => sizeWatch.observe(el));

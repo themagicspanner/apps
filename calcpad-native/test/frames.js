@@ -1,4 +1,5 @@
-// One canvas for a folder project: folders opened out as frames, the app placing what is in them
+// One canvas for an opened folder: every folder in it is a frame that is always shown and can be
+// dragged with what is in it; the app places what is inside a frame
 const { _electron: electron } = require('playwright');
 const fs = require('fs'), os = require('os'), path = require('path');
 const APP = path.join(__dirname, '..');
@@ -41,25 +42,16 @@ const launch = async () => {
   const cardOf = name => page.locator('#cvPane .wtc-card', { has: page.locator('.wtc-name', { hasText: new RegExp('^' + name + '$') }) });
   const fit = async () => { await page.click('.cv-pane button:has-text("Fit")'); await wait(700); };
 
-  ok(JSON.stringify(await cards()) === '["file:A","folder:Calcs","folder:Photos"]', 'folders start folded: ' + JSON.stringify(await cards()));
-  ok(await frames() === 0, 'and no frames are drawn');
-
-  // open a folder out
-  await cardOf('Calcs').locator('[data-fold="1"]').click();
-  await wait(1200);
-  ok(JSON.stringify(await cards()) === '["file:A","file:B","folder:Deck","folder:Photos","frame:Calcs"]', 'Open out here shows the folder\'s cards on this canvas: ' + JSON.stringify(await cards()));
-  ok(await frames() === 1, 'with a frame round them');
-  await cardOf('Deck').locator('[data-fold="1"]').click();
-  await wait(1500);
-  ok(await frames() === 2 && (await cards()).includes('file:Slab'), 'a folder inside it opens out too');
+  ok(JSON.stringify(await cards()) === '["file:A","file:B","file:Slab","frame:Calcs","frame:Deck","frame:Photos","pic:pier.png"]', 'every folder is shown at once, as a frame with its cards: ' + JSON.stringify(await cards()));
+  ok(await frames() === 3, 'one frame for each folder, however deep');
+  ok(await page.evaluate(() => !document.querySelector('#cvPane [data-fold]') && !document.querySelector('#cvPane .wtc-card.cv-folder .wtc-open:not([hidden])')), 'a folder cannot be folded or gone into');
+  await wait(800);
   const fc = await frameOf('Calcs'), fd = await frameOf('Deck');
   ok(inside(fd, fc), 'the inner frame is inside the outer one');
   ok(inside(await box('Slab'), fd) && inside(await box('B'), fc) && !inside(await box('B'), fd), 'each card is in its own folder\'s frame');
   ok(!inside(await box('A'), fc), 'and a card of the project folder is in none');
   ok(apart(await box('B'), await box('Slab')) && apart(await box('B'), await box('Calcs')) && apart(await box('Slab'), await box('Deck')), 'the app keeps the cards in a frame apart');
   const meta = () => JSON.parse(fs.readFileSync(path.join(JOB, '.calcpad.json'), 'utf8'));
-  await wait(900);
-  ok(meta().folders && meta().folders.Calcs && meta().folders.Calcs.open === true, 'which folders are opened out is kept in the layout file');
   await fit();
   ok(inside(await box('Slab'), await frameOf('Deck')) && inside(await frameOf('Deck'), await frameOf('Calcs')), 'frames follow their cards when the zoom changes their sizes');
   await page.screenshot({ path: path.join(ROOT, 'frames.png') });
@@ -104,14 +96,44 @@ const launch = async () => {
   await page.keyboard.press('Escape');
   await page.waitForSelector('body.canvas-mode');
   await wait(1000);
-  ok(await page.evaluate(() => FHSidebar.list().projects.find(p => p.id === FHSidebar.activeProjectId()).name) === 'Job 6' && await frames() === 2, 'back from a calc deep in a frame, the whole canvas shows again');
+  ok(await page.evaluate(() => FHSidebar.list().projects.find(p => p.id === FHSidebar.activeProjectId()).name) === 'Job 6' && await frames() === 3, 'back from a calc deep in a frame, the one canvas shows again');
 
-  // showing a folder alone still works
-  await cardOf('Calcs').locator('.wtc-open').evaluate(b => b.click());
-  await wait(1000);
-  ok(await page.evaluate(() => FHSidebar.list().projects.find(p => p.id === FHSidebar.activeProjectId()).name) === 'Calcs' && await frames() === 1, 'Open on a folder shows that folder alone (with its own opened-out folder)');
-  await page.click('#crumbUp button');
-  await wait(1000);
+  // a frame is dragged by its title card, and what is in it goes along
+  await fit();
+  const pic0 = await cardOf('pier.png').boundingBox();
+  h = await cardOf('Photos').locator('.wtc-hdr').boundingBox();
+  const vp0 = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+  await page.mouse.move(h.x + 20, h.y + h.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(h.x + 20, h.y + 60, { steps: 5 });
+  await page.mouse.move(h.x + 20, vp0.height - 60, { steps: 10 });
+  await wait(200);
+  const pic1 = await cardOf('pier.png').boundingBox();
+  ok(pic1.y - pic0.y > 60 && Math.abs(pic1.x - pic0.x) < 3, 'while a frame is dragged, the cards in it move with it');
+  await page.mouse.up();
+  await wait(1500);
+  ok(meta().folders.Photos.canvas && inside(await box('pier.png'), await frameOf('Photos')) && (await cardOf('pier.png').boundingBox()).y - pic0.y > 60, 'and it stays where it is put, with its place kept in the layout file');
+
+  // a frame dropped in another folder's frame: the folder itself moves there
+  await fit();
+  h = await cardOf('Deck').locator('.wtc-hdr').boundingBox();
+  let tg = await cardOf('Photos').locator('.wtc-hdr').boundingBox();
+  await page.mouse.move(h.x + 20, h.y + h.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(h.x + 30, h.y + 40, { steps: 4 });
+  await page.mouse.move(tg.x + 20, tg.y + tg.height + 30, { steps: 12 });
+  await wait(200);
+  ok(await page.evaluate(() => !!document.querySelector('#cvPane .cv-frame.cv-drop')), 'the frame a dragged folder would land in is lit');
+  await page.mouse.up();
+  await wait(2500);
+  ok(fs.existsSync(path.join(JOB, 'Photos', 'Deck', 'Slab.calc.html')) && !fs.existsSync(path.join(JOB, 'Calcs', 'Deck')), 'dropping a folder in another folder\'s frame moves the folder there, with what is in it');
+  ok(inside(await frameOf('Deck'), await frameOf('Photos')) && inside(await box('Slab'), await frameOf('Deck')), 'and its frame is inside that folder\'s frame');
+  const undo2 = page.locator('#toast button', { hasText: 'Undo' }).first();
+  if (await undo2.count()) {
+    await undo2.click();
+    await wait(2500);
+    ok(fs.existsSync(path.join(JOB, 'Calcs', 'Deck', 'Slab.calc.html')) && !fs.existsSync(path.join(JOB, 'Photos', 'Deck')) && inside(await frameOf('Deck'), await frameOf('Calcs')), 'Undo moves the folder back');
+  } else ok(false, 'the folder move offers Undo');
 
   // a picture moves by the same rule
   await page.evaluate(() => { const ps = FHSidebar.list().projects, from = ps.find(p => p.name === 'Photos'), to = ps.find(p => p.name === 'Calcs'); return FHSidebar.movePicture(FHSidebar.pictures(from.id)[0].id, to.id); });
@@ -140,16 +162,13 @@ const launch = async () => {
   await wait(800);
   ok(inside(await box('Slab'), await frameOf('Deck')) && inside(await frameOf('Deck'), await frameOf('Calcs')), 'frames still hold their cards after all that');
   await page.screenshot({ path: path.join(ROOT, 'frames2.png') });
-  // fold up, and the state survives a restart
-  await cardOf('Deck').locator('[data-fold="0"]').click();
-  await wait(1200);
-  ok(await frames() === 1 && !(await cards()).includes('file:Slab'), 'Fold up takes a folder\'s cards off the canvas');
+  // the same canvas after a restart
   await wait(900);
   await app.close();
   ({ app, page } = await launch());
   page.on('pageerror', e => errors.push(e.message));
   await wait(2500);
-  ok(await frames() === 1 && (await cards()).includes('frame:Calcs') && (await cards()).includes('folder:Deck'), 'after a restart the same folders are opened out: ' + JSON.stringify(await cards()));
+  ok(await frames() === 3 && (await cards()).includes('frame:Deck') && (await cards()).includes('file:Slab') && inside(await box('pier.png'), await frameOf('Calcs')), 'after a restart everything is on the one canvas again: ' + JSON.stringify(await cards()));
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
   await app.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED', ROOT);

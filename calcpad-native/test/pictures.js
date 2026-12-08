@@ -30,10 +30,10 @@ const launch = () => electron.launch({
   await page.click('[data-act="openFolder"]');
   await wait(1500);
   const names = () => page.evaluate(() => [...document.querySelectorAll('#cvPane .wtc-card.cv-pic .wtc-name')].map(e => e.textContent).sort());
-  ok(JSON.stringify(await names()) === '["dot.PNG","sketch #1.svg"]', 'the folder\'s pictures are cards (hidden and other files are not): ' + JSON.stringify(await names()));
+  ok(JSON.stringify(await names()) === '["dot.PNG","pier.png","sketch #1.svg"]', 'the pictures in the folder and in the folders inside it are cards (hidden and other files are not): ' + JSON.stringify(await names()));
   const drawn = () => page.evaluate(() => [...document.querySelectorAll('#cvPane .cv-pic-body img')].map(im => im.complete && im.naturalWidth > 0));
   await wait(800);
-  ok((await drawn()).length === 2 && (await drawn()).every(Boolean), 'and each one is drawn');
+  ok((await drawn()).length === 3 && (await drawn()).every(Boolean), 'and each one is drawn');
   ok(await page.evaluate(() => document.querySelector('#cvPane .wtc-card.cv-pic .wtc-open').textContent === 'Open'), 'a picture card has Open, not Edit');
   await page.click('.cv-pane button:has-text("Fit")');
   await wait(600);
@@ -53,20 +53,18 @@ const launch = () => electron.launch({
   fs.writeFileSync(path.join(JOB, 'new.jpg'), PNG);
   fs.unlinkSync(path.join(JOB, 'sketch #1.svg'));
   await wait(2500);
-  ok(JSON.stringify(await names()) === '["dot.PNG","new.jpg"]', 'pictures added and removed outside the app follow: ' + JSON.stringify(await names()));
+  ok(JSON.stringify(await names()) === '["dot.PNG","new.jpg","pier.png"]', 'pictures added and removed outside the app follow: ' + JSON.stringify(await names()));
   // the folder inside has its own
-  await page.locator('.wtc-card.cv-folder .wtc-open').click();
-  await wait(1000);
-  ok(JSON.stringify(await names()) === '["pier.png"]', 'a folder inside shows its own pictures');
+  ok(await page.evaluate(() => { const c = [...document.querySelectorAll('#cvPane .wtc-card.cv-pic')].find(x => x.querySelector('.wtc-name').textContent === 'pier.png'), f = document.querySelector('#cvPane .cv-frame'); return !!c && !!f && c.offsetLeft > f.offsetLeft && c.offsetTop > f.offsetTop && c.offsetLeft + c.offsetWidth < f.offsetLeft + f.offsetWidth; }), 'a folder inside shows its own pictures in its frame');
   // delete
   page.once('dialog', d => d.accept());
   await app.evaluate(({ shell }) => { global.__binned = []; shell.trashItem = async p => { global.__binned.push(p); }; });
-  const pid = await page.evaluate(() => document.querySelector('#cvPane .wtc-card.cv-pic').dataset.id);
+  const pid = await page.evaluate(() => [...document.querySelectorAll('#cvPane .wtc-card.cv-pic')].find(x => x.querySelector('.wtc-name').textContent === 'pier.png').dataset.id);
   page.evaluate(id => FHSidebar.pictureAct(id, 'trash'), pid);
   await wait(600);
   await page.locator('dialog[open] button', { hasText: 'Delete' }).click();
   await wait(1200);
-  ok(JSON.stringify(await app.evaluate(() => global.__binned)) === JSON.stringify([path.join(JOB, 'Site photos', 'pier.png')]) && (await names()).length === 0, 'Delete moves the picture to the wastebasket and its card goes');
+  ok(JSON.stringify(await app.evaluate(() => global.__binned)) === JSON.stringify([path.join(JOB, 'Site photos', 'pier.png')]) && !(await names()).includes('pier.png'), 'Delete moves the picture to the wastebasket and its card goes');
   // restart: the place is kept
   await app.close();
   app = await launch();

@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld('calcpadNative', {
     move: (dir, name, toDir, toName) => call('move', dir, name, toDir, toName),
     mkdir: (dir, name) => call('mkdir', dir, name),
     renameDir: (dir, name) => call('renameDir', dir, name),
+    moveDir: (dir, toDir) => call('moveDir', dir, toDir),
     count: dir => call('count', dir),
     trashDir: dir => call('trashDir', dir),
     trash: (dir, name) => call('trash', dir, name),

@@ -73,10 +73,13 @@ const act = (w, id, a) => w.evaluate(([id, a]) => document.querySelector(`#sideL
   await sleep(200); await w.fill('#nameIn', 'Deck: slab'); await w.keyboard.press('Enter'); await sleep(500);
   check('new folder made on disk', has('Sub1/Deck slab'), fs.readdirSync(path.join(DIR, 'Sub1')));
   r = await rows(w);
-  check('new folder is showing, and the list still marks the picked folder', (await shown(w)) === 'Deck slab' && JSON.stringify(r) === '["Job 77 *"]', [await shown(w), r]);
+  check('the opened folder is still the one showing: a folder has no canvas of its own', (await shown(w)) === 'Job 77' && JSON.stringify(r) === '["Job 77 *"]', [await shown(w), r]);
+  check('and the new folder is a frame on its canvas', await w.evaluate(() => [...document.querySelectorAll('#cvPane .wtc-card.cv-open .wtc-name')].some(n => n.textContent === 'Deck slab') && document.querySelectorAll('#cvPane .cv-frame').length === 7));
   // a new calc there
-  await w.getByRole('button', { name: 'New calc' }).first().click();
+  await w.evaluate(id => { window.__nd = FHSidebar.newDoc(id, { x: 0, y: 0 }); }, await pidOf(w, '/Sub1/Deck slab'));
   await sleep(200); await w.fill('#nameIn', 'Slab'); await w.keyboard.press('Enter'); await sleep(300);
+  await w.evaluate(async () => CanvasView.goTo((await window.__nd).id));
+  await sleep(600);
   await w.evaluate(() => { const ta = document.querySelector('textarea'); ta.value = '@title Slab\n\ns = 4 m\n'; ta.dispatchEvent(new Event('input', { bubbles: true })); });
   await sleep(2200);
   check('new calc is a file in the sub folder', has('Sub1/Deck slab/Slab.calc.html') && fs.readFileSync(path.join(DIR, 'Sub1/Deck slab/Slab.calc.html'), 'utf8').includes('class="paper printfit"'));

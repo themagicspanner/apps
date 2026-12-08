@@ -48,7 +48,7 @@ folder", with a button that saves them as files in a folder.
 
 **Open folder** in the sidebar makes a folder a project: each `*.calc.html` file directly in it is
 a calc, and a new calc is a new file there. The folders inside it are projects in the same way:
-they are cards on its canvas, and the breadcrumb leads back up. The sidebar lists only the folder
+they are frames on its canvas. The sidebar lists only the folder
 that was opened. The page does this itself (see "folder projects" in `calc_pad.html`)
 through `window.calcpadNative.folders`, which `preload.js` passes to `main.js`. `main.js` only
 works in folders picked in the folder dialog and the folders inside them, and only on calc files,
@@ -61,13 +61,12 @@ running in a frame (`?guest=1`), and its file is the formatted page with the Mar
 pictures inside. The two libraries the Markdown editor loads from the internet are carried in
 `vendor/`, so documents work offline.
 
-A folder's canvas can show what is in the folders inside it too. A folder there is a small card;
-**Open out here** shows its files on this canvas inside a frame (and the folders inside it can be
-opened out in turn), **Fold up** puts them away. The app places everything inside a frame; only
-cards directly in the folder that is showing stay where they are put, and **Tidy** hands those
-back to the app. A card dropped in another folder's frame moves its file to that folder. Which
-folders are opened out is kept in the layout file (`folders.<name>.open`). **Open** on a folder's
-card still shows that folder alone.
+An opened folder has one canvas. Every folder inside it, however deep, is always shown there as
+a frame with a title card; there is no folding and no way into a folder on its own. The app
+places everything inside a frame. What is directly on the canvas, frames included, stays where
+it is put, and **Tidy** hands it back to the app. A frame is dragged by its title card with
+everything in it. A card or a frame dropped in another folder's frame moves the file or the
+folder there on disk (`moveDir` in `main.js` for a folder).
 
 Every folder that is showing is watched, so calc files and folders added, changed or removed
 outside the app show up as it happens. The app never writes over a file that was changed outside
