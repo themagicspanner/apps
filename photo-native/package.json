@@ -1,0 +1,46 @@
+{
+  "name": "photo-editor-native",
+  "productName": "Photo Editor",
+  "version": "0.1.0",
+  "description": "Photo Editor as a desktop app for Linux",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --linux AppImage",
+    "test": "node test/library.js"
+  },
+  "build": {
+    "appId": "io.github.themagicspanner.photoeditor",
+    "productName": "Photo Editor",
+    "files": [
+      "main.js",
+      "package.json",
+      "build/icon.png",
+      "vendor/**"
+    ],
+    "extraResources": [
+      {
+        "from": "..",
+        "to": "tools",
+        "filter": [
+          "photo_editor.html"
+        ]
+      }
+    ],
+    "linux": {
+      "target": "AppImage",
+      "category": "Graphics",
+      "executableName": "photo-editor",
+      "icon": "build/icon.png",
+      "syncDesktopName": true,
+      "artifactName": "PhotoEditor-${version}-${arch}.AppImage"
+    },
+    "publish": null
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "desktopName": "photo-editor.desktop"
+}
