@@ -22,7 +22,7 @@ const has = p => fs.existsSync(path.join(DIR, p));
 let fails = 0;
 const check = (name, ok, extra) => { if (!ok) fails++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra !== undefined ? '  ' + JSON.stringify(extra) : '')); };
 async function launch() {
-  const app = await _electron.launch({ executablePath: EXE || require('electron'), args: ARGS, env: { ...process.env, XDG_CONFIG_HOME: CONF, CANVAS_USER_DATA: path.join(CONF, 'Canvas') } });
+  const app = await _electron.launch({ executablePath: EXE || require('electron'), args: ARGS, env: { ...process.env, CANVAS_SUBFOLDERS: '1', XDG_CONFIG_HOME: CONF, CANVAS_USER_DATA: path.join(CONF, 'Canvas') } });
   const w = await app.firstWindow();
   w.errs = [];
   w.on('pageerror', e => w.errs.push(String(e)));

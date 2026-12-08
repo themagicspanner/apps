@@ -140,7 +140,7 @@ async function launch() {
   // next run: the folder and its calcs are there, same ids
   ({ app, w } = await launch());
   const again = await w.evaluate(() => ({ projects: FHSidebar.list().projects.filter(p => p.folder).length, docs: FHSidebar.list().docs.filter(d => d.file).map(d => [d.id, d.name, d.info?.title]), active: FHSidebar.getActiveDoc()?.name }));
-  check('next run reads the folder', again.projects === 2 && again.docs.some(d => d[0] === eid), again);
+  check('next run reads the folder, and not the folder inside it', again.projects === 1 && again.docs.some(d => d[0] === eid), again);
   check('no page errors on second run', w.errs.length === 0, w.errs);
   // remove the folder project: files stay
   const before = ls();

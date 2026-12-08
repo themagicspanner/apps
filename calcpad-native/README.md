@@ -61,6 +61,12 @@ running in a frame (`?guest=1`), and its file is the formatted page with the Mar
 pictures inside. The two libraries the Markdown editor loads from the internet are carried in
 `vendor/`, so documents work offline.
 
+**Folders inside an opened folder are switched off for the time being.** The app shows only what
+is directly in the folder that was opened, and leaves the folders inside it alone; any of them
+can be opened as a folder of its own. The work described in the next paragraph is still in the
+code and still tested: start the app with `CANVAS_SUBFOLDERS=1` set to turn it on (`main.js`
+then reads the whole tree, and the page shows it).
+
 An opened folder has one canvas. Every folder inside it, however deep, is always shown there as
 a frame with a title card; there is no folding and no way into a folder on its own. The app
 places everything inside a frame. What is directly on the canvas, frames included, stays where

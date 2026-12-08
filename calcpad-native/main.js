@@ -138,6 +138,10 @@ function writeWhole(file, text) {
   }
 }
 const MAX_DEPTH = 8, MAX_FOLDERS = 500;
+// Folders inside an opened folder are left out for the time being: the app shows only what is
+// directly in the folder that was opened. The work on showing them (frames on the canvas) is
+// still here and still tested; CANVAS_SUBFOLDERS=1 turns it on.
+const SUBFOLDERS = process.env.CANVAS_SUBFOLDERS === '1';
 
 /* Watching: every folder shown is watched, and the page is told when a calc file or a folder
    in one of them changes, so it can look again. What the app itself has just written, moved
@@ -286,6 +290,7 @@ const folderOps = {
       out.push({ rel, ...readCalcs(abs, ents.map(e => e.name)) });
       const subs = ents.filter(e => e.isDirectory() && !e.name.startsWith('.') && e.name !== 'node_modules' && !(WIN && (e.name.startsWith('$') || e.name === 'System Volume Information')))
         .map(e => e.name).sort((x, y) => x.localeCompare(y));
+      if (!SUBFOLDERS) return;
       for (const name of subs) {
         if (depth >= MAX_DEPTH || out.length >= MAX_FOLDERS) { more = true; return; }
         walk(path.join(abs, name), rel ? rel + '/' + name : name, depth + 1);

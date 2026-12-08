@@ -13297,7 +13297,7 @@ const FHSidebar = (() => {
   /* ---- folders inside a folder project ---- */
   async function newFolder(id) {
     const parent = proj(id);
-    if (!parent || !parent.folder) return;
+    if (!parent || !parent.folder || !window.calcpadNative.subfolders) return;
     const base = safeDir(await askText('New folder', `A folder inside ${parent.name}`, '', 'Create'));
     if (!base || !proj(id)) return;
     try {
@@ -15014,7 +15014,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 75;
+const APP_VERSION = 76;
 // The desktop app (Linux, Windows) holds more than calcs (documents, pictures), and is called Canvas
 const APP_NAME = window.calcpadNative ? 'Canvas' : 'Calc pad';
 $('#appVersion').textContent = 'v' + APP_VERSION;
@@ -16104,7 +16104,7 @@ const REF_SECTIONS = [
         'Each card’s title bar shows the calc’s name and its state: Open in another window, “@job is not N” (see Jobs), Errors, N checks fail or N checks pass, then its last-edited date.',
         '**First page** and **Whole** in the toolbar set every card at once. **Tidy** lays the cards out in one row, left to right in the order they are in now, after asking, and leaves the view at the start of the row (not on a narrow screen, where they stand in a column). A card you drag lines up with the others: its edges and middle snap to theirs, with a guide line while it does, and otherwise to the grid; hold **Alt** to move it freely. **New calc** needs a project to be chosen. **Fit** shows everything; the zoom buttons zoom by steps, and the percentage goes back to 100%.',
         'The find box shows the cards whose text matches and fades the rest; Enter brings the first into view.',
-        ...(window.calcpadNative
+        ...(window.calcpadNative && window.calcpadNative.subfolders
           ? [
               'A folder that has been opened has one canvas, and every folder inside it, however deep, is always shown there as a frame with its title card at the top left. There is no folding a folder away and no going into one. The app lines up everything inside a frame. Drag a frame by its title card and everything in it goes along; frames directly on the canvas stay where you put them. Drop a card, or a whole frame, in another folder’s frame (or on the canvas outside the frames) and the file or folder moves there on the disk, with **Undo**. Cards outside the frames stay where you put them, and **Tidy** hands everything back to the app.'
             ]
@@ -16349,7 +16349,7 @@ const REF_SECTIONS = [
       P('Calcs from the older single-calc version, and from the earlier single-list storage format, are brought across the first time the app opens.'),
       P('Storage belongs to one browser profile and one web address. Clearing site data, using a private window or opening the file from a different address means the calcs are not there. **Back up regularly** and keep the downloaded ~.calc.html~ sheets of finished work: they hold the source too.'),
       H('Folders (Canvas, the desktop app)'),
-      P('In the desktop app for Linux and Windows, which is called Canvas, there are no projects kept in the app itself: everything is in folders. **Open folder** puts a folder on the computer in the list at the side. Every ~.calc.html~ file in the folder is a calc, and a new calc is a new file there. The folders inside it are frames on its canvas, each holding its own files and folders. **New folder** on the canvas makes one, and the menu on a folder\u2019s title card renames it, or deletes it to the wastebasket with everything in it. The list at the side shows only the folder that was opened. **Move to** on a calc moves its file to another folder. Changes are written to the file as you type, and Ctrl+S writes it at once. A calc is called what its file is called: **Rename** renames the file and **Delete** moves it to the wastebasket. Files and folders added, changed or removed outside Calc pad are picked up as it happens. If a calc\u2019s file is changed outside while the calc has changes here that are not saved yet, Calc pad asks which to keep, or keeps both. Where the cards sit is kept in ~.calcpad.json~ in the folder. Removing a folder from the list leaves the folder and its files alone. Folders are not in a backup, since their calcs are files already. Calcs that an earlier version kept in the app itself are still listed, marked “not in a folder”; the folder button on that row saves them as files in a folder you choose, and the row then goes.'),
+      P('In the desktop app for Linux and Windows, which is called Canvas, there are no projects kept in the app itself: everything is in folders. **Open folder** puts a folder on the computer in the list at the side. Every ~.calc.html~ file in the folder is a calc, and a new calc is a new file there. Only what is directly in the folder shows: folders inside it are left alone and not shown, though any of them can be opened as a folder in its own right. **Move to** on a calc moves its file to another folder. Changes are written to the file as you type, and Ctrl+S writes it at once. A calc is called what its file is called: **Rename** renames the file and **Delete** moves it to the wastebasket. Files and folders added, changed or removed outside Calc pad are picked up as it happens. If a calc\u2019s file is changed outside while the calc has changes here that are not saved yet, Calc pad asks which to keep, or keeps both. Where the cards sit is kept in ~.calcpad.json~ in the folder. Removing a folder from the list leaves the folder and its files alone. Folders are not in a backup, since their calcs are files already. Calcs that an earlier version kept in the app itself are still listed, marked “not in a folder”; the folder button on that row saves them as files in a folder you choose, and the row then goes.'),
       P('A folder can hold documents as well as calcs. **New document** on a folder\u2019s canvas makes a ~.md.html~ file: a note written in Markdown, edited by the Markdown editor inside the app. Its card sits beside the calcs, and the file opens as a formatted page in any browser, with its pictures inside it.'),
       P('Pictures in the folder (~png~, ~jpg~, ~gif~, ~webp~, ~svg~) show on its canvas as cards. They can be moved about, opened in their usual app, or deleted; Calc pad never changes them.'),
       H('Known gaps'),
@@ -18502,7 +18502,8 @@ const CanvasView = (() => {
     if (framesOn) pane.querySelectorAll('.wtc-card').forEach(el => sizeWatch.observe(el));
     drawFrames();
     if (addBtn) addBtn.disabled = !proj; // there is nowhere to put a calc until a project is chosen
-    if (folderBtn) folderBtn.hidden = !(proj && proj.folder);
+    // folders inside a folder are off for the time being (calcpadNative.subfolders)
+    if (folderBtn) folderBtn.hidden = !(proj && proj.folder && window.calcpadNative && window.calcpadNative.subfolders);
     if (docBtn) docBtn.hidden = !(proj && proj.folder);
     // just back from editing a calc: make sure its card is in sight. Not on a phone's first
     // look, where the column starts from the top and the cards are still finding their heights.
