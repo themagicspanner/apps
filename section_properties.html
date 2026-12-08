@@ -2884,7 +2884,7 @@ select.cell {
    ========================================================================== */
 
 
-const APP_VERSION = 14;
+const APP_VERSION = 15;
 
 const KEY = 'secprops';
 
@@ -7037,6 +7037,7 @@ function renderMain() {
               '</select>' +
               '<button class="btn sm" id="fitBtn" title="Fit the section to the view">Fit</button>' +
               '<button class="btn sm" id="dxfBtn" title="Save the section as a DXF drawing: full size in mm, fillets and circles as true arcs">DXF</button>' +
+              '<button class="btn sm" id="pictureBtn" title="Copy a clean picture of the section (fitted, with dimensions and axes, no mesh) to paste into Calc pad or a document">Copy picture</button>' +
             '</span>' +
           '</h3>' +
           '<div class="draw-wrap" id="drawWrap">' +
@@ -7050,6 +7051,7 @@ function renderMain() {
           '<h3>Properties' +
             '<span class="tools">' +
               '<span id="resultsBadge"></span>' +
+              '<button class="btn sm" id="calcPadBtn" title="Copy every property as Calc pad lines (name = value unit // description), in the units shown here. Paste them into a calc.">Copy for Calc pad</button>' +
               '<div class="seg sm" id="unitsSeg" role="group" aria-label="Units">' +
                 '<button data-units="auto">Auto</button>' +
                 '<button data-units="mm">mm</button>' +
@@ -8271,6 +8273,13 @@ function drawSection() {
 
   if (view.auto) fitView();
 
+  svg.innerHTML = sectionSvg();
+}
+
+
+// The drawing as SVG markup, for the view (size, zoom, what is shown) as it stands.
+function sectionSvg() {
+
   const r = state.results;
   const out = [];
 
@@ -8347,7 +8356,7 @@ function drawSection() {
 
   if (selPart && !selPart.hidden) out.push(anchorSvg(selPart));
 
-  svg.innerHTML = out.join('');
+  return out.join('');
 }
 
 
@@ -8710,6 +8719,8 @@ function wireMain() {
   wireDrawing();
 
   $('#dxfBtn').addEventListener('click', saveSectionDxf);
+  $('#pictureBtn').addEventListener('click', copySectionPicture);
+  $('#calcPadBtn').addEventListener('click', copyForCalcPad);
 
   $('#fitBtn').addEventListener('click', () => {
     view.auto = true;
@@ -9826,6 +9837,235 @@ function saveSectionDxf() {
   const left = r.entries.filter(e => !e.ok).length;
 
   toast('Saved "' + doc.name + '" as a DXF.' + (left ? ' ' + left + ' part' + (left === 1 ? '' : 's') + ' with an error ' + (left === 1 ? 'was' : 'were') + ' left out.' : ''), left ? 'warn' : '');
+}
+
+
+/* ==========================================================================
+   COPY FOR CALC PAD — the properties as calc lines, the drawing as a picture
+   ========================================================================== */
+
+// The properties as Calc pad source: a heading, then one "name = value unit
+// // description" line each. Units follow the Properties panel (cm or mm).
+function calcPadText(r, name, mode) {
+
+  const cm = mode === 'cm';
+  const U = cm
+    ? { area: ['cm^2', 1e2], I: ['cm^4', 1e4], W: ['cm^3', 1e3], r: ['cm', 10] }
+    : { area: ['mm^2', 1],   I: ['mm^4', 1],   W: ['mm^3', 1],   r: ['mm', 1] };
+
+  const number = v => {
+    if (Math.abs(v) < 1e-9) return '0';
+    const n = Number(v.toPrecision(6));
+    return Math.abs(n) >= 1e21 || Math.abs(n) < 1e-6 ? n.toFixed(9) : String(n);
+  };
+
+  const rows = [];
+  const add = (symbol, value, unit, description) => {
+    if (Number.isFinite(value)) rows.push([symbol + ' = ' + number(value) + (unit ? ' ' + unit : ''), description]);
+  };
+  const of = (symbol, value, u, description) => add(symbol, value / u[1], u[0], description);
+
+  of('A', r.A, U.area, 'Area');
+  add('mass', r.mass, 'kg/m', 'Mass per metre');
+  add('D', r.bbox.ymax - r.bbox.ymin, 'mm', 'Overall depth');
+  add('B', r.bbox.xmax - r.bbox.xmin, 'mm', 'Overall width');
+  add('x_c', r.xc, 'mm', 'Centroid from the origin, x');
+  add('y_c', r.yc, 'mm', 'Centroid from the origin, y');
+
+  of('I_xx', r.Ixx, U.I, 'Second moment of area about x-x');
+  of('I_yy', r.Iyy, U.I, 'Second moment of area about y-y');
+  of('I_xy', r.Ixy, U.I, 'Product moment of area');
+  of('r_x', r.rx, U.r, 'Radius of gyration about x-x');
+  of('r_y', r.ry, U.r, 'Radius of gyration about y-y');
+  of('W_x_top', r.WxTop, U.W, 'Elastic modulus about x-x, top fibre');
+  of('W_x_bot', r.WxBot, U.W, 'Elastic modulus about x-x, bottom fibre');
+  of('W_y_left', r.WyLeft, U.W, 'Elastic modulus about y-y, left fibre');
+  of('W_y_right', r.WyRight, U.W, 'Elastic modulus about y-y, right fibre');
+  add('y_top', r.yTop, 'mm', 'Centroid to top fibre');
+  add('y_bot', r.yBot, 'mm', 'Centroid to bottom fibre');
+  add('x_left', r.xLeft, 'mm', 'Centroid to left fibre');
+  add('x_right', r.xRight, 'mm', 'Centroid to right fibre');
+
+  if (!r.isotropic) add('theta', r.theta * 180 / Math.PI, 'deg', 'Angle of u-u from x-x, anticlockwise');
+  of('I_uu', r.Iuu, U.I, 'Major principal second moment of area');
+  of('I_vv', r.Ivv, U.I, 'Minor principal second moment of area');
+  of('r_u', r.ru, U.r, 'Radius of gyration about u-u');
+  of('r_v', r.rv, U.r, 'Radius of gyration about v-v');
+  of('W_u', r.Wu, U.W, 'Elastic modulus about u-u, least');
+  of('W_v', r.Wv, U.W, 'Elastic modulus about v-v, least');
+
+  const P = r.plastic;
+
+  if (P && r.uniform) {
+    of('W_pl_x', P.x.Wpl, U.W, 'Plastic modulus about x-x');
+    of('W_pl_y', P.y.Wpl, U.W, 'Plastic modulus about y-y');
+    of('W_pl_u', P.u.Wpl, U.W, 'Plastic modulus about u-u');
+    of('W_pl_v', P.v.Wpl, U.W, 'Plastic modulus about v-v');
+    add('y_pl', r.yc + P.x.s0, 'mm', 'Plastic neutral axis for x-x, at y from the origin');
+    add('x_pl', r.xc - P.y.s0, 'mm', 'Plastic neutral axis for y-y, at x from the origin');
+    const f = r.uniformMat ? ', f = ' + number(r.uniformMat.f) + ' MPa' : '';
+    add('M_pl_x', P.x.Mpl / 1e6, 'kNm', 'Plastic moment about x-x' + f);
+    add('M_pl_y', P.y.Mpl / 1e6, 'kNm', 'Plastic moment about y-y' + f);
+  } else if (P) {
+    const M = (symbol, p, description) => { if (p) add(symbol, p.M / 1e6, 'kNm', description + ' (f as entered, concrete 0.85 f, no partial factors)'); };
+    M('M_pl_x_top', P.x.plus, 'Plastic moment about x-x, top in compression');
+    M('M_pl_x_bot', P.x.minus, 'Plastic moment about x-x, bottom in compression');
+    M('M_pl_y_left', P.y.plus, 'Plastic moment about y-y, left in compression');
+    M('M_pl_y_right', P.y.minus, 'Plastic moment about y-y, right in compression');
+  }
+
+  const width = Math.max(...rows.map(row => row[0].length));
+  const day = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+  return [
+    '## Section properties: ' + name,
+    'From Section Properties, ' + day + '. x-x is horizontal and y-y vertical, both through the centroid; u-u and v-v are the principal axes.' +
+      (r.transformed ? ' Transformed to ' + r.ref.name + ' (E = ' + number(r.ref.E) + ' GPa): areas and second moments are in ' + r.ref.name + ' terms.' : ''),
+    '',
+    ...rows.map(row => row[0].padEnd(width) + '    // ' + row[1]),
+    '',
+  ].join('\n');
+}
+
+
+function copyForCalcPad() {
+
+  const r = state.results;
+  const doc = state.docId && state.docs.get(state.docId);
+
+  if (!doc || !r || r.empty) {
+    toast('There are no properties to copy yet.', 'warn');
+    return;
+  }
+
+  const mode = prefs.units === 'auto' ? (r.allSteel ? 'cm' : 'mm') : prefs.units;
+  const text = calcPadText(r, doc.name, mode);
+  const done = () => toast('Copied the properties. Paste them into a calc in Calc pad.');
+
+  const byHand = () => {
+    const box = document.createElement('textarea');
+    box.value = text;
+    box.style.cssText = 'position:fixed;left:-999px;top:0';
+    document.body.appendChild(box);
+    box.select();
+    const ok = document.execCommand('copy');
+    box.remove();
+    if (ok) done(); else toast('This browser would not let the properties be copied.', 'fail');
+  };
+
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, byHand);
+  else byHand();
+}
+
+
+// The drawing as a clean picture whatever is on screen: fitted, dimensions
+// and axes on, mesh off, nothing selected, in the light colours.
+//   { svg, w, h }  or null when there is nothing to draw
+function sectionPictureSvg() {
+
+  const keep = { view: Object.assign({}, view), dims: prefs.showDims, axes: prefs.showAxes, mesh: prefs.showMesh, selected: state.selectedPartId };
+  const root = document.documentElement;
+  const theme = root.getAttribute('data-theme');
+  let body = '';
+
+  try {
+
+    prefs.showDims = true;
+    prefs.showAxes = true;
+    prefs.showMesh = false;
+    state.selectedPartId = null;
+
+    const bb = drawingBounds();
+    if (!bb) return null;
+
+    // Drawn to fit 560 x 560 in the section's own proportions, so the labels
+    // stay readable once the picture is shrunk onto a calc sheet; the PNG is
+    // made at three times that for sharpness.
+    const margin = 70, most = 560;
+    const bw = Math.max(bb.xmax - bb.xmin, 1e-6);
+    const bh = Math.max(bb.ymax - bb.ymin, 1e-6);
+    const scale = Math.min((most - 2 * margin) / bw, (most - 2 * margin) / bh);
+
+    view.w = Math.max(300, Math.round(bw * scale + 2 * margin));
+    view.h = Math.max(260, Math.round(bh * scale + 2 * margin));
+    fitView();
+
+    body = sectionSvg();
+
+    // The colours are theme tokens: write in the light theme's values
+    if (theme) root.removeAttribute('data-theme');
+    const styles = getComputedStyle(root);
+    body = body.replace(/var\((--[\w-]+)\)/g, (all, token) => styles.getPropertyValue(token).trim() || '#000');
+
+    const font = esc(getComputedStyle(document.body).fontFamily || 'sans-serif');
+
+    return {
+      w: view.w,
+      h: view.h,
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" width="' + view.w + '" height="' + view.h + '" viewBox="0 0 ' + view.w + ' ' + view.h +
+        '" font-family="' + font + '" font-size="12"><rect width="100%" height="100%" fill="#fff"/>' + body + '</svg>',
+    };
+
+  } finally {
+    if (theme) root.setAttribute('data-theme', theme);
+    Object.assign(view, keep.view);
+    prefs.showDims = keep.dims;
+    prefs.showAxes = keep.axes;
+    prefs.showMesh = keep.mesh;
+    state.selectedPartId = keep.selected;
+  }
+}
+
+
+function sectionPicturePng(picture, sharpness = 3) {
+
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = picture.w * sharpness;
+      canvas.height = picture.h * sharpness;
+      canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('no picture')), 'image/png');
+    };
+    image.onerror = () => reject(new Error('the drawing could not be turned into a picture'));
+    image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(picture.svg);
+  });
+}
+
+
+// Copies the picture; where the browser cannot copy pictures it is saved
+// as a PNG file instead, which can be dropped onto Calc pad.
+async function copySectionPicture() {
+
+  const doc = state.docId && state.docs.get(state.docId);
+  const picture = doc && sectionPictureSvg();
+
+  if (!picture) {
+    toast('There is nothing to draw yet.', 'warn');
+    return;
+  }
+
+  const png = sectionPicturePng(picture);
+
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+    toast('Copied the picture. Paste it into a calc in Calc pad, or anywhere else.');
+    return;
+  } catch (err) {
+    // falls through to saving a file
+  }
+
+  try {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(await png);
+    link.download = fileNameFor(doc.name, 'section', 'png');
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    toast('This browser would not copy a picture, so it was saved as a PNG file. Drop the file onto Calc pad.', 'warn');
+  } catch (err) {
+    toast('The picture could not be made: ' + err.message + '.', 'fail');
+  }
 }
 
 
