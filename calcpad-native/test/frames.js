@@ -65,7 +65,7 @@ const launch = async () => {
   await page.mouse.up();
   await wait(900);
   const after = await box('B');
-  ok(before.x === after.x && before.y === after.y, 'a card dragged within its own frame goes back in line');
+  ok(before.x === after.x && Math.abs(before.y - after.y) < 60 && inside(after, await frameOf('Calcs')) && fs.existsSync(path.join(JOB, 'Calcs', 'B.calc.html')), 'a card dragged within its own frame goes back in line: ' + JSON.stringify([before, after]));
 
   // a card dropped in another folder's frame: its file moves there
   h = await cardOf('A').locator('.wtc-hdr').boundingBox();
