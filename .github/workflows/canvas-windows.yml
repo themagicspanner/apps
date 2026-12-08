@@ -1,0 +1,69 @@
+# Canvas for Windows: runs the app's tests on Windows, then builds the portable exe and the
+# installer. Both are kept with the run, under Artifacts.
+name: Canvas for Windows
+
+on:
+  push:
+    paths:
+      - 'calcpad-native/**'
+      - 'calc_pad.html'
+      - 'markdown_editor.html'
+      - 'projects.html'
+      - '.github/workflows/canvas-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: canvas-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+        working-directory: calcpad-native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: calcpad-native/package-lock.json
+      - run: npm ci
+      # the tests drive the real app with Playwright, which is not one of the app's own packages
+      - run: npm install --no-save playwright@1.63.0
+      - name: Tests, from source
+        run: |
+          fail=0
+          for t in winpaths folders trees watch canvas docs pictures rename windows frames flat pdf size; do
+            echo "::group::$t"
+            node "test/$t.js" || fail=1
+            echo "::endgroup::"
+          done
+          exit $fail
+      - name: Build the exe and the installer
+        if: ${{ !cancelled() }}
+        run: npx electron-builder --win portable nsis --x64
+      - name: Tests, on the built app
+        if: ${{ !cancelled() }}
+        env:
+          CP_EXE: ${{ github.workspace }}\calcpad-native\dist\win-unpacked\Canvas.exe
+        run: |
+          fail=0
+          for t in folders trees watch canvas docs pictures rename windows frames flat pdf size; do
+            echo "::group::$t"
+            node "test/$t.js" || fail=1
+            echo "::endgroup::"
+          done
+          exit $fail
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: Canvas-for-Windows
+          path: calcpad-native/dist/*.exe
+          if-no-files-found: error

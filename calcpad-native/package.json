@@ -1,0 +1,63 @@
+{
+  "name": "calcpad-native",
+  "productName": "Canvas",
+  "version": "0.16.0",
+  "description": "Canvas: calcs, documents and pictures in folders, as a desktop app for Linux and Windows",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --linux AppImage",
+    "test": "node test/winpaths.js && node test/folders.js && node test/trees.js && node test/watch.js && node test/canvas.js && node test/docs.js && node test/pictures.js && node test/rename.js && node test/windows.js && node test/frames.js && node test/flat.js && node test/pdf.js && node test/size.js",
+    "dist:win": "electron-builder --win portable --x64",
+    "dist:win-setup": "electron-builder --win nsis --x64"
+  },
+  "build": {
+    "appId": "io.github.themagicspanner.canvas",
+    "productName": "Canvas",
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json",
+      "vendor/**"
+    ],
+    "extraResources": [
+      {
+        "from": "..",
+        "to": "tools",
+        "filter": [
+          "calc_pad.html",
+          "markdown_editor.html",
+          "projects.html"
+        ]
+      }
+    ],
+    "linux": {
+      "target": "AppImage",
+      "category": "Office",
+      "executableName": "canvas",
+      "icon": "build/icon.png",
+      "syncDesktopName": true,
+      "artifactName": "Canvas-${version}-${arch}.AppImage"
+    },
+    "publish": null,
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "artifactName": "Canvas-Setup-${version}.exe"
+    },
+    "portable": {
+      "artifactName": "Canvas-${version}-portable.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "desktopName": "canvas.desktop"
+}

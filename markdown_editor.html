@@ -1544,6 +1544,11 @@
     flex-shrink: 0;
   }
   .titlebar .spacer { flex: 1; min-width: 8px; }
+  /* Guest of the Canvas app: the sidebar, the canvas, the document menu and the status bar are the app's */
+  html.guest #fh-toggle-btn, html.guest .titlebar .brand, html.guest #cv-back, html.guest #qs-btn,
+  html.guest .titlebar .settings, html.guest .titlebar > .tb-sep, html.guest #dm-root,
+  html.guest-ro .pane-editor .pane-toolbar { pointer-events: none; opacity: 0.45; }
+  html.guest .fh-sidebar, html.guest .fh-resizer, html.guest footer.status, html.guest #cv-pane { display: none !important; }
 
   .tb-btn {
     font-family: var(--ui);
@@ -4302,7 +4307,7 @@ const toast = document.getElementById('toast');
 // APP VERSION - plain integer, shown in the title bar.
 // Bump by one each time a new build is published.
 // ════════════════════════════════════════════════════════════════════════════
-const APP_VERSION = 16;
+const APP_VERSION = 18;
 
 (function showAppVersion() {
   const el = document.getElementById('app-ver');
@@ -4660,6 +4665,15 @@ function stampLineNumbers(md) {
 const LS_KEY = 'md_editor_content';
 let saveTimer = null;
 
+// Guest of the Canvas app: this page runs in a frame there, as the editor for one document
+// that the app hands over and stores in a file. Nothing is kept in this browser's storage,
+// and the sidebar, the canvas and the document menu are the app's, so they are hidden here.
+const GUEST = /[?&]guest=1(&|$)/.test(location.search) && window.parent !== window;
+if (GUEST) document.documentElement.classList.add('guest');
+let guestText = ''; // the app's document, whatever this page's own start-up opens or closes
+let guestLoading = false, guestKey = 0; // guestKey: which of the app's documents is in the editor
+function guestPost(m) { try { window.parent.postMessage(m, '*'); } catch (e) {} }
+
 // The status bar says whether the last save reached the browser's storage
 function setSaveState(ok) {
   const el = document.getElementById('status-right');
@@ -4668,6 +4682,7 @@ function setSaveState(ok) {
   el.classList.toggle('save-failed', !ok);
 }
 function persistContent(md) {
+  if (GUEST) return; // the app stores the document
   try {
     if (typeof FHSidebar !== 'undefined' && FHSidebar.getActiveDoc && FHSidebar.getActiveDoc()) {
       // Another window holds the edit lock: nothing is saved from here
@@ -4947,6 +4962,7 @@ function render() {
   buildTOC();
   schedulePersist(md);
   updateStatus();
+  if (GUEST && !guestLoading) { guestText = md; guestPost({ type: 'canvas-md-changed', key: guestKey, text: md }); }
 }
 
 // Restore on load
@@ -7191,6 +7207,7 @@ var FHSidebar = (function() {
     }
   }
   function isLockedElsewhere(docId) {
+    if (GUEST) return false; // each window of the app has its own guest: the app does the locking
     var lock = _readLock(docId);
     return !!(lock && lock.win !== WIN_ID && !_isStale(lock));
   }
@@ -8216,7 +8233,7 @@ var FHSidebar = (function() {
   }
 
   FHSidebar.init({
-    storageKey: 'md_editor',
+    storageKey: GUEST ? 'md_guest' : 'md_editor',
     toolName: 'Markdown',
     openJob: 'markdown_editor.html?job={id}',
     docNoun: ['document', 'documents'],
@@ -8233,6 +8250,7 @@ var FHSidebar = (function() {
     // Called when the active doc's content is updated in another window and
     // we're viewing it read-only. Preserve scroll/selection while re-rendering.
     onExternalContentChange: function(doc) {
+      if (GUEST) return; // the app says when its document changes
       var content = (doc.data && doc.data.content) || '';
       if (editor.value === content) return;
       var scroll = editor.scrollTop;
@@ -8266,16 +8284,18 @@ var FHSidebar = (function() {
       if (window.CanvasView) CanvasView.docChanged();
       // (the document left behind has been saved and given its undo step: onBeforeLeave)
       clearTimeout(_typingDebounce); _typingDebounce = null;
-      var content = (doc.data && doc.data.content) || '';
+      var content = GUEST ? guestText : (doc.data && doc.data.content) || '';
       _suppressSnapshot = true;
+      guestLoading = true;
       editor.value = content;
       _suppressSnapshot = false;
       document.body.classList.remove('no-doc');
-      render();
+      try { render(); } finally { guestLoading = false; }
       _seedHistory();  // ensures the doc has a baseline entry; updates buttons
       if (window._fhBooted) showToast('✓ Opened ' + doc.name);
     },
     onDocumentClose: function() {
+      if (GUEST) return; // the app's document stays in the editor
       // (what was being typed has been saved already: onBeforeLeave)
       clearTimeout(_typingDebounce); _typingDebounce = null;
       _suppressSnapshot = true;
@@ -8288,6 +8308,7 @@ var FHSidebar = (function() {
       if (window.CanvasView) CanvasView.documentClosed();
     },
     onNew: function(doc, proj) {
+      if (GUEST) return;
       _suppressSnapshot = true;
       editor.value = '';
       _suppressSnapshot = false;
@@ -8341,8 +8362,139 @@ var FHSidebar = (function() {
 
   // Auto backup check: 3 seconds after boot so the UI has settled and any
   // first-time download prompt isn't competing with the initial paint.
-  setTimeout(_checkAutoBackup, 3000);
+  if (!GUEST) setTimeout(_checkAutoBackup, 3000);
 })();
+
+// ── Guest of the Canvas app ──────────────────────────────────────────────────
+// The app sends a document to edit (canvas-md-open) and hears of every change
+// (canvas-md-changed). It also asks for a document's file (canvas-md-render): the finished
+// page, readable in any browser, with the Markdown and the pictures inside it.
+(function () {
+  if (!GUEST) return;
+  // There is always one document open here, to hold whatever the app sends
+  if (!FHSidebar.getActiveDoc()) {
+    var gp = FHSidebar.projects[0] || FHSidebar.createProject('Canvas');
+    var gd = FHSidebar.docs.filter(function (d) { return d.projectId === gp.id; })[0] || FHSidebar.createDoc(gp.id, 'Document');
+    if (gd) FHSidebar.openDoc(gd.id);
+  }
+  document.body.classList.remove('no-doc');
+  if (document.body.classList.contains('canvas-mode')) setView('split');
+
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  // The preview's look, for a page that stands on its own: every #preview rule, on .md-doc
+  function docCss() {
+    var out = [];
+    Array.prototype.forEach.call(document.styleSheets, function (sheet) {
+      var rules;
+      try { rules = sheet.cssRules; } catch (e) { return; }
+      if (!rules) return;
+      for (var i = 0; i < rules.length; i++) {
+        var r = rules[i];
+        if (!(r instanceof CSSStyleRule) || r.selectorText.indexOf('#preview') === -1) continue;
+        out.push(r.selectorText.replace(/#preview(?![\w-])/g, '.md-doc') + ' { ' + r.style.cssText + ' }');
+      }
+    });
+    var user = document.getElementById('user-styles');
+    return (user ? user.textContent + '\n' : '') + out.join('\n');
+  }
+  // The colours of highlighted code come from a stylesheet elsewhere: its text is fetched once
+  var hlCss = null;
+  function codeCss() {
+    if (hlCss) return hlCss;
+    var link = document.querySelector('link[rel="stylesheet"][href*="highlight.js"]');
+    hlCss = (link ? fetch(link.href).then(function (r) { return r.ok ? r.text() : ''; }) : Promise.resolve('')).catch(function () { return ''; });
+    return hlCss;
+  }
+  function fileHTML(text, title) {
+    var root = document.createElement('div');
+    if (text.trim()) root.innerHTML = MdImages.html(marked.parse(text));
+    root.querySelectorAll('pre code').forEach(function (b) { try { hljs.highlightElement(b); } catch (e) {} });
+    // the hook the heading numbers hang off
+    root.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach(function (h) {
+      var t = document.createElement('span');
+      t.className = 'collapse-toggle';
+      h.prepend(t);
+    });
+    root.querySelectorAll('script').forEach(function (el) { el.remove(); });
+    // The pictures go into the file itself, which is also how they come back on opening it
+    var pics = Array.prototype.map.call(root.querySelectorAll('img[data-mdimg]'), function (img) {
+      return MdImages.dataURL(img.getAttribute('data-mdimg')).then(function (u) {
+        if (u) { img.setAttribute('src', u); return; }
+        var sp = document.createElement('span');
+        sp.textContent = 'Picture not found' + (img.alt ? ': ' + img.alt : '');
+        img.replaceWith(sp);
+      });
+    });
+    return Promise.all([codeCss(), Promise.all(pics)]).then(function (got) {
+      var cls = ['heading-numbers', 'full-width-tables'].filter(function (c) { return document.body.classList.contains(c); }).join(' ');
+      var src = JSON.stringify(text).replace(/</g, '\\u003c');
+      return '<!doctype html>\n<html lang="en-GB">\n<head>\n<meta charset="utf-8">\n' +
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta name="generator" content="Canvas">\n' +
+        '<title>' + esc(title || 'Document') + '</title>\n<style>\n' + got[0] + '\n' + docCss() +
+        '\nhtml { background: #fff; }\nbody { margin: 0; }\n' +
+        '.md-doc { display: block; overflow: visible; max-width: 820px; margin: 0 auto; padding: 28px 36px; box-sizing: border-box; }\n' +
+        '.md-doc .collapse-toggle { display: inline-block; font-size: 0.65em; margin-right: 4px; }\n' +
+        '</style>\n</head>\n<body' + (cls ? ' class="' + cls + '"' : '') + '>\n<div class="md-doc">' + root.innerHTML + '</div>\n' +
+        '<script type="application/json" id="canvas-md-source">' + src + '<\/script>\n</body>\n</html>\n';
+    });
+  }
+  function load(m) {
+    clearTimeout(_typingDebounce); _typingDebounce = null;
+    var text = String(m.text || '').replace(/\r\n?/g, '\n');
+    var same = m.keep && editor.value === text;
+    var top = editor.scrollTop, a = editor.selectionStart, b = editor.selectionEnd;
+    guestLoading = true;
+    guestKey = m.key;
+    guestText = text;
+    _suppressSnapshot = true;
+    editor.value = text;
+    _suppressSnapshot = false;
+    if (document.body.classList.contains('canvas-mode')) setView('split');
+    if (!m.keep) { var h = _getHistory(); h.stack.length = 0; h.idx = -1; }
+    try { render(); } finally { guestLoading = false; }
+    if (m.keep) {
+      // the file changed underneath: the reader's place is kept, and the change can be undone
+      editor.setSelectionRange(Math.min(a, text.length), Math.min(b, text.length));
+      editor.scrollTop = top;
+      if (!same) pushHistory();
+    } else {
+      _seedHistory();
+      editor.setSelectionRange(0, 0);
+      editor.scrollTop = 0;
+      preview.scrollTop = 0;
+      if (m.focus) editor.focus();
+    }
+  }
+  window.addEventListener('message', function (e) {
+    var m = e.data;
+    if (e.source !== window.parent || !m) return;
+    if (m.type === 'canvas-md-render') {
+      MdImages.importFrom(m.images || {}).catch(function () {}).then(function () { return fileHTML(String(m.text || ''), String(m.title || '')); }).then(
+        function (html) { guestPost({ type: 'canvas-md-rendered', id: m.id, html: html }); },
+        function (err) { guestPost({ type: 'canvas-md-rendered', id: m.id, error: String((err && err.message) || err) }); });
+    } else if (m.type === 'canvas-md-open') {
+      MdImages.importFrom(m.images || {}).catch(function () {}).then(function () { load(m); });
+    } else if (m.type === 'canvas-md-readonly') {
+      // another window of the app is editing this document: this one only shows it
+      editor.readOnly = !!m.on;
+      document.documentElement.classList.toggle('guest-ro', !!m.on);
+    } else if (m.type === 'canvas-md-focus') {
+      editor.focus();
+    }
+  });
+  // Ctrl+S: the app writes the file now
+  document.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      guestPost({ type: 'canvas-md-save' });
+    }
+  });
+  // Ready once the rest of the page has started (the canvas and the checks further down)
+  function announce() { setTimeout(function () { guestPost({ type: 'canvas-md-ready' }); }, 0); }
+  if (document.readyState === 'complete') announce();
+  else window.addEventListener('load', announce);
+})();
+
 
 // ════════════════════════════════════════════════════════════════════════════
 // CANVAS VIEW — the project's documents as cards on a canvas
@@ -8503,7 +8655,7 @@ var CanvasView = (function () {
     hint: document.getElementById('back-hint'),
     busy: somethingOpen,
     ignore: '.fh-sidebar',
-    go: function () { setView('canvas'); }
+    go: function () { if (GUEST) guestPost({ type: 'canvas-md-esc' }); else setView('canvas'); }
   });
 
   function validColor(c) { return /^#[0-9a-f]{6}$/i.test(c || '') ? c : null; }

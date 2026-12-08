@@ -2914,6 +2914,55 @@ body.canvas-mode .crumb,
 body.live .crumb {
   display: none;
 }
+/* On the canvas the crumb only shows inside a folder project's sub folder: the folders above,
+   then the one that is showing */
+body.canvas-mode .crumb.crumb-tree {
+  display: flex;
+}
+body.canvas-mode .crumb .crumb-calc-sep,
+body.canvas-mode .crumb .crumb-calc {
+  display: none;
+}
+body.canvas-mode .crumb #crumbProj {
+  font-weight: 600;
+}
+.crumb-up {
+  display: contents;
+}
+/* A sub folder's card on the canvas: what is in it */
+.cv-folder-body {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  width: 17rem;
+  padding: 14px 16px;
+  font: 13px var(--sp-font);
+  color: var(--ink-2);
+}
+.cv-folder-body svg {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  color: var(--muted);
+}
+.cv-folder-body ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.cv-folder-body li {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.5;
+}
+.cv-folder-body .cv-fd {
+  font-weight: 600;
+}
+.cv-folder-body .cv-more {
+  color: var(--muted);
+}
 .crumb-proj {
   flex: 0 1 auto;
   min-width: 0;
@@ -4393,7 +4442,181 @@ sup {
   background: var(--panel);
 }
 body.canvas-mode .cv-pane {
+  position: relative;
   display: flex;
+}
+/* A document being edited: the Markdown editor's frame takes the place of the calc editor.
+   The frame is kept out of sight, not removed, the rest of the time: it also draws the
+   documents' cards and files. */
+.md-pane {
+  position: absolute;
+  left: -300vw;
+  top: 0;
+  width: 1000px;
+  height: 700px;
+  visibility: hidden;
+}
+.md-pane iframe {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  background: var(--panel);
+}
+@media screen {
+  body.md-mode:not(.canvas-mode) .md-pane {
+    position: static;
+    visibility: visible;
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    width: auto;
+    height: auto;
+  }
+  body.md-mode:not(.canvas-mode) main,
+  body.md-mode .cv-hide {
+    display: none !important;
+  }
+}
+/* A folder opened out on its parent's canvas: a frame behind its cards */
+.cv-frames {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.cv-frame {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid rgba(70, 120, 190, 0.55);
+  background: rgba(70, 120, 190, 0.09);
+  border-radius: 16px;
+}
+.cv-frame.d1 {
+  border-color: rgba(130, 100, 190, 0.55);
+  background: rgba(130, 100, 190, 0.1);
+}
+.cv-frame.cv-drop {
+  border-width: 4px;
+  border-color: rgb(30, 110, 220);
+  background: rgba(30, 110, 220, 0.2);
+}
+.cv-folder-open {
+  width: 19rem;
+  padding: 8px 12px 0;
+  font: 13px var(--sp-font);
+}
+.cv-open .cv-folder-open {
+  padding-bottom: 8px;
+}
+.cv-open .cv-folder-open.cv-none {
+  padding: 0;
+  height: 0;
+}
+.cv-pic-body {
+  background: #fff;
+  line-height: 0;
+}
+.cv-pic-body img {
+  display: block;
+  max-width: 560px;
+  max-height: 560px;
+  min-width: 120px;
+  object-fit: contain;
+  pointer-events: none;
+}
+/* The corner a card is made bigger or smaller by */
+.cv-size {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 22px;
+  height: 22px;
+  cursor: nwse-resize;
+  z-index: 3;
+  border-radius: 0 0 8px 0;
+  opacity: 0;
+  background: linear-gradient(135deg, transparent 50%, rgba(60, 80, 110, 0.55) 50%, rgba(60, 80, 110, 0.55) 58%, transparent 58%, transparent 68%, rgba(60, 80, 110, 0.55) 68%, rgba(60, 80, 110, 0.55) 76%, transparent 76%, transparent 86%, rgba(60, 80, 110, 0.55) 86%);
+  touch-action: none;
+}
+.wtc-card:hover > .cv-size,
+.wtc-card.cv-sizing > .cv-size,
+.wtc-card.cv-sized > .cv-size {
+  opacity: 1;
+}
+/* A PDF's card: its first page, with sheets behind when there are more */
+.cv-pdf-body {
+  background: var(--panel);
+  line-height: 0;
+  padding: 10px 28px 28px 10px;
+}
+.cv-pdf-body img {
+  display: block;
+  max-width: 560px;
+  max-height: 560px;
+  min-width: 120px;
+  background: #fff;
+  border: 1px solid #b8bec8;
+  pointer-events: none;
+}
+.cv-pdf-body.cv-leaves1 img {
+  box-shadow: 8px 8px 0 -1px #fff, 8px 8px 0 0 #98a1af;
+}
+.cv-pdf-body.cv-leaves2 img {
+  box-shadow: 8px 8px 0 -1px #fff, 8px 8px 0 0 #98a1af, 16px 16px 0 -1px #fff, 16px 16px 0 0 #98a1af;
+}
+.cv-pdf-body .cv-broken {
+  width: 280px;
+  line-height: 1.4;
+}
+.cv-pdf-wait {
+  margin: 0;
+  width: 280px;
+  padding: 60px 0;
+  text-align: center;
+  line-height: 1.4;
+  font: 13px var(--sp-font);
+  color: var(--muted, #667);
+}
+.cv-pdfview {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+}
+.cv-pdfview-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--sp-line, #ccd);
+  font: 13px var(--sp-font);
+}
+.cv-pdfview-bar .spacer {
+  flex: 1;
+}
+.cv-pdfview iframe {
+  flex: 1;
+  min-height: 0;
+  border: 0;
+  background: #525659;
+}
+.cv-mdcard {
+  width: 54rem;
+  background: #fff;
+}
+.cv-mdcard iframe {
+  display: block;
+  width: 100%;
+  height: 420px;
+  border: 0;
+  pointer-events: none;
 }
 /* On screen only: printing from the canvas prints the open calc as usual */
 @media screen {
@@ -5139,10 +5362,12 @@ body.canvas-mode .cv-pane {
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
   </button>
   <div class="brand">Calc pad<span class="ver" id="appVersion"></span></div>
-  <!-- While a calc is open: its project (back to the project's canvas, as Esc does) › the calc -->
+  <!-- While a calc is open: its project (back to the project's canvas, as Esc does) › the calc.
+       In a folder inside a folder project, the folders above it come first (on the canvas too). -->
   <nav class="crumb" id="crumb" aria-label="Where you are" hidden>
+    <span class="crumb-up" id="crumbUp"></span>
     <button type="button" class="btn sm crumb-proj" id="crumbProj"></button>
-    <span class="crumb-sep" aria-hidden="true">›</span>
+    <span class="crumb-sep crumb-calc-sep" aria-hidden="true">›</span>
     <span class="crumb-calc" id="crumbCalc"></span>
   </nav>
   <div class="pane-tabs cv-hide" id="viewSeg" role="group" aria-label="View">
@@ -5184,6 +5409,7 @@ body.canvas-mode .cv-pane {
       <button role="menuitem" type="button" class="settings-data" onclick="window.open('projects.html', '_blank')" title="The shared list of jobs that every tool uses">Projects page</button>
       <div class="menu-sep settings-data"></div>
       <div class="menu-head settings-data">Data</div>
+      <button role="menuitem" id="btnNewWindow" title="Another window of the app (Ctrl+Shift+N)" hidden>New window</button>
       <button role="menuitem" id="btnBackup" title="Save every project and calc to one file">Back up…</button>
       <button role="menuitem" id="btnRestore" title="Load projects and calcs from a backup file">Restore…</button>
       <button role="menuitem" id="btnBin" title="Calcs and projects you have deleted, which can be restored" hidden>Recently deleted</button>
@@ -5214,6 +5440,8 @@ body.canvas-mode .cv-pane {
 <div class="ro-bar" id="roBar" role="status" hidden><span id="roMsg"></span><button class="btn sm" id="btnTakeOver">Edit here instead</button></div>
 <!-- Canvas: the chosen project's calcs as cards showing their sheets -->
 <section class="cv-pane" id="cvPane" aria-label="Canvas"></section>
+<!-- A document (the native app): the Markdown editor, in a frame -->
+<section class="md-pane" id="mdPane" aria-label="Document"></section>
 <!-- Source editor (left) and calc sheet (right). data-pane says which show: "src" (Edit),
      "both" (Split) or "view" (Read); set by applyView(). -->
 <main id="main" data-pane="both">
@@ -10969,11 +11197,18 @@ function scheduleSave() {
 function saveNow() {
   clearTimeout(saveTimer);
   if (LIVE) return; // a live sheet keeps nothing
-  if (FHSidebar.getActiveDoc()) FHSidebar.saveDoc({ text: ta.value }, updateFailed ? undefined : docInfo());
+  const a = FHSidebar.getActiveDoc();
+  if (a && a.kind === 'md') {
+    // a document: its text is the Markdown editor's, never the calc editor's
+    if (MdGuest.shownId() === a.id) FHSidebar.saveDoc({ text: MdGuest.text() }, {});
+    return;
+  }
+  if (a) FHSidebar.saveDoc({ text: ta.value }, updateFailed ? undefined : docInfo());
 }
 
 // Summary stored with each calc, used for its name and the status on its card.
 function docInfo() {
+  if (FHSidebar.getActiveDoc()?.kind === 'md') return {}; // a document has no calc summary
   return { calc: doc?.meta.calc || '', title: doc?.meta.title || '', job: doc?.meta.job || '', ...lastSummary };
 }
 
@@ -11636,6 +11871,52 @@ function startRender() {
   window.parent.postMessage({ type: 'calcpad-render-ready', version: APP_VERSION }, '*');
 }
 
+/* ---- Drawing a sheet for a calc that isn't the one in the editor (folder projects) ----
+   The same page in a frame out of sight, asked for the sheet as another tool would ask
+   (see startRender). Resolves to the sheet's HTML. */
+let sheetReady = null,
+  sheetSeq = 0;
+const sheetJobs = new Map();
+function drawSheet(text) {
+  if (!sheetReady) {
+    const fr = document.createElement('iframe');
+    sheetReady = new Promise((res, rej) => {
+      const t = setTimeout(() => rej(new Error('The sheet frame did not start')), 15000);
+      window.addEventListener('message', e => {
+        const m = e.data;
+        if (e.source !== fr.contentWindow || !m) return;
+        if (m.type === 'calcpad-render-ready') {
+          clearTimeout(t);
+          res(fr);
+        } else if (m.type === 'calcpad-rendered' && sheetJobs.has(m.id)) {
+          const job = sheetJobs.get(m.id);
+          sheetJobs.delete(m.id);
+          if (typeof m.html === 'string') job.res(m.html);
+          else job.rej(new Error(m.error || 'The sheet could not be drawn'));
+        }
+      });
+      fr.setAttribute('aria-hidden', 'true');
+      fr.tabIndex = -1;
+      fr.style.cssText = 'position:fixed;left:-20000px;top:0;width:1200px;height:900px;border:0;visibility:hidden';
+      fr.src = location.pathname.split('/').pop() + '?render=1';
+      document.body.appendChild(fr);
+    });
+    sheetReady.catch(() => {
+      fr.remove();
+      sheetReady = null;
+    });
+  }
+  return sheetReady.then(
+    fr =>
+      new Promise((res, rej) => {
+        const id = 's' + ++sheetSeq;
+        sheetJobs.set(id, { res, rej });
+        setTimeout(() => sheetJobs.delete(id) && rej(new Error('The sheet took too long to draw')), 20000);
+        fr.contentWindow.postMessage({ type: 'calcpad-render', id, text, images: imagesIn(text) }, '*');
+      })
+  );
+}
+
 function readCalcFile(raw) {
   // An HTML file starts with a doctype or <html> tag; a plain-text calc that merely
   // mentions <html> in its prose is left alone.
@@ -11662,6 +11943,17 @@ function readCalcFile(raw) {
 
 // Save (HTML calc sheet) or Ctrl+Shift+S (plain-text source).
 async function saveFile(asText) {
+  // A calc that lives in a folder is saved by writing its file there
+  if (!asText || FHSidebar.getActiveDoc()?.kind === 'md') {
+    saveNow();
+    const saving = FHSidebar.fileSave();
+    if (saving) {
+      const name = await saving;
+      if (name) toast('Saved ' + name);
+      return;
+    }
+    if (FHSidebar.getActiveDoc()?.kind === 'md') return;
+  }
   const live = asText === 'live';
   const text = live ? exportLive(ta.value) : asText ? ta.value : exportHTML();
   const name = fileBase() + (live ? '.live.html' : asText ? '.calc.txt' : '.calc.html');
@@ -12085,6 +12377,7 @@ const FHSidebar = (() => {
   const ICONS = {
     edit: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11.2 2.6l2.2 2.2L6 12.2l-3 .8.8-3z"/></svg>',
     del: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>',
+    folder: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 4v8.2h12.4V5.6H8L6.6 4z"/></svg>',
     link: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6.8 9.2a2.5 2.5 0 0 0 3.5 0l2.2-2.2a2.5 2.5 0 0 0-3.5-3.5l-.9.9"/><path d="M9.2 6.8a2.5 2.5 0 0 0-3.5 0L3.5 9a2.5 2.5 0 0 0 3.5 3.5l.9-.9"/></svg>'
   };
   let cfg,
@@ -12176,6 +12469,8 @@ const FHSidebar = (() => {
   };
   // Reads every project and calc from storage.
   function loadAll() {
+    const fileDocs = docs.filter(d => d.file), // calcs that live in folders are not re-read here
+      subs = projects.filter(p => p.root); // nor are the folders inside them
     projects = [];
     docs = [];
     bin = [];
@@ -12193,6 +12488,20 @@ const FHSidebar = (() => {
     }
     bin.sort((a, b) => b.deleted - a.deleted);
     pruneBin();
+    if (!NF) return;
+    if (foldersRead) {
+      projects.push(...subs.filter(p => proj(p.root)));
+      docs.push(...fileDocs.filter(d => proj(d.projectId)?.folder));
+    } else {
+      foldersRead = true;
+      for (const p of projects.filter(x => x.folder)) {
+        let res = null;
+        try {
+          res = NF.loadSync(p.folder);
+        } catch {}
+        addTree(p, res);
+      }
+    }
   }
 
   /* ---- Recently deleted: deleted calcs and projects are kept here so they can be restored ---- */
@@ -12240,7 +12549,7 @@ const FHSidebar = (() => {
     if (docOf(d.id)) d.id = uid();
     writeDoc(d);
     // The bin copy is only given up once the calc is safely back in storage.
-    if (ls.get(dKey(d.id))) binDrop(id);
+    if (dGet(d.id)) binDrop(id);
     else return toast('Couldn\u2019t restore it: browser storage is full');
     state.proj = d.projectId;
     open(d.id);
@@ -12280,25 +12589,976 @@ const FHSidebar = (() => {
     }
   }
   const writeProject = p => {
-    ls.set(pKey(p.id), p);
+    if (!p.root) ls.set(pKey(p.id), p); // a sub folder's project is found again on every run
     return upsert(projects, p);
   };
   const writeDoc = d => {
-    ls.set(dKey(d.id), d);
+    dSet(d);
     return upsert(docs, d);
   };
   // Read-modify-write against the stored copy, so a change made in another window isn't lost
   function updateDoc(id, fn) {
-    const cur = ls.get(dKey(id)) || docOf(id);
+    const cur = dGet(id) || docOf(id);
     if (!cur) return null;
     fn(cur);
     return writeDoc(cur);
   }
   function updateProject(id, fn) {
-    const cur = ls.get(pKey(id)) || proj(id);
+    const cur = (proj(id)?.root ? null : ls.get(pKey(id))) || proj(id);
     if (!cur) return null;
     fn(cur);
     return writeProject(cur);
+  }
+
+  /* ---- folder projects (the native app) ----
+     In the native app a project can be a folder on disk: the project record has `folder` (its
+     path) and each *.calc.html file in the folder is one of its calcs. Every folder inside it
+     is a project as well, found by looking each time and never stored: it has `root` (the
+     picked folder's project), `parentId` and `depth`, and its id comes from its path. Those
+     are not in the sidebar: they are cards on the canvas of the folder they are in, and the
+     breadcrumb leads back up. Those calcs are kept in
+     memory like any other, with `file` (the file's name), but they are stored by writing the
+     file, not in browser storage: dGet, dSet and dDel choose between the two. A calc's id comes
+     from where its file is, so it is the same on every run. The file's name is the user's: the
+     calc is called what the file is called and only Rename changes it. Card positions and the
+     check summaries go in the folder's .calcpad.json. window.calcpadNative.folders does the
+     file work and is only there in the native app, so none of this runs in a browser. */
+  const NF = (!LIVE && window.calcpadNative && window.calcpadNative.folders) || null;
+  // On Windows: the app keeps every folder path written with '/', and shows it the Windows way
+  const ON_WIN = !!window.calcpadNative && window.calcpadNative.platform === 'win32';
+  const showPath = f => (ON_WIN ? String(f).replace(/\//g, '\\') : f);
+  const BIN = ON_WIN ? 'Recycle Bin' : 'wastebasket';
+  // A folder holds two kinds of file: calcs, and documents (Markdown, d.kind 'md'), which the
+  // Markdown editor edits in a frame. Each is a finished page with its source inside.
+  const EXT = '.calc.html',
+    MD_EXT = '.md.html';
+  const isMdFile = name => name.toLowerCase().endsWith(MD_EXT);
+  const nounOf = d => (d && d.kind === 'md' ? 'document' : 'calc'); // what to call it in a message
+  const extOf = d => (d && d.kind === 'md' ? MD_EXT : EXT);
+  const baseOf = file => file.slice(0, -(isMdFile(file) ? MD_EXT : EXT).length);
+  const disk = new Map(); // calc id -> { text, mtime, at }: its file as last read or written
+  const stubbed = new Set(); // calcs whose file holds the source but not the drawn sheet yet
+  const writeTimers = new Map(),
+    writing = new Set(),
+    metaTimers = new Map(),
+    lastMeta = new Map(), // folder -> the layout file as last read or written
+    otherFiles = new Map(), // folder -> names of .calc.html files there that aren't Calc pad's
+    missing = new Set(); // folders that couldn't be read
+  // The pictures in each folder (png, jpg …): cards on its canvas, shown as they are. They are
+  // not calcs: the app only looks at them. folder -> [{ id, name, mtime, canvas }]
+  const pics = new Map();
+  // A card's size as the layout file gives it: 1 is the usual size, and is not kept
+  const cardSize = m => (m && Number.isFinite(m.size) && m.size >= 0.3 && m.size <= 3 && m.size !== 1 ? { size: m.size } : {});
+  function setPics(p, f) {
+    const had = pics.get(p.folder) || [],
+      places = f.meta && f.meta.images && typeof f.meta.images === 'object' ? f.meta.images : {};
+    const now = (Array.isArray(f.pics) ? f.pics : []).map(x => {
+      const old = had.find(h => h.name === x.name),
+        c = old ? old.canvas : Object.prototype.hasOwnProperty.call(places, x.name) && places[x.name] && places[x.name].canvas;
+      return {
+        id: 'i' + fileId(p.folder, x.name).slice(1),
+        name: x.name,
+        mtime: x.mtime,
+        ...(c && Number.isFinite(c.x) && Number.isFinite(c.y) ? { canvas: { x: Math.round(c.x), y: Math.round(c.y), ...(Number.isFinite(c.z) ? { z: c.z } : {}) } } : {}),
+        // how big the card is drawn, when not the usual size
+        ...(old ? (old.size ? { size: old.size } : {}) : cardSize(Object.prototype.hasOwnProperty.call(places, x.name) && places[x.name]))
+      };
+    });
+    const same = JSON.stringify(had.map(x => [x.name, x.mtime])) === JSON.stringify(now.map(x => [x.name, x.mtime]));
+    pics.set(p.folder, now);
+    return !same;
+  }
+  const picOf = id => {
+    for (const [folder, list] of pics) {
+      const x = list.find(y => y.id === id);
+      if (x) return { folder, pic: x, p: projects.find(q => q.folder === folder) };
+    }
+    return null;
+  };
+  const conflicts = new Map(); // calc id -> { text, mtime }: its file, changed outside while the calc has changes here
+  let foldersRead = false,
+    warnedFolder = false,
+    syncing = false,
+    syncAgain = false,
+    asking = false,
+    conflictDlg = null;
+  function fileId(folder, file) {
+    const s = folder + '/' + file;
+    let a = 0x811c9dc5,
+      b = 5381;
+    for (let i = 0; i < s.length; i++) {
+      a = Math.imul(a ^ s.charCodeAt(i), 16777619);
+      b = (Math.imul(b, 33) + s.charCodeAt(i)) | 0;
+    }
+    return 'f' + (a >>> 0).toString(36) + (b >>> 0).toString(36);
+  }
+  // The summary from a layout file, taken field by field (the file may have been edited by hand)
+  function metaInfo(i) {
+    if (!i || typeof i !== 'object') return {};
+    const t = (v, n) => (typeof v === 'string' ? v.slice(0, n) : ''),
+      c = v => (Number.isInteger(v) && v >= 0 ? v : 0);
+    return { calc: t(i.calc, 100), title: t(i.title, 300), job: t(i.job, 40), checks: c(i.checks), fails: c(i.fails), errors: c(i.errors) };
+  }
+  function docFromFile(p, f, m) {
+    const id = fileId(p.folder, f.name),
+      text = f.text.replace(/\r\n?/g, '\n'),
+      c = m && m.canvas;
+    disk.set(id, { text, mtime: f.mtime, at: Date.now() });
+    if (f.stub) stubbed.add(id);
+    else stubbed.delete(id);
+    return {
+      id,
+      projectId: p.id,
+      file: f.name,
+      ...(isMdFile(f.name) ? { kind: 'md' } : {}),
+      name: baseOf(f.name),
+      autoName: false,
+      created: f.born,
+      updated: f.mtime,
+      data: { text },
+      info: metaInfo(m && m.info),
+      ...(c && Number.isFinite(c.x) && Number.isFinite(c.y)
+        ? { canvas: { x: Math.round(c.x), y: Math.round(c.y), ...(Number.isFinite(c.z) ? { z: c.z } : {}) } }
+        : {}),
+      ...cardSize(m)
+    };
+  }
+  const metaCalcs = res => (res.meta && res.meta.calcs && typeof res.meta.calcs === 'object' ? res.meta.calcs : {});
+  // The calcs in one folder, from what the native side read there
+  function readFolder(p, f) {
+    const calcs = metaCalcs(f);
+    otherFiles.set(p.folder, new Set(f.files.filter(x => typeof x.text !== 'string').map(x => x.name.toLowerCase())));
+    return f.files.filter(x => typeof x.text === 'string').map(x => docFromFile(p, x, calcs[x.name]));
+  }
+  const dirId = folder => 'g' + fileId(folder, '').slice(1);
+  // The project for a folder inside a picked folder. `rel` is its path from there.
+  function subProject(root, rel) {
+    const folder = root.folder + '/' + rel,
+      i = rel.lastIndexOf('/');
+    return {
+      id: dirId(folder),
+      name: rel.slice(i + 1),
+      folder,
+      root: root.id,
+      parentId: i < 0 ? root.id : dirId(root.folder + '/' + rel.slice(0, i)),
+      depth: rel.split('/').length,
+      linkChecked: true,
+      at: Date.now(), // when it was first seen in this run
+      created: 0,
+      updated: 0
+    };
+  }
+  // Takes in a picked folder as the native side read it: the projects for the folders inside
+  // it and every calc. Returns the calcs.
+  function addTree(root, res) {
+    if (!res || !res.ok) {
+      missing.add(root.folder);
+      return [];
+    }
+    missing.delete(root.folder);
+    if (res.more) setTimeout(() => toast(`${root.name} has more folders inside it than ${APP_NAME} shows`), 800);
+    const found = [],
+      read = new Map(), // folder -> what was read there
+      ps = [];
+    for (const f of res.folders) {
+      const p = f.rel ? subProject(root, f.rel) : root;
+      if (f.rel) {
+        p.canvas = folderPlace(read.get(parentOf(p.folder)), p.name);
+        p.open = folderOpen(read.get(parentOf(p.folder)), p.name);
+        upsert(projects, p);
+      }
+      read.set(p.folder, f);
+      ps.push(p);
+      setPics(p, f);
+      const ds = readFolder(p, f);
+      docs.push(...ds);
+      found.push(...ds);
+    }
+    ps.forEach(p => lastMeta.set(p.folder, JSON.stringify(metaOf(p))));
+    return found;
+  }
+  const inTree = (p, top) => p.folder === top.folder || p.folder.startsWith(top.folder + '/');
+  // A folder's project by its place: 'Job 1234 / Calcs / Deck'
+  function projLabel(p) {
+    const names = [];
+    for (let x = p; x; x = x.root ? proj(x.parentId) : null) names.unshift(x.name);
+    return names.join(' / ');
+  }
+  // The folder's layout file: where each card sits and each calc's summary
+  // (and where the cards of the folders inside it sit on its canvas)
+  const metaOf = p => {
+    const inside = projects.filter(x => x.parentId === p.id && (x.canvas || x.open)).sort(byName),
+      placed = (pics.get(p.folder) || []).filter(x => x.canvas || x.size);
+    return {
+      app: 'calcpad',
+      version: 1,
+      calcs: Object.fromEntries(
+        docs
+          .filter(d => d.projectId === p.id && d.file)
+          .sort(byName)
+          .map(d => [d.file, { ...(d.canvas ? { canvas: d.canvas } : {}), ...(d.size ? { size: d.size } : {}), info: d.info || {} }])
+      ),
+      ...(inside.length ? { folders: Object.fromEntries(inside.map(x => [x.name, { ...(x.canvas ? { canvas: x.canvas } : {}), ...(x.open ? { open: true } : {}) }])) } : {}),
+      ...(placed.length ? { images: Object.fromEntries(placed.map(x => [x.name, { ...(x.canvas ? { canvas: x.canvas } : {}), ...(x.size ? { size: x.size } : {}) }])) } : {})
+    };
+  };
+  // Whether a folder is shown opened out on its parent's canvas (a frame round its cards)
+  function folderOpen(f, name) {
+    const set = f && f.meta && f.meta.folders;
+    return !!(set && typeof set === 'object' && Object.prototype.hasOwnProperty.call(set, name) && set[name] && set[name].open === true);
+  }
+  // Where a folder's card sits, from its parent folder's layout file as read
+  function folderPlace(f, name) {
+    const set = f && f.meta && f.meta.folders,
+      c = set && typeof set === 'object' && Object.prototype.hasOwnProperty.call(set, name) && set[name] && set[name].canvas;
+    return c && Number.isFinite(c.x) && Number.isFinite(c.y)
+      ? { x: Math.round(c.x), y: Math.round(c.y), ...(Number.isFinite(c.z) ? { z: c.z } : {}) }
+      : undefined;
+  }
+  const parentOf = folder => folder.slice(0, folder.lastIndexOf('/'));
+  function queueMeta(p) {
+    if (metaTimers.has(p.folder)) return;
+    metaTimers.set(
+      p.folder,
+      setTimeout(() => {
+        metaTimers.delete(p.folder);
+        writeMeta(p);
+      }, 600)
+    );
+  }
+  function writeMeta(p, atOnce) {
+    if (!proj(p.id) || missing.has(p.folder)) return;
+    const m = metaOf(p),
+      json = JSON.stringify(m);
+    if (lastMeta.get(p.folder) === json) return;
+    lastMeta.set(p.folder, json);
+    if (atOnce) {
+      try {
+        NF.writeMetaSync(p.folder, m);
+      } catch {}
+    } else NF.writeMeta(p.folder, m).catch(() => lastMeta.delete(p.folder));
+  }
+  // The folder a project's folder is in, with the home folder written ~
+  function whereOf(folder) {
+    const home = (window.calcpadNative.home || '').replace(/\/+$/, '');
+    let dir = folder.replace(/[\\/][^\\/]*$/, '') || '/';
+    if (home && (dir === home || dir.startsWith(home + '/'))) dir = '~' + dir.slice(home.length);
+    return showPath(dir);
+  }
+  const safeName = (s, kind) =>
+    String(s || '')
+      .replace(/\.(calc|md)\.html$/i, '')
+      .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/^\.+|\.+$/g, '')
+      .slice(0, 120)
+      .trim() || (kind === 'md' ? 'Untitled document' : 'Untitled calc');
+  const safeDir = s =>
+    String(s || '')
+      .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/^\.+|\.+$/g, '')
+      .slice(0, 120)
+      .trim();
+  // A file name in the folder that nothing else has: 'Name', then 'Name 2', 'Name 3' …
+  function freeFile(p, base, notId, ext = EXT) {
+    const taken = new Set(docs.filter(d => d.projectId === p.id && d.file && d.id !== notId).map(d => d.file.toLowerCase()));
+    for (const n of otherFiles.get(p.folder) || []) taken.add(n);
+    let name = base + ext;
+    for (let i = 2; taken.has(name.toLowerCase()); i++) name = `${base} ${i}${ext}`;
+    return name;
+  }
+  // The stored copy of a calc. A folder calc's is the one in memory: there is one window.
+  function dGet(id) {
+    const m = docs.find(d => d.id === id);
+    return m && m.file ? m : ls.get(dKey(id));
+  }
+  // Stores a calc: in its folder if its project is one, otherwise in browser storage.
+  function dSet(d) {
+    const p = proj(d.projectId);
+    if (!p || !p.folder || !NF) {
+      delete d.file;
+      return ls.set(dKey(d.id), d);
+    }
+    if (!d.file || d.id !== fileId(p.folder, d.file)) {
+      // new to this folder: it gets a file, called what the calc is called
+      d.file = freeFile(p, safeName(d.autoName ? d.fallbackName || autoName(d) : d.name, d.kind), undefined, extOf(d));
+      d.id = fileId(p.folder, d.file);
+      d.name = baseOf(d.file);
+      d.autoName = false;
+    }
+    queueWrite(d);
+    queueMeta(p);
+    return true;
+  }
+  // Removes a calc from where it is stored. A folder calc's file goes to the wastebasket.
+  function dDel(id) {
+    const m = docs.find(d => d.id === id);
+    if (!m || !m.file) return ls.del(dKey(id));
+    const p = proj(m.projectId),
+      onDisk = disk.has(id);
+    clearTimeout(writeTimers.get(id));
+    writeTimers.delete(id);
+    disk.delete(id);
+    stubbed.delete(id);
+    if (!p || !p.folder) return;
+    if (onDisk) NF.trash(p.folder, m.file).catch(e => toast(`Couldn\u2019t move ${m.file} to the ${BIN}: ${e.message}`));
+    queueMeta(p);
+  }
+  const saved = d => {
+    const k = disk.get(d.id);
+    return !!k && k.text === d.data.text && !stubbed.has(d.id);
+  };
+  // The calc being typed in is written after a pause; anything else straight away.
+  function queueWrite(d) {
+    if (saved(d)) return;
+    clearTimeout(writeTimers.get(d.id));
+    writeTimers.set(
+      d.id,
+      setTimeout(() => flushWrite(d.id), d.id === state.doc && held === d.id ? 1000 : 0)
+    );
+  }
+  // A file with the source but no sheet, for when the sheet can't be drawn. Calc pad opens it
+  // like any other and writes the full sheet the next time the calc is opened.
+  const stubHTML = d =>
+    d.kind === 'md'
+      ? `<!doctype html>\n<html lang="en-GB">\n<head>\n<meta charset="utf-8">\n<meta name="generator" content="Canvas">\n<meta name="calcpad-stub" content="1">\n<title>${esc(d.name)}</title>\n</head>\n<body>\n<pre style="white-space:pre-wrap">${esc(d.data.text)}</pre>\n<script type="application/json" id="canvas-md-source">${JSON.stringify(d.data.text).replace(/</g, '\\u003c')}<\/script>\n</body>\n</html>\n`
+      : `<!doctype html>\n<html lang="en-GB">\n<head>\n<meta charset="utf-8">\n<meta name="generator" content="Calc pad">\n<meta name="calcpad-stub" content="1">\n<title>${esc(d.name)}</title>\n</head>\n<body>\n<p>Open this file in Calc pad to see the calc sheet.</p>\n<script type="application/json" id="calcpad-source">${JSON.stringify(d.data.text).replace(/</g, '\\u003c')}<\/script>\n</body>\n</html>\n`;
+  // Writes a calc's file: the sheet as Save draws it, with the source inside. Resolves to
+  // true once the file holds the calc as it is now.
+  async function flushWrite(id) {
+    clearTimeout(writeTimers.get(id));
+    writeTimers.delete(id);
+    if (writing.has(id)) {
+      await new Promise(r => setTimeout(r, 100));
+      return flushWrite(id);
+    }
+    const d = docOf(id),
+      p = d && proj(d.projectId);
+    if (!d || !d.file || !p || !p.folder) return false;
+    if (saved(d)) return true;
+    if (conflicts.has(id)) return false; // waiting for the user to say which version to keep
+    writing.add(id);
+    const text = d.data.text,
+      file = d.file;
+    let ok = false;
+    try {
+      let html = cfg.sheetHTML ? cfg.sheetHTML(d) : null,
+        stub = false;
+      if (html == null) {
+        try {
+          html = await cfg.drawSheet(text, d);
+        } catch {
+          html = stubHTML(d);
+          stub = true;
+        }
+      }
+      if (docOf(id) !== d || d.file !== file) return false; // deleted or renamed meanwhile
+      const was = disk.get(id);
+      const r = await NF.write(p.folder, file, html, !was, was && { text: was.text, mtime: was.mtime });
+      disk.set(id, { text, mtime: r.mtime, at: Date.now() });
+      if (stub) stubbed.add(id);
+      else stubbed.delete(id);
+      warnedFolder = false;
+      ok = true;
+    } catch (e) {
+      // the file was changed outside since it was last read: look again, which asks
+      if (e.message === 'CHANGED') setTimeout(syncFolders, 0);
+      else if (!warnedFolder) {
+        warnedFolder = true;
+        toast(`Couldn\u2019t save ${file}: ${e.message}`);
+      }
+    } finally {
+      writing.delete(id);
+    }
+    if (ok && docOf(id) === d && d.data.text !== text) queueWrite(d); // typed in meanwhile
+    return ok && d.data.text === text;
+  }
+  // The window is closing: whatever isn't in its file yet is written at once.
+  function flushAllNow() {
+    saveNow();
+    for (const d of docs) {
+      const p = d.file && proj(d.projectId);
+      if (!p || !p.folder || saved(d) || missing.has(p.folder)) continue;
+      clearTimeout(writeTimers.get(d.id));
+      let html = null,
+        stub = false;
+      try {
+        html = cfg.sheetHTML ? cfg.sheetHTML(d) : null;
+      } catch {}
+      if (html == null) {
+        if (disk.get(d.id)?.text === d.data.text) continue; // only the drawn sheet is missing
+        html = stubHTML(d);
+        stub = true;
+      }
+      const was = disk.get(d.id);
+      try {
+        if (conflicts.has(d.id)) throw new Error('CHANGED');
+        const r = NF.writeSync(p.folder, d.file, html, !was, was && { text: was.text, mtime: was.mtime });
+        disk.set(d.id, { text: d.data.text, mtime: r.mtime, at: Date.now() });
+        if (stub) stubbed.add(d.id);
+        else stubbed.delete(d.id);
+      } catch (e) {
+        // changed outside, and no time left to ask: this window's version goes beside the file
+        if (e.message === 'CHANGED')
+          try {
+            NF.writeSync(p.folder, freeFile(p, d.name + ' (my changes)', undefined, extOf(d)), html, true);
+          } catch {}
+      }
+    }
+    writeTimers.clear();
+    projects.filter(p => p.folder).forEach(p => writeMeta(p, true));
+  }
+  // A calc's pictures are inside its file. They are read once so its sheet can be drawn.
+  function loadPictures(list) {
+    list
+      .filter(d => d.file && d.kind !== 'md' && /^\s*image\s+img-/m.test(d.data.text))
+      .forEach(d => {
+        const p = proj(d.projectId);
+        if (p && p.folder && cfg.onFilePictures) NF.read(p.folder, d.file).then(cfg.onFilePictures).catch(() => {});
+      });
+  }
+  // Opens a folder as a project (or goes to it, if it already is one).
+  async function openFolder() {
+    let r = null;
+    try {
+      r = await NF.pick();
+    } catch (e) {
+      return toast('Couldn\u2019t open the folder: ' + e.message);
+    }
+    if (!r) return;
+    let p = projects.find(x => x.folder === r.path);
+    if (!p) {
+      p = writeProject({ id: uid(), name: r.name, folder: r.path, linkChecked: true, created: Date.now(), updated: Date.now() });
+      let res = null;
+      try {
+        res = await NF.load(r.path);
+      } catch {}
+      loadPictures(addTree(p, res));
+    }
+    state.proj = p.id;
+    persistState();
+    render();
+    cfg.onProjectPick && cfg.onProjectPick(p.id);
+  }
+  // Calcs kept in the app itself (from before it worked in folders only) become files in a
+  // folder that is picked, and what held them is taken off the list.
+  async function saveToFolder(id) {
+    const from = proj(id);
+    if (!from || from.folder) return;
+    const mine = () => docs.filter(d => d.projectId === id);
+    const n = mine().length;
+    if (!(await confirmDialog(`Save the ${n === 1 ? 'calc' : n + ' calcs'} in ${from.name} as ${n === 1 ? 'a file' : 'files'} in a folder? Choose the folder next. ${n === 1 ? 'It moves' : 'They move'} there and ${from.name} leaves the list.`, 'Choose folder')))
+      return;
+    await openFolder();
+    const to = proj(state.proj);
+    if (!to || !to.folder || !proj(id)) return;
+    for (const d of mine()) await relocate(d.id, to.id, true);
+    const left = mine().length;
+    if (left) return toast(`${left} of ${n} could not be saved to ${to.name} and ${left === 1 ? 'is' : 'are'} still in ${from.name}`);
+    ls.del(pKey(id));
+    loadAll();
+    state.proj = to.id;
+    persistState();
+    render();
+    cfg.onProjectPick && cfg.onProjectPick(to.id);
+    toast(`Saved ${n === 1 ? 'the calc' : n + ' calcs'} from ${from.name} to ${showPath(to.folder)}`);
+  }
+  // Looks at the folders again (when the window gets the focus): files added or removed
+  // outside Calc pad appear and go, and a file changed outside is read again unless the calc
+  // has changes here that are not in its file yet.
+  async function syncFolders() {
+    if (!NF) return;
+    if (syncing) {
+      syncAgain = true; // something changed while looking: look once more afterwards
+      return;
+    }
+    syncing = true;
+    let changed = false;
+    const added = [];
+    // One folder: its calcs against the files that are there now
+    const syncOne = (p, f, started) => {
+      const calcs = metaCalcs(f),
+        seen = new Set();
+      if (setPics(p, f)) changed = true;
+      otherFiles.set(p.folder, new Set(f.files.filter(x => typeof x.text !== 'string').map(x => x.name.toLowerCase())));
+      for (const x of f.files) {
+        if (typeof x.text !== 'string') continue;
+        const id = fileId(p.folder, x.name),
+          d = docOf(id),
+          k = disk.get(id);
+        seen.add(id);
+        if (!d) {
+          added.push(docFromFile(p, x, calcs[x.name]));
+          docs.push(added[added.length - 1]);
+          changed = true;
+        } else if (k && k.at < started && !writing.has(id)) {
+          const text = x.text.replace(/\r\n?/g, '\n');
+          if (text === k.text) {
+            k.mtime = x.mtime;
+            conflicts.delete(id);
+            continue;
+          }
+          // The file was changed outside Calc pad
+          if (id === state.doc) saveNow(); // the last keystrokes count as changes made here
+          if (d.data.text === text) {
+            // to the same thing as here
+            clearTimeout(writeTimers.get(id));
+            writeTimers.delete(id);
+            disk.set(id, { text, mtime: x.mtime, at: Date.now() });
+            conflicts.delete(id);
+          } else if (d.data.text === k.text) {
+            // and nothing is unsaved here: the calc follows its file
+            d.data = { ...d.data, text };
+            d.updated = x.mtime;
+            disk.set(id, { text, mtime: x.mtime, at: Date.now() });
+            if (x.stub) stubbed.add(id);
+            else stubbed.delete(id);
+            conflicts.delete(id);
+            if (id === state.doc) {
+              cfg.onExternalChange && cfg.onExternalChange(d);
+              toast(`${d.file} was changed outside ${APP_NAME} and has been read again`);
+            }
+            changed = true;
+          } else conflicts.set(id, { text, mtime: x.mtime }); // and here too: the user is asked
+        }
+      }
+      for (const d of docs.filter(x => x.projectId === p.id && x.file)) {
+        const k = disk.get(d.id);
+        if (seen.has(d.id) || !k || k.at >= started || writing.has(d.id)) continue;
+        disk.delete(d.id);
+        conflicts.delete(d.id);
+        // a calc that is open here stays, and its next save puts the file back
+        if (d.id === state.doc || d.data.text !== k.text) continue;
+        docs = docs.filter(x => x !== d);
+        changed = true;
+      }
+    };
+    try {
+      for (const root of projects.filter(x => x.folder && !x.root)) {
+        const started = Date.now();
+        let res = null;
+        try {
+          res = await NF.load(root.folder);
+        } catch {
+          continue;
+        }
+        if (!proj(root.id)) continue;
+        if (!res.ok) {
+          if (!missing.has(root.folder)) changed = true;
+          missing.add(root.folder);
+          continue;
+        }
+        if (missing.delete(root.folder)) changed = true;
+        const there = new Map(res.folders.map(f => [f.rel ? root.folder + '/' + f.rel : root.folder, f]));
+        // folders that have gone, unless the calc open here is in one
+        for (const sp of projects.filter(x => x.root === root.id && !there.has(x.folder) && x.at < started)) {
+          const ds = docs.filter(d => d.projectId === sp.id);
+          if (ds.some(d => d.id === state.doc)) continue;
+          ds.forEach(d => {
+            clearTimeout(writeTimers.get(d.id));
+            writeTimers.delete(d.id);
+            disk.delete(d.id);
+            stubbed.delete(d.id);
+          });
+          docs = docs.filter(d => d.projectId !== sp.id);
+          projects = projects.filter(x => x !== sp);
+          if (state.proj === sp.id) state.proj = proj(sp.parentId) ? sp.parentId : root.id;
+          changed = true;
+        }
+        for (const [folder, f] of there) {
+          let p = f.rel ? projects.find(x => x.folder === folder) : root;
+          if (!p) {
+            p = subProject(root, f.rel);
+            p.canvas = folderPlace(there.get(parentOf(p.folder)), p.name);
+            p.open = folderOpen(there.get(parentOf(p.folder)), p.name);
+            projects.push(p);
+            lastMeta.set(p.folder, JSON.stringify({ app: 'calcpad', version: 1, calcs: {} }));
+            changed = true;
+          }
+          syncOne(p, f, started);
+        }
+      }
+    } finally {
+      syncing = false;
+    }
+    loadPictures(added);
+    if (changed && !renaming) render();
+    if (conflicts.size) askConflicts();
+    if (syncAgain) {
+      syncAgain = false;
+      syncFolders();
+    }
+  }
+  // The question when a calc's file was changed outside while the calc has unsaved changes here
+  function conflictDialog(d) {
+    if (!conflictDlg) {
+      conflictDlg = document.createElement('dialog');
+      conflictDlg.className = 'dialog';
+      conflictDlg.setAttribute('aria-labelledby', 'cfTitle');
+      conflictDlg.innerHTML =
+        '<form method="dialog"><div class="dialog-head"><h2 id="cfTitle">Changed outside ' + APP_NAME + '</h2></div>' +
+        '<div class="dialog-body"><p id="cfMsg"></p></div>' +
+        '<div class="dialog-foot"><button class="btn" value="theirs">Use the file</button><button class="btn" value="mine">Keep mine</button>' +
+        '<span class="ring"><button class="btn primary" value="both">Keep both</button></span></div></form>';
+      document.body.append(conflictDlg);
+    }
+    conflictDlg.querySelector('#cfMsg').textContent =
+      `${d.file} has been changed outside ${APP_NAME}, and the ${nounOf(d)} has changes here that are not in the file yet. ` +
+      `Use the file: the changes made here are dropped. Keep mine: the file is replaced. Keep both: the changes made here are saved as a new ${nounOf(d)} beside it.`;
+    return new Promise(res => {
+      conflictDlg.returnValue = '';
+      // closing it any other way (Esc) loses nothing: both are kept
+      conflictDlg.addEventListener('close', () => res(conflictDlg.returnValue || 'both'), { once: true });
+      conflictDlg.showModal();
+    });
+  }
+  async function askConflicts() {
+    if (asking) return;
+    asking = true;
+    try {
+      while (conflicts.size) {
+        const id = conflicts.keys().next().value,
+          d = docOf(id);
+        if (!d || !d.file) {
+          conflicts.delete(id);
+          continue;
+        }
+        if (id === state.doc) saveNow();
+        const choice = await conflictDialog(d);
+        const theirs = conflicts.get(id); // the file as it is now: it may have changed again
+        conflicts.delete(id);
+        if (!theirs || docOf(id) !== d) continue;
+        clearTimeout(writeTimers.get(id));
+        writeTimers.delete(id);
+        disk.set(id, { text: theirs.text, mtime: theirs.mtime, at: Date.now() });
+        if (choice === 'mine') {
+          queueWrite(d);
+          continue;
+        }
+        let kept = null;
+        if (choice === 'both')
+          kept = writeDoc({
+            ...JSON.parse(JSON.stringify(d)),
+            id: uid(),
+            file: undefined,
+            name: d.name + ' (my changes)',
+            autoName: false,
+            canvas: undefined,
+            created: Date.now(),
+            updated: Date.now()
+          });
+        d.data = { ...d.data, text: theirs.text };
+        d.updated = theirs.mtime;
+        if (id === state.doc) cfg.onDocumentOpen && cfg.onDocumentOpen(d, proj(d.projectId));
+        toast(kept ? `The changes made here are in ${kept.name}` : `${d.file} has been read again`);
+      }
+    } finally {
+      asking = false;
+    }
+    render();
+  }
+  // A folder calc's id comes from where its file is, so it changes when the file is renamed
+  // or moved. Everything kept by id follows it.
+  function reId(d, nid) {
+    const old = d.id,
+      hadLock = held === old;
+    if (old === nid) return;
+    if (hadLock) release();
+    clearTimeout(writeTimers.get(old));
+    writeTimers.delete(old);
+    for (const m of [disk, lastSaveAt])
+      if (m.has(old)) {
+        m.set(nid, m.get(old));
+        m.delete(old);
+      }
+    if (stubbed.delete(old)) stubbed.add(nid);
+    d.id = nid;
+    state.open = state.open.map(x => (x === old ? nid : x));
+    if (state.doc === old) state.doc = nid;
+    if (hadLock) acquire(nid);
+  }
+  // Renaming a folder calc renames its file, so its id changes with it.
+  async function renameFile(id, name) {
+    const d = docOf(id),
+      p = d && proj(d.projectId);
+    if (!d || !p) return;
+    const base = safeName(name, d.kind),
+      file = base + extOf(d);
+    if (file === d.file) return;
+    if (freeFile(p, base, id) !== file) return toast(`There is already a file called ${file} in ${p.name}`);
+    if (id === state.doc) saveNow();
+    let mtime = 0;
+    if (disk.has(id) || writing.has(id)) {
+      await flushWrite(id);
+      if (docOf(id) !== d) return;
+      try {
+        mtime = (await NF.rename(p.folder, d.file, file)).mtime;
+      } catch (e) {
+        return toast(`Couldn\u2019t rename ${d.file}: ${e.message}`);
+      }
+    }
+    const nid = fileId(p.folder, file);
+    reId(d, nid);
+    if (mtime && disk.has(nid)) disk.get(nid).mtime = mtime;
+    d.file = file;
+    d.name = base;
+    persistState();
+    queueWrite(d);
+    queueMeta(p);
+    render();
+  }
+  // Moves a calc when its old or new project is a folder: it is stored in the new place first
+  // and only then taken out of the old one, so its id changes.
+  async function relocate(id, pid, quiet, canvas) {
+    const d = docOf(id),
+      to = proj(pid),
+      from = d && proj(d.projectId);
+    if (!d || !to || !from || from === to) return;
+    const wasActive = id === state.doc,
+      wasAt = d.canvas,
+      name = d.name;
+    if (wasActive) saveNow();
+    const undo = back => ({
+      label: 'Undo',
+      run: () => {
+        if (proj(from.id)) relocate(back, from.id, true, wasAt).then(() => toast(`Moved ${name} back`));
+      }
+    });
+    if (from.folder && to.folder && disk.has(id)) {
+      // from one folder to another the file itself moves, under a name that is free there
+      await flushWrite(id);
+      if (docOf(id) !== d) return;
+      const file = freeFile(to, d.name, undefined, extOf(d));
+      let mtime = 0;
+      try {
+        mtime = (await NF.move(from.folder, d.file, to.folder, file)).mtime;
+      } catch (e) {
+        return toast(`Couldn\u2019t move ${d.file}: ${e.message}`);
+      }
+      const nid = fileId(to.folder, file);
+      reId(d, nid);
+      if (disk.has(nid)) disk.get(nid).mtime = mtime;
+      d.projectId = to.id;
+      d.file = file;
+      d.name = baseOf(file);
+      d.canvas = canvas ? { ...canvas } : undefined;
+      if (wasActive) state.proj = to.id;
+      persistState();
+      queueMeta(from);
+      queueMeta(to);
+      render();
+      if (!quiet) toast(`Moved ${name} to ${projLabel(to)}`, undo(nid));
+      return;
+    }
+    clearPristine();
+    const nd = writeDoc({
+      ...JSON.parse(JSON.stringify(d)),
+      id: uid(),
+      projectId: pid,
+      file: undefined,
+      canvas: canvas ? { ...canvas } : undefined
+    });
+    if (to.folder && !(await flushWrite(nd.id))) {
+      docs = docs.filter(x => x !== nd);
+      render();
+      return;
+    }
+    if (held === id) release();
+    dDel(id);
+    docs = docs.filter(x => x.id !== id);
+    state.open = state.open.map(x => (x === id ? nd.id : x));
+    if (wasActive) {
+      state.doc = null;
+      open(nd.id);
+    } else {
+      persistState();
+      render();
+    }
+    if (!quiet) toast(`Moved ${name} to ${projLabel(to)}`, undo(nd.id));
+  }
+  /* ---- folders inside a folder project ---- */
+  async function newFolder(id) {
+    const parent = proj(id);
+    if (!parent || !parent.folder || !window.calcpadNative.subfolders) return;
+    const base = safeDir(await askText('New folder', `A folder inside ${parent.name}`, '', 'Create'));
+    if (!base || !proj(id)) return;
+    try {
+      await NF.mkdir(parent.folder, base);
+    } catch (e) {
+      return toast(/EEXIST/.test(e.message) ? `There is already a folder called ${base} in ${parent.name}` : `Couldn\u2019t make the folder: ${e.message}`);
+    }
+    const root = parent.root ? proj(parent.root) : parent;
+    const sp = subProject(root, (parent.folder + '/' + base).slice(root.folder.length + 1));
+    upsert(projects, sp);
+    lastMeta.set(sp.folder, JSON.stringify(metaOf(sp)));
+    render();
+    cfg.onFolderMade && cfg.onFolderMade(sp.id);
+  }
+  // Renaming a sub folder changes the path of everything in it, so their ids change with it.
+  async function renameFolder(id, name) {
+    const p = proj(id),
+      base = safeDir(name);
+    if (!p || !p.root || !base || base === p.name) return;
+    const from = p.folder,
+      to = from.slice(0, from.lastIndexOf('/') + 1) + base;
+    const ps = projects.filter(x => x.folder && inTree(x, p)),
+      ids = new Set(ps.map(x => x.id)),
+      ds = docs.filter(d => ids.has(d.projectId));
+    saveNow();
+    await Promise.all(ds.map(d => flushWrite(d.id)));
+    ps.forEach(x => {
+      clearTimeout(metaTimers.get(x.folder));
+      metaTimers.delete(x.folder);
+      writeMeta(x, true);
+    });
+    try {
+      await NF.renameDir(from, base);
+    } catch (e) {
+      return toast(`Couldn\u2019t rename ${p.name}: ${e.message}`);
+    }
+    const ids2 = new Map();
+    for (const x of ps) {
+      const nf = to + x.folder.slice(from.length);
+      ids2.set(x.id, dirId(nf));
+      for (const m of [lastMeta, otherFiles])
+        if (m.has(x.folder)) {
+          m.set(nf, m.get(x.folder));
+          m.delete(x.folder);
+        }
+      x.folder = nf;
+    }
+    for (const x of ps) {
+      x.id = ids2.get(x.id);
+      if (ids2.has(x.parentId)) x.parentId = ids2.get(x.parentId);
+    }
+    p.name = base;
+    for (const d of ds) {
+      d.projectId = ids2.get(d.projectId);
+      reId(d, fileId(proj(d.projectId).folder, d.file));
+    }
+    if (ids2.has(state.proj)) state.proj = ids2.get(state.proj);
+    persistState();
+    if (proj(p.parentId)) queueMeta(proj(p.parentId));
+    render();
+  }
+  // A folder goes into another folder of the same tree (or up to the folder that was opened),
+  // with everything in it. As with a rename, the path of everything in it changes.
+  async function moveFolder(id, toId, quiet) {
+    const p = proj(id),
+      dest = proj(toId);
+    if (!p || !p.root || !dest || !dest.folder || p.parentId === dest.id || inTree(dest, p)) return;
+    if ((dest.root || dest.id) !== p.root) return;
+    const wasIn = proj(p.parentId),
+      name = p.name;
+    if (projects.some(x => x.parentId === dest.id && x.name.toLowerCase() === name.toLowerCase()))
+      return toast(`There is already a folder called ${name} in ${dest.name}`);
+    const from = p.folder,
+      to = dest.folder + '/' + name;
+    const ps = projects.filter(x => x.folder && inTree(x, p)),
+      ids = new Set(ps.map(x => x.id)),
+      ds = docs.filter(d => ids.has(d.projectId));
+    saveNow();
+    await Promise.all(ds.map(d => flushWrite(d.id)));
+    ps.forEach(x => {
+      clearTimeout(metaTimers.get(x.folder));
+      metaTimers.delete(x.folder);
+      writeMeta(x, true);
+    });
+    try {
+      await NF.moveDir(from, dest.folder);
+    } catch (e) {
+      return toast(`Couldn\u2019t move ${name}: ${e.message}`);
+    }
+    const root = proj(p.root),
+      ids2 = new Map();
+    for (const x of ps) {
+      const nf = to + x.folder.slice(from.length);
+      ids2.set(x.id, dirId(nf));
+      for (const m of [lastMeta, otherFiles])
+        if (m.has(x.folder)) {
+          m.set(nf, m.get(x.folder));
+          m.delete(x.folder);
+        }
+      pics.delete(x.folder); // read again below, under the new path
+      x.folder = nf;
+      x.depth = nf.slice(root.folder.length + 1).split('/').length;
+    }
+    for (const x of ps) {
+      x.id = ids2.get(x.id);
+      if (ids2.has(x.parentId)) x.parentId = ids2.get(x.parentId);
+    }
+    p.parentId = dest.id;
+    delete p.canvas; // the app finds it a place among what is there
+    for (const d of ds) {
+      d.projectId = ids2.get(d.projectId);
+      reId(d, fileId(proj(d.projectId).folder, d.file));
+    }
+    if (ids2.has(state.proj)) state.proj = ids2.get(state.proj);
+    persistState();
+    if (wasIn) queueMeta(wasIn);
+    queueMeta(dest);
+    render();
+    syncFolders();
+    if (!quiet)
+      toast(`Moved the folder ${name} to ${projLabel(dest)}`, {
+        label: 'Undo',
+        run: () => {
+          if (proj(p.id) && wasIn && proj(wasIn.id)) moveFolder(p.id, wasIn.id, true).then(() => toast(`Moved ${name} back`));
+        }
+      });
+  }
+  // Deleting a sub folder moves it to the wastebasket with everything in it.
+  async function deleteFolder(p) {
+    const ps = projects.filter(x => x.folder && inTree(x, p)),
+      ids = new Set(ps.map(x => x.id)),
+      ds = docs.filter(d => ids.has(d.projectId));
+    let files = 0;
+    try {
+      files = await NF.count(p.folder);
+    } catch {}
+    const other = Math.max(0, files - ds.length),
+      plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+    const holds = [ps.length > 1 && plural(ps.length - 1, 'folder'), ds.some(d => d.kind !== 'md') && plural(ds.filter(d => d.kind !== 'md').length, 'calc'), ds.some(d => d.kind === 'md') && plural(ds.filter(d => d.kind === 'md').length, 'document'), other && plural(other, 'other file')].filter(Boolean);
+    const what = holds.length ? ` It holds ${holds.join(', ').replace(/, ([^,]*)$/, ' and $1')}, which go with it.` : ' It is empty.';
+    if (!(await confirmDialog(`Delete the folder ${p.name}? It moves to the ${BIN}.${what}`, 'Delete'))) return;
+    if (!proj(p.id)) return;
+    ds.forEach(d => {
+      clearTimeout(writeTimers.get(d.id));
+      writeTimers.delete(d.id);
+    });
+    ps.forEach(x => {
+      clearTimeout(metaTimers.get(x.folder));
+      metaTimers.delete(x.folder);
+    });
+    try {
+      await NF.trashDir(p.folder);
+    } catch (e) {
+      return toast(`Couldn\u2019t move ${p.name} to the ${BIN}: ${e.message}`);
+    }
+    if (ds.some(d => d.id === held)) release();
+    const activeGone = ds.some(d => d.id === state.doc);
+    ds.forEach(d => {
+      disk.delete(d.id);
+      stubbed.delete(d.id);
+    });
+    projects = projects.filter(x => !ids.has(x.id));
+    docs = docs.filter(d => !ids.has(d.projectId));
+    if (ids.has(state.proj)) state.proj = p.parentId;
+    persistState();
+    if (proj(p.parentId)) queueMeta(proj(p.parentId));
+    toast(`Moved the folder ${p.name} to the ${BIN}`);
+    if (activeGone) closeDoc();
+    render();
+    if (!activeGone) cfg.onProjectPick && cfg.onProjectPick(state.proj);
+  }
+  // Ctrl+S on a folder calc: its file is written now.
+  function fileSave() {
+    const d = docOf(state.doc);
+    if (!d || !d.file) return null;
+    return flushWrite(d.id).then(ok => (ok ? d.file : ''));
   }
 
   /* ---- shared projects (the Work Tools projects block) ----
@@ -12346,7 +13606,7 @@ const FHSidebar = (() => {
     });
     WTP.setUsage(cfg.storageKey, {
       label: cfg.toolName, noun: cfg.docNoun,
-      used, unlinked: projects.filter(p => !p.pid).map(p => p.name),
+      used, unlinked: projects.filter(p => !p.pid && !p.root).map(p => p.name),
       openJob: cfg.openJob || ''
     });
   }
@@ -12449,14 +13709,14 @@ const FHSidebar = (() => {
     // Save the last keystrokes before the other window reads the calc, unless the other
     // window has already written a newer copy (this window was asleep when it took over);
     // then this window's text is older and must not overwrite it.
-    const stored = ls.get(dKey(id));
+    const stored = dGet(id);
     const theirsIsNewer = stored && stored.updated > (lastSaveAt.get(id) || 0);
     if (!theirsIsNewer) saveNow();
     held = null;
     if (state.doc === id) {
       setRO(
         true,
-        `Another window took over editing ${docOf(id)?.name || 'this calc'}. This copy is now read-only and updates as it changes.`
+        `Another window took over editing ${docOf(id)?.name || 'this ' + nounOf(docOf(id))}. This copy is now read-only and updates as it changes.`
       );
     }
     render();
@@ -12470,7 +13730,7 @@ const FHSidebar = (() => {
     held = id;
     await new Promise(r => setTimeout(r, 450)); // let the other window save its last keystrokes
     if (state.doc !== id || held !== id) return;
-    const d = upsert(docs, ls.get(dKey(id)) || docOf(id));
+    const d = upsert(docs, dGet(id) || docOf(id));
     cfg.onDocumentOpen(d, proj(d.projectId));
     setRO(false);
     render();
@@ -12533,17 +13793,35 @@ const FHSidebar = (() => {
     // the list is drawn afresh, so the row button that had the focus is found again afterwards
     const had = listEl.contains(document.activeElement) && document.activeElement.closest('[data-act]');
     const hadAt = had ? { id: had.closest('.it')?.dataset.id, act: had.dataset.act } : null;
-    headEl.querySelector('[data-act="newProject"]') ||
-      (headEl.innerHTML = `<h2>Projects</h2><button class="btn sm" data-act="newProject">New project</button>`);
-    const ps = [...projects].sort(byName);
-    listEl.innerHTML = ps.length
-      ? ps
+    headEl.querySelector('[data-act="newProject"],[data-act="openFolder"]') ||
+      (headEl.innerHTML = NF
+        ? // the app works in folders only: there are no projects kept in the app itself
+          `<h2>Folders</h2><button class="btn sm" data-act="openFolder" title="Open a folder on this computer: its calc files, documents and pictures show on its canvas">Open folder</button>`
+        : `<h2>Projects</h2><button class="btn sm" data-act="newProject">New project</button>`);
+    // Only projects and picked folders are listed. The folders inside a picked folder are on
+    // its canvas (as cards) and in the breadcrumb, so its row stands for everything in it.
+    const top = proj(state.proj)?.root || state.proj;
+    // In the app only folders are listed, and after them whatever calcs are still kept in the
+    // app itself from before (see saveToFolder), until they have been saved to a folder
+    const rows = projects
+      .filter(p => !p.root && (!NF || p.folder || docs.some(d => d.projectId === p.id)))
+      .sort((a, b) => (NF ? !a.folder - !b.folder : 0) || byName(a, b));
+    listEl.innerHTML = rows.length
+      ? rows
           .map(pr => {
-            const n = docs.filter(d => d.projectId === pr.id).length;
-            return item(pr.id, pr.name, `${linked(pr) ? esc(pr.jobNo) : 'No job no.'} · ${n} calc${n === 1 ? '' : 's'}`, pr.id === state.proj, linked(pr));
+            const tree = pr.folder ? new Set(projects.filter(x => x.id === pr.id || x.root === pr.id).map(x => x.id)) : null;
+            const inIt = docs.filter(d => (tree ? tree.has(d.projectId) : d.projectId === pr.id)),
+              n = inIt.length;
+            // a folder with documents among its calcs counts files
+            const count = `${n} ${inIt.some(d => d.kind === 'md') ? 'file' : 'calc'}${n === 1 ? '' : 's'}`;
+            const sub = pr.folder
+              ? `${count} · ${missing.has(pr.folder) ? '<span class="bad">Folder not found</span>' : 'in ' + esc(whereOf(pr.folder))}`
+              : NF ? `${count} · not in a folder`
+              : `${linked(pr) ? esc(pr.jobNo) : 'No job no.'} · ${count}`;
+            return item(pr.id, pr.name, sub, pr.id === top, linked(pr), pr.folder);
           })
           .join('')
-      : `<li class="side-empty">No projects yet.</li>`;
+      : `<li class="side-empty">${NF ? 'No folders yet. Use Open folder to start.' : 'No projects yet.'}</li>`;
     if (renaming) {
       const li = listEl.querySelector(`[data-id="${CSS.escape(renaming)}"]`);
       if (li) {
@@ -12581,21 +13859,53 @@ const FHSidebar = (() => {
     reportUsage();
     cfg.onRender && cfg.onRender();
   }
+  // The breadcrumb starts level with the left edge of the main pane (the canvas or the editor),
+  // so it sits over what it describes whatever the sidebar's width. With the sidebar closed, or
+  // on a narrow screen, it simply follows the title.
+  function alignCrumb() {
+    const c = $('#crumb');
+    c.style.marginLeft = '';
+    if (c.hidden || !c.offsetParent || narrow()) return;
+    const b = document.body.classList;
+    const pane = b.contains('canvas-mode') ? $('#cvPane') : b.contains('md-mode') ? $('#mdPane') : document.querySelector('main');
+    if (!pane || !pane.offsetParent) return;
+    const by = pane.getBoundingClientRect().left - c.getBoundingClientRect().left;
+    if (by > 0) c.style.marginLeft = by + 'px';
+  }
+  new ResizeObserver(() => alignCrumb()).observe(side);
+  window.addEventListener('resize', alignCrumb);
   // Where you are, in the toolbar while a calc is open: its project (a button back to the
   // project's canvas) › the calc. The status bar says the same.
   function renderCrumb() {
     const cur = docOf(state.doc),
-      p = cur ? proj(cur.projectId) : proj(state.proj),
+      onCalc = !!cur && editing(),
       label = cur ? cur.name + (ro ? ' (read only)' : '') : '';
-    $('#crumb').hidden = !cur;
+    // The project the crumb ends at: the open calc's in the editor, the one showing on the canvas
+    const p = onCalc ? proj(cur.projectId) : proj(state.proj) || (cur ? proj(cur.projectId) : null);
+    // Inside a folder project the folders above come first, each a way to its canvas
+    const above = [];
+    for (let x = p; x && x.root; ) {
+      x = proj(x.parentId);
+      if (x) above.unshift(x);
+    }
+    $('#crumb').hidden = !(cur || above.length);
+    $('#crumb').classList.toggle('crumb-tree', above.length > 0);
+    $('#crumbUp').innerHTML = above
+      .map(x => `<button type="button" class="btn sm crumb-proj" data-p="${x.id}" title="The canvas of ${esc(x.name)}">${esc(x.name)}</button><span class="crumb-sep" aria-hidden="true">›</span>`)
+      .join('');
+    alignCrumb();
     $('#crumbProj').textContent = p ? p.name : 'Canvas';
-    $('#crumbProj').title = `Back to the canvas of ${p ? p.name : 'this project'} (Esc)`;
+    $('#crumbProj').title = onCalc ? `Back to the canvas of ${p ? p.name : 'this project'} (Esc)` : p ? p.name : '';
     $('#crumbCalc').textContent = label;
     $('#crumbCalc').title = label;
     // the canvas shows the chosen project, which may not be the open calc's
     const shown = proj(state.proj),
-      n = shown ? docs.filter(d => d.projectId === shown.id).length : 0;
+      n = shown ? docs.filter(d => d.projectId === shown.id || (shown.folder && proj(d.projectId)?.root === shown.id)).length : 0;
     $('#statusLeft').textContent = cfg.statusText ? cfg.statusText(shown, label, n) : label;
+    if (NF) {
+      const at = p?.folder;
+      $('#statusRight').textContent = at ? 'Saved in ' + showPath(at) : shown ? 'Saved in this app' : '';
+    }
   }
     /* ---- open calcs: the calcs opened in this window, in a menu at the right of the toolbar ---- */
   // Picking one goes to it the way a double-click on its card does: it opens in the editor and
@@ -12609,16 +13919,19 @@ const FHSidebar = (() => {
     state.open = state.open.filter(id => docOf(id));
     const cur = docOf(state.doc),
       showing = !!cur && editing();
-    $('#dmName').textContent = showing ? cur.name + (ro ? ' (read only)' : '') : state.open.length ? 'Open calcs' : 'No calc open';
+    // with a document among them, they are files
+    const mixed = state.open.some(id => docOf(id)?.kind === 'md');
+    $('#dmName').textContent = showing ? cur.name + (ro ? ' (read only)' : '') : state.open.length ? (mixed ? 'Open files' : 'Open calcs') : NF ? 'Nothing open' : 'No calc open';
     $('#dmCount').textContent = state.open.length;
     dmBtn.classList.toggle('empty', !state.open.length);
-    dmBtn.title = `Open calcs (${state.open.length})`;
+    dmBtn.title = `Open ${mixed ? 'files' : 'calcs'} (${state.open.length})`;
     if (!dmMenu.hidden) buildMenu();
   }
   // One entry per open calc (the one being edited is ticked), then Close calc and Close other calcs.
   function buildMenu() {
     const here = editing() && state.doc;
-    let h = '<div class="dm-head">Open calcs</div>';
+    const mixed = state.open.some(id => docOf(id)?.kind === 'md');
+    let h = `<div class="dm-head">Open ${mixed ? 'files' : 'calcs'}</div>`;
     h +=
       state.open
         .map(id => {
@@ -12639,8 +13952,8 @@ const FHSidebar = (() => {
         })
         .join('') || '<div class="dm-head" style="font-weight:400">None</div>';
     h += '<div class="dm-sep"></div>';
-    h += `<button class="dm-item" role="menuitem" data-act="close"${here ? '' : ' disabled'}><span class="dm-check"></span>Close calc</button>`;
-    h += `<button class="dm-item" role="menuitem" data-act="others"${here ? (state.open.length > 1 ? '' : ' disabled') : state.open.length ? '' : ' disabled'}><span class="dm-check"></span>${here ? 'Close other calcs' : 'Close all'}</button>`;
+    h += `<button class="dm-item" role="menuitem" data-act="close"${here ? '' : ' disabled'}><span class="dm-check"></span>Close ${nounOf(docOf(state.doc))}</button>`;
+    h += `<button class="dm-item" role="menuitem" data-act="others"${here ? (state.open.length > 1 ? '' : ' disabled') : state.open.length ? '' : ' disabled'}><span class="dm-check"></span>${here ? (mixed ? 'Close other files' : 'Close other calcs') : 'Close all'}</button>`;
     dmMenu.innerHTML = h;
   }
   // Closing the calc being edited goes back to its project's canvas; any other just leaves the list.
@@ -12769,8 +14082,16 @@ const FHSidebar = (() => {
     renderBin();
   });
     // One project in the sidebar. A job's project takes its name from the job list, so it has no Rename.
-  function item(id, name, sub, active, isJob) {
-    const acts = isJob
+  function item(id, name, sub, active, isJob, folder) {
+    // A picked folder's project is called what the folder is called, and removing it leaves the folder alone
+    if (folder)
+      return `<li class="it${active ? ' active' : ''}" data-id="${id}" data-kind="project" data-folder="1">
+      <button class="it-main" data-act="open" title="${esc(folder)}"${active ? ' aria-current="true"' : ''}><span class="it-name">${esc(name)}</span><span class="it-sub">${sub}</span></button>
+      <span class="it-acts"><button class="ic" data-act="reveal" aria-label="Show the folder" title="Show the folder in the file manager">${ICONS.folder}</button><button class="ic" data-act="delete" aria-label="Remove" title="Remove from Calc pad (the folder and its files stay)">${ICONS.del}</button></span>
+    </li>`;
+    const acts = NF
+      ? `<button class="ic" data-act="toFolder" aria-label="Save to a folder" title="Save these calcs as files in a folder…">${ICONS.folder}</button>`
+      : isJob
       ? ''
       : `<button class="ic" data-act="link" aria-label="Link to a job" title="Link to job…">${ICONS.link}</button><button class="ic" data-act="rename" aria-label="Rename" title="Rename">${ICONS.edit}</button>`;
     return `<li class="it${active ? ' active' : ''}" data-id="${id}" data-kind="project"${isJob ? ' data-job="1"' : ''}>
@@ -12782,13 +14103,16 @@ const FHSidebar = (() => {
   function updateTitle() {
     const onCanvas = !!(cfg.onCanvas && cfg.onCanvas()),
       it = onCanvas ? proj(state.proj) : docOf(state.doc);
-    document.title = it ? `${it.name} – Calc pad` : 'Calc pad';
+    document.title = it ? `${it.name} – ${APP_NAME}` : APP_NAME;
   }
 
   /* ---- actions ---- */
   function rename(id, name, kind) {
     if (!name) return;
     if (kind === 'project' && linked(proj(id))) return; // a job's name is changed on the Projects page
+    if (kind === 'project' && proj(id)?.root) return void renameFolder(id, name); // a folder inside a picked folder
+    if (kind === 'project' && proj(id)?.folder) return; // a picked folder's project is called what the folder is
+    if (kind !== 'project' && docOf(id)?.file) return void renameFile(id, name);
     if (kind === 'project')
       updateProject(id, p => {
         p.name = name;
@@ -12865,6 +14189,7 @@ const FHSidebar = (() => {
     let pid = opts.projectId && proj(opts.projectId) ? opts.projectId : state.proj;
     if (!proj(pid)) {
       pid = [...projects].sort((a, b) => (b.updated || 0) - (a.updated || 0))[0]?.id; // the one used last
+      if (!pid && NF) return void toast('Open a folder first: a calc is a file in a folder');
       if (!pid)
         pid = writeProject({
           id: uid(),
@@ -12879,8 +14204,9 @@ const FHSidebar = (() => {
     const d = {
       id: uid(),
       projectId: pid,
-      name: opts.name || 'Untitled calc',
-      autoName: opts.autoName !== false && !opts.name,
+      ...(opts.kind === 'md' ? { kind: 'md' } : {}),
+      name: opts.name || (opts.kind === 'md' ? 'Untitled document' : 'Untitled calc'),
+      autoName: opts.kind !== 'md' && opts.autoName !== false && !opts.name,
       fallbackName: opts.fallbackName || '',
       created: Date.now(),
       updated: Date.now(),
@@ -12904,7 +14230,7 @@ const FHSidebar = (() => {
       saveNow();
       release();
     }
-    const d = upsert(docs, ls.get(dKey(id)) || docOf(id)); // latest copy, in case another window changed it
+    const d = upsert(docs, dGet(id) || docOf(id)); // latest copy, in case another window changed it
     const before = state.open.indexOf(state.doc);
     state.doc = id;
     state.proj = d.projectId;
@@ -12916,6 +14242,7 @@ const FHSidebar = (() => {
     cfg.onDocumentOpen && cfg.onDocumentOpen(d, proj(d.projectId));
     setRO(!ok);
     render();
+    if (d.file) queueWrite(d); // a file that only holds the source gets its sheet drawn
     if (narrow()) setCollapsed(true);
   }
   // The editor is showing: take the edit lock for the open calc, or show it read-only if
@@ -12925,7 +14252,7 @@ const FHSidebar = (() => {
     const id = state.doc,
       mem = docOf(id);
     if (!mem) return;
-    const stored = ls.get(dKey(id));
+    const stored = dGet(id);
     if (stored && stored.data?.text !== mem.data?.text) {
       upsert(docs, stored);
       cfg.onDocumentOpen && cfg.onDocumentOpen(stored, proj(stored.projectId));
@@ -12941,7 +14268,7 @@ const FHSidebar = (() => {
     if (ro) setRO(false);
   }
   function duplicate(id) {
-    const src = ls.get(dKey(id)) || docOf(id);
+    const src = dGet(id) || docOf(id);
     if (!src) return;
     clearPristine();
     const d = writeDoc({
@@ -12949,6 +14276,7 @@ const FHSidebar = (() => {
       id: uid(),
       name: src.name + ' copy',
       autoName: false,
+      file: undefined, // in a folder the copy gets a file of its own
       canvas: undefined, // a copy joins the end of the row on the canvas
       created: Date.now(),
       updated: Date.now()
@@ -12970,19 +14298,21 @@ const FHSidebar = (() => {
     closeMoveMenu();
     const d = docOf(id);
     if (!d) return;
-    const others = projects.filter(p => p.id !== d.projectId).sort(byName);
+    const others = projects
+      .filter(p => p.id !== d.projectId && (!NF || p.folder))
+      .sort((a, b) => projLabel(a).localeCompare(projLabel(b), undefined, { numeric: true, sensitivity: 'base' }));
     btn = btn || document.body;
     const items = act =>
-      others.map(p => `<button class="dm-item" role="menuitem" data-mv="${act}" data-p="${p.id}"><span class="dm-title"><b>${esc(p.name)}</b></span></button>`).join('');
+      others.map(p => `<button class="dm-item" role="menuitem" data-mv="${act}" data-p="${p.id}"><span class="dm-title"><b>${esc(projLabel(p))}</b></span></button>`).join('');
     moveMenu = document.createElement('div');
     moveMenu.className = 'dm-menu move-menu';
     moveMenu.setAttribute('role', 'menu');
     moveMenu.innerHTML =
       `<div class="dm-head">Move to</div>${items('move')}` +
-      `<button class="dm-item" role="menuitem" data-mv="move" data-p="new"><span class="dm-title"><b>New project…</b></span></button>` +
+      (NF ? '' : `<button class="dm-item" role="menuitem" data-mv="move" data-p="new"><span class="dm-title"><b>New project…</b></span></button>`) +
       '<div class="dm-sep"></div>' +
       `<div class="dm-head">Copy to</div>${items('copy')}` +
-      `<button class="dm-item" role="menuitem" data-mv="copy" data-p="new"><span class="dm-title"><b>New project…</b></span></button>`;
+      (NF ? '' : `<button class="dm-item" role="menuitem" data-mv="copy" data-p="new"><span class="dm-title"><b>New project…</b></span></button>`);
     document.body.append(moveMenu);
     const r = btn.getBoundingClientRect(),
       w = moveMenu.offsetWidth,
@@ -12996,7 +14326,7 @@ const FHSidebar = (() => {
       closeMoveMenu();
       let pid = b.dataset.p;
       if (pid === 'new') {
-        const np = await pickProject(`${b.dataset.mv === 'move' ? 'Move' : 'Copy'} ${docOf(id)?.name || 'the calc'} to`);
+        const np = await pickProject(`${b.dataset.mv === 'move' ? 'Move' : 'Copy'} ${docOf(id)?.name || 'the ' + nounOf(docOf(id))} to`);
         if (!np) return;
         pid = np.id;
         if (pid === docOf(id)?.projectId) return;
@@ -13050,6 +14380,7 @@ const FHSidebar = (() => {
       to = proj(pid),
       wasAt = d && d.canvas;
     if (!d || !to || from === pid) return;
+    if (to.folder || proj(from)?.folder) return void relocate(id, pid, quiet, canvas);
     clearPristine();
     updateDoc(id, x => {
       x.projectId = pid;
@@ -13071,7 +14402,7 @@ const FHSidebar = (() => {
 
   // Copies a calc into another project, keeping its name. The copy isn't opened.
   function copyDoc(id, pid) {
-    const src = ls.get(dKey(id)) || docOf(id),
+    const src = dGet(id) || docOf(id),
       to = proj(pid);
     if (!src || !to) return;
     clearPristine();
@@ -13079,6 +14410,7 @@ const FHSidebar = (() => {
       ...JSON.parse(JSON.stringify(src)),
       id: uid(),
       projectId: pid,
+      file: undefined,
       canvas: undefined,
       created: Date.now(),
       updated: Date.now()
@@ -13087,7 +14419,8 @@ const FHSidebar = (() => {
     toast(`Copied ${src.name} to ${to.name}`, {
       label: 'Undo',
       run: () => {
-        ls.del(dKey(d.id));
+        if (state.doc === d.id) closeDoc();
+        dDel(d.id);
         docs = docs.filter(x => x.id !== d.id);
         render();
       }
@@ -13108,10 +14441,43 @@ const FHSidebar = (() => {
   // Deletes a project (with its calcs) or a single calc, after confirmation.
   async function remove(id, kind) {
     if (kind === 'project') {
-      const p = proj(id),
-        ds = docs.filter(d => d.projectId === id),
+      const p = proj(id);
+      if (p.root) return deleteFolder(p);
+      // a picked folder goes with the folders inside it
+      const tree = new Set(p.folder ? projects.filter(x => x.folder && inTree(x, p)).map(x => x.id) : [id]);
+      const ds = docs.filter(d => tree.has(d.projectId)),
         n = ds.length,
         busy = ds.filter(d => lockedElsewhere(d.id)).length;
+      if (p.folder) {
+        // A folder is only taken off the list: it and its files stay where they are
+        if (!(await confirmDialog(`Remove the folder ${p.name} from ${cfg.toolName}? The folder and its files stay where they are, in ${showPath(p.folder)}.`, 'Remove')))
+          return;
+        saveNow();
+        projects
+          .filter(x => tree.has(x.id))
+          .forEach(x => {
+            clearTimeout(metaTimers.get(x.folder));
+            metaTimers.delete(x.folder);
+            writeMeta(x);
+          });
+        await Promise.all(ds.map(d => flushWrite(d.id)));
+        if (ds.some(d => d.id === held)) release();
+        const activeGone = ds.some(d => d.id === state.doc);
+        ds.forEach(d => {
+          disk.delete(d.id);
+          stubbed.delete(d.id);
+        });
+        ls.del(pKey(id));
+        NF.forget(p.folder).catch(() => {});
+        projects = projects.filter(x => !tree.has(x.id));
+        docs = docs.filter(d => !tree.has(d.projectId));
+        if (tree.has(state.proj)) state.proj = null;
+        persistState();
+        toast(`Removed ${p.name} from ${cfg.toolName}. Its files are still in the folder.`);
+        if (activeGone) closeDoc();
+        render();
+        return;
+      }
       if (
         !(await confirmDialog(
           `Delete the project ${linked(p) ? p.jobNo + ' ' : ''}${p.name}${n ? ` and its ${n} calc${n > 1 ? 's' : ''}` : ''} from ${cfg.toolName}?${busy ? ` ${busy} of them ${busy > 1 ? 'are' : 'is'} open for editing in another window.` : ''} It moves to Recently deleted, where you can restore it.${linked(p) ? ' The job stays on the Projects page.' : ''}`,
@@ -13125,12 +14491,12 @@ const FHSidebar = (() => {
         deleted: Date.now(),
         name: p.name,
         project: ls.get(pKey(id)) || p,
-        docs: ds.map(d => ls.get(dKey(d.id)) || d)
+        docs: ds.map(d => dGet(d.id) || d)
       });
       if (!kept && !(await confirmNoCopy())) return;
       if (ds.some(d => d.id === held)) release();
       const activeGone = ds.some(d => d.id === state.doc);
-      ds.forEach(d => ls.del(dKey(d.id)));
+      ds.forEach(d => dDel(d.id));
       ls.del(pKey(id));
       projects = projects.filter(x => x.id !== id);
       docs = docs.filter(d => d.projectId !== id);
@@ -13143,6 +14509,17 @@ const FHSidebar = (() => {
     } else {
       const d = docOf(id),
         busy = lockedElsewhere(id);
+      if (d.file) {
+        if (!(await confirmDialog(`Delete ${d.name}? Its file, ${d.file}, moves to the ${BIN}.`, 'Delete'))) return;
+        if (held === id) release();
+        const activeGone = id === state.doc;
+        dDel(id);
+        docs = docs.filter(x => x.id !== id);
+        toast(`Moved ${d.file} to the ${BIN}`);
+        if (activeGone) closeDoc(); // the canvas shows
+        render();
+        return;
+      }
       if (
         !(await confirmDialog(
           `Delete ${d.name}?${busy ? ' It\u2019s open for editing in another window.' : ''} It moves to Recently deleted, where you can restore it.`,
@@ -13155,12 +14532,12 @@ const FHSidebar = (() => {
         kind: 'doc',
         deleted: Date.now(),
         projectName: proj(d.projectId)?.name || '',
-        doc: ls.get(dKey(id)) || d
+        doc: dGet(id) || d
       });
       if (!kept && !(await confirmNoCopy())) return;
       if (held === id) release();
       const activeGone = id === state.doc;
-      ls.del(dKey(id));
+      dDel(id);
       docs = docs.filter(x => x.id !== id);
       clearPristine();
       afterDelete(`Deleted ${d.name}`, kept);
@@ -13258,7 +14635,7 @@ const FHSidebar = (() => {
         if (l && l.win !== WIN) lost();
         else if (!l) acquire(id);
       } else if (wantLock && id === state.doc && ro && !l && acquire(id)) {
-        const d = upsert(docs, ls.get(dKey(id)) || docOf(id));
+        const d = upsert(docs, dGet(id) || docOf(id));
         cfg.onDocumentOpen(d, proj(d.projectId));
         setRO(false);
         toast(`The other window has closed ${d.name}, so you can edit it here now`);
@@ -13287,8 +14664,18 @@ const FHSidebar = (() => {
   headEl.addEventListener('click', e => {
     const a = e.target.closest('[data-act]')?.dataset.act;
     if (a === 'newProject') newProject();
+    if (a === 'openFolder') openFolder();
   });
   $('#btnBin').addEventListener('click', openBin);
+  // A folder above, in the breadcrumb: its canvas
+  $('#crumbUp').addEventListener('click', e => {
+    const b = e.target.closest('[data-p]');
+    if (!b || !proj(b.dataset.p)) return;
+    state.proj = b.dataset.p;
+    persistState();
+    render();
+    cfg.onProjectPick && cfg.onProjectPick(state.proj);
+  });
   listEl.addEventListener('click', e => {
     const btn = e.target.closest('[data-act]');
     const li = e.target.closest('.it');
@@ -13310,11 +14697,13 @@ const FHSidebar = (() => {
       render();
     }
     if (act === 'link') linkProject(id);
+    if (act === 'toFolder') saveToFolder(id);
+    if (act === 'reveal') NF.reveal(proj(id).folder).catch(() => {});
     if (act === 'delete') remove(id, kind);
   });
   listEl.addEventListener('dblclick', e => {
     const li = e.target.closest('.it');
-    if (li && !li.dataset.job && e.target.closest('.it-main')) {
+    if (li && !li.dataset.job && !li.dataset.folder && e.target.closest('.it-main')) {
       renaming = li.dataset.id;
       render();
     }
@@ -13363,10 +14752,25 @@ const FHSidebar = (() => {
       P = c.storageKey + '_';
       migrate();
       loadAll();
+      if (NF) {
+        window.addEventListener('focus', syncFolders);
+        NF.onChange && NF.onChange(syncFolders); // a calc file or a folder changed on disk
+        window.addEventListener('pagehide', flushAllNow);
+        loadPictures(docs);
+      }
       loadState();
       side.style.setProperty('--side-w', (state.width || 260) + 'px');
       setCollapsed(narrow() ? true : !!state.collapsed);
-      if (!projects.length && cfg.onFirstRun) cfg.onFirstRun();
+      if (NF) {
+        // the app starts with nothing until a folder is opened; a starter project from an
+        // earlier version that was never touched goes
+        const starters = projects.filter(p => p.pristine && !p.folder);
+        for (const p of starters) {
+          docs.filter(d => d.projectId === p.id).forEach(d => dDel(d.id));
+          ls.del(pKey(p.id));
+        }
+        if (starters.length) loadAll();
+      } else if (!projects.length && cfg.onFirstRun) cfg.onFirstRun();
       // A link can name a calc to open (?doc=<id>) or a job to show (?job=<shared project id>,
       // from the Projects page)
       const params = new URLSearchParams(location.search),
@@ -13399,8 +14803,15 @@ const FHSidebar = (() => {
       if (!proj(state.proj) && d && !d.none) state.proj = d.projectId;
       openedForDoc = !!docOf(linkDoc);
       wantLock = openedForDoc; // only a calc opened in the editor is locked; the canvas locks nothing
+      // a folder that was showing with this calc in one of its opened-out folders shows again
+      const shown = proj(state.proj);
       if (d && !d.none) open(d.id);
       else closeDoc();
+      if (shown && shown.folder && d && !d.none) {
+        let up = proj(d.projectId);
+        while (up && up.id !== shown.id) up = up.root ? proj(up.parentId) : null;
+        if (up) state.proj = shown.id;
+      }
       render();
     },
     // Saves the current calc. Only the window holding the edit lock writes. 'quiet' saves update
@@ -13461,11 +14872,127 @@ const FHSidebar = (() => {
         if (Number.isFinite(xy.z)) x.canvas.z = xy.z; // the card moved last is drawn on top
       });
     },
-    newDoc: (pid, xy) => createDoc(null, { projectId: pid, canvas: xy }),
+    // In a folder the new calc's file needs a name first, so the answer is a promise there
+    // kind 'md': a document (folder projects only)
+    newDoc(pid, xy, kind) {
+      if (!proj(pid)?.folder) return createDoc(null, { projectId: pid, canvas: xy });
+      const md = kind === 'md';
+      return askText(md ? 'New document' : 'New calc', 'File name', md ? 'Untitled document' : 'Untitled calc', 'Create').then(name =>
+        name ? createDoc(null, { projectId: pid, canvas: xy, name, ...(md ? { kind: 'md' } : {}) }) : null
+      );
+    },
+    fileSave,
+    // A folder inside a folder project: opened out on its parent's canvas, or folded to a card
+    setFolderOpen(id, on) {
+      const p = proj(id),
+        up = p && p.root && proj(p.parentId);
+      if (!up) return;
+      p.open = !!on;
+      queueMeta(up);
+      render();
+    },
+    // Tidy in a folder project: everything on this folder's canvas goes back to where the app puts it
+    clearPlaces(pid) {
+      const p = proj(pid);
+      if (!p || !p.folder) return;
+      docs.filter(d => d.projectId === pid).forEach(d => delete d.canvas);
+      projects.filter(x => x.parentId === pid).forEach(x => delete x.canvas);
+      (pics.get(p.folder) || []).forEach(x => delete x.canvas);
+      queueMeta(p);
+      render();
+    },
+    // A card dropped on another folder of the same project: its file moves there
+    moveDocTo: (id, pid) => moveDoc(id, pid),
+    async movePicture(id, pid) {
+      const f = picOf(id),
+        to = proj(pid);
+      if (!f || !to || !to.folder || to.folder === f.folder || !NF) return;
+      try {
+        await NF.picMove(f.folder, f.pic.name, to.folder);
+        pics.set(f.folder, pics.get(f.folder).filter(x => x !== f.pic));
+        pics.set(to.folder, [...(pics.get(to.folder) || []), { ...f.pic, id: 'i' + fileId(to.folder, f.pic.name).slice(1), canvas: undefined }]);
+        toast(`Moved ${f.pic.name} to ${to.name}`);
+        syncFolders();
+      } catch (e) {
+        toast(`Couldn\u2019t move ${f.pic.name}: ${e.message}`);
+      }
+      render();
+    },
+    // The pictures in a folder project's folder, for their cards on the canvas
+    pictures(pid) {
+      const p = proj(pid);
+      return p && p.folder
+        ? (pics.get(p.folder) || []).map(x => ({
+            ...x,
+            src: 'file://' + (p.folder.startsWith('/') ? '' : '/') + p.folder.split('/').map((x, i) => (i === 0 && /^[A-Za-z]:$/.test(x) ? x : encodeURIComponent(x))).join('/') + '/' + encodeURIComponent(x.name) + '?' + Math.round(x.mtime)
+          }))
+        : [];
+    },
+    // How big a card is drawn (a calc's, a document's, a picture's or a PDF's): 1, or nothing,
+    // is the usual size. Kept in the folder's layout file.
+    sizeCard(id, size) {
+      const v = Number.isFinite(size) ? Math.round(Math.max(0.3, Math.min(3, size)) * 100) / 100 : 1,
+        keep = Math.abs(v - 1) < 0.03 ? null : v,
+        f = picOf(id);
+      if (f) {
+        if (!f.p) return;
+        if (keep) f.pic.size = keep;
+        else delete f.pic.size;
+        queueMeta(f.p);
+      } else if (docOf(id) && docOf(id).file)
+        updateDoc(id, x => {
+          if (keep) x.size = keep;
+          else delete x.size;
+        });
+      render();
+    },
+    placePicture(id, xy) {
+      const f = picOf(id);
+      if (!f || !f.p) return;
+      f.pic.canvas = { x: Math.round(xy.x), y: Math.round(xy.y), ...(Number.isFinite(xy.z) ? { z: xy.z } : {}) };
+      queueMeta(f.p);
+    },
+    // what: 'open' (in its usual app), 'reveal' (in the file manager) or 'trash'
+    // a PDF's bytes (a promise), for its card
+    pictureBytes(id) {
+      const f = picOf(id);
+      return f && NF ? NF.picRead(f.folder, f.pic.name) : Promise.reject(new Error('gone'));
+    },
+    async pictureAct(id, what) {
+      const f = picOf(id);
+      if (!f || !NF) return;
+      try {
+        if (what === 'trash') {
+          if (!(await confirmDialog(`Move ${f.pic.name} to the ${BIN}?`, 'Delete'))) return;
+          await NF.picTrash(f.folder, f.pic.name);
+          pics.set(f.folder, pics.get(f.folder).filter(x => x !== f.pic));
+          if (f.p) queueMeta(f.p);
+          render();
+        } else await (what === 'reveal' ? NF.picReveal : NF.picOpen)(f.folder, f.pic.name);
+      } catch (e) {
+        toast(`Couldn\u2019t ${what === 'trash' ? 'delete' : 'open'} ${f.pic.name}: ${e.message}`);
+      }
+    },
+    // A folder calc's or document's file as it is on disk (a promise; null when it has none)
+    fileRaw(id) {
+      const d = docOf(id),
+        p = d && d.file && proj(d.projectId);
+      return p && p.folder && NF && disk.has(id) ? NF.read(p.folder, d.file).catch(() => null) : Promise.resolve(null);
+    },
+    // Folders inside a folder project, for their cards on the canvas
+    newFolder: id => newFolder(id),
+    moveFolder: (id, toId) => moveFolder(id, toId),
+    placeFolder(id, xy) {
+      const p = proj(id),
+        up = p && p.root && proj(p.parentId);
+      if (!up) return;
+      p.canvas = { x: Math.round(xy.x), y: Math.round(xy.y), ...(Number.isFinite(xy.z) ? { z: xy.z } : {}) };
+      queueMeta(up);
+    },
     async renameItem(kind, id) {
       const cur = kind === 'project' ? proj(id) : docOf(id);
-      if (!cur) return;
-      const name = await askText(kind === 'project' ? 'Rename project' : 'Rename calc', 'New name', cur.name, 'Rename');
+      if (!cur || (kind === 'project' && cur.folder && !cur.root)) return;
+      const name = await askText(kind !== 'project' ? (cur.kind === 'md' ? 'Rename document' : 'Rename calc') : cur.root ? 'Rename folder' : 'Rename project', cur.file ? 'New file name' : 'New name', cur.name, 'Rename');
       if (!name || name === cur.name) return;
       rename(id, name, kind);
       render();
@@ -13494,7 +15021,14 @@ const FHSidebar = (() => {
       };
       projects = merge(projects, mem.projects);
       docs = merge(docs, mem.docs);
-      return { app: 'calcpad', version: 1, exported: new Date().toISOString(), projects, docs };
+      // Folder projects are not in a backup: their calcs are files already
+      return {
+        app: 'calcpad',
+        version: 1,
+        exported: new Date().toISOString(),
+        projects: projects.filter(p => !p.folder),
+        docs: docs.filter(d => !d.file)
+      };
     },
     // Restores a backup, merging by id. Calcs being edited in another window are left alone.
     async importAll(obj) {
@@ -13555,7 +15089,7 @@ const FHSidebar = (() => {
           .filter(d => d.projectId === p.id)
           .forEach(d => {
             if (held === d.id) release();
-            ls.del(dKey(d.id));
+            dDel(d.id);
           });
         ls.del(pKey(p.id));
       }
@@ -13567,7 +15101,7 @@ const FHSidebar = (() => {
       });
       const cur = docOf(state.doc);
       if (cur) {
-        const d = upsert(docs, ls.get(dKey(cur.id)));
+        const d = upsert(docs, dGet(cur.id));
         cfg.onDocumentOpen(d, proj(d.projectId));
       } else {
         state.doc = null;
@@ -13588,9 +15122,12 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 60;
+const APP_VERSION = 78;
+// The desktop app (Linux, Windows) holds more than calcs (documents, pictures), and is called Canvas
+const APP_NAME = window.calcpadNative ? 'Canvas' : 'Calc pad';
 $('#appVersion').textContent = 'v' + APP_VERSION;
-$('#appVersion').title = 'Calc pad version ' + APP_VERSION;
+$('#appVersion').title = APP_NAME + ' version ' + APP_VERSION;
+if (APP_NAME !== 'Calc pad') $('#appVersion').previousSibling.textContent = APP_NAME;
 
 /* =====================================================================
    Reference panel: content
@@ -14675,6 +16212,11 @@ const REF_SECTIONS = [
         'Each card’s title bar shows the calc’s name and its state: Open in another window, “@job is not N” (see Jobs), Errors, N checks fail or N checks pass, then its last-edited date.',
         '**First page** and **Whole** in the toolbar set every card at once. **Tidy** lays the cards out in one row, left to right in the order they are in now, after asking, and leaves the view at the start of the row (not on a narrow screen, where they stand in a column). A card you drag lines up with the others: its edges and middle snap to theirs, with a guide line while it does, and otherwise to the grid; hold **Alt** to move it freely. **New calc** needs a project to be chosen. **Fit** shows everything; the zoom buttons zoom by steps, and the percentage goes back to 100%.',
         'The find box shows the cards whose text matches and fades the rest; Enter brings the first into view.',
+        ...(window.calcpadNative && window.calcpadNative.subfolders
+          ? [
+              'A folder that has been opened has one canvas, and every folder inside it, however deep, is always shown there as a frame with its title card at the top left. There is no folding a folder away and no going into one. The app lines up everything inside a frame. Drag a frame by its title card and everything in it goes along; frames directly on the canvas stay where you put them. Drop a card, or a whole frame, in another folder’s frame (or on the canvas outside the frames) and the file or folder moves there on the disk, with **Undo**. Cards outside the frames stay where you put them, and **Tidy** hands everything back to the app.'
+            ]
+          : []),
         'Keys on the board: F fits, 1 or 0 is 100%, + and − zoom, Enter opens the selected card and Escape clears the selection.',
         'The sheets are drawn from each calc’s saved text with the working setting in use, so they follow edits made here or in another window.',
         'Zoomed well out, a card’s title bar shows just the name, so it can still be grabbed.',
@@ -14914,6 +16456,11 @@ const REF_SECTIONS = [
       ),
       P('Calcs from the older single-calc version, and from the earlier single-list storage format, are brought across the first time the app opens.'),
       P('Storage belongs to one browser profile and one web address. Clearing site data, using a private window or opening the file from a different address means the calcs are not there. **Back up regularly** and keep the downloaded ~.calc.html~ sheets of finished work: they hold the source too.'),
+      H('Folders (Canvas, the desktop app)'),
+      P('In the desktop app for Linux and Windows, which is called Canvas, there are no projects kept in the app itself: everything is in folders. **Open folder** puts a folder on the computer in the list at the side. Every ~.calc.html~ file in the folder is a calc, and a new calc is a new file there. Only what is directly in the folder shows: folders inside it are left alone and not shown, though any of them can be opened as a folder in its own right. **Move to** on a calc moves its file to another folder. Changes are written to the file as you type, and Ctrl+S writes it at once. A calc is called what its file is called: **Rename** renames the file and **Delete** moves it to the wastebasket. Files and folders added, changed or removed outside Calc pad are picked up as it happens. If a calc\u2019s file is changed outside while the calc has changes here that are not saved yet, Calc pad asks which to keep, or keeps both. Where the cards sit is kept in ~.calcpad.json~ in the folder. Removing a folder from the list leaves the folder and its files alone. Folders are not in a backup, since their calcs are files already. Calcs that an earlier version kept in the app itself are still listed, marked “not in a folder”; the folder button on that row saves them as files in a folder you choose, and the row then goes.'),
+      P('A folder can hold documents as well as calcs. **New document** on a folder\u2019s canvas makes a ~.md.html~ file: a note written in Markdown, edited by the Markdown editor inside the app. Its card sits beside the calcs, and the file opens as a formatted page in any browser, with its pictures inside it.'),
+      P('Pictures in the folder (~png~, ~jpg~, ~gif~, ~webp~, ~svg~) show on its canvas as cards. They can be moved about, opened in their usual app, or deleted; Calc pad never changes them.'),
+      P('A PDF in the folder is a card showing its first page, with the number of pages in its title bar. When there are more pages, sheets show behind the first: one for a two-page PDF, two for anything longer. **View**, or a double-click, shows the whole PDF in the app, with its pages down the side, zoom and search; **\u2039 Canvas** or Esc goes back, and **Open in usual app** hands it to the system\u2019s PDF viewer. The app never changes a PDF.'),
       H('Known gaps'),
       UL([
         'Units are metric and limited to those listed under Units. There are no imperial units and no user-defined units.',
@@ -16376,6 +17923,155 @@ new ResizeObserver(fitHL).observe(ta);
 }
 
 /* =====================================================================
+   Documents (the native app)
+   ===================================================================== */
+// A document is Markdown, kept in a .md.html file in a folder project. The Markdown editor
+// (markdown_editor.html?guest=1) runs in a frame as its editor: it is sent the document, says
+// when it changes, and draws a document's file (which is also what its card shows).
+const MdGuest = (() => {
+  const pane = $('#mdPane');
+  let frame = null,
+    ready = null,
+    seq = 0,
+    shown = null, // the id of the document in the frame's editor
+    key = 0, // goes with each document sent, so a late change to the one before is ignored
+    text = '';
+  const jobs = new Map(),
+    cache = new Map(); // name + text -> the file
+  function start() {
+    if (ready) return ready;
+    const fr = (frame = document.createElement('iframe'));
+    fr.title = 'Document editor';
+    ready = new Promise((res, rej) => {
+      const t = setTimeout(() => rej(new Error('The document editor did not start')), 20000);
+      window.addEventListener('message', e => {
+        const m = e.data;
+        if (frame !== fr || e.source !== fr.contentWindow || !m) return;
+        if (m.type === 'canvas-md-ready') {
+          clearTimeout(t);
+          res(fr);
+        } else if (m.type === 'canvas-md-rendered' && jobs.has(m.id)) {
+          const job = jobs.get(m.id);
+          jobs.delete(m.id);
+          if (typeof m.html === 'string') job.res(m.html);
+          else job.rej(new Error(m.error || 'The document could not be drawn'));
+        } else if (m.type === 'canvas-md-changed') {
+          if (shown && m.key === key && typeof m.text === 'string' && m.text !== text) {
+            text = m.text;
+            scheduleSave();
+          }
+        } else if (m.type === 'canvas-md-esc') {
+          if (shown && !CanvasView.isOn()) CanvasView.show();
+        } else if (m.type === 'canvas-md-save') {
+          if (shown && !CanvasView.isOn()) saveFile(false);
+        }
+      });
+      fr.src = 'markdown_editor.html?guest=1';
+      pane.appendChild(fr);
+    });
+    ready.catch(() => {
+      fr.remove();
+      if (frame === fr) frame = ready = null;
+    });
+    return ready;
+  }
+  // The pictures inside a document's file, { id: data URL }, so the frame has them to draw
+  async function picturesOf(d, t) {
+    const out = {};
+    if (!d || !/\(img:[a-z0-9]{4,40}[)\s]/.test(t)) return out;
+    const raw = await FHSidebar.fileRaw(d.id);
+    if (raw)
+      new DOMParser()
+        .parseFromString(raw, 'text/html')
+        .querySelectorAll('img[data-mdimg]')
+        .forEach(im => {
+          const src = im.getAttribute('src') || '';
+          if (src.startsWith('data:image/')) out[im.getAttribute('data-mdimg')] = src;
+        });
+    return out;
+  }
+  const cacheKey = (t, name) => name + '\u0000' + t;
+  // The file for a document: the finished page, with the Markdown and its pictures inside
+  function html(t, d) {
+    const name = (d && d.name) || 'Document',
+      k = cacheKey(t, name);
+    if (cache.has(k)) return Promise.resolve(cache.get(k));
+    return Promise.all([start(), picturesOf(d, t)]).then(
+      ([fr, images]) =>
+        new Promise((res, rej) => {
+          const id = 'm' + ++seq;
+          jobs.set(id, {
+            res(h) {
+              cache.set(k, h);
+              if (cache.size > 60) cache.delete(cache.keys().next().value);
+              res(h);
+            },
+            rej
+          });
+          setTimeout(() => jobs.delete(id) && rej(new Error('The document took too long to draw')), 20000);
+          fr.contentWindow.postMessage({ type: 'canvas-md-render', id, text: t, title: name, images }, '*');
+        })
+    );
+  }
+  async function send(d, extra) {
+    const id = d.id,
+      t = (d.data && d.data.text) || '';
+    shown = id;
+    text = t;
+    const k = ++key;
+    document.body.classList.add('md-mode');
+    try {
+      const [fr, images] = await Promise.all([start(), picturesOf(d, t)]);
+      if (shown !== id || key !== k) return;
+      fr.contentWindow.postMessage({ type: 'canvas-md-open', key: k, text: t, name: d.name, images, ...extra }, '*');
+    } catch (e) {
+      toast(e.message);
+    }
+  }
+  function drawCard(d, body) {
+    body.innerHTML = '<div class="cv-mdcard"><iframe sandbox="allow-same-origin" tabindex="-1" title="Document"></iframe></div>';
+    const fr = body.querySelector('iframe');
+    html((d.data && d.data.text) || '', d).then(
+      h => {
+        if (!fr.isConnected) return;
+        fr.addEventListener('load', () => {
+          try {
+            fr.style.height = Math.max(160, fr.contentDocument.body.offsetHeight) + 'px';
+          } catch {}
+          CanvasView.cardResized();
+        });
+        fr.srcdoc = h;
+      },
+      () => {
+        if (fr.isConnected) body.innerHTML = '<p class="cv-broken">This document couldn\u2019t be drawn here. Open it to see it.</p>';
+      }
+    );
+  }
+  return {
+    html,
+    drawCard,
+    // The file if it has been drawn already (for the moment the window closes)
+    ready: d => cache.get(cacheKey((d.data && d.data.text) || '', d.name)) || null,
+    open: d => send(d, {}),
+    changedOutside: d => send(d, { keep: true }),
+    close() {
+      shown = null;
+      key++;
+      document.body.classList.remove('md-mode');
+    },
+    focus() {
+      if (shown) start().then(fr => (fr.focus(), fr.contentWindow.postMessage({ type: 'canvas-md-focus' }, '*')), () => {});
+    },
+    // Another window is editing the document (or no longer is): the frame's editor follows
+    readOnly(on) {
+      if (frame || on) start().then(fr => fr.contentWindow.postMessage({ type: 'canvas-md-readonly', on: !!on }, '*'), () => {});
+    },
+    shownId: () => shown,
+    text: () => text
+  };
+})();
+
+/* =====================================================================
    Canvas view
    ===================================================================== */
 // The project's calcs as cards showing their sheets, on the Work Tools canvas block. Where a
@@ -16391,11 +18087,13 @@ const CanvasView = (() => {
     lastActiveId = null,
     syncQueued = false,
     firstLook = true, // until the canvas has been drawn once
-    addBtn = null; // New calc, in the canvas toolbar
+    addBtn = null, // New calc, in the canvas toolbar
+    folderBtn = null, // New folder, there too (folder projects only)
+    docBtn = null; // New document, likewise
   const isOn = () => on;
 
   /* ---- Sheets: each card's sheet is drawn from the calc's own text ---- */
-  const sheetKey = d => SUBMODE + '\u0000' + ((d.data && d.data.text) || '');
+  const sheetKey = d => (d.kind === 'md' ? 'md\u0000' + d.name : SUBMODE) + '\u0000' + ((d.data && d.data.text) || '');
   function paperStyle(ps) {
     const l = ps.margins[3],
       r = ps.margins[1],
@@ -16403,9 +18101,245 @@ const CanvasView = (() => {
     return `width:${((54 * printable) / 186).toFixed(2)}rem;max-width:none;font-size:${(15.5 * ps.text).toFixed(2)}px`;
   }
   const docsById = new Map();
+  /* ---- Folders: in a folder project, the folders inside the one showing are cards too.
+     A folder's card lists what is in it, and opening it shows that folder's canvas. ---- */
+  const foldersById = new Map();
+  // Pictures in the folder are cards too, shown as they are
+  const picsById = new Map();
+  /* ---- PDFs ----
+     A PDF in a folder is a card showing its first page, with sheets drawn behind it when
+     there are more pages. The page is drawn by pdf.js, which the app carries (the web address
+     below is answered from the app's own copy). Opening the card shows the whole PDF in the
+     app, in the built-in viewer. The app never changes a PDF. */
+  const isPdf = name => /\.pdf$/i.test(name);
+  const PdfCards = (() => {
+    const LIB = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+    const done = new Map(); // picture src (its place and date) -> { url, pages } or { error }
+    let lib = null,
+      line = Promise.resolve(); // one at a time: a PDF can be large
+    const load = () =>
+      lib ||
+      (lib = new Promise((res, rej) => {
+        const sc = document.createElement('script');
+        sc.src = LIB + 'pdf.min.js';
+        sc.onload = async () => {
+          try {
+            // the worker comes from another address than the page, so it is started from a copy
+            const w = await (await fetch(LIB + 'pdf.worker.min.js')).blob();
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(w);
+            res(window.pdfjsLib);
+          } catch (e) {
+            rej(e);
+          }
+        };
+        sc.onerror = () => rej(new Error('the PDF reader could not be loaded'));
+        document.head.append(sc);
+      }));
+    async function make(x) {
+      const pdfjs = await load(),
+        data = await FHSidebar.pictureBytes(x.id),
+        doc = await pdfjs.getDocument({ data, isEvalSupported: false }).promise;
+      try {
+        const page = await doc.getPage(1),
+          v1 = page.getViewport({ scale: 1 }),
+          v = page.getViewport({ scale: Math.min(1120 / v1.width, 1120 / v1.height, 3) }),
+          c = document.createElement('canvas');
+        c.width = Math.round(v.width);
+        c.height = Math.round(v.height);
+        const g = c.getContext('2d');
+        g.fillStyle = '#fff';
+        g.fillRect(0, 0, c.width, c.height);
+        await page.render({ canvasContext: g, viewport: v }).promise;
+        const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+        return { url: URL.createObjectURL(blob), pages: doc.numPages };
+      } finally {
+        doc.destroy();
+      }
+    }
+    return {
+      pages: x => (done.get(x.src) || {}).pages || 0,
+      // the first page as a picture, and how many pages there are
+      first(x) {
+        if (done.has(x.src)) return Promise.resolve(done.get(x.src));
+        const job = (line = line.then(
+          () => (done.has(x.src) ? done.get(x.src) : make(x).then(r => (done.set(x.src, r), r), e => (done.set(x.src, { error: e }), done.get(x.src))))
+        ));
+        return job;
+      }
+    };
+  })();
+  function drawPdf(id, body) {
+    const x = picsById.get(id);
+    body.innerHTML = '<div class="cv-pdf-body"><p class="cv-pdf-wait">Drawing the first page…</p></div>';
+    PdfCards.first(x).then(r => {
+      const box = body.querySelector('.cv-pdf-body');
+      if (!box || !picsById.has(id) || picsById.get(id).src !== x.src) return; // the card has gone, or the file has changed since
+      if (r.error) return void (box.innerHTML = '<p class="cv-broken">This PDF couldn\u2019t be shown.</p>');
+      // more than one page: sheets show behind the first, one for two pages, two for more
+      box.className = 'cv-pdf-body' + (r.pages > 2 ? ' cv-leaves2' : r.pages === 2 ? ' cv-leaves1' : '');
+      box.innerHTML = '<img alt="" draggable="false">';
+      const im = box.querySelector('img');
+      im.alt = x.name;
+      im.addEventListener('load', () => CanvasView.cardResized());
+      im.src = r.url;
+      refresh(); // the card's title bar now says how many pages
+    });
+  }
+  // The whole PDF, in the app: over the canvas, with the way back at the top
+  const PdfView = (() => {
+    let el = null;
+    function close() {
+      if (!el) return;
+      el.remove();
+      el = null;
+      cv.focus();
+    }
+    document.addEventListener(
+      'keydown',
+      e => {
+        if (!el || e.key !== 'Escape') return;
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+      },
+      true
+    );
+    return {
+      isOpen: () => !!el,
+      close,
+      open(id) {
+        const x = picsById.get(id);
+        if (!x) return;
+        close();
+        el = document.createElement('div');
+        el.className = 'cv-pdfview';
+        el.innerHTML =
+          '<div class="cv-pdfview-bar"><button type="button" class="btn sm" data-a="back" title="Back to the canvas (Esc)">\u2039 Canvas</button><b></b><span class="spacer"></span>' +
+          '<button type="button" class="btn sm" data-a="out" title="Open this PDF in its usual app">Open in usual app</button></div><iframe title="PDF"></iframe>';
+        el.querySelector('b').textContent = x.name;
+        el.querySelector('[data-a="back"]').addEventListener('click', close);
+        el.querySelector('[data-a="out"]').addEventListener('click', () => FHSidebar.pictureAct(id, 'open'));
+        el.querySelector('iframe').src = x.src;
+        pane.append(el);
+        el.querySelector('[data-a="back"]').focus();
+      }
+    };
+  })();
+  function drawPic(id, body) {
+    if (isPdf(picsById.get(id).name)) return drawPdf(id, body);
+    const x = picsById.get(id);
+    body.innerHTML = '<div class="cv-pic-body"><img alt="" draggable="false"></div>';
+    const im = body.querySelector('img');
+    im.alt = x.name;
+    im.addEventListener('load', () => CanvasView.cardResized());
+    im.addEventListener('error', () => (body.innerHTML = '<p class="cv-broken">This picture couldn\u2019t be shown.</p>'));
+    im.src = x.src;
+  }
+  /* ---- Card sizes ----
+     In a folder a card can be made bigger or smaller by its bottom right corner, to show what
+     matters more. Everything in the card is drawn larger or smaller with it; the title bar
+     stays as it is. The size is kept in the folder's layout file. A double-click on the
+     corner, or Default size in the card's menu, puts it back. */
+  const sizeOfCard = id => (docsById.get(id) || picsById.get(id) || {}).size || 1;
+  const canSize = id => !!window.calcpadNative && !column() && (picsById.has(id) || !!(docsById.get(id) && docsById.get(id).file));
+  const defaultSize = id => (canSize(id) && sizeOfCard(id) !== 1 ? [['Default size', () => FHSidebar.sizeCard(id, 1)]] : []);
+  function applySizes() {
+    pane.querySelectorAll('.wtc-card').forEach(card => {
+      const id = card.dataset.id,
+        body = card.querySelector('.wtc-body'),
+        ok = canSize(id),
+        z = ok ? sizeOfCard(id) : 1;
+      let grip = card.querySelector(':scope > .cv-size');
+      if (ok && !grip) {
+        grip = document.createElement('div');
+        grip.className = 'cv-size';
+        grip.setAttribute('data-wtc-keep', '');
+        grip.title = 'Drag to make this card bigger or smaller · double-click for the default size';
+        card.append(grip);
+      } else if (!ok && grip) grip.remove();
+      if (body && !card.classList.contains('cv-sizing')) body.style.zoom = z === 1 ? '' : String(z);
+      card.classList.toggle('cv-sized', z !== 1);
+    });
+  }
+  {
+    let drag = null; // { id, card, body, x0, y0, w0, h0, s0, s, cam }
+    pane.addEventListener('pointerdown', e => {
+      const grip = e.button === 0 && e.target.closest && e.target.closest('.cv-size');
+      if (!grip) return;
+      const card = grip.closest('.wtc-card'),
+        body = card.querySelector('.wtc-body'),
+        id = card.dataset.id;
+      e.preventDefault();
+      e.stopPropagation();
+      grip.setPointerCapture(e.pointerId);
+      card.classList.add('cv-sizing');
+      drag = { id, card, body, x0: e.clientX, y0: e.clientY, w0: card.offsetWidth, h0: body.offsetHeight, s0: sizeOfCard(id), s: sizeOfCard(id), cam: card.getBoundingClientRect().width / card.offsetWidth || 1 };
+    });
+    pane.addEventListener('pointermove', e => {
+      if (!drag) return;
+      // the corner follows the pointer along the card's diagonal
+      const dx = (e.clientX - drag.x0) / drag.cam,
+        dy = (e.clientY - drag.y0) / drag.cam,
+        k = Math.max((drag.w0 + dx) / drag.w0, (drag.h0 + dy) / drag.h0);
+      drag.s = Math.max(0.3, Math.min(3, drag.s0 * k));
+      drag.body.style.zoom = String(drag.s);
+    });
+    const end = e => {
+      if (!drag) return;
+      const d = drag;
+      drag = null;
+      d.card.classList.remove('cv-sizing');
+      if (e.type === 'pointercancel') return applySizes();
+      FHSidebar.sizeCard(d.id, d.s);
+      refresh();
+    };
+    pane.addEventListener('pointerup', end);
+    pane.addEventListener('pointercancel', end);
+    pane.addEventListener('dblclick', e => {
+      const grip = e.target.closest && e.target.closest('.cv-size');
+      if (!grip) return;
+      e.preventDefault();
+      e.stopPropagation();
+      FHSidebar.sizeCard(grip.closest('.wtc-card').dataset.id, 1);
+      refresh();
+    }, true);
+  }
+  const picMenu = id => [
+    ...(isPdf(picsById.get(id).name) ? [['View', () => PdfView.open(id)]] : []),
+    [isPdf(picsById.get(id).name) ? 'Open in usual app' : 'Open', () => FHSidebar.pictureAct(id, 'open')],
+    ['Show in folder', () => FHSidebar.pictureAct(id, 'reveal')],
+    ...defaultSize(id),
+    null,
+    ['Delete…', () => FHSidebar.pictureAct(id, 'trash')]
+  ];
+  const FOLDER_SVG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.8 4v8.2h12.4V5.6H8L6.6 4z"/></svg>';
+  const byNameOf = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+  function folderContents(id) {
+    const { projects, docs } = FHSidebar.list();
+    return {
+      folders: projects.filter(p => p.parentId === id).sort(byNameOf),
+      calcs: docs.filter(d => d.projectId === id).sort(byNameOf),
+      pics: FHSidebar.pictures(id)
+    };
+  }
+  function folderSub(c) {
+    const n = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`,
+      mds = c.calcs.filter(d => d.kind === 'md').length,
+      calcs = c.calcs.length - mds;
+    return [calcs || (!c.folders.length && !mds && !c.pics.length) ? n(calcs, 'calc') : '', mds ? n(mds, 'document') : '', c.folders.length ? n(c.folders.length, 'folder') : '', c.pics.length ? n(c.pics.length, 'picture') : ''].filter(Boolean).join(', ');
+  }
+  function drawFolder(id, body) {
+    const c = folderContents(id),
+      rows = c.folders.length + c.calcs.length + c.pics.length;
+    // (with something in the folder, an empty strip only to keep the title card its width)
+    body.innerHTML = rows ? '<div class="cv-folder-open cv-none"></div>' : '<div class="cv-folder-open"><span class="cv-more">Empty. Drop a card here, or double-click inside the frame for a new calc.</span></div>';
+  }
   function draw(id, body) {
+    if (foldersById.has(id)) return drawFolder(id, body);
+    if (picsById.has(id)) return drawPic(id, body);
     const d = docsById.get(id);
     if (!d) return;
+    if (d.kind === 'md') return MdGuest.drawCard(d, body);
     let html, style;
     try {
       const r = sheetFor((d.data && d.data.text) || '');
@@ -16441,32 +18375,51 @@ const CanvasView = (() => {
   const cv = WorkToolsCanvas.create({
     host: pane,
     store: 'calcpad.canvas',
-    noun: ['calc', 'calcs'],
+    // in the native app a canvas also holds documents, pictures and folders
+    noun: window.calcpadNative ? ['card', 'cards'] : ['calc', 'calcs'],
     pages: true,
     row: true, // sheets are long: Tidy puts them in one row
     placeholder: { w: 864, h: 600 },
     draw,
-    place: (id, pos) => column() || FHSidebar.placeDoc(id, pos),
-    open: id => edit(id),
+    place: (id, pos) => placed(id, pos),
+    open: id => (foldersById.has(id) ? undefined : picsById.has(id) ? (isPdf(picsById.get(id).name) ? PdfView.open(id) : FHSidebar.pictureAct(id, 'open')) : edit(id)),
     openLabel: 'Edit',
-    menu: id => [
+    menu: id => picsById.has(id) ? picMenu(id) : foldersById.has(id) ? [
+      ['New calc inside…', () => newCalc(id, null)],
+      ['New document inside…', () => newCalc(id, null, 'md')],
+      ['New folder inside…', () => FHSidebar.newFolder(id)],
+      ['Rename…', () => FHSidebar.renameItem('project', id)],
+      null,
+      ['Delete…', () => FHSidebar.deleteItem('project', id)]
+    ] : [
       ['Edit', () => edit(id)],
       ['Rename…', () => FHSidebar.renameItem('doc', id)],
       ['Duplicate', () => (FHSidebar.duplicateDoc(id), refocus())],
       ['Move or copy…', () => FHSidebar.moveOrCopy(id, pane.querySelector(`.wtc-card[data-id="${CSS.escape(id)}"] .wtc-menu-btn`))],
+      ...defaultSize(id),
       null,
       ['Delete…', () => FHSidebar.deleteItem('doc', id)]
     ],
-    addAt: pos => newCalc(shownPid, { x: pos.x - 20, y: pos.y - 14 }),
+    // (in a folder's frame, the new calc goes in that folder)
+    addAt: pos => {
+      const to = framesOn ? folderAt(pos.x, pos.y) : shownPid;
+      newCalc(to, to === shownPid ? { x: pos.x - 20, y: pos.y - 14 } : null);
+    },
     // Tidy asks first. In the phone column there are no rows to lay out, and nothing is saved
     // saved views and Whole / First page choices of projects and calcs that are gone are dropped
     exists: {
       project: id => FHSidebar.list().projects.some(p => p.id === id),
-      item: id => FHSidebar.list().docs.some(d => d.id === id)
+      item: id => picsById.has(id) || FHSidebar.list().docs.some(d => d.id === id) || FHSidebar.list().projects.some(p => p.id === id && p.root)
     },
     confirm(msg, ok) {
+      // in a folder project Tidy is the app's own layout: whatever was placed by hand goes back in line
+      if (framesOn)
+        return FHSidebar.confirm('Lay this canvas out again? Cards and folders you have placed go back to where the app puts them.', 'Tidy').then(yes => {
+          if (yes) FHSidebar.clearPlaces(shownPid);
+          return false;
+        });
       if (!column()) return FHSidebar.confirm(msg, ok);
-      toast('On a narrow screen the calcs stand in one column. Tidy them on a wider one.');
+      toast('On a narrow screen the cards stand in one column. Tidy them on a wider one.');
       return Promise.resolve(false);
     },
     extra(bar) {
@@ -16477,6 +18430,24 @@ const CanvasView = (() => {
       add.title = 'A new calc in this project (or double-click empty space)';
       add.addEventListener('click', () => shownPid && newCalc(shownPid, null));
       bar.appendChild(add);
+      // In a folder project: a folder inside the one that is showing
+      const nf = (folderBtn = document.createElement('button'));
+      nf.type = 'button';
+      nf.className = 'btn sm';
+      nf.textContent = 'New folder';
+      nf.title = 'A new folder inside this one';
+      nf.hidden = true;
+      nf.addEventListener('click', () => shownPid && FHSidebar.newFolder(shownPid));
+      // In a folder project: a document (Markdown) beside the calcs
+      const nd = (docBtn = document.createElement('button'));
+      nd.type = 'button';
+      nd.className = 'btn sm';
+      nd.textContent = 'New document';
+      nd.title = 'A new document in this folder';
+      nd.hidden = true;
+      nd.addEventListener('click', () => shownPid && newCalc(shownPid, null, 'md'));
+      bar.appendChild(nd);
+      bar.appendChild(nf);
     }
   });
 
@@ -16492,7 +18463,7 @@ const CanvasView = (() => {
   // may have moved the calc since it was opened)
   function backToCanvas() {
     const a = FHSidebar.getActiveDoc();
-    if (a && a.projectId !== FHSidebar.activeProjectId()) FHSidebar.showProject(a.projectId);
+    if (a && a.projectId !== FHSidebar.activeProjectId() && !returnTo) FHSidebar.showProject(a.projectId);
     setOn(true);
   }
   // Esc in the editor and the hint in the status bar; the breadcrumb's project button is the way back
@@ -16525,6 +18496,282 @@ const CanvasView = (() => {
   }
   document.querySelectorAll('dialog').forEach(dlg => dlg.addEventListener('close', refocus));
 
+  /* ---- One canvas for a folder ----
+     A folder that has been opened has one canvas. Every folder inside it, however deep, is
+     always shown there as a frame: a title card with the folder's own cards in a row beside
+     the frames of the folders inside it. The app places everything inside a frame; what is
+     directly on the canvas, frames included, is put where the user likes. A frame is dragged
+     by its title card and everything in it goes along. Dropping a card or a frame in another
+     frame moves the file or folder there. There is no way into a folder on its own. */
+  const PAD = 24,
+    ROW_GAP = 32,
+    HEAD = 52,
+    TILE_GAP = 14;
+  let framesOn = false,
+    openFrames = [], // the folders opened out, a parent before the folders inside it: { id, depth, ids, kids }
+    frameRects = new Map(), // folder id -> { x, y, w, h } on the canvas
+    returnTo = null; // the folder whose canvas was showing when a card was opened
+  const usedSize = new Map(); // card id -> the size the layout allowed for it
+  const cardEl = id => pane.querySelector(`.wtc-card[data-id="${CSS.escape(id)}"]`);
+  const GUESS = { sheet: { w: 868, h: 700 }, pic: { w: 420, h: 380 }, tile: { w: 306, h: 150 }, head: { w: 306, h: 76 } };
+  function sizeOf(id, kind) {
+    const el = cardEl(id),
+      s = el && el.offsetWidth ? { w: el.offsetWidth, h: el.offsetHeight } : GUESS[kind];
+    usedSize.set(id, { w: s.w, h: kind === 'tile' ? s.h : 0, kind });
+    return s;
+  }
+  // true when a card has turned out a different size from the one its row allowed for
+  function sizesChanged() {
+    for (const [id, u] of usedSize) {
+      const el = cardEl(id);
+      if (el && el.offsetWidth && (el.offsetWidth !== u.w || (u.kind === 'tile' && el.offsetHeight !== u.h))) return true;
+    }
+    return false;
+  }
+  function namesUnder(id, list) {
+    const c = folderContents(id);
+    return [...c.folders.map(p => p.name + ' ' + namesUnder(p.id)), ...c.calcs.map(d => d.name), ...c.pics.map(x => x.name)].join(' ');
+  }
+  function folderItem(p, pos) {
+    const c = folderContents(p.id),
+      empty = !c.folders.length && !c.calcs.length && !c.pics.length;
+    return {
+      id: p.id,
+      name: p.name,
+      sub: folderSub(c),
+      pos,
+      rev: 'frame' + (empty ? 0 : 1),
+      text: p.name,
+      cls: 'cv-folder cv-open',
+      open: false,
+      tip: 'Drag to move this folder and everything in it'
+    };
+  }
+  const docItem = (d, pos, active) => ({
+    id: d.id,
+    name: d.name,
+    sub: FHSidebar.subOf(d),
+    pos,
+    rev: sheetKey(d),
+    text: (d.data && d.data.text) || '', // so find reaches calcs not drawn yet
+    active: !!active && active.id === d.id
+  });
+  const picItem = (x, pos) => {
+    const pdf = isPdf(x.name),
+      n = pdf ? PdfCards.pages(x) : 0;
+    return {
+      id: x.id,
+      name: x.name,
+      sub: pdf ? (n ? `PDF · ${n} page${n === 1 ? '' : 's'}` : 'PDF') : 'Picture',
+      pos,
+      rev: 'pic\u0000' + x.src,
+      text: x.name,
+      cls: pdf ? 'cv-pic cv-pdf' : 'cv-pic',
+      tip: pdf ? 'Drag to move · double-click to view' : 'Drag to move · double-click to open in its usual app'
+    };
+  };
+  // Lays out folder p with its corner at x0, y0 and returns the room it takes. Folded folders
+  // stand in a column on the left, then the calcs, documents and pictures in a row, then the
+  // folders that are opened out. On the canvas itself (root) a card the user has placed is
+  // left where it was put.
+  function pack(p, x0, y0, root, depth, out) {
+    const kids = out.projects.filter(k => k.parentId === p.id).sort(byNameOf),
+      files = out.docs.filter(d => d.projectId === p.id).sort(byNameOf),
+      pictures = p.folder ? FHSidebar.pictures(p.id) : [],
+      free = x => (root && x.canvas ? x.canvas : null),
+      top = y0 + (root ? 0 : PAD + HEAD),
+      me = root ? null : out.open.find(f => f.id === p.id);
+    let x = x0 + (root ? 0 : PAD),
+      h = 0;
+    const row = (id, at, kind) => {
+      const s = sizeOf(id, kind),
+        pos = at || { x, y: top };
+      if (me) me.ids.push(id);
+      if (!at) {
+        x += s.w + ROW_GAP;
+        h = Math.max(h, s.h);
+      }
+      return pos;
+    };
+    for (const d of files) out.items.push(docItem(d, row(d.id, free(d), 'sheet'), out.active));
+    for (const pc of pictures) {
+      picsById.set(pc.id, pc);
+      out.items.push(picItem(pc, row(pc.id, free(pc), 'pic')));
+    }
+    for (const k of kids) {
+      foldersById.set(k.id, k);
+      const at = free(k),
+        o = at || { x, y: top };
+      sizeOf(k.id, 'head');
+      out.items.push(folderItem(k, { x: o.x + PAD, y: o.y + PAD, ...(Number.isFinite(o.z) ? { z: o.z } : {}) }));
+      out.open.push({ id: k.id, depth, ids: [k.id], kids: [] });
+      if (me) me.kids.push(k.id);
+      const r = pack(k, o.x, o.y, false, depth + 1, out);
+      if (!at) {
+        x += r.w + ROW_GAP;
+        h = Math.max(h, r.h);
+      }
+    }
+    return { w: Math.max(x - ROW_GAP - x0, root ? 0 : PAD + GUESS.head.w) + (root ? 0 : PAD), h: h + (root ? 0 : PAD * 2 + HEAD) };
+  }
+  // The frames, drawn from where the cards really are (a card is only as tall as its sheet
+  // once that has been drawn), innermost first so that a frame takes in the frames inside it
+  let framesQueued = false;
+  function drawFrames() {
+    framesQueued = false;
+    const world = pane.querySelector('.wtc-world');
+    if (!world || carry) return; // a frame being dragged is moved as it is, not drawn afresh
+    let layer = world.querySelector('.cv-frames');
+    if (!layer) {
+      layer = document.createElement('div');
+      layer.className = 'cv-frames';
+      world.prepend(layer);
+    }
+    // cards drawn since the last look are watched too (watching one twice does nothing)
+    world.querySelectorAll('.wtc-card').forEach(el => sizeWatch.observe(el));
+    if (worldWatched !== world) {
+      cardWatch.disconnect();
+      cardWatch.observe(world, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
+      worldWatched = world;
+    }
+    frameRects = new Map();
+    for (const f of [...openFrames].reverse()) {
+      let b = null;
+      const add = (l, t, r, bt) => (b = b ? { l: Math.min(b.l, l), t: Math.min(b.t, t), r: Math.max(b.r, r), b: Math.max(b.b, bt) } : { l, t, r, b: bt });
+      f.ids.forEach(id => {
+        const el = cardEl(id);
+        if (!el || el.classList.contains('wtc-moving')) return;
+        // where the card is going, not where it is on its way there (cards slide into place)
+        const l = parseFloat(el.style.left),
+          t = parseFloat(el.style.top),
+          x = Number.isFinite(l) ? l : el.offsetLeft,
+          y = Number.isFinite(t) ? t : el.offsetTop;
+        add(x, y, x + el.offsetWidth, y + el.offsetHeight);
+      });
+      f.kids.forEach(k => {
+        const r = frameRects.get(k);
+        if (r) add(r.x, r.y, r.x + r.w, r.y + r.h);
+      });
+      if (b) frameRects.set(f.id, { x: b.l - PAD, y: b.t - PAD, w: b.r - b.l + 2 * PAD, h: b.b - b.t + 2 * PAD });
+    }
+    layer.innerHTML = (framesOn ? openFrames : [])
+      .filter(f => frameRects.has(f.id))
+      .map(f => {
+        const r = frameRects.get(f.id);
+        return `<div class="cv-frame d${f.depth % 2}${f.id === litFrame && pane.querySelector('.wtc-card.wtc-moving') ? ' cv-drop' : ''}" data-f="${esc(f.id)}" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"></div>`;
+      })
+      .join('');
+  }
+  let worldWatched = null,
+    litFrame = null; // the frame a card being dragged would land in
+  // a card added, taken away or moved (its place is set a moment after the layout is worked out)
+  const cardWatch = new MutationObserver(recs => {
+    if (on && framesOn && recs.some(r => (r.type === 'childList' ? r.target === worldWatched : r.target.parentNode === worldWatched && r.target.classList.contains('wtc-card')))) framesSoon();
+  });
+  function framesSoon() {
+    if (framesQueued) return;
+    framesQueued = true;
+    requestAnimationFrame(drawFrames);
+  }
+  const sizeWatch = new ResizeObserver(() => {
+    if (!on || !framesOn) return;
+    framesSoon();
+    if (sizesChanged()) reflowSoon();
+  });
+  // The folder whose frame a point on the canvas is in: the innermost, or the folder showing
+  function folderAt(x, y, skip) {
+    let hit = shownPid;
+    for (const f of openFrames) {
+      if (skip && under(f.id, skip)) continue; // not the frame being dragged, nor one inside it
+      const r = frameRects.get(f.id);
+      if (r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) hit = f.id;
+    }
+    return hit;
+  }
+  // true when folder id is folder top, or inside it
+  function under(id, top) {
+    for (let p = foldersById.get(id); p; p = foldersById.get(p.parentId)) if (p.id === top) return true;
+    return false;
+  }
+  // The cards and frames that go along when a folder's title card is dragged
+  let carry = null; // { id, els }
+  const laid = new Map(); // card id -> where the layout put it
+  function carried(id) {
+    const els = [];
+    const add = fid => {
+      const f = openFrames.find(o => o.id === fid);
+      if (!f) return;
+      const fr = pane.querySelector(`.cv-frame[data-f="${CSS.escape(fid)}"]`);
+      if (fr) els.push(fr);
+      f.ids.forEach(c => c !== id && cardEl(c) && els.push(cardEl(c)));
+      f.kids.forEach(add);
+    };
+    add(id);
+    return els;
+  }
+  function dropCarry() {
+    if (!carry) return;
+    carry.els.forEach(el => (el.style.translate = ''));
+    carry = null;
+  }
+  // where a card being moved counts as being: under the middle of its title bar
+  const holdPoint = (el, x, y) => ({ x: x + Math.min((el ? el.offsetWidth : 300) / 2, 150), y: y + 16 });
+  const folderOfCard = id => (docsById.has(id) ? docsById.get(id).projectId : picsById.has(id) ? FHSidebar.list().projects.find(p => p.folder && FHSidebar.pictures(p.id).some(x => x.id === id))?.id : null);
+  // A card was put down. In a folder project: in another folder's frame its file moves there;
+  // directly on the canvas it stays where it was put; inside its own frame it goes back in line.
+  function placed(id, pos) {
+    if (column()) return;
+    if (!framesOn) return foldersById.has(id) ? FHSidebar.placeFolder(id, pos) : picsById.has(id) ? FHSidebar.placePicture(id, pos) : FHSidebar.placeDoc(id, pos);
+    if (foldersById.has(id)) {
+      // a frame: into another folder's frame the folder itself moves; on the canvas it stays
+      // where it was put; a frame inside another goes back in line
+      const p = foldersById.get(id),
+        pt = holdPoint(cardEl(id), pos.x, pos.y),
+        to = folderAt(pt.x, pt.y, id);
+      if (to && to !== p.parentId) FHSidebar.moveFolder(id, to);
+      else if (p.parentId === shownPid) FHSidebar.placeFolder(id, { ...pos, x: pos.x - PAD, y: pos.y - PAD });
+      return refresh();
+    }
+    const pt = holdPoint(cardEl(id), pos.x, pos.y),
+      to = folderAt(pt.x, pt.y),
+      from = folderOfCard(id);
+    if (to && from && to !== from) {
+      if (picsById.has(id)) FHSidebar.movePicture(id, to);
+      else FHSidebar.moveDocTo(id, to);
+    } else if (from === shownPid) {
+      if (picsById.has(id)) FHSidebar.placePicture(id, pos);
+      else FHSidebar.placeDoc(id, pos);
+    }
+    refresh();
+  }
+  // While a card is being dragged, the frame it would land in is lit
+  pane.addEventListener('pointermove', () => {
+    const m = framesOn && pane.querySelector('.wtc-card.wtc-moving'),
+      id = m && m.dataset.id;
+    litFrame = null;
+    if (m && foldersById.has(id)) {
+      // a folder's title card: its frame and everything in it go along
+      if (!carry || carry.id !== id) {
+        dropCarry();
+        carry = { id, els: carried(id) };
+      }
+      const at = laid.get(id),
+        dx = at ? m.offsetLeft - at.x : 0,
+        dy = at ? m.offsetTop - at.y : 0;
+      carry.els.forEach(el => (el.style.translate = `${dx}px ${dy}px`));
+      const pt = holdPoint(m, m.offsetLeft, m.offsetTop),
+        to = folderAt(pt.x, pt.y, id);
+      if (to !== foldersById.get(id).parentId && to !== shownPid) litFrame = to;
+    } else if (m) {
+      const pt = holdPoint(m, m.offsetLeft, m.offsetTop),
+        to = folderAt(pt.x, pt.y);
+      if (to !== folderOfCard(id) && to !== shownPid) litFrame = to;
+    }
+    pane.querySelectorAll('.cv-frame').forEach(f => f.classList.toggle('cv-drop', f.dataset.f === litFrame));
+  });
+  // a drag that ends without the card being put anywhere new
+  addEventListener('pointerup', () => carry && setTimeout(() => carry && !pane.querySelector('.wtc-card.wtc-moving') && (dropCarry(), refresh()), 400));
+
   function sync() {
     syncQueued = false;
     if (!on) return;
@@ -16532,29 +18779,42 @@ const CanvasView = (() => {
     docsById.clear();
     docs.forEach(d => docsById.set(d.id, d));
     const pid = FHSidebar.activeProjectId(),
-      proj = projects.find(p => p.id === pid) || null;
+      at = projects.find(p => p.id === pid) || null,
+      // a folder inside an opened folder has no canvas of its own: the opened folder's shows
+      proj = (at && at.root && projects.find(p => p.id === at.root)) || at;
+    if (proj && at !== proj) return FHSidebar.showProject(proj.id), refresh();
+    dropCarry();
     shownPid = proj ? proj.id : null;
     const active = FHSidebar.getActiveDoc();
-    const list = proj
-      ? docs.filter(d => d.projectId === proj.id).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }))
-      : [];
-    const col = column() ? columnPlaces(list) : null;
-    const items = proj
-      ? list.map(d => ({
-            id: d.id,
-            name: d.name,
-            sub: FHSidebar.subOf(d),
-            pos: col ? col.get(d.id) : d.canvas,
-            rev: sheetKey(d),
-            text: (d.data && d.data.text) || '',      // so find reaches calcs not drawn yet
-            active: !!active && active.id === d.id
-          }))
-      : [];
-    cv.show(proj ? { id: proj.id, name: proj.name } : null, items);
+    foldersById.clear();
+    picsById.clear();
+    usedSize.clear();
+    framesOn = !!(proj && proj.folder) && !column();
+    const out = { projects, docs, items: [], open: [], active };
+    if (proj && proj.folder) pack(proj, 0, 0, true, 0, out);
+    else if (proj) docs.filter(d => d.projectId === proj.id).sort(byNameOf).forEach(d => out.items.push(docItem(d, d.canvas, active)));
+    openFrames = out.open;
+    laid.clear();
+    out.items.forEach(it => it.pos && laid.set(it.id, it.pos));
+    const col = column() ? columnPlaces(out.items) : null;
+    if (col) out.items.forEach(it => (it.pos = col.get(it.id)));
+    cv.show(!proj && window.calcpadNative ? { id: 'no-folder', name: '', find: 'Find in this folder', empty: 'Open a folder to start: Open folder, at the side.' } : proj ? { id: proj.id, name: proj.name, ...(proj.folder ? { find: 'Find in this folder', empty: 'This folder has no calcs, documents or pictures yet. Double-click here for a new calc.' } : {}) } : null, out.items);
+    pane.querySelectorAll('.wtc-card.cv-pic .wtc-open').forEach(b => {
+      const pdf = b.closest('.wtc-card').classList.contains('cv-pdf');
+      b.textContent = pdf ? 'View' : 'Open';
+      b.title = pdf ? 'View the PDF here (double-click, or Enter)' : 'Open the picture in its usual app (double-click, or Enter)';
+    });
+    applySizes();
+    sizeWatch.disconnect();
+    if (framesOn) pane.querySelectorAll('.wtc-card').forEach(el => sizeWatch.observe(el));
+    drawFrames();
     if (addBtn) addBtn.disabled = !proj; // there is nowhere to put a calc until a project is chosen
+    // folders inside a folder are off for the time being (calcpadNative.subfolders)
+    if (folderBtn) folderBtn.hidden = !(proj && proj.folder && window.calcpadNative && window.calcpadNative.subfolders);
+    if (docBtn) docBtn.hidden = !(proj && proj.folder);
     // just back from editing a calc: make sure its card is in sight. Not on a phone's first
     // look, where the column starts from the top and the cards are still finding their heights.
-    const activeId = active && docsById.has(active.id) && active.projectId === shownPid ? active.id : null;
+    const activeId = active && out.items.some(it => it.id === active.id) ? active.id : null;
     if (activeId && activeId !== lastActiveId) {
       cv.select(activeId);
       if (!(col && firstLook)) cv.reveal(activeId);
@@ -16579,6 +18839,14 @@ const CanvasView = (() => {
     }
     on = next;
     if (on) {
+      // back from a card in a folder that is opened out: the canvas it was opened from shows
+      // again, not that folder alone
+      const a = FHSidebar.getActiveDoc(),
+        ps = FHSidebar.list().projects;
+      let up = a && returnTo && a.projectId !== returnTo && FHSidebar.activeProjectId() === a.projectId ? ps.find(p => p.id === a.projectId) : null;
+      while (up && up.id !== returnTo) up = up.root ? ps.find(p => p.id === up.parentId) : null;
+      if (up) FHSidebar.showProject(returnTo);
+      returnTo = null;
       if (typeof inputEditing !== 'undefined' && inputEditing) finishInputEdit(true); // a value being changed on the sheet
       saveNow(); // typing still waiting on the autosave timer, so the card is current
       FHSidebar.letGo(); // nothing is being edited now, so another window may edit the calc
@@ -16617,19 +18885,23 @@ const CanvasView = (() => {
   // one, it opens in the editor, and the way back leads to that project's canvas.
   function edit(id) {
     if (!FHSidebar.list().docs.some(d => d.id === id)) return;
+    if (on) returnTo = shownPid;
     const active = FHSidebar.getActiveDoc();
     if (!active || active.id !== id) FHSidebar.openDoc(id);
     setOn(false);
+    if (FHSidebar.getActiveDoc()?.kind === 'md') return MdGuest.focus();
     applyView(); // the view used last: Edit, Split or Read
     if (shownView() !== 'read') ta.focus();
   }
   // A new calc goes straight into the editor; Esc comes back to the canvas
-  function newCalc(pid, pos) {
+  async function newCalc(pid, pos, kind) {
     if (!pid) return;
+    if (on) returnTo = shownPid;
     const first = ![...docsById.values()].some(d => d.projectId === pid);
-    const d = FHSidebar.newDoc(pid, first ? { x: 0, y: 0 } : pos);
+    const d = await FHSidebar.newDoc(pid, first ? { x: 0, y: 0 } : pos, kind); // a folder asks for a file name
     if (!d) return;
     setOn(false);
+    if (d.kind === 'md') return MdGuest.focus();
     if (!narrow()) ta.focus();
   }
   addEventListener('pagehide', () => cv.saveCam());
@@ -16668,7 +18940,16 @@ const CanvasView = (() => {
       if (forDoc && FHSidebar.getActiveDoc()) enterEditor();
       else setOn(true);
     },
-    imagesArrived
+    imagesArrived,
+    // Pictures that were missing have been taken in (from a calc's file): draw every sheet again
+    // a document's card found its height
+    cardResized() {
+      if (column() || (framesOn && sizesChanged())) reflowSoon();
+      if (framesOn) framesSoon();
+    },
+    picturesChanged() {
+      pane.querySelectorAll('.wtc-card').forEach(card => cv.redraw(card.dataset.id));
+    }
   };
 })();
 
@@ -16677,7 +18958,7 @@ if (RENDER) startRender();
 else if (LIVE) startLive();
 else FHSidebar.init({
   storageKey: 'calcpad',
-  toolName: 'Calc pad',
+  toolName: APP_NAME,
   // Picking a project in the sidebar shows its canvas, from the editor too
   onProjectPick(id, byKeyboard) {
     CanvasView.show(byKeyboard);
@@ -16688,7 +18969,10 @@ else FHSidebar.init({
   showCanvas: () => CanvasView.show(),
   // The status bar: the project and its calc count on the canvas, the calc in the editor
   statusText(p, calc, n) {
-    if (CanvasView.isOn()) return p ? `${p.name} · ${n} calc${n === 1 ? '' : 's'}` : 'No project chosen';
+    if (CanvasView.isOn()) {
+      const mixed = !!p && FHSidebar.list().docs.some(d => d.projectId === p.id && d.kind === 'md');
+      return p ? `${p.name} · ${n} ${mixed ? 'file' : 'calc'}${n === 1 ? '' : 's'}` : window.calcpadNative ? 'No folder open' : 'No project chosen';
+    }
     return calc;
   },
   openJob: 'calc_pad.html?job={id}',
@@ -16711,18 +18995,28 @@ else FHSidebar.init({
     FHSidebar.createDoc(old ?? EXAMPLE, { autoName: true, pristine: old == null });
   },
   onDocumentOpen(d, p) {
+    if (d.kind === 'md') {
+      // a document: the calc editor stands empty behind the Markdown editor's frame
+      showNoDoc(true);
+      loadText('');
+      MdGuest.open(d);
+      return;
+    }
+    MdGuest.close();
     showNoDoc(false);
     loadText(d.data?.text || '');
     FHSidebar.saveDoc({}, docInfo(), true); // its summary, if this window is editing it
   },
   // With no calc open the canvas shows: there's no editor without a calc
   onDocumentClose() {
+    MdGuest.close();
     ta.value = '';
     update();
     showNoDoc(true);
     CanvasView.show();
   },
   onReadOnly(on, msg) {
+    MdGuest.readOnly(on && FHSidebar.getActiveDoc()?.kind === 'md');
     readOnlyCopy = on;
     ta.readOnly = noDoc || on;
     document.body.classList.toggle('ro', ta.readOnly);
@@ -16731,6 +19025,7 @@ else FHSidebar.init({
     if (!findBar.hidden) updateFindState();
   },
   onExternalChange(d) {
+    if (d.kind === 'md') return MdGuest.changedOutside(d);
     // keep the reader's place while the text updates underneath
     const st = ta.scrollTop,
       a = ta.selectionStart,
@@ -16744,7 +19039,24 @@ else FHSidebar.init({
   onTookOver() {
     toast('You\u2019re editing here now. The other window has a read-only copy.');
   },
-  onCreated() {
+  // Folder projects (the native app). The sheet for a calc's file: as Save draws it when the
+  // calc is the one in the editor, otherwise drawn out of sight.
+  sheetHTML: d => d.kind === 'md' ? MdGuest.ready(d) : (!noDoc && !CanvasView.isOn() && FHSidebar.getActiveDoc()?.id === d.id && ta.value === d.data?.text ? exportHTML() : null),
+  drawSheet: (text, d) => (d && d.kind === 'md' ? MdGuest.html(text, d) : drawSheet(text)),
+  // The pictures inside a calc's file, taken in if they are not here yet
+  onFilePictures(raw) {
+    const dom = new DOMParser().parseFromString(raw, 'text/html');
+    const pics = [...dom.querySelectorAll('img[data-img]')]
+      .map(im => ({ id: im.dataset.img, data: im.getAttribute('src'), w: im.dataset.w, h: im.dataset.h }))
+      .filter(p => !images.get(p.id) || images.get(p.id).missing);
+    if (pics.length)
+      adoptImages(pics).then(() => {
+        if (doc) renderPaper();
+        CanvasView.picturesChanged();
+      });
+  },
+  onCreated(d) {
+    if (d && d.kind === 'md') return;
     showSource(); // a new calc is written in the source
     ta.focus();
     const i = ta.value.indexOf('@title ') + 7;
@@ -16754,6 +19066,7 @@ else FHSidebar.init({
     }
   },
   onNew(d, p) {
+    if (d.kind === 'md') return `# ${d.name}\n\n`;
     const job = p?.pid && p.jobNo ? `@job ${p.jobNo}\n` : '';
     return `@project ${p?.name || ''}\n@title \n${job}@calc \n@by \n@checked\n@date ${new Date().toLocaleDateString('en-GB')}\n@rev P01\n\n# `;
   }
@@ -16763,6 +19076,17 @@ $('#btnTakeOver').addEventListener('click', () => FHSidebar.takeOver());
 main.addEventListener('pointerdown', () => {
   if (narrow() && !$('#shell').classList.contains('collapsed')) $('#btnSide').click();
 });
+// The native app: another window, from Settings or with Ctrl+Shift+N
+if (window.calcpadNative && window.calcpadNative.newWindow) {
+  $('#btnNewWindow').hidden = false;
+  $('#btnNewWindow').addEventListener('click', () => window.calcpadNative.newWindow());
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'n') {
+      e.preventDefault();
+      window.calcpadNative.newWindow();
+    }
+  });
+}
 $('#btnBackup').addEventListener('click', async () => {
   saveNow();
   // Every stored picture goes in the backup with the calcs.
