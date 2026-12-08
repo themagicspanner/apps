@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Calc pad</title>
+<meta name="claude:search" content="Calc pad is an engineering calculation tool. You write a calc as plain text with units on the left and it draws an A4 calc sheet with references, working, results and pass or fail checks on the right. Calcs are grouped by project on a canvas, save in the browser, and print or export as HTML. Also known as a calculation pad or calc sheet editor.">
 <script>
 /* Work Tools theme: Soft Platinum (default), GitHub light or GitHub dark.
    Each tool keeps its own choice (localStorage "worktools.theme:<file name>",
@@ -3576,6 +3577,14 @@ main {
 .row[data-s]:hover {
   background: rgba(9, 105, 218, 0.035);
 }
+.row.cl-flash {
+  animation: clFlash 2.6s ease-out;
+}
+@keyframes clFlash {
+  0%, 35% { background: color-mix(in srgb, var(--sp-accent, #0969da) 22%, transparent); }
+  100% { background: transparent; }
+}
+@media print { .row.cl-flash { animation: none; } }
 .row.active {
   background: var(--active);
 }
@@ -5188,6 +5197,10 @@ body.canvas-mode .cv-pane {
       <button role="menuitem" id="btnRestore" title="Load projects and calcs from a backup file">Restore…</button>
       <button role="menuitem" id="btnBin" title="Calcs and projects you have deleted, which can be restored" hidden>Recently deleted</button>
       <input type="file" id="backupIn" accept=".json,application/json" hidden>
+      <div class="menu-sep settings-data cl-item" hidden></div>
+      <div class="menu-head settings-data cl-item" hidden>Claude</div>
+      <button role="menuitemcheckbox" type="button" id="btnClaude" class="settings-data cl-item" aria-checked="false" title="Keep a copy of your calcs where Claude can read and edit them, so you can work on a calc together" hidden>Work with Claude: off</button>
+      <button role="menuitem" type="button" id="btnClaudeBrief" class="settings-data cl-item" title="Copy a note that tells Claude how to read and edit your calcs" hidden>Copy note for Claude</button>
     </div>
   </div>
   <div class="dm-menu outline" id="outline" role="menu" aria-label="Outline" hidden></div>
@@ -10960,6 +10973,7 @@ function update() {
   if (typeof refreshFind === 'function' && !findBar.hidden) refreshFind(false);
 }
 let saveTimer = 0;
+let linkPoke = () => {}; // set by the Claude link: a save may need copying across
 
 // Autosave: waits for a 400 ms pause in typing, then saves through the sidebar.
 function scheduleSave() {
@@ -10970,6 +10984,7 @@ function saveNow() {
   clearTimeout(saveTimer);
   if (LIVE) return; // a live sheet keeps nothing
   if (FHSidebar.getActiveDoc()) FHSidebar.saveDoc({ text: ta.value }, updateFailed ? undefined : docInfo());
+  linkPoke();
 }
 
 // Summary stored with each calc, used for its name and the status on its card.
@@ -13577,6 +13592,48 @@ const FHSidebar = (() => {
       render();
       return true;
     },
+    /* ---- for the Claude link ---- */
+    lockedElsewhere: id => lockedElsewhere(id),
+    inBin: id => bin.some(r => r.doc?.id === id || (r.docs || []).some(d => d.id === id)),
+    // Puts new text into a calc from outside this window's editor. Returns 'editor' when the
+    // calc is being edited here (the caller then changes the editor, which saves as usual),
+    // false when another window is editing it (that window does it), true when it is stored.
+    applyText(id, text) {
+      if (!docOf(id) || lockedElsewhere(id)) return false;
+      if (id === state.doc && held === id) return 'editor';
+      const d = updateDoc(id, x => {
+        x.data = { ...x.data, text };
+        x.updated = Date.now();
+        lastSaveAt.set(id, x.updated);
+      });
+      if (id === state.doc) cfg.onExternalChange && cfg.onExternalChange(d);
+      render();
+      return true;
+    },
+    // Adds a calc under a given id without opening it, in the named project if there is one.
+    addDoc(id, text, opts = {}) {
+      if (docOf(id) || !/^[\w-]{1,40}$/.test(id)) return null;
+      const want = String(opts.project || '').trim().toLowerCase();
+      let pid = (want && projects.find(p => p.name.trim().toLowerCase() === want)?.id) || (proj(state.proj) ? state.proj : null);
+      if (!pid) pid = [...projects].sort((a, b) => (b.updated || 0) - (a.updated || 0))[0]?.id;
+      if (!pid) pid = writeProject({ id: uid(), name: 'My calcs', created: Date.now(), updated: Date.now(), linkChecked: true }).id;
+      const title = /^@title[ \t]+(.+)$/m.exec(text)?.[1].trim();
+      const name = String(opts.name || '').trim().slice(0, 200);
+      const d = writeDoc({
+        id,
+        projectId: pid,
+        name: name || title || 'Untitled calc',
+        autoName: !name,
+        fallbackName: '',
+        created: Date.now(),
+        updated: Date.now(),
+        data: { text },
+        info: {}
+      });
+      clearPristine();
+      render();
+      return d;
+    },
     release,
     today
   };
@@ -13588,7 +13645,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 60;
+const APP_VERSION = 61;
 $('#appVersion').textContent = 'v' + APP_VERSION;
 $('#appVersion').title = 'Calc pad version ' + APP_VERSION;
 
@@ -14771,6 +14828,29 @@ const REF_SECTIONS = [
       P('A window that was asleep when another took over will not overwrite the newer text when it wakes: it checks the stored copy first.'),
       H('Limits'),
       P('Storage events are how windows learn of each other, so this only works between windows of the same browser profile and the same address. Separate browsers, private windows and other devices don’t share storage. Use Back up and Restore to move calcs between them.')
+    ]
+  },
+
+  /* ------------------------------------------------------------------ */
+  {
+    id: 'claude',
+    title: 'Working with Claude',
+    blocks: [
+      P('When Calc pad is opened as a page on claude.ai, Claude can read and edit your calcs while you watch, the way it edits a shared document. Turn it on with **Work with Claude** in Settings (the cog). The switch is not there when Calc pad is opened as a file.'),
+      TBL(
+        ['You do', 'What happens'],
+        [
+          ['Turn **Work with Claude** on', 'A copy of every calc is kept with the page on claude.ai, and kept up to date as you type. Pictures are not copied.'],
+          ['Ask Claude in the chat to change a calc', 'Claude edits its copy and the change appears in your source and on the sheet within a second or two. The changed rows flash, and a message offers **Undo**.'],
+          ['Ask Claude what is wrong', 'Claude sees each line’s result, error and check as well as the source, and which calc and line your cursor is on.'],
+          ['Ask Claude for a new calc', 'It appears in the project Claude names, or the one you are in.'],
+          ['Type while Claude is editing', 'Changes in different places are both kept. If Claude changes the place you are typing in, Claude’s text wins and Undo brings yours back.'],
+          ['Delete a calc', 'Claude’s copy goes too. Claude cannot delete a calc: Calc pad puts the copy back.'],
+          ['Turn it off', 'Claude’s copies are removed. Your calcs here stay as they are.']
+        ]
+      ),
+      H('Limits'),
+      P('The link is for one browser. A second browser with the link on receives the same calcs as new ones, and the two then follow each other, but a calc deleted in one is put back by the other. Anyone you share the page with can read the copies, so leave the page private unless that is what you want. **Copy note for Claude** in Settings copies the short note that tells Claude how the copies are laid out; Claude Code sessions in the Work Tools repository already have it.')
     ]
   },
 
@@ -16759,6 +16839,605 @@ else FHSidebar.init({
   }
 });
 if (!LIVE) CanvasView.start(openedForDoc);
+
+/* =====================================================================
+   CLAUDE LINK
+   Lets Claude read and edit calcs while they are open here, the way it edits a shared
+   document. It only exists when Calc pad runs as a published artifact with the 'db'
+   capability, and only once it is switched on in Settings.
+
+   While on, each calc has a copy in the artifact's database at  calcs/<calc id>:
+     text      the source, exactly as in the editor. Claude edits this field.
+     sum       a fingerprint of the text when Calc pad last wrote it (a different text
+               means someone else, usually Claude, has edited since)
+     name, project, job, updated          where the calc sits here
+     checks, fails, errors, out, outSum   how the text worked out: `out` lists each line's
+               result, error or check, and is for the text whose fingerprint is outSum
+   and  link/now  says which calc is open and where the cursor is, and  link/about  holds
+   the note for Claude (CLAUDE_NOTE below).
+
+   Calc pad owns which calcs exist: one deleted here is removed there, one removed there
+   is copied across again, and a copy that appears there under a new id becomes a new calc
+   here (that is how Claude adds one). Text goes both ways. `base` is the last text seen
+   to be the same on both sides: with it, a change on one side is simply copied, and a
+   change on both is merged when the two are in different places.
+   ===================================================================== */
+const CLAUDE_NOTE = `Calc pad keeps a copy of each calc in this artifact's database so you can work on it with the user.
+
+Read: list the collection "calcs". Each document is one calc: "text" is the source, "name" and "project" say which calc it is, "out" lists what each line worked out to (L12: M = 45.2 kNm, ERROR and CHECK lines included) for the text whose fingerprint is "outSum" (equal to "sum" once Calc pad has caught up). "link/now" says which calc the user has open, their cursor line and any selected text.
+
+Edit: replace text inside the "text" field of calcs/<id> (a string replace on that field, as you would edit a document). Change only "text". The user sees the edit on their sheet within a second or two, with an Undo. Then read the calc again: "out" shows the new results and any errors, once "outSum" equals "sum".
+
+New calc: write a new document calcs/<new id> (letters and digits) with "text", and optionally "name" and "project" (an existing project's name). Calc pad adds it. You cannot delete a calc: Calc pad puts it back.
+
+Syntax, one statement per line:
+  @project, @title, @job, @calc, @by, @checked, @date, @rev     title block
+  # Heading   ## Sub-heading      plain lines are prose; {H} or {x -> mm} puts a live value in prose
+  L = 8.5 m                       define a value with units (mm m kN kNm MPa N/mm^2 kN/m deg %)
+  M = w*L^2/8                     calculate; M = w*L^2/8 -> kNm shows it in a chosen unit
+  // Bending moment [BS EN 1992-1-1 6.1]     on the line above a calc: its description and reference
+  > H = z + h_f                   also lists the result in the Output column
+  check M_Ed <= M_Rd              a check, with its utilisation; "summary" lists every check
+  h_f_max prints with subscripts; rho, Delta_p print as Greek
+  sqrt abs min max sin cos tan ln log exp floor ceil round if(test, a, b) interp sum mean
+  0.5 m, not 1/2 m. A name you define beats a unit of the same name.
+Keep the user's style and units, and change as little as the request needs.`;
+
+const ClaudeLink = (() => {
+  const ON_KEY = 'calcpad_claude', // '1' while the link is switched on in this browser
+    MAP_KEY = 'calcpad_claude_sync'; // { calc id: { h: fingerprint last the same on both sides, s: [fingerprints sent] } }
+  const MAX_TEXT = 200000; // the database takes 256 KiB a document
+  const okId = id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(id);
+  const norm = t => String(t).replace(/\r\n?/g, '\n');
+  // A short fingerprint of a text (FNV-1a, with the length).
+  const hash = t => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < t.length; i++) {
+      h ^= t.charCodeAt(i);
+      h = Math.imul(h, 0x01000193);
+    }
+    return (h >>> 0).toString(36) + '.' + t.length.toString(36);
+  };
+
+  let db = null,
+    on = false,
+    remote = null, // calc id -> the copy in the database, once the first snapshot is in
+    now = null, // link/now as last written
+    unsub = null,
+    stopped = false, // the database refused: nothing more is tried in this visit
+    pauseUntil = 0,
+    saving = false,
+    running = false,
+    again = false,
+    warnedBig = false;
+  const base = new Map(), // calc id -> text last seen the same here and there
+    busy = new Set(), // calc ids with a write on its way
+    waiting = new Map(), // calc id -> { text, t }: sent, not yet seen back
+    missed = new Map(), // calc id -> an edit seen there while a write from here was on its way
+    outCache = new Map(); // calc id -> { sum, res } results worked out for a calc that isn't open
+  let chain = Promise.resolve();
+
+  const readMap = () => {
+    try {
+      const m = JSON.parse(store.get(MAP_KEY) || '{}');
+      return m && typeof m === 'object' ? m : {};
+    } catch {
+      return {};
+    }
+  };
+  const writeMap = m => store.set(MAP_KEY, JSON.stringify(m));
+  function note(id, fn) {
+    const m = readMap();
+    const e = m[id] && typeof m[id] === 'object' ? m[id] : {};
+    if (!Array.isArray(e.s)) e.s = [];
+    fn(e);
+    m[id] = e;
+    writeMap(m);
+  }
+  function forget(id) {
+    const m = readMap();
+    delete m[id];
+    writeMap(m);
+    base.delete(id);
+    waiting.delete(id);
+    outCache.delete(id);
+  }
+
+  // One database write at a time. A refusal that won't change stops the link for this visit;
+  // a busy database is left alone for a few seconds.
+  function write(fn) {
+    const run = () => (stopped || !on ? Promise.reject({ code: 'stopped' }) : fn());
+    const p = chain.then(run, run);
+    chain = p.catch(e => fail(e));
+    return p;
+  }
+  function fail(e) {
+    const code = e && e.code;
+    if (code === 'stopped') return;
+    if (code === 'resource_exhausted' || code === 'unavailable') pauseUntil = Date.now() + 6000;
+    else if (code === 'quota_exceeded') {
+      pauseUntil = Date.now() + 60000;
+      toast('Claude’s copy of your calcs is full, so newer calcs aren’t being copied');
+    } else if (code && code !== 'invalid_argument') {
+      stopped = true;
+      toast('The link to Claude has stopped. Your calcs are safe here; reload to try again.');
+      paint();
+    } else console.warn('Claude link', e);
+  }
+
+  /* ---- what a calc worked out to, as plain text for Claude ---- */
+  const plain = html => {
+    const el = document.createElement('div');
+    el.innerHTML = String(html).replace(/<sup>/g, '^');
+    return el.textContent.replace(/\s+/g, ' ').trim();
+  };
+  function results(d) {
+    const rows = [],
+      seen = new Set();
+    let checks = 0,
+      fails = 0;
+    const say = (line, t) => {
+      rows.push([line, `L${line + 1}: ${t}`]);
+      seen.add(line);
+    };
+    const one = s => {
+      if (s.error) return say(s.line, 'ERROR ' + s.error);
+      if (s.type === 'check') {
+        checks++;
+        if (!s.pass) fails++;
+        return say(s.line, `CHECK ${s.pass ? 'passes' : 'FAILS'}${Number.isFinite(s.util) ? ', utilisation ' + (+s.util.toPrecision(3)) : ''}`);
+      }
+      if (s.type === 'calc' && s.name && s.value && !s.inTable) {
+        let v = '';
+        try {
+          v = plain(valueHTML(s.value, s.display));
+        } catch {}
+        say(s.line, `${s.name} = ${v}` + (s.warn ? `  (${s.warn})` : ''));
+      }
+    };
+    for (const s of d.stmts) {
+      one(s);
+      if (s.type === 'table') {
+        (s.errs || []).concat(s.rowErrs || []).forEach(e => say(e.line, 'ERROR ' + e.msg));
+        (s.res || []).forEach(r =>
+          (r.checks || []).forEach(c => {
+            if (c.error) return;
+            checks++;
+            if (!c.pass) {
+              fails++;
+              say(r.line, 'CHECK FAILS in this table row');
+            }
+          })
+        );
+      }
+      if (s.type === 'lookup') (s.errs || []).forEach(e => say(e.line, 'ERROR ' + e.msg));
+    }
+    const bad = d.badLines || errorLines(d);
+    bad.forEach(l => {
+      if (!seen.has(l)) say(l, 'ERROR on this line');
+    });
+    rows.sort((a, b) => a[0] - b[0]);
+    let out = rows.map(r => r[1]).join('\n');
+    if (out.length > 40000) out = out.slice(0, 40000) + '\n(more lines not shown)';
+    return { out, checks, fails, errors: bad.size };
+  }
+  // Results for a calc record: from the open sheet when it is the open calc, otherwise worked
+  // out aside (the open calc's own evaluation state is put back afterwards).
+  function resultsFor(d, text) {
+    const sum = hash(text);
+    const a = FHSidebar.getActiveDoc();
+    if (a && a.id === d.id) {
+      if (!doc || updateFailed || ta.value !== text) return null;
+      return { sum, res: results(doc) };
+    }
+    const c = outCache.get(d.id);
+    if (c && c.sum === sum) return c;
+    const keep = [SF, curDefs, curTables, curDefsAll];
+    let res = null;
+    try {
+      SF = 4;
+      const x = parseDoc(text);
+      const sf = parseInt(x.meta.sf, 10);
+      if (sf >= 2 && sf <= 8) SF = sf;
+      evaluateDoc(x);
+      res = results(x);
+    } catch (e) {
+      res = null;
+    }
+    [SF, curDefs, curTables, curDefsAll] = keep;
+    const made = { sum, res };
+    outCache.set(d.id, made);
+    return made;
+  }
+
+  // The fields Calc pad writes beside the text.
+  function meta(d, text, projects) {
+    const p = projects.find(x => x.id === d.projectId);
+    const m = { name: d.name || '', project: p?.name || '', job: p?.jobNo || '', updated: d.updated || 0, sum: hash(text) };
+    const r = resultsFor(d, text);
+    if (r && r.res) Object.assign(m, { checks: r.res.checks, fails: r.res.fails, errors: r.res.errors, out: r.res.out, outSum: r.sum });
+    return m;
+  }
+  const metaDiffers = (m, r) => Object.keys(m).some(k => k !== 'updated' && m[k] !== r[k]);
+
+  /* ---- merging a change made here with one made there ---- */
+  // The one stretch where b differs from a.
+  function span(a, b) {
+    const n = Math.min(a.length, b.length);
+    let p = 0;
+    while (p < n && a.charCodeAt(p) === b.charCodeAt(p)) p++;
+    let s = 0;
+    while (s < n - p && a.charCodeAt(a.length - 1 - s) === b.charCodeAt(b.length - 1 - s)) s++;
+    return { from: p, to: a.length - s, text: b.slice(p, b.length - s) };
+  }
+  // Both changes applied to the text they started from, or null when they touch the same place.
+  function merge3(from, mine, theirs) {
+    const m = span(from, mine),
+      t = span(from, theirs);
+    const [a, b] = m.from <= t.from ? [m, t] : [t, m];
+    if (a.to > b.from) return null;
+    return from.slice(0, a.from) + a.text + from.slice(a.to, b.from) + b.text + from.slice(b.to);
+  }
+
+  /* ---- putting text from there into a calc here ---- */
+  // Changes the editor's text to `text`, replacing only the stretch that differs so the cursor
+  // and (when the editor has the focus) the browser's own undo history carry on.
+  function setEditor(text) {
+    const cur = ta.value;
+    if (cur === text) return null;
+    const d = span(cur, text);
+    const a = ta.selectionStart,
+      b = ta.selectionEnd,
+      st = ta.scrollTop;
+    const shift = pos => (pos <= d.from ? pos : pos >= d.to ? pos + d.text.length - (d.to - d.from) : d.from + d.text.length);
+    let typed = false;
+    if (document.activeElement === ta && !ta.readOnly) {
+      ta.setSelectionRange(d.from, d.to);
+      typed = d.text ? document.execCommand('insertText', false, d.text) : document.execCommand('delete');
+    }
+    if (!typed || ta.value !== text) {
+      ta.value = text;
+      update();
+    }
+    ta.setSelectionRange(shift(a), shift(b));
+    ta.scrollTop = st;
+    hl.scrollTop = st;
+    syncCursor(true);
+    // the lines that changed, in the new text
+    const first = text.slice(0, d.from).split('\n').length - 1;
+    const last = first + d.text.split('\n').length - 1;
+    return { first, last };
+  }
+  function flash(lines) {
+    if (!lines) return;
+    let top = null;
+    for (const r of paper.querySelectorAll('.row[data-s]')) {
+      if (+r.dataset.e < lines.first || +r.dataset.s > lines.last) continue;
+      r.classList.remove('cl-flash');
+      void r.offsetWidth;
+      r.classList.add('cl-flash');
+      setTimeout(() => r.classList.remove('cl-flash'), 2700);
+      top = top || r;
+    }
+    if (top && document.activeElement !== ta) top.scrollIntoView({ block: 'nearest' });
+  }
+  // Puts `text` into calc d. Returns false when it has to wait (another window is editing the
+  // calc, or a value is being typed on the sheet).
+  function put(d, text) {
+    const how = FHSidebar.applyText(d.id, text);
+    if (how === false) return false;
+    if (how === 'editor') {
+      if (inputEditing) return false;
+      const lines = setEditor(text);
+      saveNow();
+      flash(lines);
+      return lines || true;
+    }
+    return true;
+  }
+  // Text from there replaces the text here. `r` is the copy it came from.
+  function take(d, text, r, why) {
+    const before = d.data?.text || '';
+    const R = norm(r.text);
+    const did = put(d, text);
+    if (did === false) return;
+    base.set(d.id, R);
+    waiting.delete(d.id);
+    if (text === R) note(d.id, e => (e.h = hash(R)));
+    const who = r.sum === hash(R) ? 'Another browser' : 'Claude';
+    const where = did && did.first != null ? ` (line ${did.first + 1})` : '';
+    const msg =
+      why === 'clash' ? `${who} changed ${d.name} where you were typing. Undo brings your text back.`
+      : why === 'copy' ? `${d.name} had changed in both places, so the text that was here is kept as a second calc`
+      : `${who} edited ${d.name}${where}`;
+    toast(msg, {
+      label: 'Undo',
+      run() {
+        const cur = FHSidebar.list().docs.find(x => x.id === d.id);
+        if (cur && put(cur, before) !== false) sync();
+      }
+    });
+  }
+
+  /* ---- copying a calc from here to there ---- */
+  function send(d, text, projects, fresh) {
+    if (text.length > MAX_TEXT) {
+      if (!warnedBig) toast(`${d.name} is too long to copy to Claude`);
+      warnedBig = true;
+      return;
+    }
+    const w = waiting.get(d.id);
+    if (w && w.text === text && Date.now() - w.t < 15000) return; // sent already; waiting to see it back
+    const id = d.id,
+      body = { ...meta(d, text, projects), text };
+    busy.add(id);
+    note(id, e => {
+      e.s = e.s.filter(x => x !== body.sum).concat(body.sum).slice(-12);
+    });
+    const ref = db.doc('calcs/' + id);
+    write(() => (fresh ? ref.set(body) : ref.update(body).catch(e => (e && e.code === 'invalid_argument' ? ref.set(body) : Promise.reject(e)))))
+      .then(() => waiting.set(id, { text, t: Date.now() }))
+      .catch(() => {})
+      .finally(() => {
+        busy.delete(id);
+      });
+  }
+
+  // Brings one calc into step.
+  function one(d, projects, map) {
+    const id = d.id;
+    if (FHSidebar.lockedElsewhere(id)) return; // the window editing it looks after it
+    const L = d.data?.text || '';
+    const r = remote.get(id);
+    const e = map[id] && typeof map[id] === 'object' ? map[id] : {};
+    const mine = t => (Array.isArray(e.s) && e.s.includes(hash(t))) || t === base.get(id);
+    if (busy.has(id)) {
+      // A write of ours is on its way. Text seen meanwhile that isn't ours is an edit the write
+      // is about to cover, so it is kept to be merged in once the write is done.
+      if (r && typeof r.text === 'string' && !mine(norm(r.text))) missed.set(id, { r, from: waiting.get(id)?.text ?? base.get(id) });
+      return;
+    }
+    if (missed.has(id)) {
+      const m = missed.get(id);
+      missed.delete(id);
+      const theirs = norm(m.r.text);
+      if (m.from !== undefined && (!r || norm(r.text) !== theirs)) {
+        const both = merge3(m.from, L, theirs);
+        return take(d, both != null ? both : theirs, m.r, both != null ? '' : 'clash');
+      }
+    }
+    if (!r || typeof r.text !== 'string') return send(d, L, projects, true);
+    const R = norm(r.text);
+    if (R === L) {
+      base.set(id, L);
+      waiting.delete(id);
+      if (e.h !== hash(L)) note(id, x => (x.h = hash(L)));
+      const m = meta(d, L, projects);
+      if (metaDiffers(m, r) && !(waiting.get(id + '#')?.text === JSON.stringify(m) && Date.now() - waiting.get(id + '#').t < 15000)) {
+        busy.add(id);
+        write(() => db.doc('calcs/' + id).update(m))
+          .then(() => waiting.set(id + '#', { text: JSON.stringify(m), t: Date.now() }))
+          .catch(() => {})
+          .finally(() => busy.delete(id));
+      }
+      return;
+    }
+    // The copy still holds a text of ours (the last one in step, or one sent since): only this
+    // side has moved
+    const S = base.get(id);
+    if (mine(R) || (S === undefined && e.h && hash(R) === e.h)) return send(d, L, projects);
+    // The copy holds someone else's edit. It was made to the text there at the time: the last
+    // one sent from here, or failing that the last one seen in step.
+    const from = waiting.get(id)?.text ?? S;
+    if (from !== undefined) {
+      if (L === from) return take(d, R, r);
+      const both = merge3(from, L, R);
+      return both != null ? take(d, both, r) : take(d, R, r, 'clash');
+    }
+    // First sight of this calc since the page opened: the stored fingerprint says if this side moved
+    if (e.h && hash(L) === e.h) return take(d, R, r);
+    // Both changed while apart (or the calc came from a backup): keep the text that was here too
+    const copyId = d.id.slice(0, 30) + 'c' + Date.now().toString(36).slice(-6);
+    if (FHSidebar.addDoc(copyId, L, { name: d.name + ' (the copy that was here)' })) take(d, R, r, 'copy');
+  }
+
+  // Brings every calc into step: runs when the database changes, after each save, and every
+  // few seconds as a backstop (for changes made in other windows, restores and deletions).
+  // Putting text into the editor saves it, and a save comes back here, so a pass that is
+  // already running is left to finish and another follows it.
+  function sync() {
+    if (running) {
+      again = true;
+      return;
+    }
+    running = true;
+    try {
+      pass();
+    } finally {
+      running = false;
+      if (again) {
+        again = false;
+        setTimeout(sync, 0);
+      }
+    }
+  }
+  function pass() {
+    if (!on || stopped || !remote || Date.now() < pauseUntil) return;
+    const a = FHSidebar.getActiveDoc();
+    if (a && FHSidebar.canEdit() && ta.value !== (a.data?.text || '')) {
+      // keystrokes not stored yet: save them first (the save asks for another pass)
+      if (!saving) {
+        saving = true;
+        try {
+          saveNow();
+        } finally {
+          saving = false;
+        }
+      }
+      return;
+    }
+    const { docs, projects } = FHSidebar.list();
+    const map = readMap();
+    const here = new Set();
+    for (const d of docs) {
+      if (!okId(d.id)) continue;
+      here.add(d.id);
+      try {
+        one(d, projects, map);
+      } catch (e) {
+        console.warn('Claude link', e);
+      }
+    }
+    for (const [id, r] of remote) {
+      if (here.has(id) || busy.has(id) || !okId(id)) continue;
+      if (map[id]) {
+        // deleted here, so it goes from there too
+        busy.add(id);
+        write(() => db.doc('calcs/' + id).delete())
+          .then(() => forget(id))
+          .catch(() => {})
+          .finally(() => busy.delete(id));
+      } else if (typeof r.text === 'string' && r.text.length <= MAX_TEXT && !FHSidebar.inBin(id)) {
+        // new there: Claude (or another browser) has added a calc
+        const text = norm(r.text);
+        const d = FHSidebar.addDoc(id, text, { name: typeof r.name === 'string' ? r.name : '', project: typeof r.project === 'string' ? r.project : '' });
+        if (d) {
+          base.set(id, text);
+          note(id, e => (e.h = hash(text)));
+          again = true; // its results go back on the next pass
+          toast(`${r.sum === hash(text) ? 'Another browser' : 'Claude'} added ${d.name}`);
+        }
+      }
+    }
+    for (const id of Object.keys(map)) if (!here.has(id) && !remote.has(id) && !busy.has(id)) forget(id);
+    tellNow();
+  }
+
+  // link/now: which calc is open and where the cursor is, written only when it has changed.
+  function tellNow() {
+    const a = FHSidebar.getActiveDoc();
+    const editing = !!a && !CanvasView.isOn();
+    const sel = editing ? ta.value.slice(ta.selectionStart, ta.selectionEnd).slice(0, 400) : '';
+    const next = editing ? { calc: a.id, name: a.name || '', line: caretLine() + 1, selection: sel } : { calc: '', name: '', line: 0, selection: '' };
+    const key = JSON.stringify(next);
+    if (key === now || busy.has('#now')) return;
+    busy.add('#now');
+    write(() => db.doc('link/now').set(next))
+      .then(() => (now = key))
+      .catch(() => {})
+      .finally(() => busy.delete('#now'));
+  }
+
+  function start() {
+    if (!db || unsub || stopped) return;
+    remote = null;
+    unsub = db
+      .collection('calcs')
+      .limit(1000)
+      .onSnapshot(
+        snap => {
+          const m = new Map();
+          snap.docs.forEach(s => {
+            const v = s.data();
+            if (v) m.set(s.id, v);
+          });
+          remote = m;
+          sync();
+        },
+        e => {
+          unsub = null;
+          fail(e && e.code ? e : { code: 'revoked' });
+        }
+      );
+    const about = db.doc('link/about');
+    about
+      .get()
+      .then(s => {
+        const v = s.exists ? s.data() : null;
+        if (!v || v.note !== CLAUDE_NOTE) return write(() => about.set({ app: 'Calc pad', note: CLAUDE_NOTE }));
+      })
+      .catch(() => {});
+  }
+  // Switching off takes Claude's copies away again; the calcs here are untouched.
+  async function stop() {
+    const ids = remote ? [...remote.keys()] : [];
+    unsub && unsub();
+    unsub = null;
+    remote = null;
+    await Promise.all(
+      ids
+        .filter(okId)
+        .map(id => write(() => db.doc('calcs/' + id).delete()).catch(() => {}))
+        .concat(['link/now', 'link/about'].map(path => write(() => db.doc(path).delete()).catch(() => {})))
+    );
+    on = false;
+    store.set(ON_KEY, '0');
+    writeMap({});
+    base.clear();
+    waiting.clear();
+    now = null;
+  }
+
+  /* ---- the switch in Settings ---- */
+  const btn = $('#btnClaude'),
+    brief = $('#btnClaudeBrief');
+  function paint() {
+    const live = on && !stopped;
+    btn.textContent = 'Work with Claude: ' + (live ? 'on' : 'off');
+    btn.setAttribute('aria-checked', String(live));
+    brief.hidden = !live;
+  }
+  btn.addEventListener('click', async () => {
+    if (!db) return;
+    if (on && !stopped) {
+      if (!(await FHSidebar.confirm('Stop working with Claude? Claude’s copies of your calcs are removed. The calcs here stay as they are.', 'Stop'))) return;
+      await stop();
+      paint();
+      toast('Claude can no longer see your calcs');
+      return;
+    }
+    const n = FHSidebar.list().docs.length;
+    if (
+      !(await FHSidebar.confirm(
+        `Work on calcs with Claude? A copy of ${n === 1 ? 'your calc' : 'all ' + n + ' of your calcs'} is kept with this page on claude.ai, where Claude, and anyone you share this page with, can read and edit them. Edits show here as they are made, each with an Undo. Pictures aren’t copied.`,
+        'Turn on'
+      ))
+    )
+      return;
+    stopped = false;
+    on = true;
+    store.set(ON_KEY, '1');
+    paint();
+    start();
+    toast('Claude can now read and edit your calcs. Ask it in the chat.');
+  });
+  brief.addEventListener('click', () => {
+    const text = 'This is Calc pad, my engineering calc tool, published as an artifact.\n\n' + CLAUDE_NOTE;
+    Promise.resolve()
+      .then(() => navigator.clipboard.writeText(text))
+      .then(
+        () => toast('Copied. Paste it into your chat with Claude.'),
+        () => toast('The browser wouldn’t copy it. Claude can read the same note in the database, at link/about.')
+      );
+  });
+
+  if (window.claude && typeof window.claude.use === 'function')
+    window.claude
+      .use('db')
+      .then(ns => {
+        if (!ns) return;
+        db = ns;
+        document.querySelectorAll('.cl-item').forEach(el => (el.hidden = false));
+        on = store.get(ON_KEY) === '1';
+        paint();
+        linkPoke = () => sync();
+        setInterval(sync, 3000);
+        if (on) start();
+      })
+      .catch(() => {});
+
+  return { sync, isOn: () => on && !stopped };
+})();
 $('#btnTakeOver').addEventListener('click', () => FHSidebar.takeOver());
 main.addEventListener('pointerdown', () => {
   if (narrow() && !$('#shell').classList.contains('collapsed')) $('#btnSide').click();
