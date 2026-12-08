@@ -4528,6 +4528,25 @@ body.canvas-mode .cv-pane {
   object-fit: contain;
   pointer-events: none;
 }
+/* The corner a card is made bigger or smaller by */
+.cv-size {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 22px;
+  height: 22px;
+  cursor: nwse-resize;
+  z-index: 3;
+  border-radius: 0 0 8px 0;
+  opacity: 0;
+  background: linear-gradient(135deg, transparent 50%, rgba(60, 80, 110, 0.55) 50%, rgba(60, 80, 110, 0.55) 58%, transparent 58%, transparent 68%, rgba(60, 80, 110, 0.55) 68%, rgba(60, 80, 110, 0.55) 76%, transparent 76%, transparent 86%, rgba(60, 80, 110, 0.55) 86%);
+  touch-action: none;
+}
+.wtc-card:hover > .cv-size,
+.wtc-card.cv-sizing > .cv-size,
+.wtc-card.cv-sized > .cv-size {
+  opacity: 1;
+}
 /* A PDF's card: its first page, with sheets behind when there are more */
 .cv-pdf-body {
   background: var(--panel);
@@ -12628,6 +12647,8 @@ const FHSidebar = (() => {
   // The pictures in each folder (png, jpg …): cards on its canvas, shown as they are. They are
   // not calcs: the app only looks at them. folder -> [{ id, name, mtime, canvas }]
   const pics = new Map();
+  // A card's size as the layout file gives it: 1 is the usual size, and is not kept
+  const cardSize = m => (m && Number.isFinite(m.size) && m.size >= 0.3 && m.size <= 3 && m.size !== 1 ? { size: m.size } : {});
   function setPics(p, f) {
     const had = pics.get(p.folder) || [],
       places = f.meta && f.meta.images && typeof f.meta.images === 'object' ? f.meta.images : {};
@@ -12638,7 +12659,9 @@ const FHSidebar = (() => {
         id: 'i' + fileId(p.folder, x.name).slice(1),
         name: x.name,
         mtime: x.mtime,
-        ...(c && Number.isFinite(c.x) && Number.isFinite(c.y) ? { canvas: { x: Math.round(c.x), y: Math.round(c.y), ...(Number.isFinite(c.z) ? { z: c.z } : {}) } } : {})
+        ...(c && Number.isFinite(c.x) && Number.isFinite(c.y) ? { canvas: { x: Math.round(c.x), y: Math.round(c.y), ...(Number.isFinite(c.z) ? { z: c.z } : {}) } } : {}),
+        // how big the card is drawn, when not the usual size
+        ...(old ? (old.size ? { size: old.size } : {}) : cardSize(Object.prototype.hasOwnProperty.call(places, x.name) && places[x.name]))
       };
     });
     const same = JSON.stringify(had.map(x => [x.name, x.mtime])) === JSON.stringify(now.map(x => [x.name, x.mtime]));
@@ -12696,7 +12719,8 @@ const FHSidebar = (() => {
       info: metaInfo(m && m.info),
       ...(c && Number.isFinite(c.x) && Number.isFinite(c.y)
         ? { canvas: { x: Math.round(c.x), y: Math.round(c.y), ...(Number.isFinite(c.z) ? { z: c.z } : {}) } }
-        : {})
+        : {}),
+      ...cardSize(m)
     };
   }
   const metaCalcs = res => (res.meta && res.meta.calcs && typeof res.meta.calcs === 'object' ? res.meta.calcs : {});
@@ -12764,7 +12788,7 @@ const FHSidebar = (() => {
   // (and where the cards of the folders inside it sit on its canvas)
   const metaOf = p => {
     const inside = projects.filter(x => x.parentId === p.id && (x.canvas || x.open)).sort(byName),
-      placed = (pics.get(p.folder) || []).filter(x => x.canvas);
+      placed = (pics.get(p.folder) || []).filter(x => x.canvas || x.size);
     return {
       app: 'calcpad',
       version: 1,
@@ -12772,10 +12796,10 @@ const FHSidebar = (() => {
         docs
           .filter(d => d.projectId === p.id && d.file)
           .sort(byName)
-          .map(d => [d.file, { ...(d.canvas ? { canvas: d.canvas } : {}), info: d.info || {} }])
+          .map(d => [d.file, { ...(d.canvas ? { canvas: d.canvas } : {}), ...(d.size ? { size: d.size } : {}), info: d.info || {} }])
       ),
       ...(inside.length ? { folders: Object.fromEntries(inside.map(x => [x.name, { ...(x.canvas ? { canvas: x.canvas } : {}), ...(x.open ? { open: true } : {}) }])) } : {}),
-      ...(placed.length ? { images: Object.fromEntries(placed.map(x => [x.name, { canvas: x.canvas }])) } : {})
+      ...(placed.length ? { images: Object.fromEntries(placed.map(x => [x.name, { ...(x.canvas ? { canvas: x.canvas } : {}), ...(x.size ? { size: x.size } : {}) }])) } : {})
     };
   };
   // Whether a folder is shown opened out on its parent's canvas (a frame round its cards)
@@ -14904,6 +14928,24 @@ const FHSidebar = (() => {
           }))
         : [];
     },
+    // How big a card is drawn (a calc's, a document's, a picture's or a PDF's): 1, or nothing,
+    // is the usual size. Kept in the folder's layout file.
+    sizeCard(id, size) {
+      const v = Number.isFinite(size) ? Math.round(Math.max(0.3, Math.min(3, size)) * 100) / 100 : 1,
+        keep = Math.abs(v - 1) < 0.03 ? null : v,
+        f = picOf(id);
+      if (f) {
+        if (!f.p) return;
+        if (keep) f.pic.size = keep;
+        else delete f.pic.size;
+        queueMeta(f.p);
+      } else if (docOf(id) && docOf(id).file)
+        updateDoc(id, x => {
+          if (keep) x.size = keep;
+          else delete x.size;
+        });
+      render();
+    },
     placePicture(id, xy) {
       const f = picOf(id);
       if (!f || !f.p) return;
@@ -15080,7 +15122,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 77;
+const APP_VERSION = 78;
 // The desktop app (Linux, Windows) holds more than calcs (documents, pictures), and is called Canvas
 const APP_NAME = window.calcpadNative ? 'Canvas' : 'Calc pad';
 $('#appVersion').textContent = 'v' + APP_VERSION;
@@ -18193,10 +18235,80 @@ const CanvasView = (() => {
     im.addEventListener('error', () => (body.innerHTML = '<p class="cv-broken">This picture couldn\u2019t be shown.</p>'));
     im.src = x.src;
   }
+  /* ---- Card sizes ----
+     In a folder a card can be made bigger or smaller by its bottom right corner, to show what
+     matters more. Everything in the card is drawn larger or smaller with it; the title bar
+     stays as it is. The size is kept in the folder's layout file. A double-click on the
+     corner, or Default size in the card's menu, puts it back. */
+  const sizeOfCard = id => (docsById.get(id) || picsById.get(id) || {}).size || 1;
+  const canSize = id => !!window.calcpadNative && !column() && (picsById.has(id) || !!(docsById.get(id) && docsById.get(id).file));
+  const defaultSize = id => (canSize(id) && sizeOfCard(id) !== 1 ? [['Default size', () => FHSidebar.sizeCard(id, 1)]] : []);
+  function applySizes() {
+    pane.querySelectorAll('.wtc-card').forEach(card => {
+      const id = card.dataset.id,
+        body = card.querySelector('.wtc-body'),
+        ok = canSize(id),
+        z = ok ? sizeOfCard(id) : 1;
+      let grip = card.querySelector(':scope > .cv-size');
+      if (ok && !grip) {
+        grip = document.createElement('div');
+        grip.className = 'cv-size';
+        grip.setAttribute('data-wtc-keep', '');
+        grip.title = 'Drag to make this card bigger or smaller · double-click for the default size';
+        card.append(grip);
+      } else if (!ok && grip) grip.remove();
+      if (body && !card.classList.contains('cv-sizing')) body.style.zoom = z === 1 ? '' : String(z);
+      card.classList.toggle('cv-sized', z !== 1);
+    });
+  }
+  {
+    let drag = null; // { id, card, body, x0, y0, w0, h0, s0, s, cam }
+    pane.addEventListener('pointerdown', e => {
+      const grip = e.button === 0 && e.target.closest && e.target.closest('.cv-size');
+      if (!grip) return;
+      const card = grip.closest('.wtc-card'),
+        body = card.querySelector('.wtc-body'),
+        id = card.dataset.id;
+      e.preventDefault();
+      e.stopPropagation();
+      grip.setPointerCapture(e.pointerId);
+      card.classList.add('cv-sizing');
+      drag = { id, card, body, x0: e.clientX, y0: e.clientY, w0: card.offsetWidth, h0: body.offsetHeight, s0: sizeOfCard(id), s: sizeOfCard(id), cam: card.getBoundingClientRect().width / card.offsetWidth || 1 };
+    });
+    pane.addEventListener('pointermove', e => {
+      if (!drag) return;
+      // the corner follows the pointer along the card's diagonal
+      const dx = (e.clientX - drag.x0) / drag.cam,
+        dy = (e.clientY - drag.y0) / drag.cam,
+        k = Math.max((drag.w0 + dx) / drag.w0, (drag.h0 + dy) / drag.h0);
+      drag.s = Math.max(0.3, Math.min(3, drag.s0 * k));
+      drag.body.style.zoom = String(drag.s);
+    });
+    const end = e => {
+      if (!drag) return;
+      const d = drag;
+      drag = null;
+      d.card.classList.remove('cv-sizing');
+      if (e.type === 'pointercancel') return applySizes();
+      FHSidebar.sizeCard(d.id, d.s);
+      refresh();
+    };
+    pane.addEventListener('pointerup', end);
+    pane.addEventListener('pointercancel', end);
+    pane.addEventListener('dblclick', e => {
+      const grip = e.target.closest && e.target.closest('.cv-size');
+      if (!grip) return;
+      e.preventDefault();
+      e.stopPropagation();
+      FHSidebar.sizeCard(grip.closest('.wtc-card').dataset.id, 1);
+      refresh();
+    }, true);
+  }
   const picMenu = id => [
     ...(isPdf(picsById.get(id).name) ? [['View', () => PdfView.open(id)]] : []),
     [isPdf(picsById.get(id).name) ? 'Open in usual app' : 'Open', () => FHSidebar.pictureAct(id, 'open')],
     ['Show in folder', () => FHSidebar.pictureAct(id, 'reveal')],
+    ...defaultSize(id),
     null,
     ['Delete…', () => FHSidebar.pictureAct(id, 'trash')]
   ];
@@ -18284,6 +18396,7 @@ const CanvasView = (() => {
       ['Rename…', () => FHSidebar.renameItem('doc', id)],
       ['Duplicate', () => (FHSidebar.duplicateDoc(id), refocus())],
       ['Move or copy…', () => FHSidebar.moveOrCopy(id, pane.querySelector(`.wtc-card[data-id="${CSS.escape(id)}"] .wtc-menu-btn`))],
+      ...defaultSize(id),
       null,
       ['Delete…', () => FHSidebar.deleteItem('doc', id)]
     ],
@@ -18691,6 +18804,7 @@ const CanvasView = (() => {
       b.textContent = pdf ? 'View' : 'Open';
       b.title = pdf ? 'View the PDF here (double-click, or Enter)' : 'Open the picture in its usual app (double-click, or Enter)';
     });
+    applySizes();
     sizeWatch.disconnect();
     if (framesOn) pane.querySelectorAll('.wtc-card').forEach(el => sizeWatch.observe(el));
     drawFrames();

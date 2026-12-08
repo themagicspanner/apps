@@ -79,6 +79,11 @@ answered from there when the page asks the CDN for it); `main.js` hands the page
 bytes (`picRead`). Sheets are drawn behind the first page when there are more. Opening the card
 shows the PDF over the canvas in Electron's built-in viewer.
 
+A card can be made bigger or smaller by dragging its bottom right corner: what is in it is drawn
+larger or smaller with it (CSS `zoom` on the card's body, between 0.3 and 3 times). The size is
+kept with the card's place in `.calcpad.json` (`size` beside `canvas`). A double-click on the
+corner, or Default size in the card's menu, puts it back.
+
 Every folder that is showing is watched, so calc files and folders added, changed or removed
 outside the app show up as it happens. The app never writes over a file that was changed outside
 since it last read it: the page asks which version to keep.

@@ -1,14 +1,14 @@
 {
   "name": "calcpad-native",
   "productName": "Canvas",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "Canvas: calcs, documents and pictures in folders, as a desktop app for Linux and Windows",
   "private": true,
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --linux AppImage",
-    "test": "node test/winpaths.js && node test/folders.js && node test/trees.js && node test/watch.js && node test/canvas.js && node test/docs.js && node test/pictures.js && node test/rename.js && node test/windows.js && node test/frames.js && node test/flat.js && node test/pdf.js",
+    "test": "node test/winpaths.js && node test/folders.js && node test/trees.js && node test/watch.js && node test/canvas.js && node test/docs.js && node test/pictures.js && node test/rename.js && node test/windows.js && node test/frames.js && node test/flat.js && node test/pdf.js && node test/size.js",
     "dist:win": "electron-builder --win portable --x64",
     "dist:win-setup": "electron-builder --win nsis --x64"
   },
