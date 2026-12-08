@@ -40,7 +40,7 @@ jobs:
       - name: Tests, from source
         run: |
           fail=0
-          for t in winpaths folders trees watch canvas docs pictures rename windows frames flat; do
+          for t in winpaths folders trees watch canvas docs pictures rename windows frames flat pdf; do
             echo "::group::$t"
             node "test/$t.js" || fail=1
             echo "::endgroup::"
@@ -55,7 +55,7 @@ jobs:
           CP_EXE: ${{ github.workspace }}\calcpad-native\dist\win-unpacked\Canvas.exe
         run: |
           fail=0
-          for t in folders trees watch canvas docs pictures rename windows frames flat; do
+          for t in folders trees watch canvas docs pictures rename windows frames flat pdf; do
             echo "::group::$t"
             node "test/$t.js" || fail=1
             echo "::endgroup::"

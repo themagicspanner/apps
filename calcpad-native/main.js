@@ -53,13 +53,16 @@ const KINDS = [
   { ext: '.calc.html', re: /<script type="application\/json" id="calcpad-source">([^]*?)<\/script>/ },
   { ext: '.md.html', re: /<script type="application\/json" id="canvas-md-source">([^]*?)<\/script>/ }
 ];
-// Pictures in a folder are shown on its canvas as they are; the app never writes them
-const PIC_RE = /\.(png|jpe?g|gif|webp|bmp|avif|svg)$/i;
+// Pictures and PDFs in a folder are shown on its canvas as they are; the app never writes them
+const PIC_RE = /\.(png|jpe?g|gif|webp|bmp|avif|svg|pdf)$/i;
 const kindOf = name => KINDS.find(k => String(name).toLowerCase().endsWith(k.ext)) || null;
 const LIBS = [
   { end: '/marked.min.js', file: 'marked.min.js', type: 'text/javascript' },
   { end: '/highlight.min.js', file: 'highlight.min.js', type: 'text/javascript' },
-  { end: '/styles/github.min.css', file: 'github.min.css', type: 'text/css' }
+  { end: '/styles/github.min.css', file: 'github.min.css', type: 'text/css' },
+  // for the first page of a PDF on its card
+  { end: '/pdf.js/3.11.174/pdf.min.js', file: 'pdf.min.js', type: 'text/javascript' },
+  { end: '/pdf.js/3.11.174/pdf.worker.min.js', file: 'pdf.worker.min.js', type: 'text/javascript' }
 ];
 const foldersFile = () => path.join(app.getPath('userData'), 'folders.json');
 let allowed = null;
@@ -165,7 +168,7 @@ function tellPage() {
 }
 // One window changed a file: the other windows are told, as they would be of a change made
 // outside the app (the watcher keeps quiet about the app's own writes)
-const QUIET = new Set(['pick', 'load', 'read', 'count', 'reveal', 'writeMeta', 'picOpen', 'picReveal']);
+const QUIET = new Set(['pick', 'load', 'read', 'count', 'reveal', 'writeMeta', 'picOpen', 'picReveal', 'picRead']);
 function tellOthers(sender, op) {
   if (QUIET.has(op) || wins.size < 2) return;
   setTimeout(() => {
@@ -390,6 +393,12 @@ const folderOps = {
     if (err) throw new Error(err);
     return true;
   },
+  // a PDF's bytes, for drawing its first page on its card
+  picRead(dir, name) {
+    const file = picIn(dir, name);
+    if (fs.statSync(file).size > 200e6) throw new Error('too large to preview');
+    return new Uint8Array(fs.readFileSync(file));
+  },
   picReveal(dir, name) {
     shell.showItemInFolder(picIn(dir, name));
     return true;
@@ -498,6 +507,7 @@ const webPreferences = () => ({
   contextIsolation: true,
   nodeIntegration: false,
   sandbox: true,
+  plugins: true, // the built-in PDF viewer, for a PDF opened from its card
   spellcheck: false
 });
 function openTool(file) {

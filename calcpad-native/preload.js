@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld('calcpadNative', {
     trash: (dir, name) => call('trash', dir, name),
     reveal: (dir, name) => call('reveal', dir, name),
     picOpen: (dir, name) => call('picOpen', dir, name),
+    picRead: (dir, name) => call('picRead', dir, name),
     picReveal: (dir, name) => call('picReveal', dir, name),
     picTrash: (dir, name) => call('picTrash', dir, name),
     picMove: (dir, name, toDir) => call('picMove', dir, name, toDir),

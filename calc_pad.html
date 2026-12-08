@@ -4442,6 +4442,7 @@ sup {
   background: var(--panel);
 }
 body.canvas-mode .cv-pane {
+  position: relative;
   display: flex;
 }
 /* A document being edited: the Markdown editor's frame takes the place of the calc editor.
@@ -4526,6 +4527,66 @@ body.canvas-mode .cv-pane {
   min-width: 120px;
   object-fit: contain;
   pointer-events: none;
+}
+/* A PDF's card: its first page, with sheets behind when there are more */
+.cv-pdf-body {
+  background: var(--panel);
+  line-height: 0;
+  padding: 10px 28px 28px 10px;
+}
+.cv-pdf-body img {
+  display: block;
+  max-width: 560px;
+  max-height: 560px;
+  min-width: 120px;
+  background: #fff;
+  border: 1px solid #b8bec8;
+  pointer-events: none;
+}
+.cv-pdf-body.cv-leaves1 img {
+  box-shadow: 8px 8px 0 -1px #fff, 8px 8px 0 0 #98a1af;
+}
+.cv-pdf-body.cv-leaves2 img {
+  box-shadow: 8px 8px 0 -1px #fff, 8px 8px 0 0 #98a1af, 16px 16px 0 -1px #fff, 16px 16px 0 0 #98a1af;
+}
+.cv-pdf-body .cv-broken {
+  width: 280px;
+  line-height: 1.4;
+}
+.cv-pdf-wait {
+  margin: 0;
+  width: 280px;
+  padding: 60px 0;
+  text-align: center;
+  line-height: 1.4;
+  font: 13px var(--sp-font);
+  color: var(--muted, #667);
+}
+.cv-pdfview {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+}
+.cv-pdfview-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--sp-line, #ccd);
+  font: 13px var(--sp-font);
+}
+.cv-pdfview-bar .spacer {
+  flex: 1;
+}
+.cv-pdfview iframe {
+  flex: 1;
+  min-height: 0;
+  border: 0;
+  background: #525659;
 }
 .cv-mdcard {
   width: 54rem;
@@ -14850,6 +14911,11 @@ const FHSidebar = (() => {
       queueMeta(f.p);
     },
     // what: 'open' (in its usual app), 'reveal' (in the file manager) or 'trash'
+    // a PDF's bytes (a promise), for its card
+    pictureBytes(id) {
+      const f = picOf(id);
+      return f && NF ? NF.picRead(f.folder, f.pic.name) : Promise.reject(new Error('gone'));
+    },
     async pictureAct(id, what) {
       const f = picOf(id);
       if (!f || !NF) return;
@@ -15014,7 +15080,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 76;
+const APP_VERSION = 77;
 // The desktop app (Linux, Windows) holds more than calcs (documents, pictures), and is called Canvas
 const APP_NAME = window.calcpadNative ? 'Canvas' : 'Calc pad';
 $('#appVersion').textContent = 'v' + APP_VERSION;
@@ -16352,6 +16418,7 @@ const REF_SECTIONS = [
       P('In the desktop app for Linux and Windows, which is called Canvas, there are no projects kept in the app itself: everything is in folders. **Open folder** puts a folder on the computer in the list at the side. Every ~.calc.html~ file in the folder is a calc, and a new calc is a new file there. Only what is directly in the folder shows: folders inside it are left alone and not shown, though any of them can be opened as a folder in its own right. **Move to** on a calc moves its file to another folder. Changes are written to the file as you type, and Ctrl+S writes it at once. A calc is called what its file is called: **Rename** renames the file and **Delete** moves it to the wastebasket. Files and folders added, changed or removed outside Calc pad are picked up as it happens. If a calc\u2019s file is changed outside while the calc has changes here that are not saved yet, Calc pad asks which to keep, or keeps both. Where the cards sit is kept in ~.calcpad.json~ in the folder. Removing a folder from the list leaves the folder and its files alone. Folders are not in a backup, since their calcs are files already. Calcs that an earlier version kept in the app itself are still listed, marked “not in a folder”; the folder button on that row saves them as files in a folder you choose, and the row then goes.'),
       P('A folder can hold documents as well as calcs. **New document** on a folder\u2019s canvas makes a ~.md.html~ file: a note written in Markdown, edited by the Markdown editor inside the app. Its card sits beside the calcs, and the file opens as a formatted page in any browser, with its pictures inside it.'),
       P('Pictures in the folder (~png~, ~jpg~, ~gif~, ~webp~, ~svg~) show on its canvas as cards. They can be moved about, opened in their usual app, or deleted; Calc pad never changes them.'),
+      P('A PDF in the folder is a card showing its first page, with the number of pages in its title bar. When there are more pages, sheets show behind the first: one for a two-page PDF, two for anything longer. **View**, or a double-click, shows the whole PDF in the app, with its pages down the side, zoom and search; **\u2039 Canvas** or Esc goes back, and **Open in usual app** hands it to the system\u2019s PDF viewer. The app never changes a PDF.'),
       H('Known gaps'),
       UL([
         'Units are metric and limited to those listed under Units. There are no imperial units and no user-defined units.',
@@ -17997,7 +18064,127 @@ const CanvasView = (() => {
   const foldersById = new Map();
   // Pictures in the folder are cards too, shown as they are
   const picsById = new Map();
+  /* ---- PDFs ----
+     A PDF in a folder is a card showing its first page, with sheets drawn behind it when
+     there are more pages. The page is drawn by pdf.js, which the app carries (the web address
+     below is answered from the app's own copy). Opening the card shows the whole PDF in the
+     app, in the built-in viewer. The app never changes a PDF. */
+  const isPdf = name => /\.pdf$/i.test(name);
+  const PdfCards = (() => {
+    const LIB = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+    const done = new Map(); // picture src (its place and date) -> { url, pages } or { error }
+    let lib = null,
+      line = Promise.resolve(); // one at a time: a PDF can be large
+    const load = () =>
+      lib ||
+      (lib = new Promise((res, rej) => {
+        const sc = document.createElement('script');
+        sc.src = LIB + 'pdf.min.js';
+        sc.onload = async () => {
+          try {
+            // the worker comes from another address than the page, so it is started from a copy
+            const w = await (await fetch(LIB + 'pdf.worker.min.js')).blob();
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(w);
+            res(window.pdfjsLib);
+          } catch (e) {
+            rej(e);
+          }
+        };
+        sc.onerror = () => rej(new Error('the PDF reader could not be loaded'));
+        document.head.append(sc);
+      }));
+    async function make(x) {
+      const pdfjs = await load(),
+        data = await FHSidebar.pictureBytes(x.id),
+        doc = await pdfjs.getDocument({ data, isEvalSupported: false }).promise;
+      try {
+        const page = await doc.getPage(1),
+          v1 = page.getViewport({ scale: 1 }),
+          v = page.getViewport({ scale: Math.min(1120 / v1.width, 1120 / v1.height, 3) }),
+          c = document.createElement('canvas');
+        c.width = Math.round(v.width);
+        c.height = Math.round(v.height);
+        const g = c.getContext('2d');
+        g.fillStyle = '#fff';
+        g.fillRect(0, 0, c.width, c.height);
+        await page.render({ canvasContext: g, viewport: v }).promise;
+        const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+        return { url: URL.createObjectURL(blob), pages: doc.numPages };
+      } finally {
+        doc.destroy();
+      }
+    }
+    return {
+      pages: x => (done.get(x.src) || {}).pages || 0,
+      // the first page as a picture, and how many pages there are
+      first(x) {
+        if (done.has(x.src)) return Promise.resolve(done.get(x.src));
+        const job = (line = line.then(
+          () => (done.has(x.src) ? done.get(x.src) : make(x).then(r => (done.set(x.src, r), r), e => (done.set(x.src, { error: e }), done.get(x.src))))
+        ));
+        return job;
+      }
+    };
+  })();
+  function drawPdf(id, body) {
+    const x = picsById.get(id);
+    body.innerHTML = '<div class="cv-pdf-body"><p class="cv-pdf-wait">Drawing the first page…</p></div>';
+    PdfCards.first(x).then(r => {
+      const box = body.querySelector('.cv-pdf-body');
+      if (!box || !picsById.has(id) || picsById.get(id).src !== x.src) return; // the card has gone, or the file has changed since
+      if (r.error) return void (box.innerHTML = '<p class="cv-broken">This PDF couldn\u2019t be shown.</p>');
+      // more than one page: sheets show behind the first, one for two pages, two for more
+      box.className = 'cv-pdf-body' + (r.pages > 2 ? ' cv-leaves2' : r.pages === 2 ? ' cv-leaves1' : '');
+      box.innerHTML = '<img alt="" draggable="false">';
+      const im = box.querySelector('img');
+      im.alt = x.name;
+      im.addEventListener('load', () => CanvasView.cardResized());
+      im.src = r.url;
+      refresh(); // the card's title bar now says how many pages
+    });
+  }
+  // The whole PDF, in the app: over the canvas, with the way back at the top
+  const PdfView = (() => {
+    let el = null;
+    function close() {
+      if (!el) return;
+      el.remove();
+      el = null;
+      cv.focus();
+    }
+    document.addEventListener(
+      'keydown',
+      e => {
+        if (!el || e.key !== 'Escape') return;
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+      },
+      true
+    );
+    return {
+      isOpen: () => !!el,
+      close,
+      open(id) {
+        const x = picsById.get(id);
+        if (!x) return;
+        close();
+        el = document.createElement('div');
+        el.className = 'cv-pdfview';
+        el.innerHTML =
+          '<div class="cv-pdfview-bar"><button type="button" class="btn sm" data-a="back" title="Back to the canvas (Esc)">\u2039 Canvas</button><b></b><span class="spacer"></span>' +
+          '<button type="button" class="btn sm" data-a="out" title="Open this PDF in its usual app">Open in usual app</button></div><iframe title="PDF"></iframe>';
+        el.querySelector('b').textContent = x.name;
+        el.querySelector('[data-a="back"]').addEventListener('click', close);
+        el.querySelector('[data-a="out"]').addEventListener('click', () => FHSidebar.pictureAct(id, 'open'));
+        el.querySelector('iframe').src = x.src;
+        pane.append(el);
+        el.querySelector('[data-a="back"]').focus();
+      }
+    };
+  })();
   function drawPic(id, body) {
+    if (isPdf(picsById.get(id).name)) return drawPdf(id, body);
     const x = picsById.get(id);
     body.innerHTML = '<div class="cv-pic-body"><img alt="" draggable="false"></div>';
     const im = body.querySelector('img');
@@ -18007,7 +18194,8 @@ const CanvasView = (() => {
     im.src = x.src;
   }
   const picMenu = id => [
-    ['Open', () => FHSidebar.pictureAct(id, 'open')],
+    ...(isPdf(picsById.get(id).name) ? [['View', () => PdfView.open(id)]] : []),
+    [isPdf(picsById.get(id).name) ? 'Open in usual app' : 'Open', () => FHSidebar.pictureAct(id, 'open')],
     ['Show in folder', () => FHSidebar.pictureAct(id, 'reveal')],
     null,
     ['Delete…', () => FHSidebar.pictureAct(id, 'trash')]
@@ -18082,7 +18270,7 @@ const CanvasView = (() => {
     placeholder: { w: 864, h: 600 },
     draw,
     place: (id, pos) => placed(id, pos),
-    open: id => (foldersById.has(id) ? undefined : picsById.has(id) ? FHSidebar.pictureAct(id, 'open') : edit(id)),
+    open: id => (foldersById.has(id) ? undefined : picsById.has(id) ? (isPdf(picsById.get(id).name) ? PdfView.open(id) : FHSidebar.pictureAct(id, 'open')) : edit(id)),
     openLabel: 'Edit',
     menu: id => picsById.has(id) ? picMenu(id) : foldersById.has(id) ? [
       ['New calc inside…', () => newCalc(id, null)],
@@ -18255,16 +18443,20 @@ const CanvasView = (() => {
     text: (d.data && d.data.text) || '', // so find reaches calcs not drawn yet
     active: !!active && active.id === d.id
   });
-  const picItem = (x, pos) => ({
-    id: x.id,
-    name: x.name,
-    sub: 'Picture',
-    pos,
-    rev: 'pic\u0000' + x.src,
-    text: x.name,
-    cls: 'cv-pic',
-    tip: 'Drag to move · double-click to open in its usual app'
-  });
+  const picItem = (x, pos) => {
+    const pdf = isPdf(x.name),
+      n = pdf ? PdfCards.pages(x) : 0;
+    return {
+      id: x.id,
+      name: x.name,
+      sub: pdf ? (n ? `PDF · ${n} page${n === 1 ? '' : 's'}` : 'PDF') : 'Picture',
+      pos,
+      rev: 'pic\u0000' + x.src,
+      text: x.name,
+      cls: pdf ? 'cv-pic cv-pdf' : 'cv-pic',
+      tip: pdf ? 'Drag to move · double-click to view' : 'Drag to move · double-click to open in its usual app'
+    };
+  };
   // Lays out folder p with its corner at x0, y0 and returns the room it takes. Folded folders
   // stand in a column on the left, then the calcs, documents and pictures in a row, then the
   // folders that are opened out. On the canvas itself (root) a card the user has placed is
@@ -18495,8 +18687,9 @@ const CanvasView = (() => {
     if (col) out.items.forEach(it => (it.pos = col.get(it.id)));
     cv.show(!proj && window.calcpadNative ? { id: 'no-folder', name: '', find: 'Find in this folder', empty: 'Open a folder to start: Open folder, at the side.' } : proj ? { id: proj.id, name: proj.name, ...(proj.folder ? { find: 'Find in this folder', empty: 'This folder has no calcs, documents or pictures yet. Double-click here for a new calc.' } : {}) } : null, out.items);
     pane.querySelectorAll('.wtc-card.cv-pic .wtc-open').forEach(b => {
-      b.textContent = 'Open';
-      b.title = 'Open the picture in its usual app (double-click, or Enter)';
+      const pdf = b.closest('.wtc-card').classList.contains('cv-pdf');
+      b.textContent = pdf ? 'View' : 'Open';
+      b.title = pdf ? 'View the PDF here (double-click, or Enter)' : 'Open the picture in its usual app (double-click, or Enter)';
     });
     sizeWatch.disconnect();
     if (framesOn) pane.querySelectorAll('.wtc-card').forEach(el => sizeWatch.observe(el));

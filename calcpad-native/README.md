@@ -74,6 +74,11 @@ it is put, and **Tidy** hands it back to the app. A frame is dragged by its titl
 everything in it. A card or a frame dropped in another folder's frame moves the file or the
 folder there on disk (`moveDir` in `main.js` for a folder).
 
+A PDF in a folder is a card too. Its first page is drawn by pdf.js (carried in `vendor/`, and
+answered from there when the page asks the CDN for it); `main.js` hands the page the file's
+bytes (`picRead`). Sheets are drawn behind the first page when there are more. Opening the card
+shows the PDF over the canvas in Electron's built-in viewer.
+
 Every folder that is showing is watched, so calc files and folders added, changed or removed
 outside the app show up as it happens. The app never writes over a file that was changed outside
 since it last read it: the page asks which version to keep.
