@@ -61,7 +61,7 @@ const launch = async () => {
   let h = await cardOf('B').locator('.wtc-hdr').boundingBox();
   await page.mouse.move(h.x + 30, h.y + h.height / 2);
   await page.mouse.down();
-  await page.mouse.move(h.x + 60, h.y + h.height / 2 + 40, { steps: 6 });
+  await page.mouse.move(h.x + 42, h.y + h.height / 2 + 10, { steps: 6 }); // a short way, so it stays in its frame at any zoom
   await page.mouse.up();
   await wait(900);
   const after = await box('B');
