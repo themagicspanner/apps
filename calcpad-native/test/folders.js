@@ -24,6 +24,17 @@ async function launch() {
 (async () => {
   let { app, w } = await launch();
   await app.evaluate(({ dialog }, dir) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] }); }, DIR);
+  check('the app starts with no project of its own, and no New project button', await w.evaluate(() => FHSidebar.list().projects.length === 0 && FHSidebar.list().docs.length === 0) && await w.locator('[data-act="newProject"]').count() === 0);
+  // calcs kept in the app itself by an earlier version are still listed
+  await w.evaluate(() => {
+    const now = Date.now();
+    localStorage.setItem('calcpad_p_old1', JSON.stringify({ id: 'old1', name: 'Old calcs', created: now, updated: now, linkChecked: true }));
+    localStorage.setItem('calcpad_d_olddoc', JSON.stringify({ id: 'olddoc', projectId: 'old1', name: 'Rising main check', created: now, updated: now, data: { text: '@title Rising main\n\nq = 5 kN\n' }, info: {} }));
+  });
+  await w.reload();
+  await w.waitForLoadState('load');
+  await w.waitForTimeout(1500);
+  check('calcs kept in the app from before are listed, as not in a folder', (await w.textContent('#sideList')).includes('not in a folder'));
   check('Open folder button', await w.locator('[data-act="openFolder"]').count() === 1);
   await w.click('[data-act="openFolder"]');
   await w.waitForTimeout(600);
@@ -104,18 +115,15 @@ async function launch() {
   await sleep(200); await w.click('#dlgOk'); await sleep(800);
   check('delete takes the file away', !ls().includes('Renamed here.calc.html'), [ls(), await w.evaluate(() => [...document.querySelectorAll('.toast')].map(t => t.textContent))]);
 
-  // move folder -> local, and back
-  const did = await w.evaluate(() => FHSidebar.list().docs.find(d => d.name === 'Deck slab check').id);
-  const localPid = await w.evaluate(() => FHSidebar.list().projects.find(p => !p.folder).id);
-  await w.evaluate(id => FHSidebar.moveOrCopy(id, document.body), did);
-  await w.evaluate(p => document.querySelector(`.move-menu [data-mv="move"][data-p="${p}"]`).click(), localPid);
-  await sleep(800);
-  check('move out of the folder', !ls().includes('Deck slab check.calc.html') && await w.evaluate(() => FHSidebar.list().docs.some(d => d.name === 'Deck slab check' && !d.file)), ls());
-  const mid = await w.evaluate(() => FHSidebar.list().docs.find(d => d.name === 'Deck slab check').id);
-  await w.evaluate(id => FHSidebar.moveOrCopy(id, document.body), mid);
-  await w.evaluate(p => document.querySelector(`.move-menu [data-mv="move"][data-p="${p}"]`).click(), pid);
+  // what the app kept itself is saved to a folder, and leaves the list
+  await w.click('[data-act="toFolder"]');
+  await sleep(300);
+  await w.click('#dlgOk');
   await sleep(4000);
-  check('move back into the folder', ls().includes('Deck slab check.calc.html') && await w.evaluate(() => FHSidebar.list().docs.filter(d => d.name === 'Deck slab check').length === 1 && !!FHSidebar.list().docs.find(d => d.name === 'Deck slab check').file), ls());
+  check('Save to a folder writes the calcs as files', ls().filter(n => /^Rising main check( 2)?\.calc\.html$/.test(n)).length === 2, ls());
+  check('and nothing is left outside a folder', await w.evaluate(() => !FHSidebar.list().projects.some(p => !p.folder) && !FHSidebar.list().docs.some(d => !d.file)) && !(await w.textContent('#sideList')).includes('not in a folder'));
+  check('a calc can only be moved or copied to a folder', await w.evaluate(() => { const d = FHSidebar.list().docs.find(d => d.name === 'Deck slab check'); FHSidebar.moveOrCopy(d.id, document.body); const n = document.querySelectorAll('.move-menu [data-p="new"]').length; document.body.click(); return n === 0; }));
+  await w.keyboard.press('Escape'); await sleep(300);
 
   // edit and close straight away: the last keystrokes must reach the file
   const eid = await w.evaluate(() => FHSidebar.list().docs.find(d => d.name === 'Deck slab check').id);

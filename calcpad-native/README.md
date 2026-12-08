@@ -41,6 +41,11 @@ folder stops being watched before it is renamed or binned.
 
 ## Folder projects
 
+The app works in folders only. The web version's projects, which are kept in the browser, are
+not offered: there is no **New project**, and the app starts empty until a folder is opened.
+Calcs that an earlier version of the app kept itself are still listed, marked "not in a
+folder", with a button that saves them as files in a folder.
+
 **Open folder** in the sidebar makes a folder a project: each `*.calc.html` file directly in it is
 a calc, and a new calc is a new file there. The folders inside it are projects in the same way:
 they are cards on its canvas, and the breadcrumb leads back up. The sidebar lists only the folder

@@ -44,7 +44,7 @@ const act = (w, id, a) => w.evaluate(([id, a]) => document.querySelector(`#sideL
   let t = await tree(w);
   check('tree read: sub folders are projects, hidden and linked ones are not', JSON.stringify(t) === JSON.stringify(['/Docs/Photos/2026:', '/Docs/Photos:', '/Docs:', '/Empty:', '/Sub1/Deep:C', '/Sub1:B', ':A']), t);
   let r = await rows(w);
-  check('the list shows only the picked folder and projects', JSON.stringify(r) === '["Job 77 *","My calcs"]', r);
+  check('the list shows only the picked folder', JSON.stringify(r) === '["Job 77 *"]', r);
   check('and counts every calc in the folder', (await w.evaluate(() => document.querySelector('#sideList .it.active .it-sub').textContent)).startsWith('3 calcs'));
 
   // the app shell must refuse anything outside the picked folder
@@ -73,7 +73,7 @@ const act = (w, id, a) => w.evaluate(([id, a]) => document.querySelector(`#sideL
   await sleep(200); await w.fill('#nameIn', 'Deck: slab'); await w.keyboard.press('Enter'); await sleep(500);
   check('new folder made on disk', has('Sub1/Deck slab'), fs.readdirSync(path.join(DIR, 'Sub1')));
   r = await rows(w);
-  check('new folder is showing, and the list still marks the picked folder', (await shown(w)) === 'Deck slab' && JSON.stringify(r) === '["Job 77 *","My calcs"]', [await shown(w), r]);
+  check('new folder is showing, and the list still marks the picked folder', (await shown(w)) === 'Deck slab' && JSON.stringify(r) === '["Job 77 *"]', [await shown(w), r]);
   // a new calc there
   await w.getByRole('button', { name: 'New calc' }).first().click();
   await sleep(200); await w.fill('#nameIn', 'Slab'); await w.keyboard.press('Enter'); await sleep(300);

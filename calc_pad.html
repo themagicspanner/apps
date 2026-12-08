@@ -12954,6 +12954,29 @@ const FHSidebar = (() => {
     render();
     cfg.onProjectPick && cfg.onProjectPick(p.id);
   }
+  // Calcs kept in the app itself (from before it worked in folders only) become files in a
+  // folder that is picked, and what held them is taken off the list.
+  async function saveToFolder(id) {
+    const from = proj(id);
+    if (!from || from.folder) return;
+    const mine = () => docs.filter(d => d.projectId === id);
+    const n = mine().length;
+    if (!(await confirmDialog(`Save the ${n === 1 ? 'calc' : n + ' calcs'} in ${from.name} as ${n === 1 ? 'a file' : 'files'} in a folder? Choose the folder next. ${n === 1 ? 'It moves' : 'They move'} there and ${from.name} leaves the list.`, 'Choose folder')))
+      return;
+    await openFolder();
+    const to = proj(state.proj);
+    if (!to || !to.folder || !proj(id)) return;
+    for (const d of mine()) await relocate(d.id, to.id, true);
+    const left = mine().length;
+    if (left) return toast(`${left} of ${n} could not be saved to ${to.name} and ${left === 1 ? 'is' : 'are'} still in ${from.name}`);
+    ls.del(pKey(id));
+    loadAll();
+    state.proj = to.id;
+    persistState();
+    render();
+    cfg.onProjectPick && cfg.onProjectPick(to.id);
+    toast(`Saved ${n === 1 ? 'the calc' : n + ' calcs'} from ${from.name} to ${showPath(to.folder)}`);
+  }
   // Looks at the folders again (when the window gets the focus): files added or removed
   // outside Calc pad appear and go, and a file changed outside is read again unless the calc
   // has changes here that are not in its file yet.
@@ -13617,17 +13640,19 @@ const FHSidebar = (() => {
     // the list is drawn afresh, so the row button that had the focus is found again afterwards
     const had = listEl.contains(document.activeElement) && document.activeElement.closest('[data-act]');
     const hadAt = had ? { id: had.closest('.it')?.dataset.id, act: had.dataset.act } : null;
-    headEl.querySelector('[data-act="newProject"]') ||
+    headEl.querySelector('[data-act="newProject"],[data-act="openFolder"]') ||
       (headEl.innerHTML = NF
-        ? // with two buttons there is no room for the heading, so it is kept for screen readers only
-          `<h2 style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Projects</h2>` +
-          `<button class="btn sm" style="flex:1" data-act="openFolder" title="Use a folder on this computer as a project: its calc files are its calcs">Open folder</button>` +
-          `<button class="btn sm" style="flex:1" data-act="newProject">New project</button>`
+        ? // the app works in folders only: there are no projects kept in the app itself
+          `<h2>Folders</h2><button class="btn sm" data-act="openFolder" title="Open a folder on this computer: its calc files, documents and pictures show on its canvas">Open folder</button>`
         : `<h2>Projects</h2><button class="btn sm" data-act="newProject">New project</button>`);
     // Only projects and picked folders are listed. The folders inside a picked folder are on
     // its canvas (as cards) and in the breadcrumb, so its row stands for everything in it.
     const top = proj(state.proj)?.root || state.proj;
-    const rows = projects.filter(p => !p.root).sort(byName);
+    // In the app only folders are listed, and after them whatever calcs are still kept in the
+    // app itself from before (see saveToFolder), until they have been saved to a folder
+    const rows = projects
+      .filter(p => !p.root && (!NF || p.folder || docs.some(d => d.projectId === p.id)))
+      .sort((a, b) => (NF ? !a.folder - !b.folder : 0) || byName(a, b));
     listEl.innerHTML = rows.length
       ? rows
           .map(pr => {
@@ -13638,11 +13663,12 @@ const FHSidebar = (() => {
             const count = `${n} ${inIt.some(d => d.kind === 'md') ? 'file' : 'calc'}${n === 1 ? '' : 's'}`;
             const sub = pr.folder
               ? `${count} · ${missing.has(pr.folder) ? '<span class="bad">Folder not found</span>' : 'in ' + esc(whereOf(pr.folder))}`
+              : NF ? `${count} · not in a folder`
               : `${linked(pr) ? esc(pr.jobNo) : 'No job no.'} · ${count}`;
             return item(pr.id, pr.name, sub, pr.id === top, linked(pr), pr.folder);
           })
           .join('')
-      : `<li class="side-empty">No projects yet.</li>`;
+      : `<li class="side-empty">${NF ? 'No folders yet. Use Open folder to start.' : 'No projects yet.'}</li>`;
     if (renaming) {
       const li = listEl.querySelector(`[data-id="${CSS.escape(renaming)}"]`);
       if (li) {
@@ -13725,7 +13751,7 @@ const FHSidebar = (() => {
     $('#statusLeft').textContent = cfg.statusText ? cfg.statusText(shown, label, n) : label;
     if (NF) {
       const at = p?.folder;
-      $('#statusRight').textContent = at ? 'Saved in ' + showPath(at) : 'Saved in this app';
+      $('#statusRight').textContent = at ? 'Saved in ' + showPath(at) : shown ? 'Saved in this app' : '';
     }
   }
     /* ---- open calcs: the calcs opened in this window, in a menu at the right of the toolbar ---- */
@@ -13910,7 +13936,9 @@ const FHSidebar = (() => {
       <button class="it-main" data-act="open" title="${esc(folder)}"${active ? ' aria-current="true"' : ''}><span class="it-name">${esc(name)}</span><span class="it-sub">${sub}</span></button>
       <span class="it-acts"><button class="ic" data-act="reveal" aria-label="Show the folder" title="Show the folder in the file manager">${ICONS.folder}</button><button class="ic" data-act="delete" aria-label="Remove" title="Remove from Calc pad (the folder and its files stay)">${ICONS.del}</button></span>
     </li>`;
-    const acts = isJob
+    const acts = NF
+      ? `<button class="ic" data-act="toFolder" aria-label="Save to a folder" title="Save these calcs as files in a folder…">${ICONS.folder}</button>`
+      : isJob
       ? ''
       : `<button class="ic" data-act="link" aria-label="Link to a job" title="Link to job…">${ICONS.link}</button><button class="ic" data-act="rename" aria-label="Rename" title="Rename">${ICONS.edit}</button>`;
     return `<li class="it${active ? ' active' : ''}" data-id="${id}" data-kind="project"${isJob ? ' data-job="1"' : ''}>
@@ -14008,6 +14036,7 @@ const FHSidebar = (() => {
     let pid = opts.projectId && proj(opts.projectId) ? opts.projectId : state.proj;
     if (!proj(pid)) {
       pid = [...projects].sort((a, b) => (b.updated || 0) - (a.updated || 0))[0]?.id; // the one used last
+      if (!pid && NF) return void toast('Open a folder first: a calc is a file in a folder');
       if (!pid)
         pid = writeProject({
           id: uid(),
@@ -14117,7 +14146,7 @@ const FHSidebar = (() => {
     const d = docOf(id);
     if (!d) return;
     const others = projects
-      .filter(p => p.id !== d.projectId)
+      .filter(p => p.id !== d.projectId && (!NF || p.folder))
       .sort((a, b) => projLabel(a).localeCompare(projLabel(b), undefined, { numeric: true, sensitivity: 'base' }));
     btn = btn || document.body;
     const items = act =>
@@ -14127,10 +14156,10 @@ const FHSidebar = (() => {
     moveMenu.setAttribute('role', 'menu');
     moveMenu.innerHTML =
       `<div class="dm-head">Move to</div>${items('move')}` +
-      `<button class="dm-item" role="menuitem" data-mv="move" data-p="new"><span class="dm-title"><b>New project…</b></span></button>` +
+      (NF ? '' : `<button class="dm-item" role="menuitem" data-mv="move" data-p="new"><span class="dm-title"><b>New project…</b></span></button>`) +
       '<div class="dm-sep"></div>' +
       `<div class="dm-head">Copy to</div>${items('copy')}` +
-      `<button class="dm-item" role="menuitem" data-mv="copy" data-p="new"><span class="dm-title"><b>New project…</b></span></button>`;
+      (NF ? '' : `<button class="dm-item" role="menuitem" data-mv="copy" data-p="new"><span class="dm-title"><b>New project…</b></span></button>`);
     document.body.append(moveMenu);
     const r = btn.getBoundingClientRect(),
       w = moveMenu.offsetWidth,
@@ -14515,6 +14544,7 @@ const FHSidebar = (() => {
       render();
     }
     if (act === 'link') linkProject(id);
+    if (act === 'toFolder') saveToFolder(id);
     if (act === 'reveal') NF.reveal(proj(id).folder).catch(() => {});
     if (act === 'delete') remove(id, kind);
   });
@@ -14578,7 +14608,16 @@ const FHSidebar = (() => {
       loadState();
       side.style.setProperty('--side-w', (state.width || 260) + 'px');
       setCollapsed(narrow() ? true : !!state.collapsed);
-      if (!projects.length && cfg.onFirstRun) cfg.onFirstRun();
+      if (NF) {
+        // the app starts with nothing until a folder is opened; a starter project from an
+        // earlier version that was never touched goes
+        const starters = projects.filter(p => p.pristine && !p.folder);
+        for (const p of starters) {
+          docs.filter(d => d.projectId === p.id).forEach(d => dDel(d.id));
+          ls.del(pKey(p.id));
+        }
+        if (starters.length) loadAll();
+      } else if (!projects.length && cfg.onFirstRun) cfg.onFirstRun();
       // A link can name a calc to open (?doc=<id>) or a job to show (?job=<shared project id>,
       // from the Projects page)
       const params = new URLSearchParams(location.search),
@@ -14906,7 +14945,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 73;
+const APP_VERSION = 74;
 // The desktop app (Linux, Windows) holds more than calcs (documents, pictures), and is called Canvas
 const APP_NAME = window.calcpadNative ? 'Canvas' : 'Calc pad';
 $('#appVersion').textContent = 'v' + APP_VERSION;
@@ -16241,7 +16280,7 @@ const REF_SECTIONS = [
       P('Calcs from the older single-calc version, and from the earlier single-list storage format, are brought across the first time the app opens.'),
       P('Storage belongs to one browser profile and one web address. Clearing site data, using a private window or opening the file from a different address means the calcs are not there. **Back up regularly** and keep the downloaded ~.calc.html~ sheets of finished work: they hold the source too.'),
       H('Folders (Canvas, the desktop app)'),
-      P('In the desktop app for Linux and Windows, which is called Canvas, **Open folder** makes a folder on the computer a project. Every ~.calc.html~ file in the folder is a calc, and a new calc is a new file there. The folders inside it are cards on its canvas: a folder\u2019s card opens to show that folder\u2019s own canvas, and the toolbar then shows the folders above as a way back. **New folder** on the canvas makes one, and a folder\u2019s card menu renames it, or deletes it to the wastebasket with everything in it. The list at the side shows only the folder that was opened. **Move to** on a calc moves its file to another folder. Changes are written to the file as you type, and Ctrl+S writes it at once. A calc is called what its file is called: **Rename** renames the file and **Delete** moves it to the wastebasket. Files and folders added, changed or removed outside Calc pad are picked up as it happens. If a calc\u2019s file is changed outside while the calc has changes here that are not saved yet, Calc pad asks which to keep, or keeps both. Where the cards sit is kept in ~.calcpad.json~ in the folder. Removing the project from the list leaves the folder and its files alone. Folder projects are not in a backup, since their calcs are files already.'),
+      P('In the desktop app for Linux and Windows, which is called Canvas, there are no projects kept in the app itself: everything is in folders. **Open folder** puts a folder on the computer in the list at the side. Every ~.calc.html~ file in the folder is a calc, and a new calc is a new file there. The folders inside it are cards on its canvas: a folder\u2019s card opens to show that folder\u2019s own canvas, and the toolbar then shows the folders above as a way back. **New folder** on the canvas makes one, and a folder\u2019s card menu renames it, or deletes it to the wastebasket with everything in it. The list at the side shows only the folder that was opened. **Move to** on a calc moves its file to another folder. Changes are written to the file as you type, and Ctrl+S writes it at once. A calc is called what its file is called: **Rename** renames the file and **Delete** moves it to the wastebasket. Files and folders added, changed or removed outside Calc pad are picked up as it happens. If a calc\u2019s file is changed outside while the calc has changes here that are not saved yet, Calc pad asks which to keep, or keeps both. Where the cards sit is kept in ~.calcpad.json~ in the folder. Removing a folder from the list leaves the folder and its files alone. Folders are not in a backup, since their calcs are files already. Calcs that an earlier version kept in the app itself are still listed, marked “not in a folder”; the folder button on that row saves them as files in a folder you choose, and the row then goes.'),
       P('A folder can hold documents as well as calcs. **New document** on a folder\u2019s canvas makes a ~.md.html~ file: a note written in Markdown, edited by the Markdown editor inside the app. Its card sits beside the calcs, and the file opens as a formatted page in any browser, with its pictures inside it.'),
       P('Pictures in the folder (~png~, ~jpg~, ~gif~, ~webp~, ~svg~) show on its canvas as cards. They can be moved about, opened in their usual app, or deleted; Calc pad never changes them.'),
       H('Known gaps'),
@@ -18369,7 +18408,7 @@ const CanvasView = (() => {
     openFrames = out.open;
     const col = column() ? columnPlaces(out.items) : null;
     if (col) out.items.forEach(it => (it.pos = col.get(it.id)));
-    cv.show(proj ? { id: proj.id, name: proj.name, ...(proj.folder ? { empty: 'This folder has no calcs, documents or pictures yet. Double-click here for a new calc.' } : {}) } : null, out.items);
+    cv.show(!proj && window.calcpadNative ? { id: 'no-folder', name: '', find: 'Find in this folder', empty: 'Open a folder to start: Open folder, at the side.' } : proj ? { id: proj.id, name: proj.name, ...(proj.folder ? { find: 'Find in this folder', empty: 'This folder has no calcs, documents or pictures yet. Double-click here for a new calc.' } : {}) } : null, out.items);
     pane.querySelectorAll('.wtc-card.cv-pic .wtc-open').forEach(b => {
       b.textContent = 'Open';
       b.title = 'Open the picture in its usual app (double-click, or Enter)';
@@ -18544,7 +18583,7 @@ else FHSidebar.init({
   statusText(p, calc, n) {
     if (CanvasView.isOn()) {
       const mixed = !!p && FHSidebar.list().docs.some(d => d.projectId === p.id && d.kind === 'md');
-      return p ? `${p.name} · ${n} ${mixed ? 'file' : 'calc'}${n === 1 ? '' : 's'}` : 'No project chosen';
+      return p ? `${p.name} · ${n} ${mixed ? 'file' : 'calc'}${n === 1 ? '' : 's'}` : window.calcpadNative ? 'No folder open' : 'No project chosen';
     }
     return calc;
   },

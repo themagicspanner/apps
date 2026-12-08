@@ -46,7 +46,7 @@ const cardOf = (w, name) => w.locator('#cvPane .wtc-card', { has: w.locator('.wt
   c = await cards(w);
   check('which shows its own folder and calc', c.length === 2 && c.includes('folder:Deck [1 calc] Open') && c.some(x => x.startsWith('calc:B ')), c);
   check('breadcrumb on the canvas: the folder above, then this one', JSON.stringify(await crumb(w)) === '["Job 5","Calcs"]', await crumb(w));
-  check('the list shows only the picked folder, still marked', await w.evaluate(() => document.querySelector('#sideList .it.active .it-name').textContent === 'Job 5' && document.querySelectorAll('#sideList .it').length === 2));
+  check('the list shows only the picked folder, still marked', await w.evaluate(() => document.querySelector('#sideList .it.active .it-name').textContent === 'Job 5' && document.querySelectorAll('#sideList .it').length === 1));
 
   // double-click a folder card
   await cardOf(w, 'Deck').locator('.wtc-hdr').dblclick();
@@ -83,7 +83,6 @@ const cardOf = (w, name) => w.locator('#cvPane .wtc-card', { has: w.locator('.wt
   await sleep(1200);
   const meta = JSON.parse(fs.readFileSync(path.join(DIR, '.calcpad.json'), 'utf8'));
   check('a folder card\'s place is in the layout file', meta.folders?.Drawings?.canvas?.x === 640, meta.folders);
-  check('the New folder button is only for folder projects', await w.evaluate(() => { const local = FHSidebar.list().projects.find(p => !p.folder); FHSidebar.showProject(local.id); return new Promise(r => setTimeout(() => r([...document.querySelectorAll('#cvPane .wtc-bar button')].find(b => b.textContent === 'New folder').hidden), 300)); }));
   check('no page errors', w.errs.length === 0, w.errs);
   await app.close();
 
