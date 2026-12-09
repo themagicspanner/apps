@@ -1,7 +1,7 @@
 {
   "name": "calcpad-native",
   "productName": "Canvas",
-  "version": "0.17.2",
+  "version": "0.17.3",
   "description": "Canvas: calcs, documents and pictures in folders, as a desktop app for Linux and Windows",
   "private": true,
   "main": "main.js",
