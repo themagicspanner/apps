@@ -67,6 +67,20 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await wait(1200);
   const m = JSON.parse(fs.readFileSync(path.join(JOB, '.calcpad.json'), 'utf8'));
   ok(m.images && m.images['photo.svg'] && m.images['photo.svg'].canvas, 'where it was dropped is kept in the layout file: ' + JSON.stringify(m.images));
+  // dropped on top of a card: the cards that are there stay put, and nothing overlaps
+  const boxes = async () => Object.fromEntries(await page.locator('#cvPane .wtc-card').evaluateAll(cs => cs.map(c => { const r = c.getBoundingClientRect(); return [c.querySelector('.wtc-name').textContent, [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)]]; })));
+  const before = await boxes();
+  for (const n of ['one', 'two', 'three']) fs.writeFileSync(path.join(ELSE, n + '.svg'), SVG('#ccf'));
+  b = await card('photo.svg').boundingBox();
+  await drop(['one', 'two', 'three'].map(n => path.join(ELSE, n + '.svg')), b.x + 30, b.y + 30);
+  await wait(1500);
+  const after = await boxes();
+  ok(Object.keys(before).every(n => Math.abs(after[n][0] - before[n][0]) < 2 && Math.abs(after[n][1] - before[n][1]) < 2), 'files dropped on top of a card do not push any card that was there');
+  const all = Object.entries(after), hits = [];
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const [p, q] = [all[i][1], all[j][1]]; if (p[0] < q[2] && q[0] < p[2] && p[1] < q[3] && q[1] < p[3]) hits.push(all[i][0] + ' & ' + all[j][0]); }
+  ok(['one.svg', 'two.svg', 'three.svg'].every(n => after[n]) && hits.length === 0, 'each lands in a space of its own, on no other card: ' + (hits.join(', ') || 'none overlap'));
+  const near = ['one.svg', 'two.svg', 'three.svg'].map(n => Math.round(Math.hypot(after[n][0] - b.x, after[n][1] - b.y)));
+  ok(Math.max(...near) < 900, 'and close to where they were dropped: ' + near.join(', ') + ' px away');
   // in the editor a dropped picture still goes into the calc, not the folder
   await page.click('.cv-pane button:has-text("New calc")');
   await page.fill('dialog[open] input', 'Slab');

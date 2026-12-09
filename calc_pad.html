@@ -14966,17 +14966,26 @@ const FHSidebar = (() => {
     },
     // Pictures and PDFs dropped on the canvas (Files) are copied into the folder that is
     // showing, and their cards go where they were dropped. Answers { added: [names], problems }.
-    async addPictures(files, xy) {
+    // places: one { x, y } for each file.
+    async addPictures(files, places) {
       const p0 = proj(state.proj),
         p = (p0 && p0.root && proj(p0.root)) || p0,
         added = [],
+        fresh = [],
         problems = [];
-      if (!NF || !NF.picAdd || !p || !p.folder) return { added, problems: ['Open a folder first'] };
-      for (const f of files) {
+      if (!NF || !NF.picAdd || !p || !p.folder) return { added, fresh, problems: ['Open a folder first'] };
+      // the files that are here now: one of these dropped again stays where its card is. (The
+      // folder may be looked at again while files are still being copied, so this is asked once.)
+      const had = new Set((pics.get(p.folder) || []).map(x => x.name));
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i],
+          xy = places && places[i];
         try {
           const name = await NF.picAdd(p.folder, f);
-          if (xy && !(pics.get(p.folder) || []).some(x => x.name === name))
-            dropped.set(p.folder + '\n' + name, { x: Math.round(xy.x + added.length * 28), y: Math.round(xy.y + added.length * 28) });
+          if (!had.has(name)) {
+            fresh.push(name);
+            if (xy) dropped.set(p.folder + '\n' + name, { x: Math.round(xy.x), y: Math.round(xy.y) });
+          }
           added.push(name);
         } catch (e) {
           problems.push(`${f.name}: ${String((e && e.message) || e).replace(/^Error invoking remote method '[^']*': (Error: )?/, '')}`);
@@ -14987,7 +14996,7 @@ const FHSidebar = (() => {
         queueMeta(p);
         render();
       }
-      return { added, problems };
+      return { added, fresh, problems };
     },
     placePicture(id, xy) {
       const f = picOf(id);
@@ -15165,7 +15174,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 79;
+const APP_VERSION = 80;
 // The desktop app (Linux, Windows) holds more than calcs (documents, pictures), and is called Canvas
 const APP_NAME = window.calcpadNative ? 'Canvas' : 'Calc pad';
 $('#appVersion').textContent = 'v' + APP_VERSION;
@@ -18278,6 +18287,68 @@ const CanvasView = (() => {
     im.addEventListener('error', () => (body.innerHTML = '<p class="cv-broken">This picture couldn\u2019t be shown.</p>'));
     im.src = x.src;
   }
+  /* ---- Room for a dropped file ---- */
+  // every card on the canvas as a rectangle in the canvas's own measure
+  function cardRects(skip) {
+    return [...pane.querySelectorAll('.wtc-card')]
+      .filter(c => !(skip && skip.has(c.dataset.id)) && c.offsetWidth)
+      .map(c => {
+        const r = c.getBoundingClientRect();
+        return { ...cv.toWorld(r.left, r.top), w: c.offsetWidth, h: c.offsetHeight };
+      });
+  }
+  // the place nearest (x, y) where a card w by h is clear of every rectangle in taken
+  function freeSpot(x, y, w, h, taken) {
+    const GAP = 28,
+      STEP = 20,
+      clear = (px, py) => !taken.some(t => px < t.x + t.w + GAP && t.x < px + w + GAP && py < t.y + t.h + GAP && t.y < py + h + GAP);
+    if (clear(x, y)) return { x, y };
+    let best = null,
+      bestD = Infinity;
+    for (let r = 1; r <= 250; r++) {
+      // nothing further out can be nearer than what a closer ring found
+      if (best && (r - 1) * STEP > bestD) break;
+      for (let i = -r; i <= r; i++)
+        for (const [dx, dy] of [[i, -r], [i, r], [-r, i], [r, i]]) {
+          const px = x + dx * STEP,
+            py = y + dy * STEP,
+            d = Math.hypot(dx, dy) * STEP;
+          if (d < bestD && clear(px, py)) {
+            best = { x: px, y: py };
+            bestD = d;
+          }
+        }
+    }
+    return best || { x, y };
+  }
+  // Once the cards of the files just dropped are drawn, each is moved clear of the others
+  function seat(names, taken) {
+    let tries = 0;
+    const tick = () => {
+      const got = names.map(n => {
+        const x = [...picsById.values()].find(v => v.name === n),
+          card = x && pane.querySelector(`.wtc-card[data-id="${CSS.escape(x.id)}"]`),
+          img = card && card.querySelector('.wtc-body img');
+        return { x, card, ready: !!card && (img ? img.complete : !!card.querySelector('.cv-broken') || !isPdf(n) ? !!img : false) };
+      });
+      if (++tries < 40 && !got.every(g => g.ready)) return setTimeout(tick, 150);
+      const done = [];
+      let moved = false;
+      for (const g of got) {
+        if (!g.card || !g.x || !g.x.canvas) continue;
+        const w = g.card.offsetWidth,
+          h = g.card.offsetHeight,
+          s = freeSpot(g.x.canvas.x, g.x.canvas.y, w, h, taken.concat(done));
+        done.push({ ...s, w, h });
+        if (s.x !== g.x.canvas.x || s.y !== g.x.canvas.y) {
+          FHSidebar.placePicture(g.x.id, s);
+          moved = true;
+        }
+      }
+      if (moved) refresh();
+    };
+    setTimeout(tick, 150);
+  }
   /* ---- Card sizes ----
      In a folder a card can be made bigger or smaller by its bottom right corner, to show what
      matters more. Everything in the card is drawn larger or smaller with it; the title bar
@@ -18984,9 +19055,21 @@ const CanvasView = (() => {
       else setOn(true);
     },
     // files dropped at a point on screen: into the folder, their cards where they were dropped
+    // They never land on another card (the canvas would push the lower of the two down): each
+    // goes in the nearest space it fits in, first by a guess at its size and then, once its
+    // card is drawn, by its real size.
     async dropFiles(files, x, y) {
-      const r = await FHSidebar.addPictures(files, cv.toWorld(x, y));
+      const at = cv.toWorld(x, y),
+        taken = cardRects(),
+        guess = [];
+      const places = files.map(() => {
+        const s = freeSpot(at.x, at.y, 300, 280, taken.concat(guess));
+        guess.push({ ...s, w: 300, h: 280 });
+        return s;
+      });
+      const r = await FHSidebar.addPictures(files, places);
       refresh();
+      if (r.fresh.length) seat(r.fresh, taken);
       return r;
     },
     imagesArrived,
