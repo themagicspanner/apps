@@ -15174,7 +15174,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 80;
+const APP_VERSION = 81;
 // The desktop app (Linux, Windows) holds more than calcs (documents, pictures), and is called Canvas
 const APP_NAME = window.calcpadNative ? 'Canvas' : 'Calc pad';
 $('#appVersion').textContent = 'v' + APP_VERSION;
@@ -18357,12 +18357,17 @@ const CanvasView = (() => {
   const sizeOfCard = id => (docsById.get(id) || picsById.get(id) || {}).size || 1;
   const canSize = id => !!window.calcpadNative && !column() && (picsById.has(id) || !!(docsById.get(id) && docsById.get(id).file));
   const defaultSize = id => (canSize(id) && sizeOfCard(id) !== 1 ? [['Default size', () => FHSidebar.sizeCard(id, 1)]] : []);
+  let sizing = null; // the card being sized just now: { id, card, body, x0, y0, w0, h0, s0, s, cam }
   function applySizes() {
     pane.querySelectorAll('.wtc-card').forEach(card => {
       const id = card.dataset.id,
         body = card.querySelector('.wtc-body'),
         ok = canSize(id),
-        z = ok ? sizeOfCard(id) : 1;
+        // a card in the middle of being sized keeps the size it is being dragged to: the canvas
+        // is drawn again while that goes on, and its cards' classes with it
+        live = sizing && sizing.id === id ? sizing : null,
+        z = live ? live.s : ok ? sizeOfCard(id) : 1;
+      card.classList.toggle('cv-sizing', !!live);
       let grip = card.querySelector(':scope > .cv-size');
       if (ok && !grip) {
         grip = document.createElement('div');
@@ -18371,12 +18376,11 @@ const CanvasView = (() => {
         grip.title = 'Drag to make this card bigger or smaller · double-click for the default size';
         card.append(grip);
       } else if (!ok && grip) grip.remove();
-      if (body && !card.classList.contains('cv-sizing')) body.style.zoom = z === 1 ? '' : String(z);
+      if (body) body.style.zoom = z === 1 ? '' : String(z);
       card.classList.toggle('cv-sized', z !== 1);
     });
   }
   {
-    let drag = null; // { id, card, body, x0, y0, w0, h0, s0, s, cam }
     pane.addEventListener('pointerdown', e => {
       const grip = e.button === 0 && e.target.closest && e.target.closest('.cv-size');
       if (!grip) return;
@@ -18387,21 +18391,21 @@ const CanvasView = (() => {
       e.stopPropagation();
       grip.setPointerCapture(e.pointerId);
       card.classList.add('cv-sizing');
-      drag = { id, card, body, x0: e.clientX, y0: e.clientY, w0: card.offsetWidth, h0: body.offsetHeight, s0: sizeOfCard(id), s: sizeOfCard(id), cam: card.getBoundingClientRect().width / card.offsetWidth || 1 };
+      sizing = { id, card, body, x0: e.clientX, y0: e.clientY, w0: card.offsetWidth, h0: body.offsetHeight, s0: sizeOfCard(id), s: sizeOfCard(id), cam: card.getBoundingClientRect().width / card.offsetWidth || 1 };
     });
     pane.addEventListener('pointermove', e => {
-      if (!drag) return;
+      if (!sizing) return;
       // the corner follows the pointer along the card's diagonal
-      const dx = (e.clientX - drag.x0) / drag.cam,
-        dy = (e.clientY - drag.y0) / drag.cam,
-        k = Math.max((drag.w0 + dx) / drag.w0, (drag.h0 + dy) / drag.h0);
-      drag.s = Math.max(0.3, Math.min(3, drag.s0 * k));
-      drag.body.style.zoom = String(drag.s);
+      const dx = (e.clientX - sizing.x0) / sizing.cam,
+        dy = (e.clientY - sizing.y0) / sizing.cam,
+        k = Math.max((sizing.w0 + dx) / sizing.w0, (sizing.h0 + dy) / sizing.h0);
+      sizing.s = Math.max(0.3, Math.min(3, sizing.s0 * k));
+      sizing.body.style.zoom = String(sizing.s);
     });
     const end = e => {
-      if (!drag) return;
-      const d = drag;
-      drag = null;
+      if (!sizing) return;
+      const d = sizing;
+      sizing = null;
       d.card.classList.remove('cv-sizing');
       if (e.type === 'pointercancel') return applySizes();
       FHSidebar.sizeCard(d.id, d.s);

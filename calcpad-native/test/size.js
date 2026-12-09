@@ -65,6 +65,25 @@ const meta = () => JSON.parse(fs.readFileSync(path.join(JOB, '.calcpad.json'), '
   await wait(1500);
   let m = meta();
   ok(m.images['sketch.svg'].size > 1.4 && m.calcs['Slab.calc.html'].size < 0.75 && !(m.images['plan.svg'] || {}).size, 'the sizes are kept in the layout file: ' + JSON.stringify({ i: m.images, c: m.calcs['Slab.calc.html'].size }));
+  // the canvas is drawn again while a corner is being dragged: the card keeps the dragged size
+  {
+    await card('plan.svg').hover();
+    const g = await card('plan.svg').locator('.cv-size').boundingBox(), sx = g.x + g.width / 2, sy = g.y + g.height / 2;
+    await page.mouse.move(sx, sy);
+    await page.mouse.down();
+    await page.mouse.move(sx + 60, sy + 45, { steps: 4 });
+    const z1 = Number(await zoom('plan.svg'));
+    await page.evaluate(() => CanvasView.refresh());
+    await wait(300);
+    const z2 = Number(await zoom('plan.svg'));
+    await page.mouse.move(sx + 90, sy + 70, { steps: 3 });
+    const z3 = Number(await zoom('plan.svg'));
+    await page.mouse.move(sx, sy, { steps: 4 });
+    await page.mouse.up();
+    await wait(900);
+    ok(z1 > 1.1 && z2 === z1 && z3 > z2, `a card being sized does not jump back when the canvas is drawn again: ${z1}, ${z2}, ${z3}`);
+    ok((await zoom('plan.svg')) === '1', 'dragged back to where it started, it is its usual size again: ' + await zoom('plan.svg'));
+  }
   // the limits
   await pull('Slab', -3000, -3000);
   ok(Math.abs(Number(await zoom('Slab')) - 0.3) < 0.011, 'a card cannot be made vanishingly small: ' + await zoom('Slab'));
