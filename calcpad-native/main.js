@@ -415,6 +415,28 @@ const folderOps = {
     }
     return true;
   },
+  // A picture or a PDF dropped on the canvas: copied into the folder (from a path) or written
+  // there (from bytes), never over a file that is there. Answers the name it was given.
+  picAdd(dir, name, src) {
+    picIn(dir, name);
+    const ext = path.extname(name), stem = name.slice(0, name.length - ext.length);
+    const fromPath = typeof src === 'string';
+    if (fromPath) {
+      if (!path.isAbsolute(src) || !fs.statSync(src).isFile()) throw new Error('Not a file');
+      if (samePath(path.dirname(src), dir)) return name; // it is in this folder already
+    } else if (!(src instanceof Uint8Array)) throw new Error('Nothing to add');
+    for (let i = 1; i < 1000; i++) {
+      const as = i === 1 ? name : `${stem} (${i})${ext}`, file = picIn(dir, as);
+      try {
+        if (fromPath) fs.copyFileSync(src, file, fs.constants.COPYFILE_EXCL);
+        else fs.writeFileSync(file, src, { flag: 'wx' });
+        return as;
+      } catch (e) {
+        if (e.code !== 'EEXIST') throw e;
+      }
+    }
+    throw new Error('Too many files called ' + name);
+  },
   async picTrash(dir, name) {
     await shell.trashItem(picIn(dir, name));
     return true;

@@ -84,6 +84,10 @@ larger or smaller with it (CSS `zoom` on the card's body, between 0.3 and 3 time
 kept with the card's place in `.calcpad.json` (`size` beside `canvas`). A double-click on the
 corner, or Default size in the card's menu, puts it back.
 
+Pictures and PDFs dropped on the canvas are added to the folder (`picAdd`): copied from where
+they are on disk, or written from their bytes when they are not files on disk. Nothing is
+written over: a taken name gets a number. Their cards go where they were dropped.
+
 Every folder that is showing is watched, so calc files and folders added, changed or removed
 outside the app show up as it happens. The app never writes over a file that was changed outside
 since it last read it: the page asks which version to keep.

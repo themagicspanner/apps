@@ -12055,7 +12055,8 @@ function openText(raw, name, quiet) {
   const OPENABLE = /\.(html?|txt|calc)$/i;
   const hasFiles = e => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
   // dragenter and dragleave fire for every element the pointer crosses, so they are counted.
-  let depth = 0;
+  let depth = 0,
+    zoneText = '';
   const show = on => {
     if (!on) depth = 0;
     zone.hidden = !on;
@@ -12064,6 +12065,8 @@ function openText(raw, name, quiet) {
     if (!hasFiles(e)) return;
     e.preventDefault();
     depth++;
+    if (!zoneText) zoneText = zone.firstElementChild.textContent;
+    zone.firstElementChild.textContent = window.calcpadNative && CanvasView.isOn() ? 'Drop pictures and PDFs to add them to this folder' : zoneText;
     if (!LIVE) show(true);
   });
   window.addEventListener('dragover', e => {
@@ -12082,6 +12085,17 @@ function openText(raw, name, quiet) {
     show(false);
     if (LIVE) return;
     const all = [...e.dataTransfer.files];
+    // In the app, pictures and PDFs dropped on a folder's canvas are added to the folder
+    if (window.calcpadNative && CanvasView.isOn()) {
+      const take = all.filter(f => /\.(png|jpe?g|gif|webp|bmp|avif|svg|pdf)$/i.test(f.name || ''));
+      if (take.length) {
+        const r = await CanvasView.dropFiles(take, e.clientX, e.clientY),
+          n = r.added.length;
+        toast([n === 1 ? `Added ${r.added[0]} to the folder` : n ? `Added ${n} files to the folder` : '', r.problems.length > 1 ? `${r.problems.length} files couldn\u2019t be added` : r.problems[0] || ''].filter(Boolean).join('. '));
+        all.splice(0, all.length, ...all.filter(f => !take.includes(f)));
+        if (!all.length) return;
+      }
+    }
     // Pictures go into the open calc; anything else is opened as a calc of its own.
     const pics = all.filter(isImageFile),
       files = all.filter(f => !isImageFile(f));
@@ -12647,6 +12661,8 @@ const FHSidebar = (() => {
   // The pictures in each folder (png, jpg …): cards on its canvas, shown as they are. They are
   // not calcs: the app only looks at them. folder -> [{ id, name, mtime, canvas }]
   const pics = new Map();
+  // where a file just dropped on the canvas is to go: folder + '\n' + name -> { x, y }
+  const dropped = new Map();
   // A card's size as the layout file gives it: 1 is the usual size, and is not kept
   const cardSize = m => (m && Number.isFinite(m.size) && m.size >= 0.3 && m.size <= 3 && m.size !== 1 ? { size: m.size } : {});
   function setPics(p, f) {
@@ -12654,7 +12670,9 @@ const FHSidebar = (() => {
       places = f.meta && f.meta.images && typeof f.meta.images === 'object' ? f.meta.images : {};
     const now = (Array.isArray(f.pics) ? f.pics : []).map(x => {
       const old = had.find(h => h.name === x.name),
-        c = old ? old.canvas : Object.prototype.hasOwnProperty.call(places, x.name) && places[x.name] && places[x.name].canvas;
+        put = dropped.get(p.folder + '\n' + x.name),
+        c = put || (old ? old.canvas : Object.prototype.hasOwnProperty.call(places, x.name) && places[x.name] && places[x.name].canvas);
+      if (put) dropped.delete(p.folder + '\n' + x.name);
       return {
         id: 'i' + fileId(p.folder, x.name).slice(1),
         name: x.name,
@@ -14946,6 +14964,31 @@ const FHSidebar = (() => {
         });
       render();
     },
+    // Pictures and PDFs dropped on the canvas (Files) are copied into the folder that is
+    // showing, and their cards go where they were dropped. Answers { added: [names], problems }.
+    async addPictures(files, xy) {
+      const p0 = proj(state.proj),
+        p = (p0 && p0.root && proj(p0.root)) || p0,
+        added = [],
+        problems = [];
+      if (!NF || !NF.picAdd || !p || !p.folder) return { added, problems: ['Open a folder first'] };
+      for (const f of files) {
+        try {
+          const name = await NF.picAdd(p.folder, f);
+          if (xy && !(pics.get(p.folder) || []).some(x => x.name === name))
+            dropped.set(p.folder + '\n' + name, { x: Math.round(xy.x + added.length * 28), y: Math.round(xy.y + added.length * 28) });
+          added.push(name);
+        } catch (e) {
+          problems.push(`${f.name}: ${String((e && e.message) || e).replace(/^Error invoking remote method '[^']*': (Error: )?/, '')}`);
+        }
+      }
+      if (added.length) {
+        await syncFolders();
+        queueMeta(p);
+        render();
+      }
+      return { added, problems };
+    },
     placePicture(id, xy) {
       const f = picOf(id);
       if (!f || !f.p) return;
@@ -15122,7 +15165,7 @@ const FHSidebar = (() => {
    Bump this each time a new version is published. It is shown beside the title in the
    toolbar and at the foot of the Reference panel.
    ===================================================================== */
-const APP_VERSION = 78;
+const APP_VERSION = 79;
 // The desktop app (Linux, Windows) holds more than calcs (documents, pictures), and is called Canvas
 const APP_NAME = window.calcpadNative ? 'Canvas' : 'Calc pad';
 $('#appVersion').textContent = 'v' + APP_VERSION;
@@ -18939,6 +18982,12 @@ const CanvasView = (() => {
     start(forDoc) {
       if (forDoc && FHSidebar.getActiveDoc()) enterEditor();
       else setOn(true);
+    },
+    // files dropped at a point on screen: into the folder, their cards where they were dropped
+    async dropFiles(files, x, y) {
+      const r = await FHSidebar.addPictures(files, cv.toWorld(x, y));
+      refresh();
+      return r;
     },
     imagesArrived,
     // Pictures that were missing have been taken in (from a calc's file): draw every sheet again

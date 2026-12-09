@@ -1,7 +1,7 @@
 // Runs before calc_pad.html in an isolated world. The page stays the same file as the web
 // version; it looks for window.calcpadNative to tell it is running as the native app.
 // Every call goes to main.js, which only works inside folders the user has picked.
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const unwrap = r => {
   if (!r || r.error) throw new Error((r && r.error) || 'No answer');
@@ -38,6 +38,13 @@ contextBridge.exposeInMainWorld('calcpadNative', {
     picReveal: (dir, name) => call('picReveal', dir, name),
     picTrash: (dir, name) => call('picTrash', dir, name),
     picMove: (dir, name, toDir) => call('picMove', dir, name, toDir),
+    // a dropped File: copied from where it is on disk, or written from its bytes when it is
+    // not a file on disk (dragged out of a web page, say). Answers the name it has in the folder.
+    picAdd: async (dir, file) => {
+      let from = '';
+      try { from = webUtils.getPathForFile(file) || ''; } catch { }
+      return call('picAdd', dir, file.name, from || new Uint8Array(await file.arrayBuffer()));
+    },
     forget: dir => call('forget', dir),
     // Called when a calc file or a folder changed in a folder that is showing
     onChange: cb => void ipcRenderer.on('folders-changed', () => cb())
