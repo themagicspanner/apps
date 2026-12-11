@@ -3560,8 +3560,9 @@ function waterfallSvg(fee, steps, invoiced, uplift = 1, view = null, size = null
     const after = running - s.amount;
 
     row(i + 1, s.label, running, after, s.kind === 'uplift' ? 'bar-uplift' : 'bar-cost',
-        // The uplift reads as an amount of its own, not a cost coming off
-        s.kind === 'uplift' ? money0(s.amount) : (s.amount >= 0 ? MINUS : '+') + money0(Math.abs(s.amount)),
+        // Each cost reads as the amount it is; the bar stepping down shows it coming off the fee.
+        // Only a credit (a cost below zero) shows a minus.
+        money0(s.amount),
         '<b>' + esc(s.label) + '</b><br>' + money2(s.amount) + share(s.amount) + '<br>Left after this: ' + money2(after));
 
     link(i + 1, after);
