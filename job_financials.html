@@ -1429,6 +1429,7 @@ body.dragging .main { outline: 3px dashed var(--sp-accent); outline-offset: -8px
 .chart .bar-cost     { fill: var(--jf-cost); }
 .chart .bar-uplift   { fill: var(--jf-cost); opacity: 0.55; }
 .chart .bar-good     { fill: var(--jf-good); }
+.chart .bar-good-uplift { fill: var(--jf-good); opacity: 0.55; }
 .chart .bar-bad      { fill: var(--jf-bad); }
 
 .chart .line-cost     { fill: none; stroke: var(--jf-cost);     stroke-width: 2; stroke-linejoin: round; }
@@ -1471,6 +1472,7 @@ body.dragging .main { outline: 3px dashed var(--sp-accent); outline-offset: -8px
 .legend i.box.uplift   { opacity: 0.55; }
 .legend i.box.subtotal { background: var(--jf-fee); opacity: 0.55; }
 .legend i.box.good     { background: var(--jf-good); }
+.legend i.box.good.uplift { opacity: 0.55; }
 .legend i.box.bad      { background: var(--jf-bad); }
 
 .tip {
@@ -2062,8 +2064,10 @@ body.dragging .main { outline: 3px dashed var(--sp-accent); outline-offset: -8px
       <h4>Waterfall chart</h4>
       <p>Starts at the agreed fee. Sub-consultants and expenses come off first, at face value (the
          uplift never applies to them), leaving the fee left for your own time. The salary steps then
-         come off that, and the last bar is what remains. The dashed orange line marks the amount
-         invoiced to date (net).</p>
+         come off that, and the next bar is what remains. With an uplift above 1, what remains is
+         split: the uplift on it comes off, and the last bar is the salary left to spend
+         (remaining ÷ uplift), in raw salary cost as in the export. The dashed orange line marks
+         the amount invoiced to date (net).</p>
 
     </div>
     <div class="dialog-foot">
@@ -2446,6 +2450,9 @@ function figures(job) {
     salaryUplifted,
     cost,
     remaining: job.fee - cost,
+
+    // Split what remains into the salary it would pay for and the uplift on that salary
+    salaryLeft: (job.fee - cost) > 0 ? (job.fee - cost) / state.uplift : 0,
     feeUsed:   job.fee > 0 ? cost / job.fee * 100 : null,
 
     // Sub-consultants and expenses come off the fee at face value; the rest pays for our own time
@@ -2950,6 +2957,11 @@ function renderJob(job) {
     tile(over ? 'Over the fee by' : 'Fee remaining', money0(Math.abs(fig.remaining)),
          'fee − cost to date', over ? 'bad-text' : 'good-text') +
 
+    (!over && state.uplift !== 1
+      ? tile('Salary left to spend', money0(fig.salaryLeft),
+             'remaining ÷ ' + number(state.uplift, 2) + ' · uplift ' + money0(fig.remaining - fig.salaryLeft), 'good-text')
+      : '') +
+
     tile('Invoiced', money0(job.invoiced),
          'net' + (job.lastInvoiced ? ' · last ' + dateText(job.lastInvoiced) : '')) +
 
@@ -3046,6 +3058,7 @@ function drawWaterfall(job) {
       (steps.some((s) => s.kind === 'subtotal') ? '<span><i class="box subtotal"></i>Fee left for own time</span>' : '') +
       (steps.some((s) => s.kind === 'uplift') ? '<span><i class="box uplift"></i>Uplift on salary</span>' : '') +
       '<span><i class="box ' + (fig.remaining < 0 ? 'bad' : 'good') + '"></i>' + (fig.remaining < 0 ? 'Over the fee' : 'Remaining') + '</span>' +
+      (fig.remaining > 0 && state.uplift !== 1 ? '<span><i class="box good uplift"></i>Uplift on what remains</span>' : '') +
       (job.invoiced > 0 ? '<span><i class="invoiced" style="border-top-style: dashed"></i>Invoiced to date (net)</span>' : '') +
     '</div>';
 
@@ -3067,7 +3080,7 @@ function drawWaterfall(job) {
 
   $('waterfallBox').innerHTML =
     legend +
-    waterfallSvg(job.fee, steps, job.invoiced) +
+    waterfallSvg(job.fee, steps, job.invoiced, state.uplift) +
     notes.map((n) => '<p class="note">' + esc(n) + '</p>').join('');
 }
 
@@ -3377,7 +3390,7 @@ function tipAttr(html) { return ' data-tip="' + esc(html) + '"'; }
 
 /* ----- Waterfall: fee at the top, each cost stepping down, what is left at the bottom ----- */
 
-function waterfallSvg(fee, steps, invoiced) {
+function waterfallSvg(fee, steps, invoiced, uplift = 1) {
   const WIDTH = 860;
   const LABEL_W = 200;          // step names, left of the plot
   const VALUE_W = 120;          // room for the value after the longest bar
@@ -3389,7 +3402,11 @@ function waterfallSvg(fee, steps, invoiced) {
   const totalCost = sum(steps, (s) => s.amount);
   const remaining = fee - totalCost;
 
-  const rowCount = steps.length + 2;
+  // With an uplift, what remains splits into the uplift on it and the salary it pays for
+  const splitRemaining = remaining > 0 && uplift !== 1;
+  const salaryLeft = splitRemaining ? remaining / uplift : 0;
+
+  const rowCount = steps.length + 2 + (splitRemaining ? 2 : 0);
   const HEIGHT = TOP + rowCount * ROW_H + BOTTOM;
 
   // Scale: from the lowest point the running total reaches (below zero when over the fee) to the highest
@@ -3475,7 +3492,24 @@ function waterfallSvg(fee, steps, invoiced) {
   const over = remaining < 0;
   row(steps.length + 1, over ? 'Over the fee' : 'Remaining', 0, remaining, over ? 'bar-bad' : 'bar-good',
       money0(Math.abs(remaining)) + (over ? ' over' : ''),
-      '<b>' + (over ? 'Over the fee by' : 'Remaining') + '</b><br>' + money2(Math.abs(remaining)) + share(Math.abs(remaining)), true);
+      '<b>' + (over ? 'Over the fee by' : 'Remaining') + '</b><br>' + money2(Math.abs(remaining)) + share(Math.abs(remaining)) +
+      (splitRemaining ? '<br>Salary ' + money2(salaryLeft) + ' + uplift ' + money2(remaining - salaryLeft) : ''), true);
+
+  // ...less the uplift on it, leaving the salary that is left to spend
+  if (splitRemaining) {
+    const upliftLeft = remaining - salaryLeft;
+    link(steps.length + 1, remaining);
+
+    row(steps.length + 2, 'Uplift on what remains', remaining, salaryLeft, 'bar-good-uplift',
+        MINUS + money0(upliftLeft),
+        '<b>Uplift on what remains</b><br>' + money2(upliftLeft) +
+        '<br>Remaining × (1 − 1 ÷ ' + number(uplift, 2) + ')');
+    link(steps.length + 2, salaryLeft);
+
+    row(steps.length + 3, 'Salary left to spend', 0, salaryLeft, 'bar-good', money0(salaryLeft),
+        '<b>Salary left to spend</b><br>' + money2(salaryLeft) +
+        '<br>Remaining ÷ ' + number(uplift, 2) + ': raw salary cost that would use up the fee', true);
+  }
 
 
   // Invoiced to date: a dashed line down the whole chart
