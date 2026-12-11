@@ -2190,6 +2190,10 @@ function todayIso() {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
 
+// A day is counted as days since 1 Jan 1970, so days can be stepped through as plain numbers
+function dayIndex(iso) { return Math.round(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 864e5); }
+function dayIso(day)   { return new Date(day * 864e5).toISOString().slice(0, 10); }
+
 // A month is counted as year × 12 + month, so months can be stepped through as plain numbers
 function monthIndex(iso)   { return Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1; }
 function monthLabel(index) { return MONTH_NAMES[index % 12] + ' ' + String(Math.floor(index / 12)).slice(2); }
@@ -2541,43 +2545,48 @@ function waterfallSteps(job) {
 }
 
 
-/* ----- Month-by-month running totals of cost and invoicing ----- */
+/* ----- Day-by-day running totals of cost and invoicing -----
 
-function monthlyTotals(job) {
-  const costByMonth = new Map();
-  const invoicedByMonth = new Map();
-  let lastDate = '';
-  const put = (map, iso, amount) => {
+   Returns one entry per day on which anything was dated, with the running
+   totals at the end of that day, plus the span to draw: from the first dated
+   day to today (or to the last dated day, if that is later). */
+
+function dailyTotals(job) {
+  const byDay = new Map();
+  const put = (iso, cost, invoiced) => {
     if (!iso) return;
-    if (iso > lastDate) lastDate = iso;
-    const index = monthIndex(iso);
-    map.set(index, (map.get(index) || 0) + amount);
+    const day = dayIndex(iso);
+    const entry = byDay.get(day) || { day, addCost: 0, addInvoiced: 0 };
+    entry.addCost += cost;
+    entry.addInvoiced += invoiced;
+    byDay.set(day, entry);
   };
 
-  job.hours.forEach((h)    => put(costByMonth, h.date, h.cost * state.uplift));
-  job.expenses.forEach((e) => put(costByMonth, e.date, e.amount));
-  job.subs.forEach((s)     => put(costByMonth, s.date, s.amount));
-  job.invoices.forEach((i) => put(invoicedByMonth, i.date, i.net));
+  job.hours.forEach((h)    => put(h.date, h.cost * state.uplift, 0));
+  job.expenses.forEach((e) => put(e.date, e.amount, 0));
+  job.subs.forEach((s)     => put(s.date, s.amount, 0));
+  job.invoices.forEach((i) => put(i.date, 0, i.net));
 
-  const all = [...costByMonth.keys(), ...invoicedByMonth.keys()];
-  if (!all.length) return [];
+  if (!byDay.size) return null;
 
-  const first = Math.min(...all);
-  // Carry the running totals on to this month, even when nothing has happened since
-  const last  = Math.max(...all, monthIndex(todayIso()));
-
-  const months = [];
+  const points = [...byDay.values()].sort((a, b) => a.day - b.day);
   let cost = 0;
   let invoiced = 0;
+  points.forEach((p) => {
+    cost     += p.addCost;
+    invoiced += p.addInvoiced;
+    p.cost = cost;
+    p.invoiced = invoiced;
+  });
 
-  for (let index = first; index <= last; index++) {
-    cost     += costByMonth.get(index) || 0;
-    invoiced += invoicedByMonth.get(index) || 0;
-    months.push({ index, cost, invoiced });
-  }
+  const lastDay = points[points.length - 1].day;
 
-  months.lastDate = lastDate;
-  return months;
+  return {
+    points,
+    start:   points[0].day,
+    end:     Math.max(lastDay, dayIndex(todayIso())),   // carried on to today
+    lastDay,
+  };
 }
 
 
@@ -3090,9 +3099,9 @@ function drawWaterfall(job) {
 /* ----- Timeline card ----- */
 
 function drawTimeline(job) {
-  const months = monthlyTotals(job);
+  const days = dailyTotals(job);
 
-  if (!months.length) {
+  if (!days) {
     $('timelineBox').innerHTML = '<p class="muted" style="margin: 0">No dated costs or invoices in this export.</p>';
     return;
   }
@@ -3102,13 +3111,13 @@ function drawTimeline(job) {
       '<span><i></i>Cost to date' + (state.uplift !== 1 ? ' (salary × ' + number(state.uplift, 2) + ')' : '') + '</span>' +
       '<span><i class="invoiced"></i>Invoiced (net)</span>' +
       (job.fee > 0 ? '<span><i class="fee"></i>Agreed fee</span>' : '') +
-      (months.lastDate ? '<span><i class="activity"></i>Last activity</span>' : '') +
+      '<span><i class="activity"></i>Last activity</span>' +
     '</div>';
 
   $('timelineBox').innerHTML =
     legend +
-    timelineSvg(months, job.fee) +
-    '<p class="note">Running totals at the end of each month, from the dated rows in the export, carried on to this month.</p>';
+    timelineSvg(days, job.fee) +
+    '<p class="note">Running totals day by day, from the dated rows in the export, carried on to today.</p>';
 }
 
 
@@ -3529,9 +3538,12 @@ function waterfallSvg(fee, steps, invoiced, uplift = 1) {
 }
 
 
-/* ----- Timeline: running cost and invoicing, month by month, against the fee ----- */
+/* ----- Timeline: running cost and invoicing, day by day, against the fee -----
 
-function timelineSvg(months, fee) {
+   Stepped lines: each total stays level until the day something is dated,
+   then rises straight up on that day. */
+
+function timelineSvg(days, fee) {
   const WIDTH = 860;
   const HEIGHT = 300;
   const LEFT = 56;
@@ -3539,17 +3551,19 @@ function timelineSvg(months, fee) {
   const TOP = 30;               // room for the "Last activity" label, clear of the plot
   const BOTTOM = 30;
 
-  const last = months[months.length - 1];
-  const highest = Math.max(fee, ...months.map((m) => Math.max(m.cost, m.invoiced)), 1);
+  const { points, start, end, lastDay } = days;
+  const last = points[points.length - 1];
+  const highest = Math.max(fee, last.cost, last.invoiced, 1);
 
   const step = niceStep(highest, 5);
   const axisHigh = Math.ceil(highest / step) * step;
 
-  const count = months.length;
   const plotW = WIDTH - LEFT - RIGHT;
+  const span = Math.max(end - start, 1);
 
-  const x = (i) => LEFT + (count === 1 ? plotW / 2 : i / (count - 1) * plotW);
+  const x = (day) => LEFT + (day - start) / span * plotW;
   const y = (value) => TOP + (1 - value / axisHigh) * (HEIGHT - TOP - BOTTOM);
+  const xEnd = x(end);
 
   let svg = '';
 
@@ -3561,41 +3575,60 @@ function timelineSvg(months, fee) {
            '<text class="axis-text" text-anchor="end" x="' + (LEFT - 8) + '" y="' + (y(value) + 4) + '">' + axisMoney(value) + '</text>';
   }
 
-  // Month names: at most about eight along the bottom
-  const every = Math.ceil(count / 8);
-  months.forEach((m, i) => {
-    if (i % every !== 0) return;
-    svg += '<text class="axis-text" text-anchor="middle" x="' + x(i) + '" y="' + (HEIGHT - 10) + '">' + monthLabel(m.index) + '</text>';
-  });
+
+  // Dates along the bottom: the first of each month, thinned to about eight;
+  // a short span with fewer than two month starts shows its first and last days instead
+  const firstMonth = monthIndex(dayIso(start)) + 1;
+  const lastMonth  = monthIndex(dayIso(end));
+  const monthStarts = [];
+  for (let m = firstMonth; m <= lastMonth; m++) monthStarts.push(m);
+
+  const tick = (day, text, anchor) => {
+    svg += '<line class="grid-line" x1="' + x(day).toFixed(1) + '" x2="' + x(day).toFixed(1) + '" y1="' + (HEIGHT - BOTTOM) + '" y2="' + (HEIGHT - BOTTOM + 4) + '"/>' +
+           '<text class="axis-text" text-anchor="' + (anchor || 'middle') + '" x="' + x(day).toFixed(1) + '" y="' + (HEIGHT - 10) + '">' + text + '</text>';
+  };
+
+  if (monthStarts.length >= 2) {
+    const every = [1, 2, 3, 6, 12, 24, 60].find((n) => monthStarts.length / n <= 8) || 120;
+    monthStarts.forEach((m) => {
+      // Keep months that line up with the calendar: every quarter starts in Jan, Apr, Jul, Oct, and so on
+      const keep = every <= 12 ? (m % 12) % every === 0 : m % 12 === 0 && Math.floor(m / 12) % (every / 12) === 0;
+      if (!keep) return;
+      const iso = Math.floor(m / 12) + '-' + String(m % 12 + 1).padStart(2, '0') + '-01';
+      tick(dayIndex(iso), monthLabel(m));
+    });
+  } else {
+    tick(start, dateText(dayIso(start)), 'start');
+    if (end > start) tick(end, dateText(dayIso(end)), 'end');
+  }
 
 
   // Lines
-  const points = (pick) => months.map((m, i) => x(i).toFixed(1) + ',' + y(pick(m)).toFixed(1)).join(' ');
-
   if (fee > 0) {
     svg += '<line class="line-fee" x1="' + LEFT + '" x2="' + (WIDTH - RIGHT) + '" y1="' + y(fee) + '" y2="' + y(fee) + '"/>';
   }
 
-  svg += '<polyline class="line-invoiced" points="' + points((m) => m.invoiced) + '"/>' +
-         '<polyline class="line-cost" points="' + points((m) => m.cost) + '"/>' +
-         '<circle class="dot-invoiced" r="4.5" cx="' + x(count - 1) + '" cy="' + y(last.invoiced) + '"/>' +
-         '<circle class="dot-cost" r="4.5" cx="' + x(count - 1) + '" cy="' + y(last.cost) + '"/>';
+  // Up on the day, then across to the next day that changes it, and on to the end
+  const stepped = (pick) => {
+    let d = 'M' + x(start).toFixed(1) + ',' + y(0).toFixed(1);
+    points.forEach((p) => { d += 'H' + x(p.day).toFixed(1) + 'V' + y(pick(p)).toFixed(1); });
+    return d + 'H' + xEnd.toFixed(1);
+  };
+
+  svg += '<path class="line-invoiced" d="' + stepped((p) => p.invoiced) + '"/>' +
+         '<path class="line-cost" d="' + stepped((p) => p.cost) + '"/>' +
+         '<circle class="dot-invoiced" r="4.5" cx="' + xEnd + '" cy="' + y(last.invoiced) + '"/>' +
+         '<circle class="dot-cost" r="4.5" cx="' + xEnd + '" cy="' + y(last.cost) + '"/>';
 
 
-  // Last activity: a dashed line down the chart. Each point is the total at the end of its
-  // month, so the date sits between the previous month's point and its own, by day of month.
-  if (months.lastDate) {
-    const i = months.findIndex((m) => m.index === monthIndex(months.lastDate));
-    if (i >= 0) {
-      const [yy, mm, dd] = months.lastDate.split('-').map(Number);
-      const days = new Date(yy, mm, 0).getDate();
-      const xa = i > 0 ? x(i - 1) + dd / days * (x(i) - x(i - 1)) : x(i);
-      const anchor = xa > WIDTH - RIGHT - 140 ? 'end' : 'start';
-      const dx = anchor === 'end' ? -6 : 6;
+  // Last activity: a dashed line down the chart
+  {
+    const xa = x(lastDay);
+    const anchor = xa > WIDTH - RIGHT - 140 ? 'end' : 'start';
+    const dx = anchor === 'end' ? -6 : 6;
 
-      svg += '<line class="mark-activity" x1="' + xa.toFixed(1) + '" x2="' + xa.toFixed(1) + '" y1="' + (TOP - 12) + '" y2="' + (HEIGHT - BOTTOM) + '"/>' +
-             '<text class="axis-text" text-anchor="' + anchor + '" x="' + (xa + dx).toFixed(1) + '" y="' + (TOP - 14) + '">Last activity ' + dateText(months.lastDate) + '</text>';
-    }
+    svg += '<line class="mark-activity" x1="' + xa.toFixed(1) + '" x2="' + xa.toFixed(1) + '" y1="' + (TOP - 12) + '" y2="' + (HEIGHT - BOTTOM) + '"/>' +
+           '<text class="axis-text" text-anchor="' + anchor + '" x="' + (xa + dx).toFixed(1) + '" y="' + (TOP - 14) + '">Last activity ' + dateText(dayIso(lastDay)) + '</text>';
   }
 
 
@@ -3619,21 +3652,30 @@ function timelineSvg(months, fee) {
   });
 
 
-  // Hover: one band per month
-  const bandW = count === 1 ? plotW : plotW / (count - 1);
-  months.forEach((m, i) => {
-    const tip = '<b>' + monthLabel(m.index) + '</b>' +
-                '<br>Cost to date: ' + money0(m.cost) +
-                '<br>Invoiced: ' + money0(m.invoiced) +
-                (fee > 0 ? '<br>Fee: ' + money0(fee) : '') +
-                (months.lastDate && m.index > monthIndex(months.lastDate) ? '<br><i>No activity since ' + dateText(months.lastDate) + '</i>' : '');
+  // Hover: one band per level stretch, from a dated day up to the next
+  const signed = (v) => (v < 0 ? MINUS : '+') + money0(Math.abs(v));
+  points.forEach((p, i) => {
+    const toDay = i + 1 < points.length ? points[i + 1].day : end;
+    const x0 = x(p.day);
+    const w = Math.max(x(toDay) - x0, 2);
 
-    svg += '<rect class="hover-band" x="' + (x(i) - bandW / 2) + '" y="' + TOP + '" width="' + bandW +
+    const added = [];
+    if (Math.abs(p.addCost) >= 0.5)     added.push('cost ' + signed(p.addCost));
+    if (Math.abs(p.addInvoiced) >= 0.5) added.push('invoiced ' + signed(p.addInvoiced));
+
+    const tip = '<b>' + dateText(dayIso(p.day)) + '</b>' +
+                (added.length ? '<br>On the day: ' + added.join(', ') : '') +
+                '<br>Cost to date: ' + money0(p.cost) +
+                '<br>Invoiced: ' + money0(p.invoiced) +
+                (fee > 0 ? '<br>Fee: ' + money0(fee) : '') +
+                (toDay - p.day > 1 ? '<br><i>Nothing more until ' + (i + 1 < points.length ? dateText(dayIso(toDay)) : 'today') + '</i>' : '');
+
+    svg += '<rect class="hover-band" x="' + x0.toFixed(1) + '" y="' + TOP + '" width="' + w.toFixed(1) +
            '" height="' + (HEIGHT - TOP - BOTTOM) + '"' + tipAttr(tip) + '/>';
   });
 
   return '<svg class="chart" viewBox="0 0 ' + WIDTH + ' ' + HEIGHT + '" style="max-width: ' + WIDTH + 'px" role="img"' +
-         ' aria-label="Line chart of running cost and invoiced totals by month">' + svg + '</svg>';
+         ' aria-label="Stepped line chart of running cost and invoiced totals by day">' + svg + '</svg>';
 }
 
 
