@@ -2841,6 +2841,7 @@ const JOB_COLUMNS = [
   { key: 'pct',      label: '% done',     value: (r) => r.job.pctComplete,     show: (r) => percent(r.job.pctComplete),    num: true },
   { key: 'cost',     label: 'Cost',           value: (r) => r.fig.cost,            show: (r) => money0(r.fig.cost),            num: true, total: true },
   { key: 'remain',   label: 'Fee − cost',     value: (r) => r.fig.remaining,       show: (r) => '<span class="' + (r.fig.remaining < 0 ? 'bad-text' : '') + '">' + money0(r.fig.remaining) + '</span>', num: true, total: true },
+  { key: 'salLeft',  label: 'Salary left',    value: (r) => r.fig.salaryLeft,      show: (r) => r.fig.remaining < 0 ? '<span class="muted">' + DASH + '</span>' : money0(r.fig.salaryLeft), num: true, total: true },
   { key: 'invoiced', label: 'Invoiced',       value: (r) => r.job.invoiced,        show: (r) => money0(r.job.invoiced),        num: true, total: true },
   { key: 'unpaid',   label: 'Unpaid',         value: (r) => r.job.unpaid,          show: (r) => money0(r.job.unpaid),          num: true, total: true },
   { key: 'wip',      label: 'WIP',            value: (r) => r.job.wip,             show: (r) => money0(r.job.wip),             num: true, total: true },
@@ -2925,7 +2926,8 @@ function renderAllJobs() {
           '<tfoot><tr>' + foot + '</tr></tfoot>' +
         '</table></div>' +
         '<p class="note">Cost = salary cost' + (state.uplift !== 1 ? ' × ' + number(state.uplift, 2) : '') +
-          ' + expenses + sub-consultants. Mult. (VP) is Vantagepoint’s own multiplier; ' +
+          ' + expenses + sub-consultants. Salary left = (fee − cost)' + (state.uplift !== 1 ? ' ÷ ' + number(state.uplift, 2) : '') +
+          ', in raw salary cost; jobs over the fee have none left. Mult. (VP) is Vantagepoint’s own multiplier; ' +
           'Mult. (inv.) is worked from the amount invoiced. See Help for the formulas.</p>' +
       '</div>' +
     '</section>';
