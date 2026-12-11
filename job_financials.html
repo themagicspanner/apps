@@ -1436,6 +1436,7 @@ body.dragging .main { outline: 3px dashed var(--sp-accent); outline-offset: -8px
 .chart .line-fee      { fill: none; stroke: var(--jf-fee);      stroke-width: 1.5; stroke-dasharray: 5 4; }
 
 .chart .mark-invoiced { stroke: var(--jf-invoiced); stroke-width: 2; stroke-dasharray: 5 4; }
+.chart .mark-activity { stroke: var(--sp-text-muted); stroke-width: 1.5; stroke-dasharray: 3 3; }
 
 .chart .dot-cost      { fill: var(--jf-cost);     stroke: var(--sp-panel); stroke-width: 2; }
 .chart .dot-invoiced  { fill: var(--jf-invoiced); stroke: var(--sp-panel); stroke-width: 2; }
@@ -1464,6 +1465,7 @@ body.dragging .main { outline: 3px dashed var(--sp-accent); outline-offset: -8px
 
 .legend i.invoiced { border-top-color: var(--jf-invoiced); }
 .legend i.fee      { border-top: 2px dashed var(--jf-fee); }
+.legend i.activity { border-top: 2px dotted var(--sp-text-muted); }
 .legend i.box      { height: 10px; border: 0; border-radius: 2px; background: var(--jf-cost); }
 .legend i.box.fee      { background: var(--jf-fee); }
 .legend i.box.uplift   { opacity: 0.55; }
@@ -2178,6 +2180,12 @@ function dateText(iso) {
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+// Today as 'YYYY-MM-DD', in local time
+function todayIso() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
 // A month is counted as year × 12 + month, so months can be stepped through as plain numbers
 function monthIndex(iso)   { return Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1; }
 function monthLabel(index) { return MONTH_NAMES[index % 12] + ' ' + String(Math.floor(index / 12)).slice(2); }
@@ -2531,8 +2539,10 @@ function waterfallSteps(job) {
 function monthlyTotals(job) {
   const costByMonth = new Map();
   const invoicedByMonth = new Map();
+  let lastDate = '';
   const put = (map, iso, amount) => {
     if (!iso) return;
+    if (iso > lastDate) lastDate = iso;
     const index = monthIndex(iso);
     map.set(index, (map.get(index) || 0) + amount);
   };
@@ -2546,7 +2556,8 @@ function monthlyTotals(job) {
   if (!all.length) return [];
 
   const first = Math.min(...all);
-  const last  = Math.max(...all);
+  // Carry the running totals on to this month, even when nothing has happened since
+  const last  = Math.max(...all, monthIndex(todayIso()));
 
   const months = [];
   let cost = 0;
@@ -2558,6 +2569,7 @@ function monthlyTotals(job) {
     months.push({ index, cost, invoiced });
   }
 
+  months.lastDate = lastDate;
   return months;
 }
 
@@ -3075,12 +3087,13 @@ function drawTimeline(job) {
       '<span><i></i>Cost to date' + (state.uplift !== 1 ? ' (salary × ' + number(state.uplift, 2) + ')' : '') + '</span>' +
       '<span><i class="invoiced"></i>Invoiced (net)</span>' +
       (job.fee > 0 ? '<span><i class="fee"></i>Agreed fee</span>' : '') +
+      (months.lastDate ? '<span><i class="activity"></i>Last activity</span>' : '') +
     '</div>';
 
   $('timelineBox').innerHTML =
     legend +
     timelineSvg(months, job.fee) +
-    '<p class="note">Running totals at the end of each month, from the dated rows in the export.</p>';
+    '<p class="note">Running totals at the end of each month, from the dated rows in the export, carried on to this month.</p>';
 }
 
 
@@ -3533,6 +3546,23 @@ function timelineSvg(months, fee) {
          '<circle class="dot-cost" r="4.5" cx="' + x(count - 1) + '" cy="' + y(last.cost) + '"/>';
 
 
+  // Last activity: a dashed line down the chart. Each point is the total at the end of its
+  // month, so the date sits between the previous month's point and its own, by day of month.
+  if (months.lastDate) {
+    const i = months.findIndex((m) => m.index === monthIndex(months.lastDate));
+    if (i >= 0) {
+      const [yy, mm, dd] = months.lastDate.split('-').map(Number);
+      const days = new Date(yy, mm, 0).getDate();
+      const xa = i > 0 ? x(i - 1) + dd / days * (x(i) - x(i - 1)) : x(i);
+      const anchor = xa > WIDTH - RIGHT - 140 ? 'end' : 'start';
+      const dx = anchor === 'end' ? -6 : 6;
+
+      svg += '<line class="mark-activity" x1="' + xa.toFixed(1) + '" x2="' + xa.toFixed(1) + '" y1="' + TOP + '" y2="' + (HEIGHT - BOTTOM) + '"/>' +
+             '<text class="axis-text" text-anchor="' + anchor + '" x="' + (xa + dx).toFixed(1) + '" y="' + (TOP + 10) + '">Last activity ' + dateText(months.lastDate) + '</text>';
+    }
+  }
+
+
   // Labels at the right-hand end, nudged apart so they never sit on top of each other
   const labels = [
     { text: 'Cost ' + money0(last.cost),         at: y(last.cost) },
@@ -3559,7 +3589,8 @@ function timelineSvg(months, fee) {
     const tip = '<b>' + monthLabel(m.index) + '</b>' +
                 '<br>Cost to date: ' + money0(m.cost) +
                 '<br>Invoiced: ' + money0(m.invoiced) +
-                (fee > 0 ? '<br>Fee: ' + money0(fee) : '');
+                (fee > 0 ? '<br>Fee: ' + money0(fee) : '') +
+                (months.lastDate && m.index > monthIndex(months.lastDate) ? '<br><i>No activity since ' + dateText(months.lastDate) + '</i>' : '');
 
     svg += '<rect class="hover-band" x="' + (x(i) - bandW / 2) + '" y="' + TOP + '" width="' + bandW +
            '" height="' + (HEIGHT - TOP - BOTTOM) + '"' + tipAttr(tip) + '/>';
