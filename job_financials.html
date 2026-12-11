@@ -1152,6 +1152,8 @@ kbd {
   --jf-good:      #1f883d;   /* fee remaining                         */
   --jf-bad:       #cf222e;   /* over the fee                          */
   --jf-grid:      #e3e7ec;   /* chart grid lines                      */
+  --jf-sub:       #8250df;   /* sub-consultants (timeline stack)      */
+  --jf-expense:   #1b998b;   /* expenses (timeline stack)             */
 }
 
 
@@ -1432,15 +1434,45 @@ body.dragging .main { outline: 3px dashed var(--sp-accent); outline-offset: -8px
 .chart .bar-good-uplift { fill: var(--jf-good); opacity: 0.55; }
 .chart .bar-bad      { fill: var(--jf-bad); }
 
+.chart .area-sub      { fill: var(--jf-sub);     fill-opacity: 0.8; }
+.chart .area-expense  { fill: var(--jf-expense); fill-opacity: 0.8; }
+.chart .area-salary   { fill: var(--jf-cost);    fill-opacity: 0.8; }
+.chart .area-uplift   { fill: var(--jf-cost);    fill-opacity: 0.35; }
+.chart .line-cost-top { fill: none; stroke: var(--jf-cost); stroke-width: 1.5; stroke-linejoin: round; }
 .chart .line-cost     { fill: none; stroke: var(--jf-cost);     stroke-width: 2; stroke-linejoin: round; }
 .chart .line-invoiced { fill: none; stroke: var(--jf-invoiced); stroke-width: 2; stroke-linejoin: round; }
 .chart .line-fee      { fill: none; stroke: var(--jf-fee);      stroke-width: 1.5; stroke-dasharray: 5 4; }
 
 .chart .mark-invoiced { stroke: var(--jf-invoiced); stroke-width: 2; stroke-dasharray: 5 4; }
-.chart .mark-activity { stroke: var(--sp-text-muted); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.chart .mark-activity { stroke: var(--sp-text-muted); stroke-width: 1.5; stroke-dasharray: 3 3; pointer-events: none; }
+.chart .line-halo     { fill: none; stroke: var(--sp-panel); stroke-width: 5; stroke-linejoin: round; opacity: 0.8; }
+.chart .dot-cost, .chart .dot-invoiced { pointer-events: none; }
 
 .chart .dot-cost      { fill: var(--jf-cost);     stroke: var(--sp-panel); stroke-width: 2; }
 .chart .dot-invoiced  { fill: var(--jf-invoiced); stroke: var(--sp-panel); stroke-width: 2; }
+
+.chart[data-zoom] { cursor: crosshair; touch-action: pan-y; user-select: none; }
+.chart .zoom-brush { fill: var(--jf-cost); fill-opacity: 0.12; stroke: var(--jf-cost); stroke-width: 1; pointer-events: none; }
+.legend .zoom-tools { margin-left: auto; display: inline-flex; gap: 14px; align-items: baseline; }
+
+/* A chart expanded to fill the window, over a dimmed page */
+.card.chart-full {
+  position: fixed;
+  inset: 16px;
+  z-index: 100;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.35), var(--sp-float-shadow);
+}
+.card.chart-full .card-body { flex: 1; }
+.card.chart-full svg.chart  { max-width: none !important; width: 100%; height: auto; }
+body.has-full-chart main    { overflow: hidden; }
+.link-btn {
+  padding: 0; border: 0; background: none; font: inherit; color: var(--sp-accent, #0969da);
+  cursor: pointer; text-decoration: underline; text-underline-offset: 2px;
+}
 
 .chart .hover-band  { fill: transparent; }
 .chart .hover-band:hover { fill: var(--sp-text); fill-opacity: 0.05; }
@@ -1474,6 +1506,10 @@ body.dragging .main { outline: 3px dashed var(--sp-accent); outline-offset: -8px
 .legend i.box.good     { background: var(--jf-good); }
 .legend i.box.good.uplift { opacity: 0.55; }
 .legend i.box.bad      { background: var(--jf-bad); }
+.legend i.box.sub      { background: var(--jf-sub); opacity: 0.8; }
+.legend i.box.expense  { background: var(--jf-expense); opacity: 0.8; }
+.legend i.box.salary   { opacity: 0.8; }
+.legend i.box.uplift-area { opacity: 0.35; }
 
 .tip {
   position: fixed;
@@ -1943,6 +1979,8 @@ body.dragging .main { outline: 3px dashed var(--sp-accent); outline-offset: -8px
   --jf-good:      #3fb950;
   --jf-bad:       #f85149;
   --jf-grid:      #262c36;
+  --jf-sub:       #a371f7;
+  --jf-expense:   #2fb5a5;
 }
 
 </style>
@@ -2060,6 +2098,13 @@ body.dragging .main { outline: 3px dashed var(--sp-accent); outline-offset: -8px
       <h4>Multipliers</h4>
       <p>Vantagepoint: as exported, which is (revenue − expenses − sub-consultants) ÷ salary cost.<br>
          Invoiced: (invoiced net − expenses − sub-consultants) ÷ salary cost. Neither uses the uplift.</p>
+
+      <h4>Zooming the charts</h4>
+      <p>Drag across either chart to zoom in on that stretch. Ctrl (⌘ on a Mac) + scroll, or a
+         trackpad pinch, zooms in and out about the pointer; scrolling sideways moves along.
+         Double-click the chart, or click Reset zoom, to see the whole of it again. When zoomed in
+         on the cost and invoicing chart, the £ scale fits what is in view.<br>
+         Expand opens a chart to fill the window; Esc or Close puts it back.</p>
 
       <h4>Waterfall chart</h4>
       <p>Starts at the agreed fee. Sub-consultants and expenses come off first, at face value (the
@@ -2553,36 +2598,39 @@ function waterfallSteps(job) {
 
 function dailyTotals(job) {
   const byDay = new Map();
-  const put = (iso, cost, invoiced) => {
+  const put = (iso, kind, amount) => {
     if (!iso) return;
     const day = dayIndex(iso);
-    const entry = byDay.get(day) || { day, addCost: 0, addInvoiced: 0 };
-    entry.addCost += cost;
-    entry.addInvoiced += invoiced;
+    const entry = byDay.get(day) || { day, add: { sub: 0, expense: 0, salary: 0, invoiced: 0 } };
+    entry.add[kind] += amount;
     byDay.set(day, entry);
   };
 
-  job.hours.forEach((h)    => put(h.date, h.cost * state.uplift, 0));
-  job.expenses.forEach((e) => put(e.date, e.amount, 0));
-  job.subs.forEach((s)     => put(s.date, s.amount, 0));
-  job.invoices.forEach((i) => put(i.date, 0, i.net));
+  job.subs.forEach((s)     => put(s.date, 'sub', s.amount));
+  job.expenses.forEach((e) => put(e.date, 'expense', e.amount));
+  job.hours.forEach((h)    => put(h.date, 'salary', h.cost));
+  job.invoices.forEach((i) => put(i.date, 'invoiced', i.net));
 
   if (!byDay.size) return null;
 
+  // Running totals at the end of each day. Salary is raw cost; cost is the stack's
+  // top: sub-consultants + expenses + salary × uplift
+  const uplift = state.uplift;
   const points = [...byDay.values()].sort((a, b) => a.day - b.day);
-  let cost = 0;
-  let invoiced = 0;
+  const run = { sub: 0, expense: 0, salary: 0, invoiced: 0 };
   points.forEach((p) => {
-    cost     += p.addCost;
-    invoiced += p.addInvoiced;
-    p.cost = cost;
-    p.invoiced = invoiced;
+    for (const k in run) run[k] += p.add[k];
+    Object.assign(p, run);
+    p.salaryUplifted = p.salary * uplift;
+    p.cost = p.sub + p.expense + p.salaryUplifted;
+    p.addCost = p.add.sub + p.add.expense + p.add.salary * uplift;
   });
 
   const lastDay = points[points.length - 1].day;
 
   return {
     points,
+    uplift,
     start:   points[0].day,
     end:     Math.max(lastDay, dayIndex(todayIso())),   // carried on to today
     lastDay,
@@ -2736,6 +2784,10 @@ function matchesSearch(job) {
 
 
 function render() {
+  // A chart expanded over the page goes back into its card when the page is drawn again
+  state.fullChart = null;
+  document.body.classList.remove('has-full-chart');
+
   renderSidebar();
 
   const job = state.view.type === 'job' ? currentJob() : null;
@@ -3071,6 +3123,7 @@ function drawWaterfall(job) {
       '<span><i class="box ' + (fig.remaining < 0 ? 'bad' : 'good') + '"></i>' + (fig.remaining < 0 ? 'Over the fee' : 'Remaining') + '</span>' +
       (fig.remaining > 0 && state.uplift !== 1 ? '<span><i class="box good uplift"></i>Uplift on what remains</span>' : '') +
       (job.invoiced > 0 ? '<span><i class="invoiced" style="border-top-style: dashed"></i>Invoiced to date (net)</span>' : '') +
+      zoomTools('waterfall', job) +
     '</div>';
 
   const notes = [];
@@ -3091,7 +3144,7 @@ function drawWaterfall(job) {
 
   $('waterfallBox').innerHTML =
     legend +
-    waterfallSvg(job.fee, steps, job.invoiced, state.uplift) +
+    waterfallSvg(job.fee, steps, job.invoiced, state.uplift, zoomFor('waterfall', job), fullSize('waterfall')) +
     notes.map((n) => '<p class="note">' + esc(n) + '</p>').join('');
 }
 
@@ -3108,16 +3161,21 @@ function drawTimeline(job) {
 
   const legend =
     '<div class="legend">' +
-      '<span><i></i>Cost to date' + (state.uplift !== 1 ? ' (salary × ' + number(state.uplift, 2) + ')' : '') + '</span>' +
+      (days.points.some((p) => p.sub) ? '<span><i class="box sub"></i>Sub-consultants</span>' : '') +
+      (days.points.some((p) => p.expense) ? '<span><i class="box expense"></i>Expenses</span>' : '') +
+      '<span><i class="box salary"></i>Salary cost</span>' +
+      (state.uplift !== 1 ? '<span><i class="box uplift-area"></i>Uplift on salary (×' + number(state.uplift, 2) + ')</span>' : '') +
       '<span><i class="invoiced"></i>Invoiced (net)</span>' +
       (job.fee > 0 ? '<span><i class="fee"></i>Agreed fee</span>' : '') +
       '<span><i class="activity"></i>Last activity</span>' +
+      zoomTools('timeline', job) +
     '</div>';
 
   $('timelineBox').innerHTML =
     legend +
-    timelineSvg(days, job.fee) +
-    '<p class="note">Running totals day by day, from the dated rows in the export, carried on to today.</p>';
+    timelineSvg(days, job.fee, zoomFor('timeline', job), fullSize('timeline')) +
+    '<p class="note">Running totals day by day, from the dated rows in the export, carried on to today. ' +
+    'Costs are stacked, so the top of the stack is the cost to date.</p>';
 }
 
 
@@ -3401,12 +3459,10 @@ function tipAttr(html) { return ' data-tip="' + esc(html) + '"'; }
 
 /* ----- Waterfall: fee at the top, each cost stepping down, what is left at the bottom ----- */
 
-function waterfallSvg(fee, steps, invoiced, uplift = 1) {
-  const WIDTH = 860;
+function waterfallSvg(fee, steps, invoiced, uplift = 1, view = null, size = null) {
+  const WIDTH = size ? size.width : 860;
   const LABEL_W = 200;          // step names, left of the plot
   const VALUE_W = 120;          // room for the value after the longest bar
-  const ROW_H = 30;
-  const BAR_H = 18;
   const TOP = 24;               // room for the "Invoiced" label
   const BOTTOM = 26;            // room for the axis values
 
@@ -3418,6 +3474,10 @@ function waterfallSvg(fee, steps, invoiced, uplift = 1) {
   const salaryLeft = splitRemaining ? remaining / uplift : 0;
 
   const rowCount = steps.length + 2 + (splitRemaining ? 2 : 0);
+
+  // Expanded to fill the window, the rows grow to take the height (up to about twice their usual size)
+  const ROW_H = size ? Math.min(64, Math.max(30, Math.floor((size.height - TOP - BOTTOM) / rowCount))) : 30;
+  const BAR_H = Math.round(ROW_H * 0.6);
   const HEIGHT = TOP + rowCount * ROW_H + BOTTOM;
 
   // Scale: from the lowest point the running total reaches (below zero when over the fee) to the highest
@@ -3427,27 +3487,35 @@ function waterfallSvg(fee, steps, invoiced, uplift = 1) {
   const low  = Math.min(0, ...runningTotals);
   const high = Math.max(invoiced, 1, ...runningTotals);
 
-  const step = niceStep(high - low, 6);
-  const axisLow  = Math.floor(low / step) * step;
-  const axisHigh = Math.ceil(high / step) * step;
+  const fullStep = niceStep(high - low, 6);
+  const fullLow  = Math.floor(low / fullStep) * fullStep;
+  const fullHigh = Math.ceil(high / fullStep) * fullStep;
+
+  // Zoomed in: show only the stretch of £ chosen, with the bars cut off at the edges of the plot
+  const axisLow  = view ? view.from : fullLow;
+  const axisHigh = view ? view.to   : fullHigh;
+  const step = view ? niceStep(axisHigh - axisLow, 6) : fullStep;
 
   const x0 = LABEL_W;
   const x1 = WIDTH - VALUE_W;
   const x = (value) => x0 + (value - axisLow) / (axisHigh - axisLow) * (x1 - x0);
+  const inPlot = (px) => Math.min(Math.max(px, x0), x1);
 
   const rowTop = (row) => TOP + row * ROW_H;
   const barTop = (row) => rowTop(row) + (ROW_H - BAR_H) / 2;
 
   let svg = '';
+  let plot = '';                // bars and lines, clipped to the plot
 
 
   // Grid lines and axis values
-  for (let value = axisLow; value <= axisHigh + step / 2; value += step) {
+  for (let value = Math.ceil(axisLow / step - 1e-9) * step; value <= axisHigh + step / 1000; value += step) {
     const isZero = Math.abs(value) < step / 1000;
     svg += '<line class="' + (isZero ? 'zero-line' : 'grid-line') + '" x1="' + x(value) + '" x2="' + x(value) +
            '" y1="' + TOP + '" y2="' + (HEIGHT - BOTTOM) + '"/>' +
            '<text class="axis-text" text-anchor="middle" x="' + x(value) + '" y="' + (HEIGHT - 8) + '">' + axisMoney(value) + '</text>';
   }
+  const gridEnd = svg.length;
 
 
   // One row: name on the left, bar, value after the bar, and a hover band over the lot
@@ -3456,16 +3524,16 @@ function waterfallSvg(fee, steps, invoiced, uplift = 1) {
     const width = Math.max(Math.abs(x(to) - x(from)), 1.5);
     const y = barTop(index);
 
-    svg += '<text class="row-label' + (strong ? ' strong' : '') + '" text-anchor="end" x="' + (x0 - 10) + '" y="' + (y + 13) + '">' +
+    svg += '<text class="row-label' + (strong ? ' strong' : '') + '" text-anchor="end" x="' + (x0 - 10) + '" y="' + (y + BAR_H / 2 + 4) + '">' +
              esc(shorten(label, 30)) + '</text>' +
-           '<rect class="' + barClass + '" x="' + left + '" y="' + y + '" width="' + width + '" height="' + BAR_H + '" rx="3"/>' +
-           '<text class="row-value' + (strong ? ' strong' : '') + '" x="' + (left + width + 7) + '" y="' + (y + 13) + '">' + valueText + '</text>' +
+           '<text class="row-value' + (strong ? ' strong' : '') + '" x="' + (inPlot(left + width) + 7) + '" y="' + (y + BAR_H / 2 + 4) + '">' + valueText + '</text>' +
            '<rect class="hover-band" x="0" y="' + rowTop(index) + '" width="' + WIDTH + '" height="' + ROW_H + '"' + tipAttr(tipHtml) + '/>';
+    plot += '<rect class="' + barClass + '" x="' + left + '" y="' + y + '" width="' + width + '" height="' + BAR_H + '" rx="3"/>';
   }
 
   // Thin line carrying the running total down to the next row
   function link(index, value) {
-    svg += '<line class="link-line" x1="' + x(value) + '" x2="' + x(value) +
+    plot += '<line class="link-line" x1="' + x(value) + '" x2="' + x(value) +
            '" y1="' + (barTop(index) + BAR_H) + '" y2="' + barTop(index + 1) + '"/>';
   }
 
@@ -3512,7 +3580,7 @@ function waterfallSvg(fee, steps, invoiced, uplift = 1) {
     link(steps.length + 1, remaining);
 
     row(steps.length + 2, 'Uplift on what remains', remaining, salaryLeft, 'bar-good-uplift',
-        MINUS + money0(upliftLeft),
+        money0(upliftLeft),
         '<b>Uplift on what remains</b><br>' + money2(upliftLeft) +
         '<br>Remaining × (1 − 1 ÷ ' + number(uplift, 2) + ')');
     link(steps.length + 2, salaryLeft);
@@ -3524,7 +3592,7 @@ function waterfallSvg(fee, steps, invoiced, uplift = 1) {
 
 
   // Invoiced to date: a dashed line down the whole chart
-  if (invoiced > 0) {
+  if (invoiced > 0 && invoiced >= axisLow && invoiced <= axisHigh) {
     const xi = x(invoiced);
     const anchor = xi > x1 - 90 ? 'end' : 'start';
     const dx = anchor === 'end' ? -6 : 6;
@@ -3533,7 +3601,13 @@ function waterfallSvg(fee, steps, invoiced, uplift = 1) {
            '<text class="axis-text" text-anchor="' + anchor + '" x="' + (xi + dx) + '" y="12">Invoiced ' + money0(invoiced) + '</text>';
   }
 
+  // Bars over the grid and under the labels and hover bands, cut off at the plot's edges
+  svg = svg.slice(0, gridEnd) +
+        '<clipPath id="clipWaterfall"><rect x="' + x0 + '" y="0" width="' + (x1 - x0) + '" height="' + HEIGHT + '"/></clipPath>' +
+        '<g clip-path="url(#clipWaterfall)">' + plot + '</g>' + svg.slice(gridEnd);
+
   return '<svg class="chart" viewBox="0 0 ' + WIDTH + ' ' + HEIGHT + '" style="max-width: ' + WIDTH + 'px" role="img"' +
+         zoomAttrs('waterfall', x0, x1, TOP, HEIGHT - BOTTOM, axisLow, axisHigh, fullLow, fullHigh, (fullHigh - fullLow) / 400) +
          ' aria-label="Waterfall chart: agreed fee, less each cost, leaving ' + esc(money0(remaining)) + '">' + svg + '</svg>';
 }
 
@@ -3541,103 +3615,117 @@ function waterfallSvg(fee, steps, invoiced, uplift = 1) {
 /* ----- Timeline: running cost and invoicing, day by day, against the fee -----
 
    Stepped lines: each total stays level until the day something is dated,
-   then rises straight up on that day. */
+   then rises straight up on that day. Zoomed in (view = { from, to }, in
+   days), the £ scale fits what is in view. */
 
-function timelineSvg(days, fee) {
-  const WIDTH = 860;
-  const HEIGHT = 300;
+function timelineSvg(days, fee, view = null, size = null) {
+  const WIDTH = size ? size.width : 860;
+  const HEIGHT = size ? size.height : 300;
   const LEFT = 56;
   const RIGHT = 150;            // room for the labels at the end of each line
   const TOP = 30;               // room for the "Last activity" label, clear of the plot
   const BOTTOM = 30;
 
   const { points, start, end, lastDay } = days;
-  const last = points[points.length - 1];
-  const highest = Math.max(fee, last.cost, last.invoiced, 1);
+  const from = view ? view.from : start;
+  const to   = view ? view.to   : Math.max(end, start + 1);
+
+  // Running totals as they stand on a given day
+  const at = (day) => {
+    let found = { cost: 0, invoiced: 0, sub: 0, expense: 0, salary: 0, salaryUplifted: 0 };
+    for (const p of points) { if (p.day <= day) found = p; else break; }
+    return found;
+  };
+
+  const first = at(from);
+  const final = at(to);
+  const seen = [first, ...points.filter((p) => p.day > from && p.day <= to)];
+  const highestSeen = Math.max(1, ...seen.map((p) => Math.max(p.cost, p.invoiced)));
+
+  // The fee sets the top of the scale unless zoomed in on totals well below it
+  const feeInScale = fee > 0 && (!view || fee <= highestSeen * 1.3);
+  const highest = Math.max(highestSeen, feeInScale ? fee : 0);
 
   const step = niceStep(highest, 5);
   const axisHigh = Math.ceil(highest / step) * step;
 
   const plotW = WIDTH - LEFT - RIGHT;
-  const span = Math.max(end - start, 1);
-
-  const x = (day) => LEFT + (day - start) / span * plotW;
+  const x = (day) => LEFT + (day - from) / (to - from) * plotW;
   const y = (value) => TOP + (1 - value / axisHigh) * (HEIGHT - TOP - BOTTOM);
-  const xEnd = x(end);
+  const xRight = WIDTH - RIGHT;
 
   let svg = '';
+  let plot = '';                // areas, lines and hover bands, clipped to the plot
+  let over = '';                // markers drawn over the plot
 
 
   // Horizontal grid and £ values
   for (let value = 0; value <= axisHigh + step / 2; value += step) {
-    svg += '<line class="' + (value === 0 ? 'zero-line' : 'grid-line') + '" x1="' + LEFT + '" x2="' + (WIDTH - RIGHT) +
+    svg += '<line class="' + (value === 0 ? 'zero-line' : 'grid-line') + '" x1="' + LEFT + '" x2="' + xRight +
            '" y1="' + y(value) + '" y2="' + y(value) + '"/>' +
            '<text class="axis-text" text-anchor="end" x="' + (LEFT - 8) + '" y="' + (y(value) + 4) + '">' + axisMoney(value) + '</text>';
   }
 
 
-  // Dates along the bottom: the first of each month, thinned to about eight;
-  // a short span with fewer than two month starts shows its first and last days instead
-  const firstMonth = monthIndex(dayIso(start)) + 1;
-  const lastMonth  = monthIndex(dayIso(end));
-  const monthStarts = [];
-  for (let m = firstMonth; m <= lastMonth; m++) monthStarts.push(m);
-
-  const tick = (day, text, anchor) => {
-    svg += '<line class="grid-line" x1="' + x(day).toFixed(1) + '" x2="' + x(day).toFixed(1) + '" y1="' + (HEIGHT - BOTTOM) + '" y2="' + (HEIGHT - BOTTOM + 4) + '"/>' +
-           '<text class="axis-text" text-anchor="' + (anchor || 'middle') + '" x="' + x(day).toFixed(1) + '" y="' + (HEIGHT - 10) + '">' + text + '</text>';
-  };
-
-  if (monthStarts.length >= 2) {
-    const every = [1, 2, 3, 6, 12, 24, 60].find((n) => monthStarts.length / n <= 8) || 120;
-    monthStarts.forEach((m) => {
-      // Keep months that line up with the calendar: every quarter starts in Jan, Apr, Jul, Oct, and so on
-      const keep = every <= 12 ? (m % 12) % every === 0 : m % 12 === 0 && Math.floor(m / 12) % (every / 12) === 0;
-      if (!keep) return;
-      const iso = Math.floor(m / 12) + '-' + String(m % 12 + 1).padStart(2, '0') + '-01';
-      tick(dayIndex(iso), monthLabel(m));
-    });
-  } else {
-    tick(start, dateText(dayIso(start)), 'start');
-    if (end > start) tick(end, dateText(dayIso(end)), 'end');
-  }
+  // Dates along the bottom, spaced to suit the span in view
+  dayTicks(from, to).forEach((t) => {
+    const tx = x(t.day).toFixed(1);
+    svg += '<line class="grid-line" x1="' + tx + '" x2="' + tx + '" y1="' + (HEIGHT - BOTTOM) + '" y2="' + (HEIGHT - BOTTOM + 4) + '"/>' +
+           '<text class="axis-text" text-anchor="middle" x="' + tx + '" y="' + (HEIGHT - 10) + '">' + t.text + '</text>';
+  });
 
 
   // Lines
-  if (fee > 0) {
-    svg += '<line class="line-fee" x1="' + LEFT + '" x2="' + (WIDTH - RIGHT) + '" y1="' + y(fee) + '" y2="' + y(fee) + '"/>';
+  if (fee > 0 && fee <= axisHigh) {
+    svg += '<line class="line-fee" x1="' + LEFT + '" x2="' + xRight + '" y1="' + y(fee) + '" y2="' + y(fee) + '"/>';
   }
 
   // Up on the day, then across to the next day that changes it, and on to the end
+  const xEnd = x(Math.max(end, start + 1));
   const stepped = (pick) => {
     let d = 'M' + x(start).toFixed(1) + ',' + y(0).toFixed(1);
     points.forEach((p) => { d += 'H' + x(p.day).toFixed(1) + 'V' + y(pick(p)).toFixed(1); });
     return d + 'H' + xEnd.toFixed(1);
   };
 
-  svg += '<path class="line-invoiced" d="' + stepped((p) => p.invoiced) + '"/>' +
-         '<path class="line-cost" d="' + stepped((p) => p.cost) + '"/>' +
-         '<circle class="dot-invoiced" r="4.5" cx="' + xEnd + '" cy="' + y(last.invoiced) + '"/>' +
-         '<circle class="dot-cost" r="4.5" cx="' + xEnd + '" cy="' + y(last.cost) + '"/>';
+  // Costs stacked from the bottom: sub-consultants, expenses, salary, then the uplift on salary,
+  // so the top of the stack is the cost to date, climbing towards the fee. Each layer is drawn
+  // as an area from zero, tallest first, so the ones below sit over it.
+  const area = (cls, pick) => '<path class="' + cls + '" d="' + stepped(pick) + 'V' + y(0).toFixed(1) + 'H' + x(start).toFixed(1) + 'Z"/>';
+  const has = (k) => points.some((p) => Math.abs(p[k]) >= 0.5);
+
+  if (days.uplift !== 1 && has('salary')) plot += area('area-uplift', (p) => p.cost);
+  if (has('salary'))  plot += area('area-salary', (p) => p.sub + p.expense + p.salary);
+  if (has('expense')) plot += area('area-expense', (p) => p.sub + p.expense);
+  if (has('sub'))     plot += area('area-sub', (p) => p.sub);
+
+  plot += '<path class="line-cost-top" d="' + stepped((p) => p.cost) + '"/>' +
+          '<path class="line-halo" d="' + stepped((p) => p.invoiced) + '"/>' +
+          '<path class="line-invoiced" d="' + stepped((p) => p.invoiced) + '"/>';
+
+  // Dots where the lines leave the right-hand edge (or end, if that is in view)
+  const xDot = Math.min(xEnd, xRight);
+  over += '<circle class="dot-invoiced" r="4.5" cx="' + xDot + '" cy="' + y(final.invoiced) + '"/>' +
+         '<circle class="dot-cost" r="4.5" cx="' + xDot + '" cy="' + y(final.cost) + '"/>';
 
 
   // Last activity: a dashed line down the chart
-  {
+  if (lastDay >= from && lastDay <= to) {
     const xa = x(lastDay);
-    const anchor = xa > WIDTH - RIGHT - 140 ? 'end' : 'start';
+    const anchor = xa > xRight - 140 ? 'end' : 'start';
     const dx = anchor === 'end' ? -6 : 6;
 
-    svg += '<line class="mark-activity" x1="' + xa.toFixed(1) + '" x2="' + xa.toFixed(1) + '" y1="' + (TOP - 12) + '" y2="' + (HEIGHT - BOTTOM) + '"/>' +
+    over += '<line class="mark-activity" x1="' + xa.toFixed(1) + '" x2="' + xa.toFixed(1) + '" y1="' + (TOP - 12) + '" y2="' + (HEIGHT - BOTTOM) + '"/>' +
            '<text class="axis-text" text-anchor="' + anchor + '" x="' + (xa + dx).toFixed(1) + '" y="' + (TOP - 14) + '">Last activity ' + dateText(dayIso(lastDay)) + '</text>';
   }
 
 
   // Labels at the right-hand end, nudged apart so they never sit on top of each other
   const labels = [
-    { text: 'Cost ' + money0(last.cost),         at: y(last.cost) },
-    { text: 'Invoiced ' + money0(last.invoiced), at: y(last.invoiced) },
+    { text: 'Cost ' + money0(final.cost),         at: y(final.cost) },
+    { text: 'Invoiced ' + money0(final.invoiced), at: y(final.invoiced) },
   ];
-  if (fee > 0) labels.push({ text: 'Fee ' + money0(fee), at: y(fee) });
+  if (fee > 0) labels.push({ text: 'Fee ' + money0(fee) + (fee > axisHigh ? ' ↑' : ''), at: Math.max(y(fee), TOP) });
 
   labels.sort((a, b) => a.at - b.at);
   for (let i = 1; i < labels.length; i++) {
@@ -3648,35 +3736,276 @@ function timelineSvg(days, fee) {
   if (overflow > 0) labels.forEach((l) => { l.at -= overflow; });
 
   labels.forEach((l) => {
-    svg += '<text class="row-value" x="' + (WIDTH - RIGHT + 12) + '" y="' + (l.at + 4) + '">' + esc(l.text) + '</text>';
+    svg += '<text class="row-value" x="' + (xRight + 12) + '" y="' + (l.at + 4) + '">' + esc(l.text) + '</text>';
   });
 
 
   // Hover: one band per level stretch, from a dated day up to the next
   const signed = (v) => (v < 0 ? MINUS : '+') + money0(Math.abs(v));
   points.forEach((p, i) => {
-    const toDay = i + 1 < points.length ? points[i + 1].day : end;
-    const x0 = x(p.day);
-    const w = Math.max(x(toDay) - x0, 2);
+    const toDay = i + 1 < points.length ? points[i + 1].day : Math.max(end, start + 1);
+    if (toDay < from || p.day > to) return;
+    const xa = x(p.day);
+    const w = Math.max(x(toDay) - xa, 2);
 
     const added = [];
-    if (Math.abs(p.addCost) >= 0.5)     added.push('cost ' + signed(p.addCost));
-    if (Math.abs(p.addInvoiced) >= 0.5) added.push('invoiced ' + signed(p.addInvoiced));
+    if (Math.abs(p.add.sub) >= 0.5)      added.push('sub-consultants ' + signed(p.add.sub));
+    if (Math.abs(p.add.expense) >= 0.5)  added.push('expenses ' + signed(p.add.expense));
+    if (Math.abs(p.add.salary) >= 0.5)   added.push('salary ' + signed(p.add.salary));
+    if (Math.abs(p.add.invoiced) >= 0.5) added.push('invoiced ' + signed(p.add.invoiced));
+
+    const upliftText = days.uplift !== 1 ? '<br>&nbsp;&nbsp;Uplift on salary: ' + money0(p.salaryUplifted - p.salary) : '';
 
     const tip = '<b>' + dateText(dayIso(p.day)) + '</b>' +
                 (added.length ? '<br>On the day: ' + added.join(', ') : '') +
                 '<br>Cost to date: ' + money0(p.cost) +
+                '<br>&nbsp;&nbsp;Sub-consultants: ' + money0(p.sub) +
+                '<br>&nbsp;&nbsp;Expenses: ' + money0(p.expense) +
+                '<br>&nbsp;&nbsp;Salary: ' + money0(p.salary) + upliftText +
                 '<br>Invoiced: ' + money0(p.invoiced) +
                 (fee > 0 ? '<br>Fee: ' + money0(fee) : '') +
                 (toDay - p.day > 1 ? '<br><i>Nothing more until ' + (i + 1 < points.length ? dateText(dayIso(toDay)) : 'today') + '</i>' : '');
 
-    svg += '<rect class="hover-band" x="' + x0.toFixed(1) + '" y="' + TOP + '" width="' + w.toFixed(1) +
-           '" height="' + (HEIGHT - TOP - BOTTOM) + '"' + tipAttr(tip) + '/>';
+    plot += '<rect class="hover-band" x="' + xa.toFixed(1) + '" y="' + TOP + '" width="' + w.toFixed(1) +
+            '" height="' + (HEIGHT - TOP - BOTTOM) + '"' + tipAttr(tip) + '/>';
   });
 
+  svg += '<clipPath id="clipTimeline"><rect x="' + LEFT + '" y="0" width="' + plotW + '" height="' + HEIGHT + '"/></clipPath>' +
+         '<g clip-path="url(#clipTimeline)">' + plot + '</g>' + over;
+
   return '<svg class="chart" viewBox="0 0 ' + WIDTH + ' ' + HEIGHT + '" style="max-width: ' + WIDTH + 'px" role="img"' +
+         zoomAttrs('timeline', LEFT, xRight, TOP, HEIGHT - BOTTOM, from, to, start, Math.max(end, start + 1), 2) +
          ' aria-label="Stepped line chart of running cost and invoiced totals by day">' + svg + '</svg>';
 }
+
+
+/* ----- Dates along the bottom of a day-by-day chart: about eight, on round days -----
+   Days or weeks for a short span, then months, quarters, half years and years. */
+
+function dayTicks(from, to) {
+  const span = to - from;
+  const ticks = [];
+  const dayText = (day) => { const iso = dayIso(day); return Number(iso.slice(8, 10)) + ' ' + MONTH_NAMES[Number(iso.slice(5, 7)) - 1]; };
+
+  if (span <= 70) {
+    // Every day, every other day, every Monday or every other Monday (day 4 was a Monday)
+    const every = span <= 10 ? 1 : span <= 20 ? 2 : span <= 45 ? 7 : 14;
+    for (let day = Math.ceil(from); day <= to; day++) {
+      const keep = every < 7 ? day % every === 0 : ((day - 4) % every + every) % every === 0;
+      if (keep) ticks.push({ day, text: dayText(day) });
+    }
+    return ticks;
+  }
+
+  const firstMonth = monthIndex(dayIso(Math.ceil(from)));
+  const lastMonth  = monthIndex(dayIso(Math.floor(to)));
+  const count = lastMonth - firstMonth + 1;
+  const every = [1, 2, 3, 6, 12, 24, 60].find((n) => count / n <= 8) || 120;
+
+  for (let m = firstMonth; m <= lastMonth; m++) {
+    // Keep months that line up with the calendar: every quarter starts in Jan, Apr, Jul, Oct, and so on
+    const keep = every <= 12 ? (m % 12) % every === 0 : m % 12 === 0 && Math.floor(m / 12) % (every / 12) === 0;
+    if (!keep) continue;
+    const day = dayIndex(Math.floor(m / 12) + '-' + String(m % 12 + 1).padStart(2, '0') + '-01');
+    if (day >= from && day <= to) ticks.push({ day, text: monthLabel(m) });
+  }
+  return ticks;
+}
+
+
+/* ----- Zooming the charts -----
+
+   Each zoomable chart carries its plot's edges (in viewBox units) and the
+   range shown along its bottom. Drag across the plot to zoom in on that
+   range; Ctrl or ⌘ + scroll, or a trackpad pinch, zooms about the pointer;
+   sideways scroll pans; double-click or Reset zoom shows the whole range.
+   The zoom is kept per job, and forgotten on opening another. */
+
+function zoomAttrs(key, x0, x1, y0, y1, from, to, min, max, minSpan) {
+  return ' data-zoom="' + key + '" data-x0="' + x0 + '" data-x1="' + x1 + '" data-y0="' + y0 + '" data-y1="' + y1 +
+         '" data-from="' + from + '" data-to="' + to + '" data-min="' + min + '" data-max="' + max + '" data-min-span="' + minSpan + '"';
+}
+
+// The zoom for one chart of the job on screen, or null for the whole range
+function zoomFor(key, job) {
+  if (!state.zoom || state.zoom.job !== job.number) state.zoom = { job: job.number };
+  return state.zoom[key] || null;
+}
+
+function zoomTools(key, job) {
+  const full = state.fullChart === key;
+  return '<span class="zoom-tools no-print">' +
+           (zoomFor(key, job)
+             ? '<button type="button" class="link-btn" data-zoom-reset="' + key + '">Reset zoom</button>'
+             : '<span class="muted">Drag across the chart to zoom</span>') +
+           '<button type="button" class="link-btn" data-chart-full="' + key + '" aria-pressed="' + full + '">' +
+             (full ? 'Close (Esc)' : 'Expand') + '</button>' +
+         '</span>';
+}
+
+
+/* ----- A chart expanded to fill the window -----
+   The card is pinned over the page and the chart drawn again at the size
+   of the window, so the text stays its usual size. */
+
+const CHART_BOX = { timeline: 'timelineBox', waterfall: 'waterfallBox' };
+
+// The size to draw a chart at, or null for its usual size
+function fullSize(key) {
+  if (state.fullChart !== key) return null;
+  const box = $(CHART_BOX[key]);
+  const card = box.closest('.card');
+  const width = Math.max(600, Math.floor(box.clientWidth - 2));
+
+  // The timeline takes the height left in the card under the legend and note
+  const used = card.querySelector('h3').offsetHeight + 95;
+  const height = Math.max(300, Math.floor(card.clientHeight - used));
+  return { width, height };
+}
+
+function setFullChart(key) {
+  const job = currentJob();
+  const was = state.fullChart;
+  state.fullChart = key;
+  $('tip').hidden = true;
+
+  document.querySelectorAll('.card.chart-full').forEach((c) => c.classList.remove('chart-full'));
+  document.body.classList.toggle('has-full-chart', !!key);
+  if (key && $(CHART_BOX[key])) $(CHART_BOX[key]).closest('.card').classList.add('chart-full');
+
+  if (job) {
+    if (was && was !== key) ZOOM_DRAW[was](job);
+    if (key) ZOOM_DRAW[key](job);
+  }
+}
+
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && state.fullChart) { e.preventDefault(); setFullChart(null); }
+});
+
+addEventListener('resize', () => {
+  const job = currentJob();
+  if (state.fullChart && job) ZOOM_DRAW[state.fullChart](job);
+});
+
+const ZOOM_DRAW = { timeline: (job) => drawTimeline(job), waterfall: (job) => drawWaterfall(job) };
+
+function setZoom(key, from, to) {
+  const job = currentJob();
+  if (!job) return;
+  zoomFor(key, job);
+
+  const svg = document.querySelector('svg[data-zoom="' + key + '"]');
+  const min = +svg.dataset.min;
+  const max = +svg.dataset.max;
+  const minSpan = +svg.dataset.minSpan;
+
+  if (from != null) {
+    // Keep at least the smallest span, and inside the whole range
+    if (to - from < minSpan) { const mid = (from + to) / 2; from = mid - minSpan / 2; to = mid + minSpan / 2; }
+    if (to - from >= max - min) { from = null; }
+    else {
+      if (from < min) { to += min - from; from = min; }
+      if (to > max)   { from -= to - max; to = max; }
+    }
+  }
+
+  state.zoom[key] = from == null ? null : { from, to };
+  $('tip').hidden = true;
+  ZOOM_DRAW[key](job);
+}
+
+(function () {
+  const main = $('main');
+  let drag = null;
+
+  // Pointer position as a place along the chart's bottom range
+  function place(svg, clientX) {
+    const box = svg.getBoundingClientRect();
+    const vb = svg.viewBox.baseVal;
+    const vx = (clientX - box.left) / box.width * vb.width;
+    const d = svg.dataset;
+    const x0 = +d.x0, x1 = +d.x1;
+    const clamped = Math.min(Math.max(vx, x0), x1);
+    return { vx: clamped, value: +d.from + (clamped - x0) / (x1 - x0) * (d.to - d.from), inside: vx >= x0 && vx <= x1 };
+  }
+
+  main.addEventListener('pointerdown', (e) => {
+    const svg = e.target.closest('svg[data-zoom]');
+    if (!svg || e.button !== 0) return;
+    const p = place(svg, e.clientX);
+    if (!p.inside) return;
+
+    const brush = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    brush.setAttribute('class', 'zoom-brush');
+    brush.setAttribute('y', svg.dataset.y0);
+    brush.setAttribute('height', svg.dataset.y1 - svg.dataset.y0);
+    brush.setAttribute('x', p.vx);
+    brush.setAttribute('width', 0);
+    svg.appendChild(brush);
+
+    drag = { svg, brush, start: p };
+    svg.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+
+  main.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const p = place(drag.svg, e.clientX);
+    drag.brush.setAttribute('x', Math.min(p.vx, drag.start.vx));
+    drag.brush.setAttribute('width', Math.abs(p.vx - drag.start.vx));
+    drag.end = p;
+    $('tip').hidden = true;
+  });
+
+  function finish() {
+    if (!drag) return;
+    const { svg, brush, start, end } = drag;
+    drag = null;
+    brush.remove();
+    if (end && Math.abs(end.vx - start.vx) > 6) {
+      setZoom(svg.dataset.zoom, Math.min(start.value, end.value), Math.max(start.value, end.value));
+    }
+  }
+  main.addEventListener('pointerup', finish);
+  main.addEventListener('pointercancel', finish);
+
+  main.addEventListener('dblclick', (e) => {
+    const svg = e.target.closest('svg[data-zoom]');
+    if (svg) setZoom(svg.dataset.zoom, null, null);
+  });
+
+  main.addEventListener('click', (e) => {
+    const button = e.target.closest('[data-zoom-reset]');
+    if (button) setZoom(button.dataset.zoomReset, null, null);
+
+    const expand = e.target.closest('[data-chart-full]');
+    if (expand) setFullChart(state.fullChart === expand.dataset.chartFull ? null : expand.dataset.chartFull);
+  });
+
+  // Ctrl/⌘ + scroll (and trackpad pinch) zooms about the pointer; sideways scroll pans
+  main.addEventListener('wheel', (e) => {
+    const svg = e.target.closest('svg[data-zoom]');
+    if (!svg) return;
+    const d = svg.dataset;
+    const from = +d.from, to = +d.to;
+
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      const p = place(svg, e.clientX);
+      const factor = Math.exp(e.deltaY * 0.01);
+      setZoom(d.zoom, p.value - (p.value - from) * factor, p.value + (to - p.value) * factor);
+      return;
+    }
+
+    const sideways = e.shiftKey ? e.deltaY : e.deltaX;
+    if (Math.abs(sideways) > Math.abs(e.shiftKey ? 0 : e.deltaY) && state.zoom && state.zoom[d.zoom]) {
+      e.preventDefault();
+      const shift = sideways / svg.getBoundingClientRect().width * (to - from);
+      setZoom(d.zoom, from + shift, to + shift);
+    }
+  }, { passive: false });
+})();
 
 
 /* ----- One shared tooltip, shown for anything carrying data-tip ----- */
