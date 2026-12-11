@@ -1152,6 +1152,8 @@ kbd {
   --jf-good:      #1f883d;   /* fee remaining                         */
   --jf-bad:       #cf222e;   /* over the fee                          */
   --jf-grid:      #e3e7ec;   /* chart grid lines                      */
+  --jf-sub:       #8250df;   /* sub-consultants (timeline stack)      */
+  --jf-expense:   #1b998b;   /* expenses (timeline stack)             */
 }
 
 
@@ -1432,12 +1434,19 @@ body.dragging .main { outline: 3px dashed var(--sp-accent); outline-offset: -8px
 .chart .bar-good-uplift { fill: var(--jf-good); opacity: 0.55; }
 .chart .bar-bad      { fill: var(--jf-bad); }
 
+.chart .area-sub      { fill: var(--jf-sub);     fill-opacity: 0.8; }
+.chart .area-expense  { fill: var(--jf-expense); fill-opacity: 0.8; }
+.chart .area-salary   { fill: var(--jf-cost);    fill-opacity: 0.8; }
+.chart .area-uplift   { fill: var(--jf-cost);    fill-opacity: 0.35; }
+.chart .line-cost-top { fill: none; stroke: var(--jf-cost); stroke-width: 1.5; stroke-linejoin: round; }
 .chart .line-cost     { fill: none; stroke: var(--jf-cost);     stroke-width: 2; stroke-linejoin: round; }
 .chart .line-invoiced { fill: none; stroke: var(--jf-invoiced); stroke-width: 2; stroke-linejoin: round; }
 .chart .line-fee      { fill: none; stroke: var(--jf-fee);      stroke-width: 1.5; stroke-dasharray: 5 4; }
 
 .chart .mark-invoiced { stroke: var(--jf-invoiced); stroke-width: 2; stroke-dasharray: 5 4; }
-.chart .mark-activity { stroke: var(--sp-text-muted); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.chart .mark-activity { stroke: var(--sp-text-muted); stroke-width: 1.5; stroke-dasharray: 3 3; pointer-events: none; }
+.chart .line-halo     { fill: none; stroke: var(--sp-panel); stroke-width: 5; stroke-linejoin: round; opacity: 0.8; }
+.chart .dot-cost, .chart .dot-invoiced { pointer-events: none; }
 
 .chart .dot-cost      { fill: var(--jf-cost);     stroke: var(--sp-panel); stroke-width: 2; }
 .chart .dot-invoiced  { fill: var(--jf-invoiced); stroke: var(--sp-panel); stroke-width: 2; }
@@ -1497,6 +1506,10 @@ body.has-full-chart main    { overflow: hidden; }
 .legend i.box.good     { background: var(--jf-good); }
 .legend i.box.good.uplift { opacity: 0.55; }
 .legend i.box.bad      { background: var(--jf-bad); }
+.legend i.box.sub      { background: var(--jf-sub); opacity: 0.8; }
+.legend i.box.expense  { background: var(--jf-expense); opacity: 0.8; }
+.legend i.box.salary   { opacity: 0.8; }
+.legend i.box.uplift-area { opacity: 0.35; }
 
 .tip {
   position: fixed;
@@ -1966,6 +1979,8 @@ body.has-full-chart main    { overflow: hidden; }
   --jf-good:      #3fb950;
   --jf-bad:       #f85149;
   --jf-grid:      #262c36;
+  --jf-sub:       #a371f7;
+  --jf-expense:   #2fb5a5;
 }
 
 </style>
@@ -2583,36 +2598,39 @@ function waterfallSteps(job) {
 
 function dailyTotals(job) {
   const byDay = new Map();
-  const put = (iso, cost, invoiced) => {
+  const put = (iso, kind, amount) => {
     if (!iso) return;
     const day = dayIndex(iso);
-    const entry = byDay.get(day) || { day, addCost: 0, addInvoiced: 0 };
-    entry.addCost += cost;
-    entry.addInvoiced += invoiced;
+    const entry = byDay.get(day) || { day, add: { sub: 0, expense: 0, salary: 0, invoiced: 0 } };
+    entry.add[kind] += amount;
     byDay.set(day, entry);
   };
 
-  job.hours.forEach((h)    => put(h.date, h.cost * state.uplift, 0));
-  job.expenses.forEach((e) => put(e.date, e.amount, 0));
-  job.subs.forEach((s)     => put(s.date, s.amount, 0));
-  job.invoices.forEach((i) => put(i.date, 0, i.net));
+  job.subs.forEach((s)     => put(s.date, 'sub', s.amount));
+  job.expenses.forEach((e) => put(e.date, 'expense', e.amount));
+  job.hours.forEach((h)    => put(h.date, 'salary', h.cost));
+  job.invoices.forEach((i) => put(i.date, 'invoiced', i.net));
 
   if (!byDay.size) return null;
 
+  // Running totals at the end of each day. Salary is raw cost; cost is the stack's
+  // top: sub-consultants + expenses + salary × uplift
+  const uplift = state.uplift;
   const points = [...byDay.values()].sort((a, b) => a.day - b.day);
-  let cost = 0;
-  let invoiced = 0;
+  const run = { sub: 0, expense: 0, salary: 0, invoiced: 0 };
   points.forEach((p) => {
-    cost     += p.addCost;
-    invoiced += p.addInvoiced;
-    p.cost = cost;
-    p.invoiced = invoiced;
+    for (const k in run) run[k] += p.add[k];
+    Object.assign(p, run);
+    p.salaryUplifted = p.salary * uplift;
+    p.cost = p.sub + p.expense + p.salaryUplifted;
+    p.addCost = p.add.sub + p.add.expense + p.add.salary * uplift;
   });
 
   const lastDay = points[points.length - 1].day;
 
   return {
     points,
+    uplift,
     start:   points[0].day,
     end:     Math.max(lastDay, dayIndex(todayIso())),   // carried on to today
     lastDay,
@@ -3143,7 +3161,10 @@ function drawTimeline(job) {
 
   const legend =
     '<div class="legend">' +
-      '<span><i></i>Cost to date' + (state.uplift !== 1 ? ' (salary × ' + number(state.uplift, 2) + ')' : '') + '</span>' +
+      (days.points.some((p) => p.sub) ? '<span><i class="box sub"></i>Sub-consultants</span>' : '') +
+      (days.points.some((p) => p.expense) ? '<span><i class="box expense"></i>Expenses</span>' : '') +
+      '<span><i class="box salary"></i>Salary cost</span>' +
+      (state.uplift !== 1 ? '<span><i class="box uplift-area"></i>Uplift on salary (×' + number(state.uplift, 2) + ')</span>' : '') +
       '<span><i class="invoiced"></i>Invoiced (net)</span>' +
       (job.fee > 0 ? '<span><i class="fee"></i>Agreed fee</span>' : '') +
       '<span><i class="activity"></i>Last activity</span>' +
@@ -3153,7 +3174,8 @@ function drawTimeline(job) {
   $('timelineBox').innerHTML =
     legend +
     timelineSvg(days, job.fee, zoomFor('timeline', job), fullSize('timeline')) +
-    '<p class="note">Running totals day by day, from the dated rows in the export, carried on to today.</p>';
+    '<p class="note">Running totals day by day, from the dated rows in the export, carried on to today. ' +
+    'Costs are stacked, so the top of the stack is the cost to date.</p>';
 }
 
 
@@ -3610,7 +3632,7 @@ function timelineSvg(days, fee, view = null, size = null) {
 
   // Running totals as they stand on a given day
   const at = (day) => {
-    let found = { cost: 0, invoiced: 0 };
+    let found = { cost: 0, invoiced: 0, sub: 0, expense: 0, salary: 0, salaryUplifted: 0 };
     for (const p of points) { if (p.day <= day) found = p; else break; }
     return found;
   };
@@ -3633,7 +3655,8 @@ function timelineSvg(days, fee, view = null, size = null) {
   const xRight = WIDTH - RIGHT;
 
   let svg = '';
-  let plot = '';                // lines and hover bands, clipped to the plot
+  let plot = '';                // areas, lines and hover bands, clipped to the plot
+  let over = '';                // markers drawn over the plot
 
 
   // Horizontal grid and £ values
@@ -3665,12 +3688,24 @@ function timelineSvg(days, fee, view = null, size = null) {
     return d + 'H' + xEnd.toFixed(1);
   };
 
-  plot += '<path class="line-invoiced" d="' + stepped((p) => p.invoiced) + '"/>' +
-          '<path class="line-cost" d="' + stepped((p) => p.cost) + '"/>';
+  // Costs stacked from the bottom: sub-consultants, expenses, salary, then the uplift on salary,
+  // so the top of the stack is the cost to date, climbing towards the fee. Each layer is drawn
+  // as an area from zero, tallest first, so the ones below sit over it.
+  const area = (cls, pick) => '<path class="' + cls + '" d="' + stepped(pick) + 'V' + y(0).toFixed(1) + 'H' + x(start).toFixed(1) + 'Z"/>';
+  const has = (k) => points.some((p) => Math.abs(p[k]) >= 0.5);
+
+  if (days.uplift !== 1 && has('salary')) plot += area('area-uplift', (p) => p.cost);
+  if (has('salary'))  plot += area('area-salary', (p) => p.sub + p.expense + p.salary);
+  if (has('expense')) plot += area('area-expense', (p) => p.sub + p.expense);
+  if (has('sub'))     plot += area('area-sub', (p) => p.sub);
+
+  plot += '<path class="line-cost-top" d="' + stepped((p) => p.cost) + '"/>' +
+          '<path class="line-halo" d="' + stepped((p) => p.invoiced) + '"/>' +
+          '<path class="line-invoiced" d="' + stepped((p) => p.invoiced) + '"/>';
 
   // Dots where the lines leave the right-hand edge (or end, if that is in view)
   const xDot = Math.min(xEnd, xRight);
-  svg += '<circle class="dot-invoiced" r="4.5" cx="' + xDot + '" cy="' + y(final.invoiced) + '"/>' +
+  over += '<circle class="dot-invoiced" r="4.5" cx="' + xDot + '" cy="' + y(final.invoiced) + '"/>' +
          '<circle class="dot-cost" r="4.5" cx="' + xDot + '" cy="' + y(final.cost) + '"/>';
 
 
@@ -3680,7 +3715,7 @@ function timelineSvg(days, fee, view = null, size = null) {
     const anchor = xa > xRight - 140 ? 'end' : 'start';
     const dx = anchor === 'end' ? -6 : 6;
 
-    svg += '<line class="mark-activity" x1="' + xa.toFixed(1) + '" x2="' + xa.toFixed(1) + '" y1="' + (TOP - 12) + '" y2="' + (HEIGHT - BOTTOM) + '"/>' +
+    over += '<line class="mark-activity" x1="' + xa.toFixed(1) + '" x2="' + xa.toFixed(1) + '" y1="' + (TOP - 12) + '" y2="' + (HEIGHT - BOTTOM) + '"/>' +
            '<text class="axis-text" text-anchor="' + anchor + '" x="' + (xa + dx).toFixed(1) + '" y="' + (TOP - 14) + '">Last activity ' + dateText(dayIso(lastDay)) + '</text>';
   }
 
@@ -3714,12 +3749,19 @@ function timelineSvg(days, fee, view = null, size = null) {
     const w = Math.max(x(toDay) - xa, 2);
 
     const added = [];
-    if (Math.abs(p.addCost) >= 0.5)     added.push('cost ' + signed(p.addCost));
-    if (Math.abs(p.addInvoiced) >= 0.5) added.push('invoiced ' + signed(p.addInvoiced));
+    if (Math.abs(p.add.sub) >= 0.5)      added.push('sub-consultants ' + signed(p.add.sub));
+    if (Math.abs(p.add.expense) >= 0.5)  added.push('expenses ' + signed(p.add.expense));
+    if (Math.abs(p.add.salary) >= 0.5)   added.push('salary ' + signed(p.add.salary));
+    if (Math.abs(p.add.invoiced) >= 0.5) added.push('invoiced ' + signed(p.add.invoiced));
+
+    const upliftText = days.uplift !== 1 ? '<br>&nbsp;&nbsp;Uplift on salary: ' + money0(p.salaryUplifted - p.salary) : '';
 
     const tip = '<b>' + dateText(dayIso(p.day)) + '</b>' +
                 (added.length ? '<br>On the day: ' + added.join(', ') : '') +
                 '<br>Cost to date: ' + money0(p.cost) +
+                '<br>&nbsp;&nbsp;Sub-consultants: ' + money0(p.sub) +
+                '<br>&nbsp;&nbsp;Expenses: ' + money0(p.expense) +
+                '<br>&nbsp;&nbsp;Salary: ' + money0(p.salary) + upliftText +
                 '<br>Invoiced: ' + money0(p.invoiced) +
                 (fee > 0 ? '<br>Fee: ' + money0(fee) : '') +
                 (toDay - p.day > 1 ? '<br><i>Nothing more until ' + (i + 1 < points.length ? dateText(dayIso(toDay)) : 'today') + '</i>' : '');
@@ -3729,7 +3771,7 @@ function timelineSvg(days, fee, view = null, size = null) {
   });
 
   svg += '<clipPath id="clipTimeline"><rect x="' + LEFT + '" y="0" width="' + plotW + '" height="' + HEIGHT + '"/></clipPath>' +
-         '<g clip-path="url(#clipTimeline)">' + plot + '</g>';
+         '<g clip-path="url(#clipTimeline)">' + plot + '</g>' + over;
 
   return '<svg class="chart" viewBox="0 0 ' + WIDTH + ' ' + HEIGHT + '" style="max-width: ' + WIDTH + 'px" role="img"' +
          zoomAttrs('timeline', LEFT, xRight, TOP, HEIGHT - BOTTOM, from, to, start, Math.max(end, start + 1), 2) +
