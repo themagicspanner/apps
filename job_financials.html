@@ -3500,7 +3500,7 @@ function timelineSvg(months, fee) {
   const HEIGHT = 300;
   const LEFT = 56;
   const RIGHT = 150;            // room for the labels at the end of each line
-  const TOP = 14;
+  const TOP = 30;               // room for the "Last activity" label, clear of the plot
   const BOTTOM = 30;
 
   const last = months[months.length - 1];
@@ -3557,8 +3557,8 @@ function timelineSvg(months, fee) {
       const anchor = xa > WIDTH - RIGHT - 140 ? 'end' : 'start';
       const dx = anchor === 'end' ? -6 : 6;
 
-      svg += '<line class="mark-activity" x1="' + xa.toFixed(1) + '" x2="' + xa.toFixed(1) + '" y1="' + TOP + '" y2="' + (HEIGHT - BOTTOM) + '"/>' +
-             '<text class="axis-text" text-anchor="' + anchor + '" x="' + (xa + dx).toFixed(1) + '" y="' + (TOP + 10) + '">Last activity ' + dateText(months.lastDate) + '</text>';
+      svg += '<line class="mark-activity" x1="' + xa.toFixed(1) + '" x2="' + xa.toFixed(1) + '" y1="' + (TOP - 12) + '" y2="' + (HEIGHT - BOTTOM) + '"/>' +
+             '<text class="axis-text" text-anchor="' + anchor + '" x="' + (xa + dx).toFixed(1) + '" y="' + (TOP - 14) + '">Last activity ' + dateText(months.lastDate) + '</text>';
     }
   }
 
