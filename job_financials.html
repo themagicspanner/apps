@@ -1453,6 +1453,13 @@ body.dragging .main { outline: 3px dashed var(--sp-accent); outline-offset: -8px
 
 .chart[data-zoom] { cursor: crosshair; touch-action: pan-y; user-select: none; }
 .chart .zoom-brush { fill: var(--jf-cost); fill-opacity: 0.12; stroke: var(--jf-cost); stroke-width: 1; pointer-events: none; }
+/* The two charts side by side, wrapping to one above the other when there is not room */
+.chart-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(560px, 1fr));
+  gap: 16px;
+}
+
 .legend .zoom-tools { margin-left: auto; display: inline-flex; gap: 14px; align-items: baseline; }
 
 /* A chart expanded to fill the window, over a dimmed page */
@@ -1552,6 +1559,9 @@ body.has-full-chart main    { overflow: hidden; }
   .main { overflow: visible; padding: 0; display: block; }
 
   .main > * { margin-bottom: 12px; }
+  .chart-row { display: block; }
+  .chart-row > .card { margin-bottom: 12px; }
+  .chart { width: 100%; height: auto; max-width: none !important; }
 
   .no-print,
   .tip { display: none !important; }
@@ -3062,6 +3072,7 @@ function renderJob(job) {
 
     '<div class="tiles">' + tiles + '</div>' +
 
+    '<div class="chart-row">' +
     '<section class="card">' +
       '<h3>Costs against the agreed fee' +
         '<div class="seg no-print" role="group" aria-label="Split the costs by" id="splitSeg">' +
@@ -3077,6 +3088,7 @@ function renderJob(job) {
       '<h3>Cost and invoicing over time</h3>' +
       '<div class="card-body" id="timelineBox"></div>' +
     '</section>' +
+    '</div>' +
 
     '<section class="card">' +
       '<h3>Time and cost breakdown' +
@@ -3144,7 +3156,7 @@ function drawWaterfall(job) {
 
   $('waterfallBox').innerHTML =
     legend +
-    waterfallSvg(job.fee, steps, job.invoiced, state.uplift, zoomFor('waterfall', job), fullSize('waterfall')) +
+    waterfallSvg(job.fee, steps, job.invoiced, state.uplift, zoomFor('waterfall', job), chartSize('waterfall')) +
     notes.map((n) => '<p class="note">' + esc(n) + '</p>').join('');
 }
 
@@ -3173,7 +3185,7 @@ function drawTimeline(job) {
 
   $('timelineBox').innerHTML =
     legend +
-    timelineSvg(days, job.fee, zoomFor('timeline', job), fullSize('timeline')) +
+    timelineSvg(days, job.fee, zoomFor('timeline', job), chartSize('timeline')) +
     '<p class="note">Running totals day by day, from the dated rows in the export, carried on to today. ' +
     'Costs are stacked, so the top of the stack is the cost to date.</p>';
 }
@@ -3857,12 +3869,35 @@ function fullSize(key) {
   if (state.fullChart !== key) return null;
   const box = $(CHART_BOX[key]);
   const card = box.closest('.card');
-  const width = Math.max(600, Math.floor(box.clientWidth - 2));
+  const width = Math.max(600, contentWidth(box));
 
   // The timeline takes the height left in the card under the legend and note
   const used = card.querySelector('h3').offsetHeight + 95;
   const height = Math.max(300, Math.floor(card.clientHeight - used));
   return { width, height };
+}
+
+// The size to draw a chart at: the window when expanded, otherwise the width of its card,
+// so the text stays its usual size whether the charts sit side by side or one above the other
+function chartSize(key) {
+  const full = fullSize(key);
+  if (full) return full;
+  const box = $(CHART_BOX[key]);
+  if (!box || !box.clientWidth) return null;
+  // Side by side with the waterfall, the timeline takes the waterfall's height so the two line up
+  let height = 300;
+  const waterfall = document.querySelector('svg[data-zoom="waterfall"]');
+  if (key === 'timeline' && waterfall) {
+    const sideBySide = box.closest('.card').offsetTop === waterfall.closest('.card').offsetTop;
+    if (sideBySide) height = Math.max(300, waterfall.viewBox.baseVal.height);
+  }
+  return { width: Math.max(480, contentWidth(box)), height };
+}
+
+// Width inside a box's padding
+function contentWidth(box) {
+  const style = getComputedStyle(box);
+  return Math.floor(box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
 }
 
 function setFullChart(key) {
@@ -3885,10 +3920,25 @@ addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && state.fullChart) { e.preventDefault(); setFullChart(null); }
 });
 
-addEventListener('resize', () => {
-  const job = currentJob();
-  if (state.fullChart && job) ZOOM_DRAW[state.fullChart](job);
-});
+// Draw the charts again when the space for them changes width (the window, or the sidebar
+// shown or hidden), once per frame at most
+(function () {
+  let lastWidth = 0;
+  let queued = false;
+
+  new ResizeObserver(() => {
+    const width = $('main').clientWidth;
+    if (width === lastWidth && !state.fullChart) return;
+    lastWidth = width;
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      const job = state.view.type === 'job' ? currentJob() : null;
+      if (job && $('timelineBox')) { drawWaterfall(job); drawTimeline(job); }
+    });
+  }).observe($('main'));
+})();
 
 const ZOOM_DRAW = { timeline: (job) => drawTimeline(job), waterfall: (job) => drawWaterfall(job) };
 
