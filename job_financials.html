@@ -2736,43 +2736,67 @@ async function reloadFolder() {
 }
 
 
-/* ----- Files and folders dropped onto the window ----- */
+/* ----- Files and folders dropped onto the window -----
+
+   A dropped folder is read through its file system handle where the browser
+   gives one. The older directory entries are only the fallback: Chrome will
+   not list a dropped folder's entries on a page opened from disk (file://),
+   failing with an EncodingError. As with Choose folder, only the files at the
+   top of a dropped folder are read, not those in folders inside it. */
 
 function entryFile(entry) {
   return new Promise((resolve) => entry.file(resolve, () => resolve(null)));
 }
 
 function entryChildren(dirEntry) {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const reader = dirEntry.createReader();
     const all = [];
     const readMore = () => reader.readEntries((batch) => {
       if (!batch.length) { resolve(all); return; }
       all.push(...batch);
       readMore();
-    }, () => resolve(all));
+    }, reject);
     readMore();
   });
 }
 
+// The files dropped, with those at the top of any dropped folders, and the
+// names of any folders that could not be read
 async function droppedFiles(dataTransfer) {
-  const entries = [...dataTransfer.items]
-    .map((item) => item.webkitGetAsEntry ? item.webkitGetAsEntry() : null)
-    .filter(Boolean);
+  const items = [...dataTransfer.items].filter((item) => item.kind === 'file');
 
-  if (!entries.length) return [...dataTransfer.files];
+  // Take everything from the drop before the first await: its data is gone after that
+  const handles = items.map((item) => item.getAsFileSystemHandle ? item.getAsFileSystemHandle().catch(() => null) : null);
+  const entries = items.map((item) => item.webkitGetAsEntry ? item.webkitGetAsEntry() : null);
+  const plain   = [...dataTransfer.files];
 
   const files = [];
-  for (const entry of entries) {
-    if (entry.isFile) {
-      files.push(await entryFile(entry));
-    } else if (entry.isDirectory) {
-      for (const child of await entryChildren(entry)) {
-        if (child.isFile) files.push(await entryFile(child));
+  const unread = [];
+
+  for (let i = 0; i < items.length; i++) {
+    const handle = await handles[i];
+    const entry = entries[i];
+
+    try {
+      if (handle && handle.kind === 'directory') { files.push(...await filesInFolder(handle)); continue; }
+      if (handle && handle.kind === 'file')      { files.push(await handle.getFile()); continue; }
+
+      if (entry && entry.isDirectory) {
+        for (const child of await entryChildren(entry)) {
+          if (child.isFile && isExport(child.name)) files.push(await entryFile(child));
+        }
+        continue;
       }
+      if (entry && entry.isFile) { files.push(await entryFile(entry)); continue; }
+
+      if (plain[i]) files.push(plain[i]);
+    } catch (error) {
+      unread.push((handle && handle.name) || (entry && entry.name) || 'a folder');
     }
   }
-  return files.filter(Boolean);
+
+  return { files: files.filter(Boolean), unread };
 }
 
 
@@ -4128,7 +4152,14 @@ addEventListener('drop', async (e) => {
   e.preventDefault();
   dragDepth = 0;
   document.body.classList.remove('dragging');
-  await loadFiles(await droppedFiles(e.dataTransfer), false);
+  const { files, unread } = await droppedFiles(e.dataTransfer);
+
+  if (unread.length && !files.some((f) => isExport(f.name))) {
+    setStatus('Could not read the dropped folder ' + unread.join(', ') + ': use Choose folder… instead');
+    return;
+  }
+  await loadFiles(files, false);
+  if (unread.length) setStatus('Could not read the dropped folder ' + unread.join(', ') + ': use Choose folder… for it');
 });
 
 
