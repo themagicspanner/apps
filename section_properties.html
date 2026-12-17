@@ -1589,6 +1589,8 @@ fieldset.bare {
   --sx-anchor:       #bc4c00;                  /* its anchor and x′ / y′   */
   --sx-pna:          #1a7f37;                  /* plastic neutral axes     */
   --sx-principal:    #8250df;                  /* u-u and v-v              */
+  --sx-loss:         rgba(207, 34, 46, 0.30);  /* material lost            */
+  --sx-loss-edge:    #cf222e;
   --sx-point:        #cf222e;
   --sx-point-edge:   #ffffff;
   --sx-point-text:   #a40e26;
@@ -1727,6 +1729,33 @@ fieldset.bare {
 
 .cell.num {
   text-align: right;
+}
+
+.cell.bad {
+  border-color: var(--sx-loss-edge);
+}
+
+.loss-table td:first-child {
+  white-space: nowrap;
+}
+
+.loss-table .cell::placeholder {
+  color: var(--sp-text-muted);
+  opacity: 0.75;
+}
+
+.props.both td.was,
+.props.both tr.cmp-head td {
+  color: var(--sp-text-muted);
+}
+
+.props.both tr.cmp-head td {
+  font-size: var(--sp-size-tiny);
+}
+
+.props.both td.chg {
+  font-size: var(--sp-size-tiny);
+  white-space: nowrap;
 }
 
 .cell:hover:not(:disabled) {
@@ -2596,6 +2625,8 @@ select.cell {
   --sx-anchor:       #f0883e;
   --sx-pna:          #3fb950;
   --sx-principal:    #ab7df8;
+  --sx-loss:         rgba(248, 81, 73, 0.38);
+  --sx-loss-edge:    #f85149;
   --sx-point:        #f85149;
   --sx-point-edge:   #0d1117;
   --sx-point-text:   #ff7b72;
@@ -2884,7 +2915,7 @@ select.cell {
    ========================================================================== */
 
 
-const APP_VERSION = 15;
+const APP_VERSION = 16;
 
 const KEY = 'secprops';
 
@@ -3722,7 +3753,11 @@ function defaultParams(shapeKey) {
 
 /* ----- A part placed in the section ----- */
 
-function partGeometry(part) {
+// A part's own outlines before it is placed, and how to place a point.
+//   { rings, place }  or  { error }
+// rings is [outer, ...holes] in the shape's own coordinates, the outer
+// anticlockwise and the holes clockwise.
+function partLocal(part) {
 
   const shape = SHAPES[part.shape];
 
@@ -3736,13 +3771,12 @@ function partGeometry(part) {
 
   if (built.error) return { error: built.error };
 
-  let rings = [built.outer, ...built.holes].map(r => cleanRing(r));
+  const rings = [built.outer, ...built.holes].map((r, i) => oriented(cleanRing(r), i === 0));
+  const flip = part.mirror ? -1 : 1;
 
-  if (part.mirror) {
-    rings = rings.map(ring => ring.map(([x, y]) => [-x, y]));
-  }
-
-  const [ax, ay] = anchorPoint(bboxOf([rings[0]]), part.anchor || shape.anchor);
+  // The anchor is taken from the outline as new, so a section loss does
+  // not shift the part.
+  const [ax, ay] = anchorPoint(bboxOf([rings[0].map(([x, y]) => [flip * x, y])]), part.anchor || shape.anchor);
 
   const angle = (Number(part.rot) || 0) * Math.PI / 180;
   const c = Math.cos(angle);
@@ -3750,16 +3784,43 @@ function partGeometry(part) {
   const px = Number(part.x) || 0;
   const py = Number(part.y) || 0;
 
-  rings = rings.map(ring => ring.map(([x, y]) => {
-    const u = x - ax;
+  const place = ([x, y]) => {
+    const u = flip * x - ax;
     const v = y - ay;
     return [px + u * c - v * s, py + u * s + v * c];
-  }));
-
-  return {
-    outer: oriented(rings[0], true),
-    holes: rings.slice(1).map(ring => oriented(ring, false)),
   };
+
+  return { rings, place };
+}
+
+
+// A part's outlines in the section: { outer, holes } or { error }.
+// With a section loss on it they are the reduced outlines, and `asNew`
+// holds the outlines before the loss. opts.asNew leaves the loss off.
+function partGeometry(part, opts = {}) {
+
+  const local = partLocal(part);
+
+  if (local.error) return local;
+
+  const placed = rings => ({
+    outer: oriented(rings[0].map(local.place), true),
+    holes: rings.slice(1).map(ring => oriented(ring.map(local.place), false)),
+  });
+
+  const losses = !opts.asNew && !part.void && Array.isArray(part.losses) ? part.losses.filter(usableLoss) : [];
+
+  if (!losses.length) return placed(local.rings);
+
+  const cut = applyLosses(local.rings, losses);
+
+  if (cut.error) return { error: cut.error };
+
+  const geom = placed(cut.rings);
+
+  geom.asNew = placed(local.rings);
+
+  return geom;
 }
 
 
@@ -4035,7 +4096,7 @@ function geometryWarnings(entries, size) {
 
 /* ----- The section's properties ----- */
 
-function computeSection(data) {
+function computeSection(data, opts = {}) {
 
   const materials = new Map((data.materials || []).map(m => [m.id, m]));
   const ref = materials.get(data.refMaterial) || (data.materials || [])[0];
@@ -4058,7 +4119,7 @@ function computeSection(data) {
       continue;
     }
 
-    const geom = partGeometry(part);
+    const geom = partGeometry(part, opts);
 
     if (geom.error) {
       entry.error = geom.error;
@@ -5352,12 +5413,19 @@ function buildMesh(entries, density) {
 // An edge only counts as part of an arc if it turns through no more than
 // MAX_STEP about the centre, so a square or a hexagon stays straight.
 
-function ringToArcPath(ring) {
+function ringToArcPath(ring, runs = null) {
+
+  // `runs`, if given, is filled with the pieces the outline is made of:
+  // { from, edges, arc, closed } with `from` a point of the ring and
+  // `edges` how many edges it runs for.
 
   const MAX_STEP = 12 * Math.PI / 180;
   const n = ring.length;
 
-  if (n < 4) return ring.map(([x, y]) => [x, y, 0]);
+  if (n < 4) {
+    if (runs) ring.forEach((p, i) => runs.push({ from: i, edges: 1, arc: false }));
+    return ring.map(([x, y]) => [x, y, 0]);
+  }
 
   const P = i => ring[((i % n) + n) % n];
 
@@ -5413,10 +5481,16 @@ function ringToArcPath(ring) {
 
   while (start < n && arcAt(start - 1)) start++;
 
+  let smooth = false;
+
   if (start === n) {
     const c = arcAt(0);
-    if (ring.every(q => onCircle(c, q))) return arcVertices(c, 0, n);
+    if (ring.every(q => onCircle(c, q))) {
+      if (runs) runs.push({ from: 0, edges: n, arc: true, closed: true });
+      return arcVertices(c, 0, n);
+    }
     start = 0;
+    smooth = true;
   }
 
   const path = [];
@@ -5440,12 +5514,17 @@ function ringToArcPath(ring) {
     // Three edges or more make an arc; fewer is just a kink in the outline
     if (j - i >= 3) {
       path.push(...arcVertices(c, i, j));
+      if (runs) runs.push({ from: i % n, edges: j - i, arc: true });
       i = j;
     } else {
       path.push([P(i)[0], P(i)[1], 0]);
+      if (runs) runs.push({ from: i % n, edges: 1, arc: false });
       i++;
     }
   }
+
+  // A smooth closed curve that is not a circle counts as one piece
+  if (runs && smooth) runs.splice(0, runs.length, { from: 0, edges: n, arc: false, closed: true });
 
   return path;
 }
@@ -5614,6 +5693,278 @@ function buildSectionDxf({ entries, axes = [], points = [], textHeight = 5, arcs
   add(0, 'EOF');
 
   return lines.join('\r\n') + '\r\n';
+}
+
+
+/* ----- Section loss: faces of an outline moved inwards ----- */
+
+// The faces of a shape's outlines, numbered from 1: each straight edge is
+// a face, and so is each fillet or other arc. A whole circle, or another
+// smooth closed curve such as an ellipse, is one face.
+// `rings` is [outer, ...holes] with the outer anticlockwise and the holes
+// clockwise, so the material is always on the left going round.
+//   { n, ring, pts, cum, length, arc, closed }   cum = distance along at each point
+function ringFaces(rings) {
+
+  const faces = [];
+
+  rings.forEach((ring, r) => {
+
+    const runs = [];
+
+    ringToArcPath(ring, runs);
+
+    for (const run of runs) {
+
+      const pts = [];
+      const cum = [0];
+
+      for (let k = 0; k <= run.edges; k++) pts.push(ring[(run.from + k) % ring.length]);
+      for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
+
+      faces.push({ n: faces.length + 1, ring: r, pts, cum, length: cum[cum.length - 1], arc: run.arc, closed: !!run.closed });
+    }
+  });
+
+  return faces;
+}
+
+
+// A loss worth applying: on all faces or a numbered one, with some depth.
+function usableLoss(loss) {
+
+  return !!loss && (loss.face === 'all' || Number.isInteger(loss.face)) &&
+    (Number(loss.d) > 0 || Number(loss.d2) > 0);
+}
+
+
+// Moves faces inwards by their losses.
+//   losses: [{ face: 'all' | n, d, d2, from, to }]
+//     d     the loss, mm
+//     d2    the loss at the far end, if it tapers (otherwise the same as d)
+//     from, to   the stretch of the face it is on, mm along from the
+//                face's start (otherwise the whole face)
+// Where two losses overlap the larger applies.
+// Returns { rings } or { error }.
+function applyLosses(rings, losses) {
+
+  const faces = ringFaces(rings);
+  const EPS = 1e-9;
+  const TOO_MUCH = { error: 'The section loss is more than the material there' };
+
+  // ----- The loss along each face, as stretches { a, b, da, db } -----
+
+  const patches = faces.map(() => []);
+
+  for (const loss of losses) {
+
+    const d0 = Math.max(0, Number(loss.d) || 0);
+
+    if (loss.face === 'all') {
+      if (d0 > 0) faces.forEach((f, i) => patches[i].push({ a: 0, b: f.length, da: d0, db: d0 }));
+      continue;
+    }
+
+    const f = faces[loss.face - 1];
+
+    if (!f) return { error: 'A section loss is on face ' + loss.face + ', which this shape does not have' };
+
+    const given = v => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
+    const d1 = given(loss.d2) ? Math.max(0, Number(loss.d2)) : d0;
+    let a = given(loss.from) ? Math.min(f.length, Math.max(0, Number(loss.from))) : 0;
+    let b = given(loss.to) ? Math.min(f.length, Math.max(0, Number(loss.to))) : f.length;
+
+    if (b < a) [a, b] = [b, a];
+    if (b - a < EPS || (d0 <= 0 && d1 <= 0)) continue;
+
+    patches[f.n - 1].push({ a, b, da: d0, db: d1 });
+  }
+
+  const profiles = faces.map((f, i) => {
+
+    const list = patches[i];
+
+    if (!list.length) return null;
+
+    const at = (p, s) => p.da + (p.db - p.da) * (s - p.a) / (p.b - p.a);
+    let cuts = [0, f.length, ...list.flatMap(p => [p.a, p.b])];
+
+    // where two tapering losses cross, the larger changes over
+    for (let i1 = 0; i1 < list.length; i1++) {
+      for (let i2 = i1 + 1; i2 < list.length; i2++) {
+        const p = list[i1], q = list[i2];
+        const lo = Math.max(p.a, q.a), hi = Math.min(p.b, q.b);
+        if (hi - lo < EPS) continue;
+        const g0 = at(p, lo) - at(q, lo), g1 = at(p, hi) - at(q, hi);
+        if (g0 * g1 < 0) cuts.push(lo + (hi - lo) * g0 / (g0 - g1));
+      }
+    }
+
+    cuts = cuts.sort((x, y) => x - y).filter((s, k, all) => k === 0 || s - all[k - 1] > EPS);
+
+    const out = [];
+
+    for (let k = 0; k + 1 < cuts.length; k++) {
+      const a = cuts[k], b = cuts[k + 1], mid = (a + b) / 2;
+      let best = null;
+      for (const p of list) {
+        if (p.a <= mid && mid <= p.b && (!best || at(p, mid) > at(best, mid))) best = p;
+      }
+      out.push({ a, b, da: best ? at(best, a) : 0, db: best ? at(best, b) : 0 });
+    }
+
+    return out;
+  });
+
+  // ----- Each ring in turn -----
+
+  const gap = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+
+  // Where the lines of two offset pieces meet, or null if they are parallel
+  const meet = (p, q) => {
+    const px = p.B[0] - p.A[0], py = p.B[1] - p.A[1];
+    const qx = q.B[0] - q.A[0], qy = q.B[1] - q.A[1];
+    const den = px * qy - py * qx;
+    if (Math.abs(den) < 1e-9 * Math.hypot(px, py) * Math.hypot(qx, qy)) return null;
+    const t = ((q.A[0] - p.A[0]) * qy - (q.A[1] - p.A[1]) * qx) / den;
+    return [p.A[0] + t * px, p.A[1] + t * py];
+  };
+
+  const result = [];
+
+  for (let r = 0; r < rings.length; r++) {
+
+    const mine = faces.filter(f => f.ring === r);
+
+    if (!mine.some(f => profiles[f.n - 1])) {
+      result.push(rings[r]);
+      continue;
+    }
+
+    // The outline as short pieces, each with the loss at its two ends
+
+    const pieces = [];
+
+    for (const f of mine) {
+
+      const profile = profiles[f.n - 1] || [{ a: 0, b: f.length, da: 0, db: 0 }];
+
+      for (let k = 0; k + 1 < f.pts.length; k++) {
+
+        const s0 = f.cum[k], s1 = f.cum[k + 1];
+        const len = s1 - s0;
+
+        if (len < EPS) continue;
+
+        const [x0, y0] = f.pts[k];
+        const ex = (f.pts[k + 1][0] - x0) / len, ey = (f.pts[k + 1][1] - y0) / len;
+
+        for (const part of profile) {
+          const lo = Math.max(part.a, s0), hi = Math.min(part.b, s1);
+          if (hi - lo < EPS) continue;
+          const depth = s => part.da + (part.db - part.da) * (s - part.a) / (part.b - part.a);
+          const da = depth(lo), db = depth(hi);
+          const a = [x0 + ex * (lo - s0), y0 + ey * (lo - s0)];
+          const b = [x0 + ex * (hi - s0), y0 + ey * (hi - s0)];
+          // inwards is to the left of the way round: (-ey, ex)
+          pieces.push({ real: true, ex, ey, corner: b, da, db, A: [a[0] - ey * da, a[1] + ex * da], B: [b[0] - ey * db, b[1] + ex * db] });
+        }
+      }
+    }
+
+    // At a corner of the outline the two moved faces are carried on until
+    // they meet. Where the loss steps part way along a face (the outline
+    // runs straight on there, or nearly so round a curve) a short joining
+    // piece goes between the two depths instead.
+
+    let seq = [];
+
+    pieces.forEach((cur, i) => {
+      const next = pieces[(i + 1) % pieces.length];
+      seq.push(cur);
+      if (gap(cur.B, next.A) <= EPS) return;
+      const turn = Math.abs(cur.ex * next.ey - cur.ey * next.ex);
+      const straightOn = turn < 0.26 && cur.ex * next.ex + cur.ey * next.ey > 0;      // under 15 degrees
+      const step = Math.abs(cur.db - next.da) > EPS;
+      if ((straightOn && step) || !meet(cur, next)) seq.push({ real: false, A: cur.B, B: next.A });
+    });
+
+    // The new corners. A piece that comes out back to front has been
+    // eaten away altogether (a toe radius smaller than the loss on it, for
+    // one): it is dropped and its neighbours meet each other instead.
+
+    const corner = (p, q) => {
+      if (!p.real) return p.B;
+      if (!q.real) return q.A;
+      if (gap(p.B, q.A) <= EPS) return p.B;
+      return meet(p, q);
+    };
+
+    let points = null;
+
+    for (let guard = seq.length; ; guard--) {
+
+      const m = seq.length;
+
+      if (m < 3 || guard < 0) return TOO_MUCH;
+
+      points = seq.map((item, i) => corner(seq[(i - 1 + m) % m], item));
+
+      if (points.some(p => !p)) return TOO_MUCH;
+
+      let worst = -1e-9, drop = -1;
+
+      seq.forEach((item, i) => {
+        if (!item.real) return;
+        const p = points[i], q = points[(i + 1) % m];
+        const along = (q[0] - p[0]) * item.ex + (q[1] - p[1]) * item.ey;
+        if (along < worst) { worst = along; drop = i; }
+      });
+
+      if (drop < 0) break;
+
+      seq.splice(drop, 1);
+    }
+
+    const ring = cleanRing(points, 1e-9);
+    const before = rings[r];
+
+    if (ring.length < 3) return TOO_MUCH;
+    if (signedArea(ring) * signedArea(before) <= 0 || ringSelfCrosses(ring)) return TOO_MUCH;
+
+    // Nothing may end up outside what was there: an outer outline only
+    // shrinks, a hole only grows
+    for (const [x, y] of ring) {
+      const inside = pointInRing(x, y, before);
+      const near = distToRing(x, y, before) <= 1e-6;
+      if (r === 0 ? !(inside || near) : (inside && !near)) return TOO_MUCH;
+    }
+
+    result.push(ring);
+  }
+
+  // A hole must still be inside the outline, and clear of the other holes
+
+  for (let h = 1; h < result.length; h++) {
+    if (!result[h].every(([x, y]) => pointInRing(x, y, result[0]) && distToRing(x, y, result[0]) > 1e-6)) return TOO_MUCH;
+    for (let k = 1; k < result.length; k++) {
+      if (k !== h && result[h].some(([x, y]) => pointInRing(x, y, result[k]))) return TOO_MUCH;
+    }
+  }
+
+  return { rings: result };
+}
+
+
+// A part's faces where they sit in the section, for picking them on the
+// drawing: [{ n, pts, cum, length, arc, closed }], as new (before any loss).
+function partFaces(part) {
+
+  const local = partLocal(part);
+
+  if (local.error) return [];
+
+  return ringFaces(local.rings).map(f => Object.assign({}, f, { pts: f.pts.map(local.place) }));
 }
 
 
@@ -6349,6 +6700,11 @@ const state = {
   selectedPartId: null,
   results: null,
   pickMode: false,
+  resultsNew: null,         // the section without its section losses, when there are any
+  lossPick: false,          // picking faces on the drawing for a section loss
+  lossHover: null,          // the face under the cursor while picking
+  lossFace: null,           // the face of the loss being typed ('all' for every face)
+  lastLoss: 1,              // the last loss typed, mm: the next one starts from it
   plasticAngle: 45,         // "any axis" for plastic properties, degrees from x-x
 
   mesh: null,               // { key, mesh } for the open section, built on demand
@@ -6479,6 +6835,12 @@ function normaliseData(input) {
     if (!SHAPES[part.shape]) continue;
     part.params = Object.assign(defaultParams(part.shape), part.params || {});
     if (!ANCHORS[part.anchor]) part.anchor = SHAPES[part.shape].anchor;
+    if (Array.isArray(part.losses)) {
+      part.losses = part.losses
+        .filter(l => l && typeof l === 'object' && (l.face === 'all' || Number.isInteger(l.face)))
+        .map(l => Object.assign({ d: 0, d2: null, from: null, to: null }, l, { id: uid() }));
+    }
+    if (!Array.isArray(part.losses) || !part.losses.length) delete part.losses;
   }
 
   data.version = APP_VERSION;
@@ -6576,6 +6938,9 @@ function closeDoc() {
   state.data = null;
   state.hasLock = false;
   state.pickMode = false;
+  state.lossPick = false;
+  state.lossHover = null;
+  state.lossFace = null;
   state.results = null;
 
   saveWinState();
@@ -6675,6 +7040,9 @@ function loseLock() {
 
   state.hasLock = false;
   state.pickMode = false;
+  state.lossPick = false;
+  state.lossHover = null;
+  state.lossFace = null;
 
   renderMain();
   renderSidebar();
@@ -6732,6 +7100,9 @@ function recalc({ parts = true } = {}) {
   if (!state.data) return;
 
   state.results = computeSection(state.data);
+  state.resultsNew = state.results.entries.some(e => e.ok && e.geom.asNew)
+    ? computeSection(state.data, { asNew: true })
+    : null;
 
   if (parts) renderPartsList();
 
@@ -7421,11 +7792,235 @@ function renderPartEditor() {
       partFieldHtml('rot', 'Rotation (anticlockwise)', part.rot, '°') +
     '</div>' +
     '<div class="help">The anchor is a point of the shape\'s box before rotating; it is placed at (x, y) and the shape turns about it.</div>' +
+    lossBlockHtml(part) +
     '<div class="err-text" id="partError"></div>';
 
   box.innerHTML = html;
 
   showPartError();
+}
+
+
+/* ----- Section loss: the list under a part, and picking faces on the drawing ----- */
+
+function lossBlockHtml(part) {
+
+  if (part.void) return '';
+
+  const faces = partFaces(part);
+  const losses = Array.isArray(part.losses) ? part.losses : [];
+  const unit = lengthUnit();
+  const mode = inInches() ? 'text' : 'decimal';
+
+  const cell = (key, value, hint) =>
+    '<td><input class="cell num" data-lk="' + key + '" data-len inputmode="' + mode + '" value="' +
+      (value === null || value === undefined || value === '' ? '' : esc(lengthText(value))) + '" placeholder="' + esc(hint) + '"></td>';
+
+  const rows = losses.map(loss => {
+    const face = faces[loss.face - 1];
+    return (
+      '<tr data-loss="' + esc(loss.id) + '">' +
+        '<td>' + (loss.face === 'all' ? 'All faces' : 'Face ' + esc(loss.face)) + '</td>' +
+        cell('d', loss.d, '0') +
+        (loss.face === 'all'
+          ? '<td></td><td></td><td></td>'
+          : cell('d2', loss.d2, 'same') + cell('from', loss.from, '0') + cell('to', loss.to, face ? lengthText(Math.round(face.length * 10) / 10) : 'end')) +
+        '<td><button class="mini-btn danger" type="button" data-act="loss-del" title="Remove this loss" aria-label="Remove this loss">' + ICON.del + '</button></td>' +
+      '</tr>'
+    );
+  }).join('');
+
+  return (
+    '<div class="sub sub-row"><span>Section loss</span>' +
+      '<span class="tools">' +
+        '<button class="btn sm" type="button" data-act="loss-all" title="One loss taken off every face of this part">All faces</button>' +
+        '<button class="btn sm' + (state.lossPick ? ' on' : '') + '" type="button" data-act="loss-pick" aria-pressed="' + (state.lossPick ? 'true' : 'false') +
+          '" title="Click faces of this part on the drawing to put a loss on them">' + (state.lossPick ? 'Stop picking' : 'Pick faces') + '</button>' +
+      '</span>' +
+    '</div>' +
+    (rows
+      ? '<div class="well"><table class="table flat dense loss-table">' +
+          '<thead><tr><th>Face</th><th class="num">Loss ' + unit + '</th><th class="num" title="For a loss that tapers along the face">At far end</th>' +
+            '<th class="num" title="Distance along the face to where the loss starts">From ' + unit + '</th>' +
+            '<th class="num" title="Distance along the face to where the loss stops">To ' + unit + '</th><th></th></tr></thead>' +
+          '<tbody>' + rows + '</tbody></table></div>'
+      : '') +
+    '<div class="help">' + (rows
+      ? 'The loss is the depth taken off the face. Leave From and To empty for the whole face, or give distances along it, measured from the end marked with a dot on the drawing. ' +
+        'At far end gives a loss that tapers. Pick the same face again for another stretch of it; where losses overlap the larger applies.'
+      : 'Corrosion or other loss of section: choose Pick faces and click the faces that have lost material, or All faces for a loss all round.') +
+    '</div>'
+  );
+}
+
+
+function setLossPick(on) {
+
+  const part = selectedPart();
+
+  state.lossPick = !!on && state.hasLock && !!part && !part.void;
+  state.lossHover = null;
+
+  if (state.lossPick && state.pickMode) setPickMode(false);
+
+  const wrap = $('#drawWrap');
+
+  if (wrap && !state.pickMode) {
+    wrap.classList.toggle('picking', state.lossPick);
+    const hint = wrap.querySelector('.pick-hint');
+    if (hint) hint.remove();
+    if (state.lossPick) {
+      wrap.insertAdjacentHTML('beforeend', '<div class="pick-hint">Click a face to put a loss on it · Esc to stop</div>');
+    }
+  }
+
+  renderPartEditor();
+  drawSection();
+}
+
+
+// Adds a loss on a face (a number, or 'all') of a part and puts the cursor in it.
+function addLoss(part, face) {
+
+  if (!Array.isArray(part.losses)) part.losses = [];
+
+  let loss = face === 'all' ? part.losses.find(l => l.face === 'all') : null;
+
+  if (!loss) {
+    loss = { id: uid(), face, d: state.lastLoss, d2: null, from: null, to: null };
+    part.losses.push(loss);
+    commit({ editor: true });
+  }
+
+  const input = document.querySelector('#partEditor tr[data-loss="' + loss.id + '"] [data-lk="d"]');
+
+  if (input) {
+    input.focus();
+    input.select();
+  }
+}
+
+
+function onLossInput(event) {
+
+  const input = event.target.closest('[data-lk]');
+  const part = selectedPart();
+
+  if (!input || !part || !Array.isArray(part.losses)) return;
+
+  const loss = part.losses.find(l => l.id === input.closest('[data-loss]').dataset.loss);
+
+  if (!loss) return;
+
+  const key = input.dataset.lk;
+  const text = input.value.trim();
+  let value = key === 'd' ? 0 : null;
+
+  if (text !== '') {
+    value = readLength(text);
+    if (!Number.isFinite(value) || value < 0) {
+      input.classList.add('bad');
+      return;
+    }
+  }
+
+  input.classList.remove('bad');
+
+  loss[key] = value;
+
+  if (key === 'd' && value > 0) state.lastLoss = value;
+
+  commit();
+  showPartError();
+}
+
+
+function onLossClick(event) {
+
+  const button = event.target.closest('[data-act^="loss-"]');
+  const part = selectedPart();
+
+  if (!button || !part) return;
+
+  const act = button.dataset.act;
+
+  if (act === 'loss-pick') setLossPick(!state.lossPick);
+
+  if (act === 'loss-all') addLoss(part, 'all');
+
+  if (act === 'loss-del') {
+    const id = button.closest('[data-loss]').dataset.loss;
+    part.losses = (part.losses || []).filter(l => l.id !== id);
+    if (!part.losses.length) delete part.losses;
+    state.lossFace = null;
+    commit({ editor: true });
+  }
+}
+
+
+// The face of a part nearest a point of the section, within a few pixels.
+function faceAt(part, x, y) {
+
+  let best = null;
+  let bestDist = 8 / view.scale;
+
+  for (const face of partFaces(part)) {
+    for (let k = 0; k + 1 < face.pts.length; k++) {
+      const [x1, y1] = face.pts[k];
+      const [x2, y2] = face.pts[k + 1];
+      const dx = x2 - x1, dy = y2 - y1;
+      const t = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy || 1)));
+      const d = Math.hypot(x - x1 - t * dx, y - y1 - t * dy);
+      if (d < bestDist) { bestDist = d; best = face; }
+    }
+  }
+
+  return best;
+}
+
+
+// Over the selected part while picking, or while a loss is being typed:
+// the face numbers, and the face in question drawn heavy with a dot at
+// the end its distances are measured from.
+function lossFacesSvg(part) {
+
+  const faces = partFaces(part);
+  const out = ['<g pointer-events="none">'];
+  const halo = 'paint-order="stroke" stroke-width="3" style="fill:var(--sx-loss-edge);stroke:var(--sx-paper)"';
+  const outward = part.mirror ? -1 : 1;       // material is on the left going round, unless mirrored
+  const lit = face => state.lossFace === 'all' || state.lossFace === face.n || (state.lossPick && state.lossHover === face.n);
+
+  for (const face of faces) {
+
+    const screen = face.pts.map(([x, y]) => toScreen(x, y));
+
+    if (lit(face)) {
+      out.push('<path d="M' + screen.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L') +
+               '" fill="none" style="stroke:var(--sx-loss-edge)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>');
+      if (state.lossFace !== 'all') {
+        out.push('<circle cx="' + screen[0][0].toFixed(1) + '" cy="' + screen[0][1].toFixed(1) + '" r="4.5" style="fill:var(--sx-loss-edge);stroke:var(--sx-paper)" stroke-width="1.5"/>');
+      }
+    }
+
+    if (!state.lossPick && !lit(face)) continue;
+    if (face.length * view.scale < 16 && !lit(face)) continue;      // too short to label
+
+    // The number, just outside the middle of the face
+    const half = face.length / 2;
+    let k = 0;
+    while (k + 2 < face.cum.length && face.cum[k + 1] < half) k++;
+    const t = (half - face.cum[k]) / ((face.cum[k + 1] - face.cum[k]) || 1);
+    const ex = face.pts[k + 1][0] - face.pts[k][0], ey = face.pts[k + 1][1] - face.pts[k][1];
+    const len = Math.hypot(ex, ey) || 1;
+    const off = 11 / view.scale * outward;
+    const [sx, sy] = toScreen(face.pts[k][0] + t * ex + ey / len * off, face.pts[k][1] + t * ey - ex / len * off);
+
+    out.push(svgText(sx, sy + 3.5, String(face.n), 'font-size="10" font-weight="600" text-anchor="middle" ' + halo));
+  }
+
+  out.push('</g>');
+
+  return out.join('');
 }
 
 
@@ -7502,6 +8097,7 @@ function onPartEditorChange(event) {
     part.shape = input.value;
     part.params = defaultParams(input.value);
     delete part.std;            // a different shape is no longer that standard size
+    delete part.losses;         // nor does it have the same faces
     part.anchor = SHAPES[input.value].anchor;
     commit({ editor: true });
     return;
@@ -7806,6 +8402,12 @@ function setPickMode(on) {
 
   state.pickMode = on && state.hasLock;
 
+  if (state.pickMode && state.lossPick) {
+    state.lossPick = false;
+    state.lossHover = null;
+    renderPartEditor();
+  }
+
   const wrap = $('#drawWrap');
   const button = $('#pickBtn');
 
@@ -7890,8 +8492,7 @@ function renderResults() {
     html += '<p class="note-line">Transformed to ' + esc(r.ref.name) + ' (E = ' + fmtSig(r.ref.E) + ' GPa): areas and second moments are in ' + esc(r.ref.name) + ' terms.</p>';
   }
 
-  html +=
-    '<div class="well"><table class="table props"><tbody>' +
+  const body = (r, row, group) =>
 
       group('Area and size') +
       row('Area, A', v(r.A, U.area), U.area.label) +
@@ -7925,8 +8526,41 @@ function renderResults() {
       row('Elastic modulus, W<sub>u</sub> (least)', v(r.Wu, U.W), U.W.label) +
       row('Elastic modulus, W<sub>v</sub> (least)', v(r.Wv, U.W), U.W.label) +
 
-      plasticRowsHtml(r, U, row, group) +
+      plasticRowsHtml(r, U, row, group);
 
+  // With a section loss on any part, the values as new go alongside.
+  // The rows come out in the same order for both, so they pair up.
+
+  const was = state.resultsNew && !state.resultsNew.empty ? [] : null;
+
+  if (was) body(state.resultsNew, (label, value) => { was.push(value); return ''; }, () => { was.push(null); return ''; });
+
+  let at = 0;
+
+  const plainNumber = text => /^-?[\d,]*\.?\d+$/.test(String(text)) ? Number(String(text).replace(/,/g, '')) : NaN;
+
+  const rowBoth = (label, value, unit) => {
+    const before = was[at++];
+    const a = plainNumber(before);
+    const b = plainNumber(value);
+    let change = '';
+    if (Number.isFinite(a) && Number.isFinite(b) && a !== 0) {
+      const percent = (b - a) / Math.abs(a) * 100;
+      change = Math.abs(percent) < 0.05 ? '0%' : (percent > 0 ? '+' : '−') + Math.abs(percent).toFixed(1) + '%';
+    }
+    const shown = before === null || before === undefined || /</.test(before) ? '' : before;
+    return '<tr><td>' + label + '</td><td class="num was">' + shown + '</td><td class="num">' + value + '</td>' +
+      '<td class="num chg">' + change + '</td><td class="unit-col">' + unit + '</td></tr>';
+  };
+
+  const groupBoth = title => { at++; return '<tr class="grp"><td colspan="5">' + title + '</td></tr>'; };
+
+  html +=
+    '<div class="well"><table class="table props' + (was ? ' both' : '') + '"><tbody>' +
+      (was
+        ? '<tr class="cmp-head"><td>With section loss</td><td class="num">As new</td><td class="num">With loss</td><td class="num">Change</td><td></td></tr>' +
+          body(r, rowBoth, groupBoth)
+        : body(r, row, group)) +
     '</tbody></table></div>';
 
   if (r.Ixy !== 0) {
@@ -8310,6 +8944,13 @@ function sectionSvg() {
     const selected = e.part.id === state.selectedPartId;
     const d = [e.geom.outer, ...e.geom.holes].map(ringPath).join('');
 
+    // Section loss: what has gone is tinted, inside the outline as new
+    if (e.geom.asNew) {
+      const was = [e.geom.asNew.outer, ...e.geom.asNew.holes].map(ringPath).join('');
+      out.push('<path d="' + was + d + '" fill-rule="evenodd" stroke="none" style="fill:var(--sx-loss)"/>');
+      out.push('<path d="' + was + '" fill="none" style="stroke:var(--sx-loss-edge)" stroke-width="1" stroke-dasharray="4 3" stroke-linejoin="round"/>');
+    }
+
     if (e.part.void) {
       out.push('<path d="' + d + '" fill-rule="evenodd" style="fill:var(--sx-void);stroke:' + (selected ? 'var(--sx-select)' : 'var(--sx-void-edge)') +
                '" stroke-width="' + (selected ? 1.8 : 1) + '" stroke-dasharray="5 3" stroke-linejoin="round"/>');
@@ -8355,6 +8996,8 @@ function sectionSvg() {
   const selPart = state.data.parts.find(p => p.id === state.selectedPartId);
 
   if (selPart && !selPart.hidden) out.push(anchorSvg(selPart));
+
+  if (selPart && !selPart.hidden && !selPart.void && (state.lossPick || state.lossFace !== null)) out.push(lossFacesSvg(selPart));
 
   return out.join('');
 }
@@ -8634,6 +9277,13 @@ function wireDrawing() {
 
     readout.textContent = 'x ' + wx.toFixed(1) + '   y ' + wy.toFixed(1) + ' mm';
 
+    if (state.lossPick && !(drag && drag.moved)) {
+      const part = selectedPart();
+      const face = part && !part.void ? faceAt(part, wx, wy) : null;
+      const n = face ? face.n : null;
+      if (n !== state.lossHover) { state.lossHover = n; drawSection(); }
+    }
+
     if (!drag) return;
 
     const dx = sx - drag.sx;
@@ -8669,6 +9319,15 @@ function wireDrawing() {
       const [px, py] = snapPoint(wx, wy);
       addPoint(px, py);
       return;
+    }
+
+    if (state.lossPick) {
+      const chosen = selectedPart();
+      const face = chosen && !chosen.void ? faceAt(chosen, wx, wy) : null;
+      if (face) {
+        addLoss(chosen, face.n);
+        return;
+      }
     }
 
     const part = partAt(wx, wy);
@@ -8785,6 +9444,22 @@ function wireMain() {
 
   $('#partEditor').addEventListener('input', onPartEditorInput);
   $('#partEditor').addEventListener('change', onPartEditorChange);
+  $('#partEditor').addEventListener('input', onLossInput);
+  $('#partEditor').addEventListener('click', onLossClick);
+
+  // The face a loss is on lights up on the drawing while its row is in use
+  $('#partEditor').addEventListener('focusin', event => {
+    const row = event.target.closest('tr[data-loss]');
+    const part = selectedPart();
+    const loss = row && part && (part.losses || []).find(l => l.id === row.dataset.loss);
+    const face = loss ? loss.face : null;
+    if (face !== state.lossFace) { state.lossFace = face; drawSection(); }
+  });
+  $('#partEditor').addEventListener('focusout', event => {
+    if (state.lossFace === null || (event.relatedTarget && event.relatedTarget.closest && event.relatedTarget.closest('tr[data-loss]'))) return;
+    state.lossFace = null;
+    drawSection();
+  });
 
   $('#partEditor').addEventListener('click', event => {
     const part = selectedPart();
@@ -9846,7 +10521,7 @@ function saveSectionDxf() {
 
 // The properties as Calc pad source: a heading, then one "name = value unit
 // // description" line each. Units follow the Properties panel (cm or mm).
-function calcPadText(r, name, mode) {
+function calcPadText(r, name, mode, withLoss = false) {
 
   const cm = mode === 'cm';
   const U = cm
@@ -9918,8 +10593,9 @@ function calcPadText(r, name, mode) {
   const day = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
   return [
-    '## Section properties: ' + name,
+    '## Section properties: ' + name + (withLoss ? ', with section loss' : ''),
     'From Section Properties, ' + day + '. x-x is horizontal and y-y vertical, both through the centroid; u-u and v-v are the principal axes.' +
+      (withLoss ? ' The values allow for the section loss entered.' : '') +
       (r.transformed ? ' Transformed to ' + r.ref.name + ' (E = ' + number(r.ref.E) + ' GPa): areas and second moments are in ' + r.ref.name + ' terms.' : ''),
     '',
     ...rows.map(row => row[0].padEnd(width) + '    // ' + row[1]),
@@ -9939,7 +10615,7 @@ function copyForCalcPad() {
   }
 
   const mode = prefs.units === 'auto' ? (r.allSteel ? 'cm' : 'mm') : prefs.units;
-  const text = calcPadText(r, doc.name, mode);
+  const text = calcPadText(r, doc.name, mode, !!state.resultsNew);
   const done = () => toast('Copied the properties. Paste them into a calc in Calc pad.');
 
   const byHand = () => {
@@ -10712,6 +11388,7 @@ function wireShell() {
     if (event.key === 'Escape') {
       closeMenus();
       if (state.pickMode) setPickMode(false);
+      if (state.lossPick) setLossPick(false);
     }
   });
 
