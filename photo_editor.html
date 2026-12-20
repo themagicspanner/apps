@@ -73,20 +73,20 @@
 
   body {
     display: grid;
-    grid-template-rows: 38px 1fr 24px;
+    grid-template-rows: 1fr 24px;
     gap: 1px;
     background: var(--line);
   }
-  /* Two top-level views switchable from the header tabs.
+  /* Two top-level views. There is no title bar: the status readout and the
+     theme toggle sit at the right of the footer (the status bar).
 
-     GRID view: header + full-window grid + footer. No editor visible.
-     EDIT view: header + canvas-column with toolbar/canvas + right adjust
-                sidebar + footer (centre column only).
+     GRID view: sources + full-window grid + footer. No editor visible.
+     EDIT view: canvas-column with toolbar/canvas + right adjust sidebar +
+                footer (centre column only).
      Body has either .view-grid or .view-edit; layout cascades from there. */
   body.view-grid {
     grid-template-columns: 220px 1fr;
     grid-template-areas:
-      "header  header"
       "sources grid"
       "footer  footer";
   }
@@ -280,7 +280,6 @@
   body.view-edit {
     grid-template-columns: 1fr 320px;
     grid-template-areas:
-      "header header"
       "canvas adjust"
       "footer adjust";
   }
@@ -297,7 +296,6 @@
     grid-template-rows: 1fr;
     grid-template-areas: "main";
   }
-  body.app-fullscreen header,
   body.app-fullscreen footer,
   body.app-fullscreen #sources-bar,
   body.app-fullscreen #adjust,
@@ -458,51 +456,22 @@
     display: block;
   }
 
-  /* ============ HEADER ============ */
-  header {
-    grid-area: header;
-    background: var(--void-2);
-    display: flex;
-    align-items: center;
-    padding: 0 14px;
-    border-bottom: 1px solid var(--line-2);
-    gap: 18px;
-  }
-  .logo {
-    font-family: 'Orbitron', sans-serif;
-    font-weight: 900;
-    font-size: 13px;
-    color: var(--amber);
-    letter-spacing: 0.18em;
-  }
-  .header-meta {
-    margin-left: auto;
-    display: flex;
-    gap: 14px;
-    font-size: 10px;
-    color: var(--text-dim);
-    letter-spacing: 0.1em;
-  }
-  .header-meta span b {
-    color: var(--teal);
-    font-weight: normal;
-  }
-  /* Theme toggle: small icon button on the far right of the header. */
-  .header-theme-toggle {
-    margin-left: 16px;
-    width: 24px;
-    height: 22px;
+  /* Theme toggle: small icon button at the far right of the footer. */
+  .theme-toggle {
+    width: 22px;
+    height: 16px;
     background: transparent;
     border: 1px solid var(--line-2);
     color: var(--text-dim);
     font-family: 'Share Tech Mono', monospace;
-    font-size: 14px;
+    font-size: 12px;
     line-height: 1;
     cursor: pointer;
     padding: 0;
+    flex: none;
     transition: color 0.12s, border-color 0.12s;
   }
-  .header-theme-toggle:hover {
+  .theme-toggle:hover {
     border-color: var(--amber);
     color: var(--amber);
   }
@@ -844,6 +813,39 @@
     color: var(--text-dim);
     letter-spacing: 0.2em;
     padding: 6px 0 10px;
+  }
+  /* Row under the breadcrumb: the counts on the left, the sort order on
+     the right. */
+  .dir-subhead {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+  }
+  .dir-subhead .dir-status { flex: 1; min-width: 0; }
+  .dir-sort {
+    flex: none;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    font-size: 9px;
+    color: var(--text-dim);
+    letter-spacing: 0.2em;
+  }
+  .sort-btn {
+    background: transparent;
+    border: 1px solid var(--line-2);
+    color: var(--text-dim);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    padding: 1px 6px;
+    cursor: pointer;
+    transition: color 0.12s, border-color 0.12s;
+  }
+  .sort-btn:hover,
+  .sort-btn.active {
+    border-color: var(--amber);
+    color: var(--amber);
   }
   .dir-list {
     display: flex;
@@ -1828,7 +1830,10 @@
     color: var(--text-dim);
     letter-spacing: 0.15em;
     gap: 18px;
+    white-space: nowrap;
+    overflow: hidden;
   }
+  footer .stat { flex: none; }
   footer .stat b {
     color: var(--teal);
     font-weight: normal;
@@ -1842,9 +1847,14 @@
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
+  /* The render message takes the slack and is the first thing to be cut
+     short when the window is narrow. */
   footer .right {
     margin-left: auto;
     color: var(--amber);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   /* Compact inline buttons that sit alongside the zoom percentage. Just
      enough chrome to read as clickable without competing with the readouts. */
@@ -1896,14 +1906,6 @@
 </head>
 <body>
 
-<header>
-  <div class="logo">PHOTO EDITOR</div>
-  <div class="header-meta">
-    <span>STATUS <b id="status">IDLE</b></span>
-  </div>
-  <button class="header-theme-toggle" id="btn-theme-toggle" title="Toggle theme">◐</button>
-</header>
-
 <!-- ============ GRID VIEW (top-level) ============
      Fills the body when view='grid'. Contains the directory listing
      (rendered into #dir-list). The same render code that previously
@@ -1937,7 +1939,16 @@
   <div id="dir-contents" style="display: none;">
     <div id="dir-header" class="dir-header">
       <div id="dir-breadcrumb" class="dir-breadcrumb"></div>
-      <div id="dir-status" class="dir-status">—</div>
+      <div class="dir-subhead">
+        <div id="dir-status" class="dir-status">—</div>
+        <!-- Sort order of the photos. Two buttons, four orders: clicking the
+             one in use reverses it. Hidden while a star list is showing. -->
+        <div id="dir-sort" class="dir-sort" role="group" aria-label="Sort order">
+          <span>SORT</span>
+          <button class="sort-btn" id="btn-sort-name" data-sort="name"></button>
+          <button class="sort-btn" id="btn-sort-date" data-sort="date"></button>
+        </div>
+      </div>
     </div>
     <div id="dir-list" class="dir-list"></div>
   </div>
@@ -2246,6 +2257,8 @@
   <span class="stat">CURSOR <b id="ft-cursor">—</b></span>
   <span class="stat">RGB <b id="ft-rgb">—</b></span>
   <span class="right" id="ft-msg"></span>
+  <span class="stat">STATUS <b id="status">IDLE</b></span>
+  <button class="theme-toggle" id="btn-theme-toggle" title="Toggle theme">◐</button>
 </footer>
 
 <div id="toast"></div>
@@ -2473,6 +2486,12 @@ const LIB_SOURCES_KEY = 'sources';   // array of source records (current)
 const LIB_ACTIVE_KEY = 'active-source-id';
 const LIB_SIDEBAR_COLLAPSED_KEY = 'sources-sidebar-collapsed';
 const LIB_THEME_KEY = 'theme';       // 'amber' or 'neutral'
+const LIB_SORT_KEY = 'grid-sort';    // 'name' | 'name-desc' | 'date' | 'date-desc'
+// Grid sort order (see "Grid sort order" below). Declared here, ahead of
+// init(), which labels the sort buttons.
+const SORT_MODES = ['name', 'name-desc', 'date', 'date-desc'];
+let gridSort = 'name';
+let gridSortReady = Promise.resolve();
 const LIB_STARS_KEY = 'stars';       // array of star records (global)
 const LIB_CLIPBOARD_KEY = 'edit-clipboard';  // copied edit snapshot { name, snap }
 let editClipboard = null;   // declared up here: init() reads it before the feature code below is evaluated
@@ -2516,8 +2535,17 @@ function init() {
   $('btn-toggle-sources').addEventListener('click', toggleSourcesSidebar);
   $('btn-expand-sources').addEventListener('click', toggleSourcesSidebar);
 
-  // Theme toggle in the header.
+  // Theme toggle in the footer.
   $('btn-theme-toggle').addEventListener('click', toggleTheme);
+
+  // Sort order of the grid: clicking the button in use reverses it.
+  for (const id of ['btn-sort-name', 'btn-sort-date']) {
+    $(id).addEventListener('click', () => {
+      const key = $(id).dataset.sort;
+      setGridSort(gridSort === key ? key + '-desc' : key);
+    });
+  }
+  updateSortButtons();
 
   // BACK button in the edit toolbar returns to the grid view.
   $('btn-back-to-grid').addEventListener('click', () => setView('grid'));
@@ -2887,6 +2915,11 @@ function init() {
   // Restore the persisted theme choice (independent of library restore).
   libDBGet(LIB_THEME_KEY).then(theme => {
     if (theme === 'neutral') applyTheme('neutral');
+  });
+  // The sort order is read before the library opens, so the first folder
+  // comes up in it.
+  gridSortReady = libDBGet(LIB_SORT_KEY).then(mode => {
+    if (SORT_MODES.includes(mode)) { gridSort = mode; updateSortButtons(); }
   });
 
   // permission grant still holds this is silent; otherwise it surfaces a
@@ -3657,6 +3690,7 @@ function renderSourcesSidebar() {
    reauthorize affordance — one click each to bring them back. */
 async function tryRestoreLibrary() {
   if (!window.showDirectoryPicker) return;
+  await gridSortReady;
   // Migrate legacy single-library data if present.
   await migrateLegacyLibrary();
   await loadStars();
@@ -3758,11 +3792,13 @@ async function populateDirectoryFromHandle(handle) {
       dirState.entries.push({ kind: 'file', name, fileHandle: entry, file: null });
     }
   }
-  // Sort: folders first (alphabetic), then files (alphabetic).
-  dirState.entries.sort((a, b) => {
-    if (a.kind !== b.kind) return a.kind === 'dir' ? -1 : 1;
-    return a.name.localeCompare(b.name, undefined, { numeric: true });
-  });
+  // Sort: folders first, then files in the chosen order. A date order
+  // needs each file's modified time first.
+  if (isDateSort()) {
+    setDirStatus('READING DATES…');
+    await ensureEntryDates();
+  }
+  sortDirEntries();
   // Per-directory sidecars (edits + thumbs). loadCatalog/loadThumbsCache
   // read from dirState.handle, which is the directory we just navigated to.
   await loadCatalog();
@@ -3950,12 +3986,92 @@ function readDroppedDirectory(dirEntry) {
     // The .file() callbacks above are async; defer the render slightly
     // so the list has populated. This is a fallback path so we don't
     // need perfect timing.
-    setTimeout(() => {
-      dirState.entries.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    setTimeout(async () => {
+      if (isDateSort()) await ensureEntryDates();
+      sortDirEntries();
       renderDirectoryList();
     }, 100);
   };
   readBatch();
+}
+
+/* ─── Grid sort order ───
+   One order for every folder, kept in IndexedDB. Folders always come first,
+   by name (reversed only in the reversed-name order; a directory handle has
+   no date). Photos go by name or by the file's modified time, the same date
+   a file manager sorts on. Prev/next in the editor follow the grid, since
+   both read dirState.entries. Star lists keep their own order. */
+function isDateSort() { return gridSort === 'date' || gridSort === 'date-desc'; }
+
+/* Fill in entry.mtime for the file entries that don't have one yet. A
+   handle has to be opened (getFile) to learn its date, so this is only
+   done when a date order is asked for, a batch at a time. Returns false
+   if the directory changed while it was reading. */
+async function ensureEntryDates() {
+  const gen = dirState.dirGeneration;
+  const todo = dirState.entries.filter(e => e.kind === 'file' && e.mtime === undefined);
+  const BATCH = 24;
+  for (let i = 0; i < todo.length; i += BATCH) {
+    await Promise.all(todo.slice(i, i + BATCH).map(async e => {
+      try {
+        const f = e.file || await e.fileHandle.getFile();
+        e.mtime = f.lastModified || 0;
+      } catch (err) {
+        e.mtime = 0;   // unreadable: sorts as the oldest
+      }
+    }));
+    if (dirState.dirGeneration !== gen) return false;
+  }
+  return true;
+}
+
+function sortDirEntries() {
+  const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
+  const byDate = (a, b) => ((a.mtime || 0) - (b.mtime || 0)) || byName(a, b);
+  const cmp = isDateSort() ? byDate : byName;
+  const desc = gridSort.endsWith('-desc');
+  dirState.entries.sort((a, b) => {
+    if (a.kind !== b.kind) return a.kind === 'dir' ? -1 : 1;
+    if (a.kind === 'dir') return gridSort === 'name-desc' ? byName(b, a) : byName(a, b);
+    return desc ? cmp(b, a) : cmp(a, b);
+  });
+}
+
+/* Label the two sort buttons: the one in use is lit and carries an arrow
+   (▲ A to Z / oldest first, ▼ the reverse). */
+function updateSortButtons() {
+  const base = gridSort.replace('-desc', '');
+  const desc = gridSort.endsWith('-desc');
+  const tips = {
+    name: ['Sorted by name, A to Z. Click to reverse.', 'Sorted by name, Z to A. Click to reverse.'],
+    date: ['Sorted by file date, oldest first. Click to reverse.', 'Sorted by file date, newest first. Click to reverse.']
+  };
+  for (const key of ['name', 'date']) {
+    const btn = $('btn-sort-' + key);
+    if (!btn) continue;
+    const on = key === base;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.textContent = key.toUpperCase() + (on ? (desc ? ' ▼' : ' ▲') : '');
+    btn.title = on ? tips[key][desc ? 1 : 0]
+                   : (key === 'name' ? 'Sort by name' : 'Sort by file date (modified time)');
+  }
+}
+
+/* Change the sort order, remember it, and re-lay the grid. */
+async function setGridSort(mode) {
+  if (!SORT_MODES.includes(mode) || mode === gridSort) return;
+  gridSort = mode;
+  updateSortButtons();
+  libDBSet(LIB_SORT_KEY, mode);
+  if (isDateSort()) {
+    const waiting = dirState.entries.some(e => e.kind === 'file' && e.mtime === undefined);
+    if (waiting) setDirStatus('READING DATES…');
+    if (!(await ensureEntryDates())) return;   // the folder changed; its own load sorts it
+    if (gridSort !== mode) return;             // changed again while reading
+  }
+  sortDirEntries();
+  if (dirState.entries.length) renderDirectoryList();
 }
 
 function setDirStatus(msg) {
@@ -4005,6 +4121,7 @@ function renderDirectoryList() {
   const list  = $('dir-list');
   empty.style.display = 'none';
   wrap.style.display = 'flex';
+  $('dir-sort').style.display = '';
   renderBreadcrumb();
   // Count files and folders separately so the status line is accurate.
   let fileCount = 0, folderCount = 0;
@@ -4703,6 +4820,7 @@ function renderStarView() {
   const list  = $('dir-list');
   empty.style.display = 'none';
   wrap.style.display = 'flex';
+  $('dir-sort').style.display = 'none';   // star lists keep their own order
   renderStarBreadcrumb();
   // Drop thumbnail jobs belonging to the previous render.
   starThumbQueue.gen++;
