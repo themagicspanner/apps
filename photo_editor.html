@@ -842,6 +842,7 @@
     cursor: pointer;
     transition: color 0.12s, border-color 0.12s;
   }
+  #btn-export-stars { flex: none; }
   .sort-btn:hover,
   .sort-btn.active {
     border-color: var(--amber);
@@ -1948,6 +1949,9 @@
           <button class="sort-btn" id="btn-sort-name" data-sort="name"></button>
           <button class="sort-btn" id="btn-sort-date" data-sort="date"></button>
         </div>
+        <!-- Star lists only: export every photo in the list as a JPEG, with
+             its edits, into a folder picked in the folder dialog. -->
+        <button class="sort-btn" id="btn-export-stars" style="display: none;"></button>
       </div>
     </div>
     <div id="dir-list" class="dir-list"></div>
@@ -2492,6 +2496,8 @@ const LIB_SORT_KEY = 'grid-sort';    // 'name' | 'name-desc' | 'date' | 'date-de
 const SORT_MODES = ['name', 'name-desc', 'date', 'date-desc'];
 let gridSort = 'name';
 let gridSortReady = Promise.resolve();
+// State of a star-list export in progress (see "Export a star list").
+const bulkExport = { running: false, cancel: false, progress: '' };
 const LIB_STARS_KEY = 'stars';       // array of star records (global)
 const LIB_CLIPBOARD_KEY = 'edit-clipboard';  // copied edit snapshot { name, snap }
 let editClipboard = null;   // declared up here: init() reads it before the feature code below is evaluated
@@ -2546,6 +2552,7 @@ function init() {
     });
   }
   updateSortButtons();
+  $('btn-export-stars').addEventListener('click', exportStarList);
 
   // BACK button in the edit toolbar returns to the grid view.
   $('btn-back-to-grid').addEventListener('click', () => setView('grid'));
@@ -4122,6 +4129,7 @@ function renderDirectoryList() {
   empty.style.display = 'none';
   wrap.style.display = 'flex';
   $('dir-sort').style.display = '';
+  $('btn-export-stars').style.display = 'none';
   renderBreadcrumb();
   // Count files and folders separately so the status line is accurate.
   let fileCount = 0, folderCount = 0;
@@ -4827,12 +4835,13 @@ function renderStarView() {
   starThumbQueue.pending.length = 0;
 
   const stars = currentStarList();
+  updateStarExportButton(stars.length);
   let status = `${stars.length} STARRED PHOTO${stars.length === 1 ? '' : 'S'}`;
   if (starView.scope === 'all' && stars.length) {
     const nSrc = new Set(stars.map(s => s.sourceId)).size;
     status += ` • ${nSrc} SOURCE${nSrc === 1 ? '' : 'S'}`;
   }
-  setDirStatus(status);
+  setDirStatus(bulkExport.running ? bulkExport.progress : status);
   const frag = document.createDocumentFragment();
 
   if (stars.length === 0) {
@@ -9312,6 +9321,183 @@ function exportImage(fmt) {
     URL.revokeObjectURL(url);
     toast(`EXPORTED ${fmt.toUpperCase()} ${src.width}×${src.height}`);
   }, mime, quality);
+}
+
+/* ─── Export a star list ───
+   EXPORT JPG in a star list's header writes every photo in the list to a
+   folder picked in the folder dialog: full resolution, with the photo's
+   saved edit (its active version), EXIF kept, named like a single export
+   (IMG_1234.jpg → IMG_1234_edit.jpg). One photo at a time, so memory stays
+   at one photo's worth; the button reads CANCEL while it runs. */
+function updateStarExportButton(count) {
+  const btn = $('btn-export-stars');
+  if (!btn) return;
+  if (count === undefined) count = starView ? currentStarList().length : 0;
+  btn.style.display = (starView && (count > 0 || bulkExport.running)) ? '' : 'none';
+  btn.textContent = bulkExport.running ? 'CANCEL EXPORT' : 'EXPORT JPG';
+  btn.classList.toggle('active', bulkExport.running);
+  btn.title = bulkExport.running
+    ? 'Stop after the photo being written'
+    : 'Export every photo in this list as a JPEG, with its edits, into a folder you choose';
+}
+
+/* Render a photo file with a saved edit at full resolution, without
+   touching the editor's own state. The same steps, in the same order, as
+   loadFile → rebuildSource → rebuildProcessed('full') → exportImage. */
+async function renderEditedCanvas(file, snap) {
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.src = url;
+  try { await img.decode(); } finally { URL.revokeObjectURL(url); }
+  const orig = document.createElement('canvas');
+  orig.width = img.width; orig.height = img.height;
+  orig.getContext('2d').drawImage(img, 0, 0);
+  const t = (snap && snap.transform) || {};
+  const src = applyTransformStack(orig, {
+    rot90: t.rot90 || 0,
+    flipH: !!t.flipH,
+    flipV: !!t.flipV,
+    angle: t.angle || 0,
+    crop: t.crop ? { ...t.crop } : null
+  });
+  if (src !== orig) orig.width = orig.height = 0;   // free the copy
+  const w = src.width, h = src.height;
+  const adj = { ...defaultAdjustments(), ...((snap && snap.adj) || {}) };
+  const curve = (snap && snap.curvePoints) || identityCurve();
+  const data = src.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h);
+  applyPixelAdjustments(data, adj, curve, cloneChannelCurves(snap && snap.channelCurves));
+  const pctx = src.getContext('2d', { willReadFrequently: true });
+  // The transform steps draw through a rotated or flipped context and leave
+  // it that way; the effects below must draw straight.
+  pctx.setTransform(1, 0, 0, 1, 0, 0);
+  pctx.putImageData(data, 0, 0);
+  if (adj.blur > 0) {
+    const out = document.createElement('canvas');
+    out.width = w; out.height = h;
+    const octx = out.getContext('2d');
+    octx.filter = `blur(${adj.blur}px)`;
+    octx.drawImage(src, 0, 0);
+    pctx.clearRect(0, 0, w, h);
+    pctx.drawImage(out, 0, 0);
+    out.width = out.height = 0;
+  }
+  if (adj.sharpen > 0) applyUnsharpMask(pctx, w, h, adj.sharpen / 100, 1);
+  if (adj.vignette > 0) applyVignette(pctx, w, h, adj.vignette / 100);
+  if (adj.grain > 0) {
+    const post = pctx.getImageData(0, 0, w, h);
+    applyGrain(post, adj.grain / 100);
+    pctx.putImageData(post, 0, 0);
+  }
+  return src;
+}
+
+/* The saved edits of a starred photo's folder, read from its sidecar
+   (once per folder per export). No sidecar → no edits. */
+async function starFolderEdits(dir) {
+  try {
+    let fh;
+    try { fh = await dir.getFileHandle(CATALOG_FILENAME); }
+    catch (e) { fh = await dir.getFileHandle(LEGACY_CATALOG_FILENAME); }
+    const data = JSON.parse(await (await fh.getFile()).text());
+    return (data && data.edits && typeof data.edits === 'object') ? data.edits : {};
+  } catch (e) { return {}; }
+}
+
+async function exportStarList() {
+  if (bulkExport.running) { bulkExport.cancel = true; return; }
+  const stars = currentStarList();
+  if (!stars.length) return;
+  let dest;
+  try {
+    dest = await window.showDirectoryPicker({ id: 'photo-export', mode: 'readwrite', startIn: 'pictures' });
+  } catch (e) {
+    if (e && e.name !== 'AbortError') { console.error(e); toast("CAN'T USE THAT FOLDER"); }
+    return;
+  }
+  // Names: as a single export names them, kept apart when two starred
+  // photos in different folders share a name.
+  const used = new Set();
+  const jobs = stars.map(st => {
+    const base = st.name.replace(/\.[^.]+$/, '') + '_edit';
+    let name = base + '.jpg';
+    for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base}_${n}.jpg`;
+    used.add(name.toLowerCase());
+    return { st, name };
+  });
+  // Files of those names already in the folder are only replaced if the
+  // user says so.
+  let existing = 0;
+  for (const j of jobs) {
+    try { await dest.getFileHandle(j.name); existing++; } catch (e) { /* not there */ }
+  }
+  if (existing && !window.confirm(
+      `${existing} of the ${jobs.length} file${jobs.length === 1 ? '' : 's'} to export ` +
+      `${existing === 1 ? 'is' : 'are'} already in "${dest.name}" (for example from an earlier export).\n\n` +
+      `Replace ${existing === 1 ? 'it' : 'them'}?`)) return;
+
+  // An edit made a moment ago may still be waiting to be written.
+  if (_catalogDebounceTimer) {
+    clearTimeout(_catalogDebounceTimer);
+    _catalogDebounceTimer = null;
+    try { await writeCatalogNow(); } catch (e) { console.warn(e); }
+  }
+
+  bulkExport.running = true;
+  bulkExport.cancel = false;
+  const statusBefore = $('status').textContent;
+  const editsByDir = new Map();
+  const failed = [];
+  let done = 0;
+  const show = msg => {
+    bulkExport.progress = msg;
+    if (starView) setDirStatus(msg);
+  };
+  updateStarExportButton();
+  for (let i = 0; i < jobs.length; i++) {
+    if (bulkExport.cancel) break;
+    const { st, name } = jobs[i];
+    setStatus(`EXPORT ${i + 1}/${jobs.length}`);
+    show(`EXPORTING ${i + 1} OF ${jobs.length} • ${st.name}`);
+    // Let the progress paint before the heavy part.
+    await new Promise(r => setTimeout(r, 0));
+    let canvas = null;
+    try {
+      const dir = await starDirHandle(st);
+      const dirKey = JSON.stringify([st.sourceId, st.path]);
+      if (!editsByDir.has(dirKey)) editsByDir.set(dirKey, await starFolderEdits(dir));
+      const snap = activeSnapFor(editsByDir.get(dirKey)[st.name]);
+      const file = await (await dir.getFileHandle(st.name)).getFile();
+      canvas = await renderEditedCanvas(file, snap);
+      let blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.92));
+      if (!blob) throw new Error('encode failed');
+      try {
+        const exif = await readExif(file);
+        if (exif && exif.app1) blob = await spliceExifIntoJpeg(blob, exif.app1);
+      } catch (e) { console.warn('EXIF copy failed; exporting without it', e); }
+      const out = await dest.getFileHandle(name, { create: true });
+      const wr = await out.createWritable();
+      await wr.write(blob);
+      await wr.close();
+      done++;
+    } catch (e) {
+      console.error('Export failed for', st.name, e);
+      failed.push(st.name);
+    }
+    if (canvas) canvas.width = canvas.height = 0;
+  }
+  const stopped = bulkExport.cancel;
+  bulkExport.running = false;
+  bulkExport.cancel = false;
+  setStatus(statusBefore);
+  let msg = `EXPORTED ${done} OF ${jobs.length} TO ${dest.name}`;
+  if (stopped) msg += ' • STOPPED';
+  if (failed.length) {
+    msg += ` • ${failed.length} FAILED: ${failed.slice(0, 5).join(', ')}${failed.length > 5 ? '…' : ''}`;
+  }
+  bulkExport.progress = '';
+  if (starView) setDirStatus(msg);
+  updateStarExportButton();
+  toast(failed.length ? `EXPORTED ${done} • ${failed.length} FAILED` : `EXPORTED ${done} JPEG${done === 1 ? '' : 'S'}`);
 }
 
 /* ============================================================
