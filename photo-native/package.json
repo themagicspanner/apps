@@ -1,7 +1,7 @@
 {
   "name": "photo-editor-native",
   "productName": "Photo Editor",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Photo Editor as a desktop app for Linux",
   "private": true,
   "main": "main.js",
