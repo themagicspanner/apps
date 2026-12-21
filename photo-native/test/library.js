@@ -129,6 +129,24 @@ const photos = w => w.evaluate(() => [...document.querySelectorAll('.dir-item:no
   check('and its photos show straight away', JSON.stringify(await photos(w)) === '["a.jpg","b.jpg","c.jpg"]', await photos(w));
   check('the update check (for the web page) is not shown', await w.evaluate(() => !document.querySelector('.wtu-update')));
   await w.screenshot({ path: path.join(ROOT, 'restart.png') });
+
+  // A star list exports as JPEGs, edits included, into a folder picked in the folder dialog
+  const BULK = path.join(ROOT, 'starred');
+  fs.mkdirSync(BULK);
+  await w.evaluate(() => { const id = library.activeSourceId; toggleStar(id, [], 'a.jpg'); toggleStar(id, [], 'b.jpg'); });
+  await w.locator('.star-row').first().click();
+  await sleep(500);
+  await w.locator('#btn-export-stars').click();
+  await pickInDialog(BULK);
+  for (let i = 0; i < 80 && !(await w.evaluate(() => /^EXPORTED/.test(document.getElementById('dir-status').textContent))); i++) await sleep(250);
+  const made = fs.readdirSync(BULK).sort();
+  check('the star list is exported to the chosen folder', JSON.stringify(made) === '["a_edit.jpg","b_edit.jpg"]' && made.every(f => fs.readFileSync(path.join(BULK, f)).subarray(0, 2).toString('hex') === 'ffd8'), [made, await w.evaluate(() => document.getElementById('dir-status').textContent)]);
+  check('and the edited photo is exported with its edit', made.length === 2 && fs.statSync(path.join(BULK, 'b_edit.jpg')).size !== fs.statSync(path.join(BULK, 'a_edit.jpg')).size && await w.evaluate(async () => {
+    const dir = await starDirHandle(currentStarList()[1]);
+    const snap = activeSnapFor((await starFolderEdits(dir))['b.jpg']);
+    return !!snap && snap.adj.exposure === 37;
+  }));
+  await w.screenshot({ path: path.join(ROOT, 'starred.png') });
   check('no errors after the restart', w.errs.length === 0, w.errs);
   await app.close();
 
