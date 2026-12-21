@@ -138,7 +138,7 @@ const photos = w => w.evaluate(() => [...document.querySelectorAll('.dir-item:no
   await sleep(500);
   await w.locator('#btn-export-stars').click();
   await pickInDialog(BULK);
-  for (let i = 0; i < 80 && !(await w.evaluate(() => /^EXPORTED/.test(document.getElementById('dir-status').textContent))); i++) await sleep(250);
+  for (let i = 0; i < 80 && !(await w.evaluate(() => /EXPORTED \d+ OF/.test(document.getElementById("dir-status").textContent))); i++) await sleep(250);
   const made = fs.readdirSync(BULK).sort();
   check('the star list is exported to the chosen folder', JSON.stringify(made) === '["a_edit.jpg","b_edit.jpg"]' && made.every(f => fs.readFileSync(path.join(BULK, f)).subarray(0, 2).toString('hex') === 'ffd8'), [made, await w.evaluate(() => document.getElementById('dir-status').textContent)]);
   check('and the edited photo is exported with its edit', made.length === 2 && fs.statSync(path.join(BULK, 'b_edit.jpg')).size !== fs.statSync(path.join(BULK, 'a_edit.jpg')).size && await w.evaluate(async () => {
