@@ -9431,7 +9431,7 @@ async function exportStarList() {
     // picked and then refused, so always say that nothing was exported.
     console.error('Export folder not chosen', e);
     bulkExport.result = (e && e.name === 'AbortError')
-      ? 'NOTHING EXPORTED: NO FOLDER WAS CHOSEN'
+      ? 'NOTHING EXPORTED: NO FOLDER WAS CHOSEN (SELECT THE FOLDER FROM ITS PARENT, DON\'T OPEN IT)'
       : `NOTHING EXPORTED: CAN'T USE THAT FOLDER (${(e && (e.message || e.name)) || 'unknown error'})`;
     renderStarViewStatus();
     toast('NOTHING EXPORTED');
