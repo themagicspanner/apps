@@ -2497,7 +2497,7 @@ const SORT_MODES = ['name', 'name-desc', 'date', 'date-desc'];
 let gridSort = 'name';
 let gridSortReady = Promise.resolve();
 // State of a star-list export in progress (see "Export a star list").
-const bulkExport = { running: false, cancel: false, progress: '' };
+const bulkExport = { running: false, cancel: false, progress: '', result: '' };
 const LIB_STARS_KEY = 'stars';       // array of star records (global)
 const LIB_CLIPBOARD_KEY = 'edit-clipboard';  // copied edit snapshot { name, snap }
 let editClipboard = null;   // declared up here: init() reads it before the feature code below is evaluated
@@ -4841,7 +4841,10 @@ function renderStarView() {
     const nSrc = new Set(stars.map(s => s.sourceId)).size;
     status += ` • ${nSrc} SOURCE${nSrc === 1 ? '' : 'S'}`;
   }
-  setDirStatus(bulkExport.running ? bulkExport.progress : status);
+  // An export's progress, and afterwards its outcome, stay in the status
+  // line (a re-render of the list would otherwise wipe them).
+  setDirStatus(bulkExport.running ? bulkExport.progress
+    : (bulkExport.result ? `${status} • ${bulkExport.result}` : status));
   const frag = document.createDocumentFragment();
 
   if (stars.length === 0) {
@@ -9341,6 +9344,19 @@ function updateStarExportButton(count) {
     : 'Export every photo in this list as a JPEG, with its edits, into a folder you choose';
 }
 
+/* Put the star list's status line back (counts, plus the last export's
+   outcome) without re-laying the tiles. */
+function renderStarViewStatus() {
+  if (!starView) return;
+  const stars = currentStarList();
+  let status = `${stars.length} STARRED PHOTO${stars.length === 1 ? '' : 'S'}`;
+  if (starView.scope === 'all' && stars.length) {
+    const nSrc = new Set(stars.map(s => s.sourceId)).size;
+    status += ` • ${nSrc} SOURCE${nSrc === 1 ? '' : 'S'}`;
+  }
+  setDirStatus(bulkExport.result ? `${status} • ${bulkExport.result}` : status);
+}
+
 /* Render a photo file with a saved edit at full resolution, without
    touching the editor's own state. The same steps, in the same order, as
    loadFile → rebuildSource → rebuildProcessed('full') → exportImage. */
@@ -9411,9 +9427,17 @@ async function exportStarList() {
   try {
     dest = await window.showDirectoryPicker({ id: 'photo-export', mode: 'readwrite', startIn: 'pictures' });
   } catch (e) {
-    if (e && e.name !== 'AbortError') { console.error(e); toast("CAN'T USE THAT FOLDER"); }
+    // AbortError is the dialog being cancelled, but also a folder that was
+    // picked and then refused, so always say that nothing was exported.
+    console.error('Export folder not chosen', e);
+    bulkExport.result = (e && e.name === 'AbortError')
+      ? 'NOTHING EXPORTED: NO FOLDER WAS CHOSEN'
+      : `NOTHING EXPORTED: CAN'T USE THAT FOLDER (${(e && (e.message || e.name)) || 'unknown error'})`;
+    renderStarViewStatus();
+    toast('NOTHING EXPORTED');
     return;
   }
+  bulkExport.result = '';
   // Names: as a single export names them, kept apart when two starred
   // photos in different folders share a name.
   const used = new Set();
@@ -9433,7 +9457,11 @@ async function exportStarList() {
   if (existing && !window.confirm(
       `${existing} of the ${jobs.length} file${jobs.length === 1 ? '' : 's'} to export ` +
       `${existing === 1 ? 'is' : 'are'} already in "${dest.name}" (for example from an earlier export).\n\n` +
-      `Replace ${existing === 1 ? 'it' : 'them'}?`)) return;
+      `Replace ${existing === 1 ? 'it' : 'them'}?`)) {
+    bulkExport.result = 'NOTHING EXPORTED: FILES ALREADY THERE WERE KEPT';
+    renderStarViewStatus();
+    return;
+  }
 
   // An edit made a moment ago may still be waiting to be written.
   if (_catalogDebounceTimer) {
@@ -9481,7 +9509,7 @@ async function exportStarList() {
       done++;
     } catch (e) {
       console.error('Export failed for', st.name, e);
-      failed.push(st.name);
+      failed.push(`${st.name} (${(e && (e.message || e.name)) || 'unknown error'})`);
     }
     if (canvas) canvas.width = canvas.height = 0;
   }
@@ -9492,10 +9520,11 @@ async function exportStarList() {
   let msg = `EXPORTED ${done} OF ${jobs.length} TO ${dest.name}`;
   if (stopped) msg += ' • STOPPED';
   if (failed.length) {
-    msg += ` • ${failed.length} FAILED: ${failed.slice(0, 5).join(', ')}${failed.length > 5 ? '…' : ''}`;
+    msg += ` • ${failed.length} FAILED: ${failed.slice(0, 3).join(', ')}${failed.length > 3 ? '…' : ''}`;
   }
   bulkExport.progress = '';
-  if (starView) setDirStatus(msg);
+  bulkExport.result = msg;
+  renderStarViewStatus();
   updateStarExportButton();
   toast(failed.length ? `EXPORTED ${done} • ${failed.length} FAILED` : `EXPORTED ${done} JPEG${done === 1 ? '' : 'S'}`);
 }
